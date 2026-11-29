@@ -21,9 +21,6 @@
 <section class="panel" aria-labelledby="h-exp"><div class="panel-h"><h2 id="h-exp">Plans ending, next 14 days</h2></div>{{$o.Expiries}}</section>
 </div>
 <div class="stack-col">
-<section class="panel" aria-labelledby="h-setup"><div class="panel-h"><h2 id="h-setup">Get set up</h2><span class="muted num">{{$o.Done}} of {{$o.Total}}</span></div>
-<div class="meter" role="progressbar" aria-valuenow="{{$o.Pct}}" aria-valuemin="0" aria-valuemax="100" aria-label="Setup progress"><i style="width:{{$o.Pct}}%"></i></div>
-<ul class="setup">{{range $o.Steps}}<li class="{{if .Done}}done{{end}}">{{if .Modal}}<a href="{{.Href}}" data-open="{{.Modal}}">{{else}}<a href="{{.Href}}">{{end}}<span class="tick"><svg viewBox="0 0 24 24" aria-hidden="true">{{template "picon" "check"}}</svg></span><span class="t">{{.Title}}</span>{{if .Done}}<span class="sr">done</span>{{end}}</a></li>{{end}}</ul></section>
 <section class="panel" aria-labelledby="h-next"><div class="panel-h"><h2 id="h-next">What's next</h2></div>
 {{if $o.Next}}<div class="next">{{range $o.Next}}<a href="{{.Href}}"><span>{{.Text}}</span><b>{{.Count}}</b></a>{{end}}</div>{{else}}<p class="muted">All clear. Nothing needs you right now.</p>{{end}}</section>
 <section class="panel" aria-labelledby="h-busy"><div class="panel-h"><h2 id="h-busy">Busiest routers</h2><a href="/admin/routers">All routers</a></div>
