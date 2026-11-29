@@ -82,8 +82,10 @@ button:focus-visible,.btn:focus-visible,summary:focus-visible,a.tab:focus-visibl
 #theme-btn .t-sys,#theme-btn .t-light,#theme-btn .t-dark{display:none}
 :root:not([data-theme]) #theme-btn .t-sys,:root[data-theme=light] #theme-btn .t-light,:root[data-theme=dark] #theme-btn .t-dark{display:block}
 
-main#main{padding:var(--sp-8) var(--sp-8) 64px;max-width:1360px;width:100%}
-@media(min-width:1500px){main#main{margin:0 auto}}
+/* The content column is capped at --page-w and centred at every width, so cards,
+   forms and tables never stretch edge to edge on a wide monitor; it stays full
+   width (minus the side padding) once the viewport is narrower than the cap. */
+main#main{padding:var(--sp-8) var(--sp-8) 64px;max-width:var(--page-w);width:100%;margin-inline:auto}
 
 /* ---- hero ------------------------------------------------------------------ */
 .hero{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:var(--sp-4) var(--sp-6);margin:0 0 var(--sp-6)}
@@ -646,6 +648,13 @@ body.vprint{background:#fff;color:#000;padding:16px;font:14px var(--f-sans)}
 .f,.f fieldset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-3);align-items:start;min-width:0}
 .f{width:100%;max-width:var(--form-w)}
 .f.panel,.f.card{max-width:calc(var(--form-w) + 2*var(--sp-5) + 2px)}
+/* A stand-alone card/panel that only wraps a single .f form is capped to the
+   form width too (same as .f.card), so it stops stretching to the full column
+   with the form marooned on the left. Panels that also hold a table, chart,
+   plan grid or a wide form keep their width; grid-wrapped panels are untouched
+   because this only matches direct children of the content column. */
+main#main>.panel:has(>form.f):not(:has(table,.tw,.chartbox,.pkgs,.grid,.grid2,.stats,.netgrid,.f-wide,.devlist,.copyline,.cmdbox,pre)),
+main#main>.card:has(>form.f):not(:has(table,.tw,.chartbox,.pkgs,.grid,.grid2,.stats,.netgrid,.f-wide,.devlist,.copyline,.cmdbox,pre)){max-width:calc(var(--form-w) + 2*var(--sp-5) + 2px)}
 .f fieldset{border:0;padding:0;margin:0}
 .f fieldset.panel{border:1px solid var(--line);padding:var(--sp-4)}
 .f legend{padding:0 var(--sp-1);font-weight:600}

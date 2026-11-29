@@ -67,6 +67,8 @@
   --r1:10px;--r2:14px;--r3:14px;--r4:20px;--r-pill:99px;
   --row-h:40px;--ctl-h:40px;
   --side-w:240px;--top-h:56px;
+  /* page content column: capped and centred so cards never stretch edge to edge */
+  --page-w:1160px;
   --shadow:0 1px 2px rgba(15,23,42,.05),0 8px 24px -12px rgba(15,23,42,.14);
   --ease:cubic-bezier(.2,.7,.2,1);
 }
