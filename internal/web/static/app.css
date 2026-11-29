@@ -502,6 +502,17 @@ pre.code{background:var(--surface-2);border:1px solid var(--line);border-radius:
 
 /* ---- additions used by the page templates ------------------------------------------------ */
 .stack-col{display:grid;gap:16px;align-content:start;min-width:0}
+/* account view (overview tab): the management cards flow to fill both columns so a short card
+   (Details) no longer leaves a big empty gap beside a tall one (Wi-Fi/ONU stack). A balanced
+   two-column multicol, each card kept whole. Single column below the sidebar breakpoint. The
+   full-width Devices section and the Delete card sit outside this wrapper and are untouched. */
+.acct-mason{margin:0 0 var(--sp-4)}
+.acct-mason>*{margin:0 0 var(--sp-4)}
+.acct-mason>:last-child{margin-bottom:0}
+@media(min-width:901px){
+  .acct-mason{columns:2;column-gap:var(--sp-4);orphans:1;widows:1}
+  .acct-mason>*{display:block;break-inside:avoid;-webkit-column-break-inside:avoid;page-break-inside:avoid}
+}
 .cmdbox{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-3);margin:var(--sp-3) 0}
 .cmdbox>button,.cmdbox>.btn{justify-self:stretch;width:100%;min-width:0}
 .cmdbox textarea{width:100%;font:400 var(--fs-13)/1.5 var(--f-mono);background:var(--surface-2);color:var(--ink);border:1px solid var(--field);border-radius:var(--r1);padding:12px;resize:vertical;min-height:84px}

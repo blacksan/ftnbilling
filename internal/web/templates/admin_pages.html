@@ -72,13 +72,12 @@
 <nav class="tabs" aria-label="Customer sections">{{range $t := (seq "overview|Overview" "payments|Payments" "usage|Usage" "events|Events")}}{{$k := index (split $t "|") 0}}{{$l := index (split $t "|") 1}}<a class="tab" href="/admin/accounts/view?code={{$A.Code}}&amp;tab={{$k}}"{{if eq $k $tab}} aria-current="page"{{end}}>{{$l}}</a>{{end}}</nav>
 {{if eq $tab "overview"}}
 {{if .Data.OLTMACWarn}}<div class="flag warn" role="alert">{{.Data.OLTMACWarn}}</div>{{end}}
-<div class="grid c2">
+<div class="acct-mason">
 <section class="panel"><h2>Details</h2><form method="post" action="/admin/accounts/update" class="mt-3 f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$A.ID}}">
 <div class="two"><label class="field">Tenant<input name="tenant" value="{{$A.Tenant}}"></label><label class="field half">Phone<input name="phone" value="{{$A.Phone}}" inputmode="tel"></label><label class="field half">WhatsApp<input name="whatsapp" value="{{$A.WhatsApp}}" inputmode="tel" placeholder="e.g. 0712 345 678"></label></div>
 <label class="ck"><input type="checkbox" name="wa_same" value="1"{{if $A.WASamePhone}} checked{{end}}> WhatsApp is the same as the phone</label>
 <label class="ck"><input type="checkbox" name="wa_optout" value="1"{{if $A.WAOptOut}} checked{{end}}> Tenant opted out of WhatsApp messages</label>
 <label class="field">Notes<textarea name="notes" rows="2" maxlength="300">{{$A.Notes}}</textarea></label><button>Save details</button></form></section>
-<div class="stack-col">
 {{template "onu_card" .}}
 <section class="panel{{if .Data.OLTMACWarn}} hl{{end}}" id="replace-ont"><h2>Replace the ONU</h2><p class="muted" style="margin:6px 0 10px">Updates the router to the new ONU's WAN MAC and ends the session on the old one.</p>
 {{if .Data.ONUStock}}<form method="post" action="/admin/accounts/swaponu" class="f" data-confirm="Swap the ONU of this house? The router switches to the new ONU's WAN MAC. The old ONU is unlinked and factory-reset at its next check-in."><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$A.ID}}"><div class="two"><label class="field">New ONU from the register<select name="equipment">{{range .Data.ONUStock}}<option value="{{.ID}}">{{.Serial}} {{.MAC}}</option>{{end}}</select></label><label class="field">Old ONU becomes<select name="old"><option value="returned">returned</option><option value="faulty">faulty</option><option value="in_stock">in stock (only after it was reset)</option><option value="retired">retired</option></select></label></div><button>Swap ONU</button></form>
@@ -92,8 +91,6 @@
 <form method="post" action="/admin/accounts/extend" class="mt-4 f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$A.ID}}">
 <label class="field half">Free grant<select name="package">{{range .Data.Pkgs}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label><label class="field half">Reason<input name="note" placeholder="optional"></label>
 <label class="ck"><input type="checkbox" name="force" value="1"> apply even if lower speed</label><button>Add time</button></form></section>
-</div></div>
-<div class="grid c2">
 <section class="panel"><h2>Change plan</h2><p class="muted" style="margin:6px 0 10px">No payment is recorded. The session restarts at the new speed.</p>
 <form method="post" action="/admin/accounts/package" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$A.ID}}">
 <label class="field">New plan<select name="package">{{$cur := $A.PackageID}}{{range .Data.Pkgs}}<option value="{{.ID}}"{{if eq .ID $cur}} selected{{end}}>{{.Name}} ({{.SpeedMbps}} Mbps)</option>{{end}}</select></label>
