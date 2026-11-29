@@ -43,8 +43,8 @@
 {{end}}</form>
 <p class="center"><a class="tap" href="/pay">Use my account number instead</a></p>
 {{else}}
-<div class="card"><b>{{if .Detected}}Your internet is paused{{else}}Pay for your internet{{end}}</b>
-<p class="muted">Enter your account number{{if .Detected}} or your house number, for example 3B{{end}} {{if .CanPay}}to pay with <span class="nb">M-Pesa</span>. Your internet comes back within a minute of paying.{{else}}to see your plan and redeem a voucher.{{end}}</p></div>
+<div class="card"><b>{{if .Detected}}Check your plan{{else}}Pay for your internet{{end}}</b>
+<p class="muted">Enter your account number{{if .Detected}} or your house number, for example 3B{{end}} to see your plan{{if .CanPay}} and pay with <span class="nb">M-Pesa</span>{{end}}.</p></div>
 {{if .Error}}<p class="err">{{nb .Error}}</p>{{end}}
 <form method="post" action="/pay/find"><input type="hidden" name="_pcsrf" value="{{.CSRF}}">
 <input type="text" name="code" placeholder="{{if .Detected}}Account number or house number{{else}}Account number{{end}}" value="{{.Typed}}" aria-label="{{if .Detected}}Account number or house number{{else}}Account number{{end}}" autocapitalize="characters" autocomplete="off" required maxlength="40">
