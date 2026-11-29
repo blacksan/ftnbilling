@@ -334,12 +334,13 @@ func TestWireOverviewPageShowsTheAPINumbers(t *testing.T) {
 		t.Fatal(err)
 	}
 	page := r.adminGet(t, "/admin")
-	for _, want := range []string{"Get set up", "What's next"} {
-		if !strings.Contains(page, want) {
-			t.Errorf("overview page lacks %q", want)
-		}
+	if !strings.Contains(page, "What's next") {
+		t.Errorf("overview page lacks %q", "What's next")
 	}
-	if ov.Active != 1 || !strings.Contains(page, `aria-label="Setup progress"`) {
+	if strings.Contains(page, "Get set up") || strings.Contains(page, `aria-label="Setup progress"`) {
+		t.Errorf("overview page still shows the Get set up panel")
+	}
+	if ov.Active != 1 {
 		t.Errorf("active %d", ov.Active)
 	}
 }
