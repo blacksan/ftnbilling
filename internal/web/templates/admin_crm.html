@@ -18,9 +18,9 @@
 <div class="tile">Equipment<b>{{len $P.Equipment}}</b><small>items installed at their houses</small></div></div>
 {{if not .Data.Anon}}<div class="grid2">
 <div class="card"><b>Details</b><form class="f mt-2" method="post" action="/admin/customers/save"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$C.ID}}">
-<div class="row"><label>Name<input name="name" value="{{$C.Name}}" required></label><label class="half">Phone<input name="phone" value="{{$C.Phone}}"></label><label class="half">Second phone<input name="phone2" value="{{$C.Phone2}}"></label></div>
-<div class="row"><label class="half">WhatsApp<input name="whatsapp" value="{{$C.WhatsApp}}"></label><label class="ck muted"><input type="checkbox" name="wa_same" value="1"{{if $C.WASamePhone}} checked{{end}}> same as phone</label><label class="ck muted"><input type="checkbox" name="wa_optout" value="1"{{if $C.WAOptOut}} checked{{end}}> opted out of WhatsApp</label><label class="half">Email<input name="email" value="{{$C.Email}}"></label></div>
-<label>Notes<textarea name="notes" rows="2">{{$C.Notes}}</textarea></label><button>Save details</button></form></div>
+<div class="two"><label class="field">Name<input name="name" value="{{$C.Name}}" required></label><label class="field half">Phone<input name="phone" value="{{$C.Phone}}"></label><label class="field half">Second phone<input name="phone2" value="{{$C.Phone2}}"></label><label class="field half">WhatsApp<input name="whatsapp" value="{{$C.WhatsApp}}"></label><label class="field half">Email<input name="email" value="{{$C.Email}}"></label></div>
+<div class="two"><label class="ck half muted"><input type="checkbox" name="wa_same" value="1"{{if $C.WASamePhone}} checked{{end}}> WhatsApp same as phone</label><label class="ck half muted"><input type="checkbox" name="wa_optout" value="1"{{if $C.WAOptOut}} checked{{end}}> Opted out of WhatsApp</label></div>
+<label class="field">Notes<textarea name="notes" rows="2">{{$C.Notes}}</textarea></label><button>Save details</button></form></div>
 <div class="card"><b>National ID</b>
 {{if not .Data.NatID}}<p class="muted">Not enabled. Set DATA_KEY on the server (openssl rand -base64 32) to store IDs encrypted.</p>
 {{else}}<p class="muted" style="margin:4px 0">Stored encrypted. {{if $C.NationalIDLast4}}On file{{if .Data.SeeID4}}, ending <b>{{$C.NationalIDLast4}}</b>{{end}}.{{else}}None on file.{{end}} Reveals are logged.</p>
