@@ -37,7 +37,7 @@ func TestTimeChartDrawsAxesBandPathAndLegend(t *testing.T) {
 	out := string(TimeChart(TimeChartOpts{From: from, To: to, T: ts, Unit: "dBm", Band: &Band{Lo: -25, Hi: -8, Label: "healthy <b>"},
 		Series: []TimeLine{{Name: "Rx <i>power</i>", Color: ColDown, Vals: rx}}, Label: "Rx over time"}))
 	wellFormed(t, out)
-	for _, want := range []string{"<svg", `class="chart"`, "<path ", "dBm", `class="cband"`, "-20", `aria-label="Rx over time"`, "clegend"} {
+	for _, want := range []string{"<svg", `class="chart fluid"`, `preserveAspectRatio`, "<path ", "dBm", `class="cband"`, "-20", `aria-label="Rx over time"`, "clegend"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing %q in %s", want, out)
 		}

@@ -308,7 +308,7 @@ func TestWiFiCardShowsFiveGHzOnlyWithA5GHzRadioAndNeverMasksTheNewPassword(t *te
 	if strings.Contains(page, "Same name and password on 2.4 and 5 GHz") || strings.Contains(page, "Different 5 GHz") || strings.Contains(page, `name="ssid5"`) {
 		t.Fatal("a 2.4 GHz-only box shows the 5 GHz options")
 	}
-	if !strings.Contains(page, "one 2.4 GHz radio") || !strings.Contains(page, `name="ssid"`) {
+	if !strings.Contains(page, `name="ssid"`) {
 		t.Fatal("the single-network card is missing")
 	}
 	check := func(page string) {

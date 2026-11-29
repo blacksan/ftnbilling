@@ -35,7 +35,7 @@
 {{if $o.Tasks}}<section class="panel" aria-labelledby="h-tasks"><div class="panel-h"><h2 id="h-tasks">Pending router actions</h2></div>
 <div class="tw" style="border:0;margin:0"><table class="rs"><thead><tr>{{if .Data.ShowSite}}<th>Router</th>{{end}}<th>Account code</th><th>What</th><th class="n">Tries</th><th>Next try</th><th>Last error</th></tr></thead><tbody>
 {{$d := .}}{{range $o.Tasks}}<tr>{{if $d.Data.ShowSite}}<td data-label="Router">{{index $d.Data.SiteNames .SiteID}}</td>{{end}}<td data-label="Account code"><code>{{.Code}}</code></td><td data-label="What">{{.Reason}}</td><td class="n" data-label="Tries">{{.Attempts}}</td><td data-label="Next try">{{eat .NextTry}}</td><td class="bad" data-label="Error">{{.LastErr}}</td></tr>{{end}}</tbody></table></div>
-<p class="muted" style="margin:10px 0 0">These retry on their own, from 5 seconds up to 5 minutes, and survive a restart.</p></section>{{end}}
+<p class="muted" style="margin:10px 0 0">Retried automatically.</p></section>{{end}}
 {{template "afoot" .}}{{end}}
 
 {{define "admin_accounts"}}{{template "ahead" .}}{{$d := .}}{{$c := .Data.Cnt}}
@@ -102,7 +102,7 @@
 <section class="panel"><h2>Apartment and house number</h2>
 <p style="margin:6px 0 10px">{{if $A.ApartmentID}}<a href="/admin/apartments/view?id={{$A.ApartmentID}}">{{.Data.AptName}}</a> &middot; house number <b>{{$A.Unit}}</b> &middot; router {{.Data.AcctSite}}{{else}}<span class="bad">No apartment yet.</span>{{end}}</p>
 {{if .Data.Problem}}<p class="flash bad" role="status">{{.Data.Problem}}</p>{{end}}
-{{if .CanWrite}}<p class="muted" style="margin:0 0 10px">This is the one place to change the apartment and house number. Search and pick a saved apartment (add new ones under Apartments). When the customer moves house, pick the new apartment. Pick another router to move the house to it: the lease and queue leave the old router and are written on the new one (the ONU must be on that router's network), and the account history says so.</p>
+{{if .CanWrite}}<p class="muted" style="margin:0 0 10px">Change the apartment and house number here. Pick another router to move the house: the lease and queue move to it (the ONU must be on its network).</p>
 <form method="post" action="/admin/accounts/apartment" class="f" data-apt-move data-confirm="Move this customer? The old router loses their lease and queue."><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$A.ID}}">
 <div class="two"><label class="field">Apartment<select name="apartment_id" required data-apt-select>{{$cur := $A.ApartmentID}}{{range .Data.AptOpts}}<option value="{{.ID}}" data-routers="{{range $i, $r := .Routers}}{{if $i}},{{end}}{{$r}}{{end}}" data-address="{{.Address}}" data-subs="{{.Subscribers}}" data-router-names="{{range $i, $r := .RouterNames}}{{if $i}}, {{end}}{{$r}}{{end}}"{{if eq .ID $cur}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
 <label class="field">House number<input name="unit" value="{{$A.Unit}}" required autocomplete="off"></label></div>
@@ -138,7 +138,7 @@
 </div>
 {{if .Data.HostErr}}<div class="banner" role="alert">Could not read the router: {{.Data.HostErr}}</div>{{end}}
 {{if .Data.Regs}}<section class="panel" id="registrations"><h2>Waiting for approval <span class="n">{{len .Data.Regs}}</span></h2>
-<p class="muted">These people registered on the payment page. Pick the device they are using, then approve. Their device stays offline until you do. Devices are listed with the one first seen closest to the request first; one is ticked only when it is the only device first seen within 10 minutes of the request.</p>
+<p class="muted">Registered on the payment page. Pick their device, then approve; it stays offline until you do. Closest first seen to the request is listed first.</p>
 {{if $.Data.RegGroups}}{{if .CanWrite}}<div class="btns">{{range $.Data.RegGroups}}<form method="post" action="/admin/registrations/reject-all" data-confirm="Reject all {{.N}} waiting registrations of {{.SiteName}}? Their details are erased."><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="site" value="{{if .SiteID}}{{.SiteID}}{{else}}none{{end}}"><button class="ghost">Reject all {{.N}} for {{.SiteName}}</button></form>{{end}}</div>{{end}}{{end}}
 <div class="tw atop"><table class="rs"><thead><tr><th>Who</th><th>Where</th><th>When</th><th>Device and decision</th></tr></thead><tbody>
 {{range $g := .Data.Regs}}<tr><td class="who"><b>{{$g.Name}}</b><span class="muted">{{phone $g.Phone}}{{if $g.Email}} &middot; {{$g.Email}}{{end}}</span>{{if $g.DeviceName}}<span class="muted">Device name given: {{$g.DeviceName}}</span>{{end}}</td>
@@ -201,7 +201,7 @@
 <a class="tab" href="/admin/payments?method=voucher"{{if eq .Data.PTab "voucher"}} aria-current="page"{{end}}>Voucher<span class="n">{{index $c "voucher"}}</span></a>
 <a class="tab" href="/admin/payments?status=unmatched"{{if eq .Data.PTab "unmatched"}} aria-current="page"{{end}}>Unmatched<span class="n">{{index $c "unmatched"}}</span></a>
 <a class="tab" href="/admin/payments?status=refunded"{{if eq .Data.PTab "refunded"}} aria-current="page"{{end}}>Refunded<span class="n">{{index $c "refunded"}}</span></a></nav>
-{{if or (eq .Data.PTab "voucher") (eq .Data.F.Method "voucher")}}<p class="muted" style="max-width:70ch">These are voucher redemptions. The KES shown is the plan's price, but it is not counted in "Money in" or the revenue totals: a voucher is prepaid time, and the cash for it is whatever you took when you sold it.</p>{{end}}
+{{if or (eq .Data.PTab "voucher") (eq .Data.F.Method "voucher")}}<p class="muted" style="max-width:70ch">Voucher redemptions. The KES shown is the plan's price and is not counted in "Money in" or revenue.</p>{{end}}
 <details class="panel" style="padding:12px 16px"><summary>Filter by date, method or text</summary>
 <form method="get" action="/admin/payments" class="mt-3 f">
 <label class="field half">From<input type="date" name="from" value="{{$F.From}}"></label><label class="field half">To<input type="date" name="to" value="{{$F.To}}"></label>
@@ -266,7 +266,7 @@
 {{template "afoot" .}}{{end}}
 
 {{define "admin_orders"}}{{template "ahead" .}}{{$d := .}}
-<p class="muted" style="max-width:70ch">Checkouts started from the payment page. A pending or failed order can be marked paid by hand if you saw the money; it is then recorded as MANUAL-&lt;order&gt;; when the real M-Pesa confirmation of that money arrives it is listed as an ignored duplicate of it and is not credited a second time. Prefer Record payment so the real transaction code is kept. A pending order that gets no payment is marked expired after 15 minutes; a late payment still completes it.</p>
+<p class="muted" style="max-width:70ch">Checkouts started from the payment page. A pending or failed order can be marked paid by hand if you saw the money; it is then recorded as MANUAL-&lt;order&gt;; when the real M-Pesa confirmation of that money arrives it is listed as an ignored duplicate of it and is not credited a second time. Prefer Record payment so the real code is kept. Pending orders expire after 15 minutes; a late payment still completes them.</p>
 {{if .Data.Orders}}<div class="tw tall"><table class="rs"><thead><tr>{{if .Data.ShowSite}}<th>Router</th>{{end}}<th>Time</th><th>Order</th><th>House number</th><th>Payer</th><th>Plan</th><th class="n">KES</th><th>Method</th><th>Status</th><th>Receipt</th><th></th></tr></thead><tbody>
 {{range .Data.Orders}}<tr>{{if $d.Data.ShowSite}}<td data-label="Router">{{index $d.Data.SiteNames .SiteID}}</td>{{end}}<td data-label="Time">{{eat .CreatedAt}}</td><td data-label="Order" class="mono">{{.ID}}</td><td data-label="House number" class="wrap">{{acctWhere (acctOf $d.Data.AcctMap .AccountID)}}</td><td data-label="Payer">{{phone .Phone}}</td><td data-label="Plan" class="wrap">{{(pkgOf $d.Data.PkgMap .PackageID).Name}}</td><td class="n" data-label="KES">{{num .AmountKES}}</td><td data-label="Method">{{method .Method}}</td><td data-label="Status"><span class="pill {{.Status}}">{{.Status}}</span>{{if .Reason}} <span class="muted">{{.Reason}}</span>{{end}}</td><td data-label="Receipt" class="mono">{{.Receipt}}</td>
 <td>{{if ne .Status "paid"}}<form class="i" method="post" action="/admin/orders/markpaid"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button class="ghost sm">Mark paid</button></form>{{end}}</td></tr>{{end}}</tbody></table></div>
@@ -281,7 +281,7 @@
 {{template "stat" (dict "K" "Subscribers" "V" .Data.PSubs "S" "on a plan now" "Icon" "accounts" "Tone" "info")}}
 </div>
 <nav class="tabs" aria-label="Plan filter">{{range $t := (seq "all|All" "quick|Quick passes" "monthly|Monthly" "disabled|Disabled")}}{{$k := index (split $t "|") 0}}{{$l := index (split $t "|") 1}}<a class="tab" href="/admin/packages?tab={{$k}}"{{if eq $k $d.Data.Tab}} aria-current="page"{{end}}>{{$l}}<span class="n">{{index $d.Data.Cnt $k}}</span></a>{{end}}</nav>
-<p class="muted" style="max-width:76ch">Changing a speed updates the houses' queues on the routers. Disabled plans are hidden from the payment page; houses that have one keep it. A plan can be deleted only when no house has time left on it and no unused voucher exists; otherwise tick Disabled.</p>
+<p class="muted" style="max-width:76ch">Disabled plans are hidden from the payment page; houses on one keep it. Delete only when no house has time left and no unused voucher exists.</p>
 <div class="tw"><table class="rs"><thead><tr><th>Name</th><th>Minutes</th><th>Mbps</th><th>Price KES</th><th class="n">Subscribers</th><th>Disabled</th><th></th></tr></thead><tbody>
 {{range .Data.Pkgs}}{{$f := printf "f%s" .ID}}<tr>
 <td data-label="Name"><input form="{{$f}}" name="name" value="{{.Name}}" aria-label="Name" style="width:100%;min-width:240px" title="{{.Name}}"></td><td data-label="Minutes"><input form="{{$f}}" name="duration" type="number" min="1" value="{{.DurationMin}}" class="num" aria-label="Minutes"></td>

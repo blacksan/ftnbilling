@@ -1,5 +1,5 @@
 {{define "admin_settings_wa"}}{{template "ahead" .}}{{template "set_tabs" .}}
-<p class="muted">WhatsApp Business Cloud API. Applies at once. Saved values override the environment file; secrets show the last four characters.</p>
+<p class="muted">WhatsApp Business Cloud API. Secrets show the last four characters.</p>
 {{if .Data.Paused}}<div class="flash bad">WhatsApp sending is paused: {{.Data.Paused}}. Fix the token, then send a test below to resume.</div>{{end}}
 {{template "set_form" (dict "P" . "Fields" .Data.Fields "Action" "/admin/settings/whatsapp")}}
 <div class="grid2">

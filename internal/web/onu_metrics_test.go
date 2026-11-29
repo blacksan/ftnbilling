@@ -37,13 +37,13 @@ func TestONUMetricsDashboardRendersChartsTableAndEscapes(t *testing.T) {
 	a.seedONU(t, "onu1", "ZTEGC0001", "", "AA:BB:CC:DD:EE:01")
 	seedONUMetrics(t, a, "onu1", time.Now())
 	page := a.adminGet(t, "/admin/onus/metrics?onu=onu1&range=6h")
-	for _, want := range []string{"Speed over time", "Optical levels", "Devices behind the ONU", "Line and errors", "<svg", "<path ", `class="cband"`, "dBm", "Mbit/s",
-		"errors_rx", "bias: not found", "tv", "192.168.1.11", "1.0 Gbit/s"} {
+	for _, want := range []string{"Speed over time", "Optical levels", "Devices behind the ONU", "Line rate", "<svg", "<path ", `class="cband"`, "dBm", "Mbit/s",
+		"tv", "192.168.1.11", "1.0 Gbit/s"} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("page lacks %q", want)
 		}
 	}
-	for _, gone := range []string{"Numbers behind", "Module temperature", "Module voltage", "Laser bias current", "The same data as JSON", "/api/v1/onus/"} {
+	for _, gone := range []string{"errors_rx", "Packet, error and discard", "did not give", "bias: not found", "Numbers behind", "Module temperature", "Module voltage", "Laser bias current", "The same data as JSON", "/api/v1/onus/"} {
 		if strings.Contains(page, gone) {
 			t.Fatalf("page still has removed element %q", gone)
 		}
@@ -54,7 +54,7 @@ func TestONUMetricsDashboardRendersChartsTableAndEscapes(t *testing.T) {
 		}
 	}
 	// the devices are one compact table: a header row with every column and one row per host, scrollable (.tw), not stacked
-	dev := page[strings.Index(page, "Devices behind the ONU"):strings.Index(page, "Line and errors")]
+	dev := page[strings.Index(page, "Devices behind the ONU"):strings.Index(page, "<h2>Line</h2>")]
 	for _, h := range []string{">Name</a></th>", ">MAC</a></th>", ">IP</a></th>", ">Connected by</a></th>", "<th>State</th>", ">Down</a></th>", ">Up</a></th>", ">Received</th>", ">Sent</th>"} {
 		if !strings.Contains(dev, h) {
 			t.Fatalf("devices header lacks %q", h)
@@ -81,7 +81,7 @@ func TestONUMetricsDashboardWithNoDataRendersNoDataNotACrash(t *testing.T) {
 	a := newONUApp(t)
 	a.seedONU(t, "onu2", "ZTEGC0002", "", "AA:BB:CC:DD:EE:02")
 	page := a.adminGet(t, "/admin/onus/metrics?onu=onu2&range=7d")
-	for _, want := range []string{"No throughput readings", "No Rx power readings", "The ONU has not given a host table", "not read yet"} {
+	for _, want := range []string{"No throughput readings", "No Rx power readings", "No host table reported", "not read yet"} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("empty page lacks %q", want)
 		}
