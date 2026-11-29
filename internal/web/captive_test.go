@@ -315,7 +315,7 @@ func TestCaptiveExpiredFlatPaysWithMpesaAndComesBack(t *testing.T) {
 	// The page recognises the building from the router's WireGuard endpoint and asks for the flat.
 	r := c.visit("GET", "/pay", "isp.ftw.co.ke", nil)
 	html := body(t, r)
-	for _, want := range []string{"Riverside Court", "Your internet is paused", "0722 000 111"} {
+	for _, want := range []string{"Riverside Court", "Check your plan", "0722 000 111"} {
 		if !strings.Contains(html, want) {
 			t.Errorf("landing lacks %q", want)
 		}
@@ -324,7 +324,7 @@ func TestCaptiveExpiredFlatPaysWithMpesaAndComesBack(t *testing.T) {
 	req, _ := http.NewRequest("GET", c.ts.URL+"/pay", nil)
 	req.Header.Set("X-Forwarded-For", "192.0.2.9")
 	r2, _ := c.cl.Do(req)
-	if h := body(t, r2); strings.Contains(h, "Riverside Court") || strings.Contains(h, "Your internet is paused") {
+	if h := body(t, r2); strings.Contains(h, "Riverside Court") || strings.Contains(h, "Check your plan") {
 		t.Error("an unknown address was treated as the building")
 	}
 	// The account code: shows the flat, when the plan ended, every package with price and speed, the phone prefilled.
