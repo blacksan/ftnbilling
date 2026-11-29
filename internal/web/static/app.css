@@ -348,6 +348,10 @@ svg.chart .fs1,svg.sw .fs1{fill:var(--chart-1)}svg.chart .ss1,svg.sw .ss1{stroke
 svg.chart .hd{fill:#0F172A}svg.chart .hw{fill:#FFFFFF}
 /* below 900px a chart never renders narrower than it was drawn (--w), so its axis text keeps its pixel size and it scrolls sideways; above that it scales by at most ~10% */
 @media(max-width:900px){svg.chart{min-width:var(--w)}}
+svg.chart.fluid{min-width:0;max-width:none;width:100%}
+/* fluid charts fill their card; the axis text is sized so it reads about the same on a phone, a half-width card and a full-width one */
+svg.chart.fluid text{font-size:15px}
+@media(min-width:900px){svg.chart.fluid text{font-size:9.5px}.grid2 svg.chart.fluid text{font-size:13px}}
 .chartbox{overflow-x:auto;max-width:100%;scrollbar-width:thin}
 .card svg,.tw svg,.panel svg{max-width:100%;height:auto}
 .ustrip{display:flex;gap:2px;margin:8px 0 4px}.ustrip i{flex:1;min-width:3px;height:38px;border-radius:3px;background:var(--surface-3)}.ustrip i.a{background:var(--ok)}.ustrip i.b{background:var(--info)}.ustrip i.c{background:var(--warn)}.ustrip i.d{background:var(--bad)}

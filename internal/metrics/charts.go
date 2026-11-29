@@ -119,6 +119,13 @@ func svgOpen(w, h int, label string) *strings.Builder {
 	return &b
 }
 
+// svgOpenFluid is svgOpen for a chart that fills its card at every width: no drawn-width floor or cap, so it scales with the container.
+func svgOpenFluid(w, h int, label string) *strings.Builder {
+	var b strings.Builder
+	fmt.Fprintf(&b, `<svg class="chart fluid" viewBox="0 0 %d %d" preserveAspectRatio="xMidYMid meet" role="img" aria-label="%s" style="width:100%%;height:auto;display:block;font-family:inherit">`, w, h, esc(label))
+	return &b
+}
+
 // emptyChart is the no-data state: a plain themed message (no SVG, so its text never scales).
 func emptyChart(w, h int, label, msg string) template.HTML {
 	return template.HTML(`<p class="muted nil">` + esc(msg) + `</p>`)

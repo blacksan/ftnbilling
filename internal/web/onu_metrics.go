@@ -37,11 +37,6 @@ type dashDevice struct {
 	Rx, Tx               string
 }
 
-type dashCounter struct {
-	Name         string
-	Total, Delta uint64
-}
-
 func (s *Server) onuMetricsPage(w http.ResponseWriter, r *http.Request) {
 	if s.acsOff(w, r) {
 		return
@@ -90,7 +85,6 @@ func (s *Server) onuMetricsPage(w http.ResponseWriter, r *http.Request) {
 	sortKey := q.Get("sort")
 	d["Sort"] = sortKey
 	d["Devices"] = deviceRows(v.Devices.List, sortKey)
-	d["Counters"] = counterRows(v.QoS)
 	d["UptimeText"] = uptimeText(v.QoS.UptimeS)
 	d["LineDown"], d["LineUp"] = bitrateOrDash(v.QoS.LineDown), bitrateOrDash(v.QoS.LineUp)
 	s.render(w, "admin_onu_metrics", p)
@@ -181,7 +175,7 @@ func speedChart(v acs.DashboardView) (template.HTML, string) {
 		dn[i], up[i] = nan(p.DownBps, scale), nan(p.UpBps, scale)
 	}
 	opts := metrics.TimeChartOpts{From: v.From, To: v.To, T: t, Unit: unit, ZeroBase: true, GapSecs: gapFor(v), XLayout: xLayoutFor(v),
-		Label: "WAN throughput over time, download and upload", Empty: "No throughput readings in this window yet. They are computed from the ONU's WAN byte counters at each check-in.",
+		Label: "WAN throughput over time, download and upload", Empty: "No throughput readings in this window yet.",
 		Series: []metrics.TimeLine{{Name: "download", Color: metrics.ColDown, Vals: dn, Area: true}, {Name: "upload", Color: metrics.ColUp, Vals: up, Area: true}}}
 	if v.QoS.LineDown != nil && *v.QoS.LineDown > 0 && maxBps > 0 && *v.QoS.LineDown*scale <= 4*maxBps*scale {
 		opts.CapLine, opts.CapLabel = *v.QoS.LineDown*scale, "line rate (down)"
@@ -209,7 +203,7 @@ func opticalCharts(v acs.DashboardView) (rx, tx template.HTML) {
 	mk := func(label, unit, name, color string, band metrics.Band, get func(acs.OpticalPoint) *float64) template.HTML {
 		t, vals := opticalSeries(v, get)
 		return metrics.TimeChart(metrics.TimeChartOpts{From: v.From, To: v.To, T: t, Unit: unit, Band: &band, GapSecs: gapFor(v), XLayout: xLayoutFor(v), Label: label,
-			Empty:  "No " + name + " readings in this window. The ONU may not report its optical levels (see what the ONU did not give, below).",
+			Empty:  "No " + name + " readings in this window.",
 			Series: []metrics.TimeLine{{Name: name, Color: color, Vals: vals}}})
 	}
 	rx = mk("Optical receive power over time (dBm)", "dBm", "Rx power", metrics.ColDown, rxBand, func(p acs.OpticalPoint) *float64 { return p.RxDBm })
@@ -263,15 +257,6 @@ func deviceRows(in []acs.DeviceView, key string) []dashDevice {
 	case "up":
 		sort.SliceStable(out, func(i, j int) bool { return out[i].UpBps > out[j].UpBps })
 	}
-	return out
-}
-
-func counterRows(q acs.QoSView) []dashCounter {
-	out := make([]dashCounter, 0, len(q.Counters))
-	for k, n := range q.Counters {
-		out = append(out, dashCounter{Name: k, Total: n, Delta: q.Deltas[k]})
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
 }
 

@@ -101,8 +101,7 @@ func TimeChart(o TimeChartOpts) template.HTML {
 	}
 	y := func(v float64) float64 { return T + ph*(1-(v-yLo)/(yHi-yLo)) }
 
-	b := svgOpen(W, H, o.Label)
-	// the svgOpen text is `...style="--w:560px;..."`; the chart keeps its drawn width on a phone (app.css), like the others
+	b := svgOpenFluid(W, H, o.Label)
 	fmt.Fprintf(b, `<title>%s</title>`, esc(o.Label))
 	fmt.Fprintf(b, `<rect x="0.5" y="0.5" width="%d" height="%d" rx="6" class="cbg" fill="#ffffff" stroke="%s"/>`, W-1, H-1, colGrid)
 	if o.Band != nil {
@@ -113,9 +112,9 @@ func TimeChart(o TimeChartOpts) template.HTML {
 	}
 	for v := yLo; v <= yHi+step/2; v += step {
 		fmt.Fprintf(b, `<line x1="%d" x2="%d" y1="%.1f" y2="%.1f" class="cg" stroke="%s" stroke-width="1"/>`, L, W-R, y(v), y(v), colGrid)
-		fmt.Fprintf(b, `<text x="%d" y="%.1f" text-anchor="end" font-size="11.5" class="cm" fill="%s">%s</text>`, L-6, y(v)+4, colMuted, esc(tickText(v, step)))
+		fmt.Fprintf(b, `<text x="%d" y="%.1f" text-anchor="end" font-size="13" class="cm" fill="%s">%s</text>`, L-6, y(v)+4, colMuted, esc(tickText(v, step)))
 	}
-	fmt.Fprintf(b, `<text x="8" y="14" font-size="11.5" class="cm" fill="%s">%s</text>`, colMuted, esc(o.Unit))
+	fmt.Fprintf(b, `<text x="8" y="14" font-size="13" class="cm" fill="%s">%s</text>`, colMuted, esc(o.Unit))
 	layout := o.XLayout
 	if layout == "" {
 		layout = "15:04"
@@ -129,7 +128,7 @@ func TimeChart(o TimeChartOpts) template.HTML {
 		} else if k == ticks-1 {
 			anchor = "end"
 		}
-		fmt.Fprintf(b, `<text x="%.1f" y="%d" text-anchor="%s" font-size="11.5" class="cm" fill="%s">%s</text>`, x(t), H-9, anchor, colMuted, esc(t.In(EAT).Format(layout)))
+		fmt.Fprintf(b, `<text x="%.1f" y="%d" text-anchor="%s" font-size="13" class="cm" fill="%s">%s</text>`, x(t), H-9, anchor, colMuted, esc(t.In(EAT).Format(layout)))
 	}
 	if o.CapLine > 0 {
 		fmt.Fprintf(b, `<line x1="%d" x2="%d" y1="%.1f" y2="%.1f"%s stroke="%s" stroke-width="1.5" stroke-dasharray="3 3"/>`, L, W-R, y(o.CapLine), y(o.CapLine), tokClass("ss", ColCap), ColCap)
