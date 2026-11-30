@@ -1110,9 +1110,14 @@ SQL
 # real payments, which are then never credited. Set
 # CADDY_MPESA_IPS="<ip/cidr> ..." once you have Safaricom's current ranges.
 #
-# SUGGESTED, UNVERIFIED (written from memory; verify with Safaricom before use;
-# they have changed addresses before):
-#   CADDY_MPESA_IPS="196.201.214.200 196.201.214.206 196.201.213.114 196.201.214.207 196.201.214.208 196.201.213.44 196.201.212.127 196.201.212.138 196.201.212.129 196.201.212.136 196.201.212.74 196.201.212.69"
+# SUGGESTED (confirm with Safaricom before use; they have changed addresses
+# before). Daraja's documented callback IPs all sit inside three /24 blocks;
+# allowlisting the blocks, not the dozen single IPs, survives Safaricom rotating
+# an address within range (a stale single-IP list is what 403s real payments).
+# Verified against Safaricom/community sources Nov 2026:
+#   CADDY_MPESA_IPS="196.201.212.0/24 196.201.213.0/24 196.201.214.0/24"
+# The individual IPs this covers: 196.201.214.200/.206/.207/.208, 196.201.213.114/.44,
+# 196.201.212.127/.138/.129/.136/.74/.69. Some setups also see 196.13.107.0/24 (AS37061).
 
 # Prints the Caddyfile lines that limit /pay/cb/* by source address (CF_CB).
 mpesa_cb_block() {
