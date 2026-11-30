@@ -186,7 +186,7 @@ func Load(getenv func(string) string) (Config, error) {
 	c := Config{
 		ListenAddr:         get("LISTEN_ADDR", ":8080"),
 		DataDir:            get("DATA_DIR", "/data"),
-		BrandName:          get("BRAND_NAME", "Fast Tech Net"),
+		BrandName:          get("BRAND_NAME", "Odin Connect"),
 		TestMode:           parseBool(getenv("TEST_MODE")),
 		RouterMock:         parseBool(getenv("ROUTER_MOCK")),
 		AdminUser:          get("ADMIN_USER", "admin"),

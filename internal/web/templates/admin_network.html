@@ -47,7 +47,7 @@
 <script src="{{static "netmap.js"}}" defer></script>
 {{else}}
 {{if and (eq .Data.View "map") (eq .Data.Net.WithGPS 0)}}<section class="panel netnote" id="net-nogps-note"><h2>No apartment has a GPS point yet</h2>
-<p>The map appears as soon as one does. Until then this is the same information as a list, with a "View on Google Maps" link for each apartment once it has a point. Add the point in the apartment's form (GPS location).</p></section>{{end}}
+<p>The map appears once an apartment has a point. Until then, each is listed with a "View on Google Maps" link. Add points in the apartment's form (GPS location).</p></section>{{end}}
 {{template "net_nogps" .}}
 {{if .Data.Net.Apartments}}<div class="netgrid">{{range .Data.Net.Apartments}}{{if .HasGPS}}{{template "net_card" .}}{{end}}{{end}}</div>
 {{else}}{{template "empty" (dict "Title" "No apartments yet." "Text" "Add an apartment with its GPS point and it appears here." "Acts" (acts "Add apartment|/admin/apartments/new"))}}{{end}}

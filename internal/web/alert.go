@@ -37,13 +37,13 @@ func (s *Server) ownerAlert(subject, msg string) {
 	for _, to := range live.WAAdminNumbers {
 		m := base
 		m.Channel, m.To, m.Template, m.Lang = notify.ChanWhatsApp, to, notify.TplAdminAlert, live.WALang
-		m.Params = []string{"PROBLEM", subject, "Fast Tech Net", msg, stamp}
+		m.Params = []string{"PROBLEM", subject, s.cfg.BrandName, msg, stamp}
 		m.Text = "PROBLEM: " + subject + "\n" + msg + "\nTime: " + stamp
 		box.Enqueue(m)
 	}
 	for _, to := range live.AlertEmailTo {
 		m := base
-		m.Channel, m.To, m.Subject = notify.ChanEmail, to, "[Fast Tech Net] "+subject+": "+msg
+		m.Channel, m.To, m.Subject = notify.ChanEmail, to, "["+s.cfg.BrandName+"] "+subject+": "+msg
 		m.Text = msg + "\nTime: " + stamp
 		box.Enqueue(m)
 	}

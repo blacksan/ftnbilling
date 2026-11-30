@@ -73,7 +73,7 @@ func New(st *store.Store, dataKey []byte, issuer string) (*Service, error) {
 	s := &Service{st: st, now: time.Now, issuer: issuer, touch: map[string]time.Time{},
 		audit: func(d *store.Data, e store.Event) { d.AddEvent(e) }}
 	if s.issuer == "" {
-		s.issuer = "Fast Tech Net"
+		s.issuer = "Odin Connect"
 	}
 	if len(dataKey) > 0 {
 		b, err := secretbox.NewLabelled(dataKey, "ispbill/totp", "ispbill/totp-idx")
