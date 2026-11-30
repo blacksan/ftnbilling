@@ -17,7 +17,8 @@
 # are public, protected by the app's own login with a second factor), WireGuard
 # wg0 for the routers, WireGuard wg-mgmt for remote WinBox (your laptop or phone
 # reaches the routers' WinBox through this server; devices are added with
-# ftnbilling-mgmt), ufw, rclone (Google Drive backup), unattended security
+# ftnbilling-mgmt), ufw, fail2ban (SSH brute-force bans), rclone (Google Drive
+# backup), unattended security
 # upgrades, a swap file on small servers, 6-hourly database dumps and a monthly
 # restore drill. See deploy/README.md.
 #
@@ -40,6 +41,7 @@
 #   FROM_SOURCE=1 skip releases, clone BRANCH and build on the server.
 #   NO_POSTGRES=1 keep the JSON-file store; do not install PostgreSQL.
 #   NO_FIREWALL=1 do not touch ufw.
+#   NO_FAIL2BAN=1 do not install/enable fail2ban (SSH brute-force protection).
 #   DRY_RUN=1     print what would be done; change nothing (works without root).
 #   ADMIN_PASS    a random one is generated on first install.
 #   CADDY_MPESA_IPS  space- or comma-separated IPs/CIDRs that Caddy lets reach
@@ -364,7 +366,7 @@ packages() {
   step "system packages (apt)"
   apt_get update -qq
   apt_install curl ca-certificates gnupg git tar xz-utils unzip jq ufw qrencode wireguard-tools \
-    debian-keyring debian-archive-keyring apt-transport-https unattended-upgrades cron iputils-ping traceroute
+    debian-keyring debian-archive-keyring apt-transport-https unattended-upgrades cron iputils-ping traceroute fail2ban
 }
 
 # ---------------------------------------------------------------------------
@@ -405,6 +407,22 @@ system_setup() {
   printf '// Fast Tech Net: security updates only (the distro default origins), never reboot by itself.\nUnattended-Upgrade::Automatic-Reboot "false";\nUnattended-Upgrade::Remove-Unused-Dependencies "true";\n' \
     | writef 644 root:root /etc/apt/apt.conf.d/52ftnbilling-unattended
   run systemctl enable --now unattended-upgrades
+  # SSH brute-force protection. jail.local is ours and survives package upgrades;
+  # the systemd backend reads the journal, so it works whatever port SSH is on.
+  # Coexists with ufw (fail2ban inserts its own chain). Trusted subnets (loopback
+  # and the WireGuard tunnels) are never banned. NO_FAIL2BAN=1 skips it.
+  if [ "${NO_FAIL2BAN:-0}" = 1 ]; then
+    note "fail2ban: NO_FAIL2BAN=1, skipped"
+  else
+    local f2bport
+    f2bport=$(sshd -T 2>/dev/null | awk '/^port /{print $2; exit}' || true); f2bport=${f2bport:-22}
+    printf '[DEFAULT]\nbantime = 1h\nfindtime = 10m\nmaxretry = 5\nbantime.increment = true\nbantime.maxtime = 1w\nbackend = systemd\nignoreip = 127.0.0.1/8 ::1 %s %s\n\n[sshd]\nenabled = true\nport = %s\n' \
+      "$WG_SUBNET" "${MGMT_SUBNET:-10.98.0.0/24}" "$f2bport" \
+      | writef 644 root:root /etc/fail2ban/jail.local
+    run systemctl enable --now fail2ban
+    [ "$WROTE" = 1 ] && try systemctl reload fail2ban
+    note "fail2ban: SSH jail active (5 fails/10 min -> 1 h ban, escalating to 1 week)"
+  fi
 }
 
 # ---------------------------------------------------------------------------
