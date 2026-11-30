@@ -65,7 +65,7 @@ func runSettingsCommand(cmd string, args []string, getenv func(string) string, o
 		return err
 	}
 
-	au, err := authn.New(st, cfg.DataKey, "Fast Tech Net")
+	au, err := authn.New(st, cfg.DataKey, cfg.BrandName)
 	if err != nil {
 		return err
 	}
