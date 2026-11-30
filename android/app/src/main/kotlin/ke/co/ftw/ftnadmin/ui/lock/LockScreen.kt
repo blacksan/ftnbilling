@@ -71,7 +71,7 @@ fun LockScreen() {
     ) {
         Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(16.dp))
-        Text("FTN Admin is locked", style = MaterialTheme.typography.headlineSmall)
+        Text("Odin Connect is locked", style = MaterialTheme.typography.headlineSmall)
         message?.let {
             Spacer(Modifier.height(8.dp))
             Text(it, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.error)
