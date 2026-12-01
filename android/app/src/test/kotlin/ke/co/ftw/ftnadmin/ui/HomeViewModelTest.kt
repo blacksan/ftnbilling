@@ -2,6 +2,9 @@ package ke.co.ftw.ftnadmin.ui
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import ke.co.ftw.ftnadmin.core.prefs.Settings
+import ke.co.ftw.ftnadmin.core.network.ApiError
+import ke.co.ftw.ftnadmin.core.network.ErrorCode
+import ke.co.ftw.ftnadmin.data.routers.Availability
 import ke.co.ftw.ftnadmin.data.routers.Overview
 import ke.co.ftw.ftnadmin.data.routers.OverviewRevenue
 import ke.co.ftw.ftnadmin.domain.Qoe
@@ -90,6 +93,15 @@ class HomeViewModelTest {
             if (routersFail) throw IllegalStateException("router list down")
             return routerList
         }
+
+        /** Null: the server has no availability API yet (404). */
+        var availability: Availability? = null
+        val availabilityCalls = mutableListOf<String?>()
+
+        override suspend fun availabilityToday(routerId: String?): Availability {
+            availabilityCalls += routerId
+            return availability ?: throw ApiError(404, ErrorCode.NOT_FOUND, ke.co.ftw.ftnadmin.ui.common.NO_SUCH_CALL)
+        }
     }
 
     private fun vm(source: HomeSource, sel: MutableStateFlow<String?> = MutableStateFlow(null)) =
@@ -143,6 +155,38 @@ class HomeViewModelTest {
         assertEquals(1, src.maxInFlight)
         assertEquals(0, src.inFlight)
         assertTrue(vm.state.value.perf is Loadable.Ready)
+        vm.stopPolling()
+    }
+
+    @Test fun aServerWithoutTheAvailabilityApiKeepsTheNowFigures() = runTest(main.dispatcher) {
+        val src = FakeSource().apply { routerList = listOf(Site(id = "a", online = true)) }
+        val vm = vm(src)
+        vm.startPolling()
+        runCurrent()
+        val p = (vm.state.value.perf as Loadable.Ready).value
+        assertEquals(null, p.uptime)
+        assertEquals(1, p.up)
+        assertEquals("one availability request per run", listOf<String?>(null), src.availabilityCalls)
+        vm.stopPolling()
+    }
+
+    @Test fun uptimeHistoryComesFromTheAvailabilityAnswer() = runTest(main.dispatcher) {
+        val src = FakeSource().apply {
+            routerList = listOf(Site(id = "a", online = true), Site(id = "b", online = false))
+            availability = Availability(
+                period = "today", bucketS = 300, monitor = true,
+                t = listOf("2026-12-02T15:00:00Z", "2026-12-02T15:05:00Z", "2026-12-02T15:10:00Z"),
+                pct = listOf(100.0, null, 50.0), overallPct = 99.5, upNow = 1, total = 2,
+            )
+        }
+        val vm = vm(src, MutableStateFlow(null))
+        vm.startPolling()
+        runCurrent()
+        val h = (vm.state.value.perf as Loadable.Ready).value.uptime!!
+        assertEquals(listOf(100.0, 50.0), h.pct) // the unprobed bucket is a gap
+        assertEquals(1, h.upNow)
+        assertEquals(2, h.total)
+        assertEquals(99.5, h.overallPct!!, 0.0)
         vm.stopPolling()
     }
 

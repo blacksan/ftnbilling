@@ -65,6 +65,7 @@ import ke.co.ftw.ftnadmin.domain.QoeSeries
 import ke.co.ftw.ftnadmin.domain.Site
 import ke.co.ftw.ftnadmin.domain.WanStats
 import ke.co.ftw.ftnadmin.ui.common.BUCKET_S
+import ke.co.ftw.ftnadmin.ui.common.SERVER_ZONE
 import ke.co.ftw.ftnadmin.ui.common.Card
 import ke.co.ftw.ftnadmin.ui.common.Inclusion
 import ke.co.ftw.ftnadmin.ui.common.LatencyChart
@@ -77,6 +78,7 @@ import ke.co.ftw.ftnadmin.ui.common.OverlineLabel
 import ke.co.ftw.ftnadmin.ui.common.StatusChip
 import ke.co.ftw.ftnadmin.ui.common.TabScaffold
 import ke.co.ftw.ftnadmin.ui.common.ThroughputChart
+import ke.co.ftw.ftnadmin.ui.common.UptimeChart
 import ke.co.ftw.ftnadmin.ui.common.Tone
 import ke.co.ftw.ftnadmin.ui.common.bpsToMbps
 import ke.co.ftw.ftnadmin.ui.common.color
@@ -377,6 +379,7 @@ private fun ThroughputCard(p: NetworkPerf, all: Boolean) {
                         times = p.aggregate.times,
                         plotHeight = 110.dp,
                         gapS = BUCKET_S,
+                        zone = SERVER_ZONE,
                     )
                 } else {
                     Muted("No samples yet today.")
@@ -388,6 +391,20 @@ private fun ThroughputCard(p: NetworkPerf, all: Boolean) {
 
 @Composable
 private fun UptimeCard(p: NetworkPerf, all: Boolean) {
+    val h = p.uptime
+    if (h != null) {
+        // History from GET /availability: the server's up-now count, the day's overall share and the stepped chart.
+        val tone = if (h.total > 0 && h.upNow >= h.total) Tone.Good else if (h.total == 0) Tone.Neutral else Tone.Bad
+        PerfCard(
+            if (all) "Uptime, all routers" else "Uptime",
+            inclusion = null,
+            pill = { if (h.total > 0) StatusChip("${h.upNow} of ${h.total} up", tone) },
+        ) {
+            BigFigure(h.overallPct?.let { String.format(Locale.US, "%.1f", it) } ?: "-", "% today")
+            if (h.pct.size > 1) UptimeChart(h, plotHeight = 80.dp) else Muted("No samples yet today.")
+        }
+        return
+    }
     val tone = if (p.visible > 0 && p.up >= p.visible) Tone.Good else if (p.visible == 0) Tone.Neutral else Tone.Bad
     PerfCard(
         if (all) "Uptime, all routers" else "Uptime",
@@ -398,7 +415,7 @@ private fun UptimeCard(p: NetworkPerf, all: Boolean) {
             Muted("No routers yet.")
         } else {
             BigFigure(String.format(Locale.US, "%.0f", p.upPercent), "% up now")
-            // The server keeps no up/down history per router yet (only a 30-day percentage per router): no chart.
+            // No history from the server (older server without GET /availability, or the monitor off): the figure now only.
             Text("History not available yet", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

@@ -92,11 +92,15 @@ fun FloatingPill(modifier: Modifier = Modifier, content: @Composable RowScope.()
     )
 }
 
-/** Odin Connect mark (globe and bolt) in its own brand colours; decorative. */
+/**
+ * The living Odin Connect mark in the header's left slot: a 52 dp box like the alerts button on the right, so both sides
+ * balance and the title stays centred. The globe ring is 48 dp, so the bolt tips (about 2 dp past the box) and the widest
+ * pulse ring (about 4 dp past it) keep at least 3 dp from the pill's edge. Decorative.
+ */
 @Composable
 fun BrandMark(modifier: Modifier = Modifier) {
     Box(modifier.size(PillButtonSize), contentAlignment = Alignment.Center) {
-        Image(painterResource(R.drawable.ic_odin_mark), contentDescription = null, modifier = Modifier.size(38.dp))
+        OdinLiveMark(size = PillButtonSize, ringDiameter = 48.dp)
     }
 }
 

@@ -3,6 +3,7 @@ package ke.co.ftw.ftnadmin.ui.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ke.co.ftw.ftnadmin.core.prefs.Settings
+import ke.co.ftw.ftnadmin.data.routers.Availability
 import ke.co.ftw.ftnadmin.data.routers.Overview
 import ke.co.ftw.ftnadmin.data.routers.RouterContext
 import ke.co.ftw.ftnadmin.data.routers.RouterLiveRepository
@@ -15,6 +16,7 @@ import ke.co.ftw.ftnadmin.ui.common.apiResult
 import ke.co.ftw.ftnadmin.ui.common.homeScope
 import ke.co.ftw.ftnadmin.ui.common.networkPerf
 import ke.co.ftw.ftnadmin.ui.common.reachableRouters
+import ke.co.ftw.ftnadmin.ui.common.toHistory
 import ke.co.ftw.ftnadmin.ui.common.userMessage
 import java.time.Instant
 import kotlinx.coroutines.Job
@@ -45,11 +47,15 @@ interface HomeSource {
     /** Reloads the router list (so online states are fresh) and returns it; throws when it cannot be loaded. */
     suspend fun routers(): List<Site>
 
+    /** Share of routers up through today (all routers, or the one picked); 404 from a server without the API. */
+    suspend fun availabilityToday(routerId: String?): Availability
+
     companion object {
         fun of(live: RouterLiveRepository, sites: SitesRepository, ctx: RouterContext): HomeSource = object : HomeSource {
             override suspend fun overview(routerId: String?) = live.overview(routerId)
             override suspend fun qoeToday(routerId: String) = sites.qoe(routerId, "24h")
             override suspend fun routers(): List<Site> = ctx.reload().getOrThrow()
+            override suspend fun availabilityToday(routerId: String?) = live.availability("today", routerId)
         }
     }
 }
@@ -189,12 +195,18 @@ class HomeViewModel(
             return
         }
         val scope = homeScope(list, id)
-        val answers: Map<String, Qoe> = coroutineScope {
-            reachableRouters(scope).map { s ->
+        // QoE per reachable router and one availability request, all in this run (cancelled with it).
+        val (answers, uptime) = coroutineScope {
+            val history = async {
+                // A server without the API (404), the monitor off or any failure: the card keeps its "now" figures.
+                permits.withPermit { apiResult { source.availabilityToday(id) }.getOrNull()?.toHistory() }
+            }
+            val qoe = reachableRouters(scope).map { s ->
                 async { s.key to permits.withPermit { apiResult { source.qoeToday(s.key) }.getOrNull() } }
             }.awaitAll()
-        }.mapNotNull { (k, q) -> q?.let { k to it } }.toMap()
-        val perf = networkPerf(scope, answers, clock())
+            qoe.mapNotNull { (k, q) -> q?.let { k to it } }.toMap<String, Qoe>() to history.await()
+        }
+        val perf = networkPerf(scope, answers, clock()).copy(uptime = uptime)
         _state.update { cur -> if (cur.routerId != id) cur else cur.copy(perf = Loadable.Ready(perf)) }
     }
 }

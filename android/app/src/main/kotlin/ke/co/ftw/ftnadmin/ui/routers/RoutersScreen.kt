@@ -83,6 +83,7 @@ import ke.co.ftw.ftnadmin.ui.common.SectionCard
 import ke.co.ftw.ftnadmin.ui.common.Sparkline
 import ke.co.ftw.ftnadmin.ui.common.ThroughputChart
 import ke.co.ftw.ftnadmin.ui.common.LatencyChart
+import ke.co.ftw.ftnadmin.ui.common.SERVER_ZONE
 import ke.co.ftw.ftnadmin.ui.common.aggregate
 import ke.co.ftw.ftnadmin.ui.common.toSeries
 import ke.co.ftw.ftnadmin.core.network.UserInfo
@@ -164,6 +165,7 @@ fun RouterDetailScreen(
         key = "router-setup-$id",
         factory = vmFactory { RouterSetupViewModel(id, container.siteSetup, container.sites, user) },
     )
+    val uptimeVm = routerUptimeViewModel(id)
     val ui by vm.state.collectAsStateWithLifecycle()
     val setupUi by setupVm.state.collectAsStateWithLifecycle()
     val title = (ui.site as? Loadable.Ready)?.value?.label ?: stringResource(R.string.router)
@@ -204,6 +206,7 @@ fun RouterDetailScreen(
                 onRefresh = {
                     vm.refresh()
                     setupVm.refresh()
+                    uptimeVm.refresh()
                 },
                 modifier = Modifier.padding(inner).fillMaxSize(),
             ) {
@@ -231,6 +234,7 @@ fun RouterDetailScreen(
                         }
                     }
                     item { QoeSection(ui.qoe, ui.period, vm::setPeriod) }
+                    item { RouterUptimeSection(uptimeVm) }
                     item { Text(stringResource(R.string.onus), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground) }
                     when (val o = ui.onts) {
                         Loadable.Loading -> item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { LoadingSpinner() } }
@@ -357,6 +361,8 @@ private fun QoeSection(qoe: Loadable<Qoe>, period: String, onPeriod: (String) ->
                         downBps = agg.throughput.map { it.downBps },
                         upBps = agg.throughput.map { it.upBps },
                         times = agg.times,
+                        // Server buckets (QoE, since midnight EAT): labelled in EAT.
+                        zone = SERVER_ZONE,
                     )
                 }
                 if (agg.latency.size > 1) {

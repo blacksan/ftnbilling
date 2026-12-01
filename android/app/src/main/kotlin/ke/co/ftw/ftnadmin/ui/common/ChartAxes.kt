@@ -66,15 +66,31 @@ fun tickIndices(n: Int): List<Int> = when {
 fun sampleTimes(n: Int, end: Instant, stepS: Int): List<Instant> =
     (0 until n).map { end.minusSeconds((n - 1 - it).toLong() * stepS) }
 
-/** Owner's rule: always the 24-hour clock ("10:00", "23:59"), whatever the device's 12/24-hour setting; no AM/PM. */
-private val CLOCK: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
+/**
+ * The server's clock: its 5-minute, hourly and daily buckets start on EAT boundaries (midnight EAT for "today"), so charts
+ * of server buckets label their axis in this zone whatever the phone's zone. Live "now" series keep the device zone.
+ */
+val SERVER_ZONE: ZoneId = ZoneId.of("Africa/Nairobi")
 
-/** Clock-time labels (24-hour HH:mm in [zone]) for samples with real timestamps. */
-fun clockTicks(times: List<Instant>, zone: ZoneId): List<TimeTick> {
+/** Owner's rule: always the 24-hour clock ("10:00", "23:59"), whatever the device's 12/24-hour setting; no AM/PM. */
+const val CLOCK_PATTERN = "HH:mm"
+
+/**
+ * Clock-time labels for samples with real timestamps, in [zone]: 24-hour [pattern] ([CLOCK_PATTERN] by default; longer
+ * windows use [timePatternFor]). English names for weekdays and months, so labels do not change with the phone language.
+ */
+fun clockTicks(times: List<Instant>, zone: ZoneId, pattern: String = CLOCK_PATTERN): List<TimeTick> {
     val idx = tickIndices(times.size)
     if (idx.isEmpty()) return emptyList()
-    val fmt = CLOCK.withZone(zone)
+    val fmt = DateTimeFormatter.ofPattern(pattern, Locale.ENGLISH).withZone(zone)
     return idx.map { TimeTick(it, fmt.format(times[it])) }
+}
+
+/** X-label pattern for a series with [bucketS]-second buckets: HH:mm for today, weekday + HH:mm for 7 days, date for 30. */
+fun timePatternFor(bucketS: Long): String = when {
+    bucketS >= 86_400 -> "d MMM"
+    bucketS >= 3_600 -> "EEE HH:mm"
+    else -> CLOCK_PATTERN
 }
 
 /** "now", "-10m", "-6h", "-3d": how long before the last sample. */
@@ -94,7 +110,7 @@ fun relativeTicks(n: Int, stepS: Int?): List<TimeTick> {
 }
 
 /** Ticks for a series: clock times when every timestamp parses, otherwise relative labels. */
-fun seriesTicks(n: Int, times: List<Instant?>, stepS: Int?, zone: ZoneId): List<TimeTick> {
+fun seriesTicks(n: Int, times: List<Instant?>, stepS: Int?, zone: ZoneId, pattern: String = CLOCK_PATTERN): List<TimeTick> {
     val parsed = times.filterNotNull()
-    return if (n >= 2 && parsed.size == n) clockTicks(parsed, zone) else relativeTicks(n, stepS)
+    return if (n >= 2 && parsed.size == n) clockTicks(parsed, zone, pattern) else relativeTicks(n, stepS)
 }

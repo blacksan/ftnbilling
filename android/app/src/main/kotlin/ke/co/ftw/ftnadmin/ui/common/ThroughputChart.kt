@@ -67,6 +67,11 @@ fun AxisLineChart(
     plotHeight: Dp = 72.dp,
     fixedMax: Double? = null,
     gapS: Long? = null,
+    timePattern: String = CLOCK_PATTERN,
+    /** Zone of the time labels: [SERVER_ZONE] for server buckets, the device zone for live series. */
+    zone: ZoneId = ZoneId.systemDefault(),
+    /** With timestamps, where the time axis ends: stepped lines carry their last value to here (the last bucket's end). */
+    endAt: Instant? = null,
 ) {
     val main = lines.firstOrNull()?.values.orEmpty()
     val at: List<Instant>? = times.takeIf { it.size == main.size && it.all { t -> t != null } }?.map { it!! }
@@ -87,7 +92,8 @@ fun AxisLineChart(
     if (main.size < 2) return
     val shown = lines.filter { it.values.size >= 2 }
     val axis = if (fixedMax != null) SpeedAxis(fixedMax, niceStep(fixedMax / 2.0)) else speedAxis(shown.flatMap { it.values }.maxOrNull() ?: 0.0)
-    val ticks = remember(main.size, times, stepS) { seriesTicks(main.size, times, stepS, ZoneId.systemDefault()) }
+    val ticks = remember(main.size, times, stepS, timePattern, zone) { seriesTicks(main.size, times, stepS, zone, timePattern) }
+    val endS = at?.let { a -> endAt?.epochSecond?.takeIf { it > a.last().epochSecond } }
 
     val grid = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
     val labelStyle: TextStyle = MaterialTheme.typography.labelSmall.copy(
@@ -112,7 +118,7 @@ fun AxisLineChart(
             val right = size.width - dot
             val w = right - left
             fun y(v: Double) = bottom - (v / axis.max).toFloat().coerceIn(0f, 1f) * plotH
-            val span = at?.let { (it.last().epochSecond - it.first().epochSecond).toFloat() }?.takeIf { it > 0f }
+            val span = at?.let { ((endS ?: it.last().epochSecond) - it.first().epochSecond).toFloat() }?.takeIf { it > 0f }
             fun x(i: Int, n: Int): Float =
                 if (at != null && span != null) left + w * ((at[i].epochSecond - at.first().epochSecond) / span) else left + w * i / (n - 1)
 
@@ -123,10 +129,15 @@ fun AxisLineChart(
                 drawText(l, topLeft = Offset(gutter - 6.dp.toPx() - l.size.width, yy - l.size.height / 2f))
             }
 
-            fun path(v: List<Double>, stepped: Boolean, seg: IntRange): Path = Path().apply {
+            // A stepped line holds each value to the next point; the last one is held to the axis end ([endAt]).
+            fun extends(line: ChartLine, seg: IntRange) = line.stepped && endS != null && seg.last == line.values.lastIndex
+            fun segEndX(line: ChartLine, seg: IntRange) = if (extends(line, seg)) right else x(seg.last, line.values.size)
+
+            fun path(line: ChartLine, seg: IntRange): Path = Path().apply {
+                val v = line.values
                 moveTo(x(seg.first, v.size), y(v[seg.first]))
                 for (i in (seg.first + 1)..seg.last) {
-                    if (stepped) {
+                    if (line.stepped) {
                         lineTo(x(i, v.size), y(v[i - 1]))
                         lineTo(x(i, v.size), y(v[i]))
                     } else {
@@ -134,6 +145,7 @@ fun AxisLineChart(
                         cubicTo(mx, y(v[i - 1]), mx, y(v[i]), x(i, v.size), y(v[i]))
                     }
                 }
+                if (extends(line, seg)) lineTo(right, y(v[seg.last]))
             }
             shown.forEach { line ->
                 val stroke = if (line.dotted) {
@@ -144,20 +156,21 @@ fun AxisLineChart(
                 // Segments apply to lines sharing the main line's points (same length); others draw whole.
                 val segs = if (line.values.size == main.size) segments else listOf(line.values.indices)
                 segs.filter { !it.isEmpty() }.forEach { seg ->
-                    val p = path(line.values, line.stepped, seg)
-                    if (line.fill && !line.dotted && seg.last > seg.first) {
+                    val p = path(line, seg)
+                    val drawn = seg.last > seg.first || extends(line, seg)
+                    if (line.fill && !line.dotted && drawn) {
                         val area = Path().apply {
                             addPath(p)
-                            lineTo(x(seg.last, line.values.size), bottom)
+                            lineTo(segEndX(line, seg), bottom)
                             lineTo(x(seg.first, line.values.size), bottom)
                             close()
                         }
                         drawPath(area, line.color.copy(alpha = 0.13f))
                     }
-                    if (seg.last > seg.first) drawPath(p, line.color, style = stroke) else drawCircle(line.color, 1.5.dp.toPx(), Offset(x(seg.first, line.values.size), y(line.values[seg.first])))
+                    if (drawn) drawPath(p, line.color, style = stroke) else drawCircle(line.color, 1.5.dp.toPx(), Offset(x(seg.first, line.values.size), y(line.values[seg.first])))
                 }
             }
-            drawCircle(shown.first().color, radius = dot, center = Offset(right, y(main.last())))
+            drawCircle(shown.first().color, radius = dot, center = Offset(segEndX(shown.first(), main.indices), y(main.last())))
 
             // Time labels: first left-aligned, last right-aligned, middle centred, so none is clipped at the edges.
             ticks.forEach { t ->
@@ -193,6 +206,7 @@ fun ThroughputChart(
     stepS: Int? = null,
     plotHeight: Dp = 72.dp,
     gapS: Long? = null,
+    zone: ZoneId = ZoneId.systemDefault(),
 ) {
     if (downBps.size < 2) return
     val down = downBps.map(::bpsToMbps)
@@ -215,6 +229,7 @@ fun ThroughputChart(
         stepS = stepS,
         plotHeight = plotHeight,
         gapS = gapS,
+        zone = zone,
     )
 }
 
@@ -239,7 +254,7 @@ private fun LegendItem(label: String, color: Color, dottedLine: Boolean, style: 
 
 /** Latency chart in ms (solid primary line with a soft fill) over the points' own timestamps. */
 @Composable
-fun LatencyChart(points: List<LatencyPoint>, modifier: Modifier = Modifier, plotHeight: Dp = 64.dp, gapS: Long? = null) {
+fun LatencyChart(points: List<LatencyPoint>, modifier: Modifier = Modifier, plotHeight: Dp = 64.dp, gapS: Long? = null, zone: ZoneId = SERVER_ZONE) {
     if (points.size < 2) return
     val ms = points.map { it.ms }
     AxisLineChart(
@@ -250,5 +265,33 @@ fun LatencyChart(points: List<LatencyPoint>, modifier: Modifier = Modifier, plot
         times = points.map { it.t },
         plotHeight = plotHeight,
         gapS = gapS,
+        zone = zone,
+    )
+}
+
+/**
+ * Uptime chart: percent of probes answered per bucket as a stepped line in the success colour with a soft fill, 0-100 %.
+ * Buckets with no probe are left out by [UptimeHistory] and show as gaps.
+ */
+@Composable
+fun UptimeChart(h: UptimeHistory, modifier: Modifier = Modifier, plotHeight: Dp = 72.dp) {
+    if (h.pct.isEmpty()) return
+    val summary = buildString {
+        append("Uptime chart, ${h.pct.size} points. ")
+        h.overallPct?.let { append("Overall ${String.format(java.util.Locale.US, "%.1f", it)} percent. ") }
+        append("Lowest ${String.format(java.util.Locale.US, "%.0f", h.pct.min())} percent.")
+    }
+    AxisLineChart(
+        lines = listOf(ChartLine(h.pct, ke.co.ftw.ftnadmin.ui.theme.AppTheme.extended.success, fill = true, stepped = true)),
+        unit = "%",
+        summary = summary,
+        modifier = modifier,
+        times = h.times,
+        plotHeight = plotHeight,
+        fixedMax = 100.0,
+        gapS = h.bucketS,
+        timePattern = timePatternFor(h.bucketS),
+        zone = SERVER_ZONE,
+        endAt = h.end,
     )
 }
