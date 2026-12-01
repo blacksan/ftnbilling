@@ -162,7 +162,7 @@ func run(log *slog.Logger) error {
 	wg.Add(1)
 	go func() { defer wg.Done(); svc.RunSweeper(ctx, 60*time.Second) }()
 
-	ops, err := startOps(ctx, &wg, setm, mp, st, svc, mgr, log)
+	ops, err := startOps(ctx, &wg, setm, mp, buni, st, svc, mgr, log)
 	if err != nil {
 		stop()
 		wg.Wait()

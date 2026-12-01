@@ -33,6 +33,10 @@ func (s *Server) settingsRoutes(get, post func(string, http.HandlerFunc)) {
 	get("/admin/settings/mpesa/stk-test", s.settingsMpesaSTKPoll)
 	post("/admin/settings/mpesa/rotate-token", s.settingsMpesaRotate)
 	post("/admin/settings/mpesa/urls", s.settingsMpesaReveal)
+
+	get("/admin/settings/kcbbuni", s.settingsKCB)
+	post("/admin/settings/kcbbuni", s.settingsSaveKCB)
+	post("/admin/settings/kcbbuni/oauth-test", s.settingsKCBOAuth)
 	// The reveal page is a POST result; its address must not be a dead end when
 	// opened again, or when a form on it redirects "back" to it.
 	get("/admin/settings/mpesa/urls", func(w http.ResponseWriter, r *http.Request) {
@@ -85,6 +89,7 @@ func (s *Server) settingsTabs(active string) []settingsTab {
 		{"general", "General", "/admin/settings"},
 		{"whatsapp", "WhatsApp", "/admin/settings/whatsapp"},
 		{"mpesa", "M-Pesa", "/admin/settings/mpesa"},
+		{"kcbbuni", "KCB Buni", "/admin/settings/kcbbuni"},
 		{"email", "Email", "/admin/settings/email"},
 		{"support", "Support contacts", "/admin/settings/support"},
 		{"equipment", "Equipment", "/admin/settings/equipment"},
@@ -214,6 +219,18 @@ func (s *Server) settingsMpesa(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.render(w, "admin_settings_mpesa", p)
+}
+
+// ---- KCB Buni -----------------------------------------------------------------------------
+
+func (s *Server) settingsKCB(w http.ResponseWriter, r *http.Request) {
+	p := s.sectionPage(r, "set-kcbbuni", settings.SecKCB)
+	live := s.live()
+	p.Data["Collecting"] = live.KCBBuniCollect()
+	p.Data["DarajaOn"] = live.MpesaEnabled()
+	p.Data["HTTPS"] = strings.HasPrefix(live.PublicBaseURL, "https://")
+	p.Data["HasPublicURL"] = live.PublicBaseURL != ""
+	s.render(w, "admin_settings_kcbbuni", p)
 }
 
 type revealKey struct{}

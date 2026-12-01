@@ -45,6 +45,18 @@
 {{with .Data.Test}}<p data-stk="{{.CheckoutID}}"><b>Test payment:</b> <span data-stk-status class="pill {{.Status}}">{{.Status}}</span> <span data-stk-detail>{{.Detail}}</span></p>{{end}}</div>
 </div>{{template "afoot" .}}{{end}}
 
+{{define "admin_settings_kcbbuni"}}{{template "ahead" .}}{{template "set_tabs" .}}
+<p class="muted">KCB Buni — collect M-Pesa through KCB's paybill instead of your own Safaricom Paybill. {{if .Data.Collecting}}<b>On: the M-Pesa prompt is sent through KCB Buni.</b>{{else}}Off until the toggle is on and the consumer key, secret and short code are set.{{end}} A restart finishes switching the collection provider.</p>
+{{if not .Data.HasPublicURL}}<div class="flash bad">Set the public URL on the M-Pesa tab first — KCB needs a public https address to post the payment result to.</div>{{end}}
+{{template "set_form" (dict "P" . "Fields" .Data.Fields "Action" "/admin/settings/kcbbuni")}}
+<div class="grid2">
+<div class="card"><b>Test the credentials</b>
+<form method="post" action="/admin/settings/kcbbuni/oauth-test" class="f mt-2"><input type="hidden" name="_csrf" value="{{.CSRF}}"><button>Test key and secret</button></form>
+<p class="muted mt-2">Asks KCB Buni for an access token with the key and secret above. Save first.</p></div>
+<div class="card"><b>How it works</b>
+<p class="muted">The customer enters their phone on the portal and approves the prompt, exactly as with Daraja. KCB posts the result back automatically — the same STK callback Daraja uses, nothing to register. Confirm your short code and invoice-number format with KCB at onboarding; production access needs a signed request letter to buni@kcbgroup.com.</p></div>
+</div>{{template "afoot" .}}{{end}}
+
 {{define "admin_settings_email"}}{{template "ahead" .}}{{template "set_tabs" .}}
 <p class="muted">Alert email, in addition to WhatsApp. Applies at once.</p>
 {{template "set_form" (dict "P" . "Fields" .Data.Fields "Action" "/admin/settings/email")}}

@@ -17,6 +17,7 @@ import (
 const (
 	SecWhatsApp = "whatsapp"
 	SecMpesa    = "mpesa"
+	SecKCB      = "kcbbuni"
 	SecEmail    = "email"
 	SecSupport  = "support"
 )
@@ -358,6 +359,30 @@ func buildRegistry() []Def {
 	g, s = str(func(c *config.Config) *string { return &c.SupportWhatsApp })
 	add(Def{Key: "support.whatsapp", Env: "SUPPORT_WHATSAPP", Section: SecSupport, Label: "Support WhatsApp number", Kind: KText, Placeholder: "254100133133",
 		Help: "International digits (0100133133 is turned into 254100133133). The \"WhatsApp us\" button opens a chat with it. Empty hides the button.", Norm: supportWhatsApp}, g, s)
+
+	// KCB Buni: an alternative M-Pesa STK collection path. When enabled, the
+	// M-Pesa STK button collects through KCB instead of Daraja.
+	g, s = flag(func(c *config.Config) *bool { return &c.KCBBuniEnabled })
+	add(Def{Key: "kcb.enabled", Env: "KCB_BUNI_ENABLED", Section: SecKCB, Label: "Collect M-Pesa through KCB Buni", Kind: KBool,
+		Help: "When on and the fields below are set, the M-Pesa prompt is sent through KCB Buni instead of Safaricom Daraja. A restart finishes the switch.", Norm: boolNorm}, g, s)
+	g, s = str(func(c *config.Config) *string { return &c.KCBBuniConsumerKey })
+	add(Def{Key: "kcb.consumer_key", Env: "KCB_BUNI_CONSUMER_KEY", Section: SecKCB, Label: "Consumer key", Secret: true, Kind: KText,
+		Help: "From your app on the KCB Buni developer portal.", Norm: token(8, 120, "the consumer key")}, g, s)
+	g, s = str(func(c *config.Config) *string { return &c.KCBBuniConsumerSecret })
+	add(Def{Key: "kcb.consumer_secret", Env: "KCB_BUNI_CONSUMER_SECRET", Section: SecKCB, Label: "Consumer secret", Secret: true, Kind: KText,
+		Help: "From your app on the KCB Buni developer portal.", Norm: token(8, 120, "the consumer secret")}, g, s)
+	g, s = str(func(c *config.Config) *string { return &c.KCBBuniShortcode })
+	add(Def{Key: "kcb.shortcode", Env: "KCB_BUNI_SHORTCODE", Section: SecKCB, Label: "Short code", Kind: KText, Placeholder: "522533",
+		Help: "KCB's collection paybill or till, e.g. 522533 for the shared code.", Norm: digits(4, 12, "the short code")}, g, s)
+	g, s = flag(func(c *config.Config) *bool { return &c.KCBBuniSharedShortcode })
+	add(Def{Key: "kcb.shared_shortcode", Env: "KCB_BUNI_SHARED_SHORTCODE", Section: SecKCB, Label: "Shared short code", Kind: KBool,
+		Help: "On for KCB's shared paybill (leave the pass key empty). Off only if KCB issued you your own short code and pass key.", Norm: boolNorm}, g, s)
+	g, s = str(func(c *config.Config) *string { return &c.KCBBuniPasskey })
+	add(Def{Key: "kcb.passkey", Env: "KCB_BUNI_PASSKEY", Section: SecKCB, Label: "Pass key", Secret: true, Kind: KText,
+		Help: "Only with your own (non-shared) short code. Leave blank for the shared code.", Norm: plain(200, "the pass key")}, g, s)
+	g, s = str(func(c *config.Config) *string { return &c.KCBBuniBaseURL })
+	add(Def{Key: "kcb.base_url", Env: "KCB_BUNI_BASE_URL", Section: SecKCB, Label: "API base URL", Kind: KText, Placeholder: "https://uat.buni.kcbgroup.com",
+		Help: "KCB Buni API host. UAT: https://uat.buni.kcbgroup.com. Blank uses UAT; use the production host KCB gives you at go-live.", Norm: plain(120, "the base URL")}, g, s)
 
 	return r
 }
