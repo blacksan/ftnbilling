@@ -6,7 +6,7 @@
 <body>{{$a := .Active}}<a class="skip" href="#main">Skip to content</a>
 <div class="shell">
 <aside class="side" id="side" aria-label="Main">
-<a class="logo" href="/admin" aria-label="{{.Brand}}"><img src="/brand/logo-white-text.svg" alt="{{.Brand}}"></a>
+<a class="logo" href="/admin" aria-label="{{.Brand}}">{{template "brandlogo" .Brand}}</a>
 <a class="nav" href="/admin"{{if eq $a "dashboard"}} aria-current="page"{{end}}>{{template "navi" "dashboard"}}Overview</a>
 <details data-g="customers" open><summary>Customers</summary><div>
 <a class="nav" href="/admin/accounts"{{if eq $a "accounts"}} aria-current="page"{{end}}>{{template "navi" "accounts"}}Subscribers</a>

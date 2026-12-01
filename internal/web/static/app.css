@@ -33,8 +33,18 @@ button:focus-visible,.btn:focus-visible,summary:focus-visible,a.tab:focus-visibl
 /* ---- shell ----------------------------------------------------------------- */
 .shell{display:grid;grid-template-columns:var(--side-w) minmax(0,1fr);min-height:100vh}
 .side{background:var(--side);color:var(--on-side);position:sticky;top:0;height:100vh;overflow-y:auto;padding:var(--sp-4) var(--sp-3) var(--sp-5);display:flex;flex-direction:column;gap:2px;z-index:30;scrollbar-width:thin;border-right:1px solid rgba(255,255,255,.06)}
-.side .logo{display:flex;align-items:center;padding:var(--sp-2) 10px var(--sp-4)}
-.side .logo img{height:32px;width:auto;display:block}
+.side .logo{display:block;padding:var(--sp-2) 10px var(--sp-4)}
+.side .brandlogo{width:124px}
+/* The sidebar is dark in both themes, so the logo takes the sidebar colours. No intro there: admin pages reload often. */
+.side .brandlogo .al-globe{fill:var(--side-accent);animation:none}
+.side .brandlogo .al-odin{fill:var(--on-side);animation:none}
+.side .brandlogo .al-connect{fill:var(--side-accent);animation:none}
+.side .brandlogo .al-ping{stroke:var(--side-accent)}
+.side .brandlogo .al-bolt{animation:al-flash 6s 1.6s ease-in-out infinite}
+/* Keep the sidebar cheap to paint: the lights are about 2px there, so they stay lit without twinkling,
+   and nothing animates while the mobile drawer is closed. */
+.side .brandlogo .al-city circle{animation:none}
+@media(max-width:900px){body:not(.nav-open) .side .brandlogo *{animation:none}}
 .side a.nav,.side summary{position:relative;display:flex;align-items:center;gap:var(--sp-3);min-height:36px;padding:0 var(--sp-3);border-radius:var(--r1);color:var(--on-side);text-decoration:none;font-weight:500;font-size:var(--fs-14);cursor:pointer;list-style:none;user-select:none}
 .side a.nav:hover,.side summary:hover{background:rgba(255,255,255,.08)}
 .side a.nav[aria-current=page]{background:rgba(111,192,190,.16);color:var(--on-side);font-weight:600}
