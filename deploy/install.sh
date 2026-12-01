@@ -930,6 +930,8 @@ EOF
     setkv MGMT_PORT "$MGMT_PORT"
     addkv MGMT_SUBNET "$MGMT_SUBNET"
     [ -z "${ADMIN_PASS:-}" ] || setkv ADMIN_PASS "$ADMIN_PASS"
+    # The brand shown on every page: an upgrade applies it when given, and keeps the stored one when left out.
+    [ -z "${BRAND_NAME:-}" ] || setkv BRAND_NAME "$BRAND_NAME"
     BASE=$(envget PUBLIC_BASE_URL)
   fi
   # Remote WebFig: written only when set (or switched off); a server without it is left as it was.
