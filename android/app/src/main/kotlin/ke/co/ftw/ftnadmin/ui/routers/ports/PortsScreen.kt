@@ -1,6 +1,7 @@
 package ke.co.ftw.ftnadmin.ui.routers.ports
 
 import androidx.compose.foundation.layout.Arrangement
+import ke.co.ftw.ftnadmin.ui.common.OdinIcons
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -200,7 +201,7 @@ private fun PortCard(p: PortRow, busy: Boolean, onToggle: () -> Unit, onRole: (S
                 val ext = AppTheme.extended
                 Surface(shape = MaterialTheme.shapes.small, color = ext.warningContainer, contentColor = ext.onWarningContainer) {
                     Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                        Icon(Icons.Default.Warning, contentDescription = stringResource(R.string.warning))
+                        Icon(OdinIcons.Warning, contentDescription = stringResource(R.string.warning))
                         Text(p.warning, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                     }
                 }

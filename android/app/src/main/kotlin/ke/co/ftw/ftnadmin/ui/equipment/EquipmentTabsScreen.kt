@@ -1,6 +1,7 @@
 package ke.co.ftw.ftnadmin.ui.equipment
 
 import androidx.compose.foundation.layout.Arrangement
+import ke.co.ftw.ftnadmin.ui.common.OdinIcons
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -12,7 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.Card
+import ke.co.ftw.ftnadmin.ui.common.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -128,7 +129,7 @@ fun EquipmentTabsScreen(
             if (add != null) {
                 ExtendedFloatingActionButton(
                     onClick = add.second,
-                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                    icon = { Icon(OdinIcons.Plus, contentDescription = null) },
                     text = { Text(add.first, maxLines = 1, softWrap = false) },
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,

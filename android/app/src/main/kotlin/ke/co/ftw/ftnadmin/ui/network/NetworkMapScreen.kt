@@ -1,6 +1,7 @@
 package ke.co.ftw.ftnadmin.ui.network
 
 import androidx.compose.foundation.layout.Arrangement
+import ke.co.ftw.ftnadmin.ui.common.OdinIcons
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -12,12 +13,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Place
-import androidx.compose.material3.Card
+import ke.co.ftw.ftnadmin.ui.common.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -81,7 +83,7 @@ data class NetworkLinks(
     val onAddGps: (String) -> Unit,
 )
 
-/** The Map and List views of the Network screen. [Live] stays in NetworkScreen. */
+/** The Map view of the Network screen (Routers and Live are in NetworkScreen). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NetworkMapPane(ui: NetworkMapUiState, vm: NetworkMapViewModel, canWrite: Boolean, links: NetworkLinks) {
@@ -97,7 +99,7 @@ fun NetworkMapPane(ui: NetworkMapUiState, vm: NetworkMapViewModel, canWrite: Boo
                     if (ui.unlocated.isNotEmpty()) NoLocationPanel(ui.unlocated, canWrite, links, Modifier.fillMaxWidth())
                 }
             else -> PullToRefreshBox(ui.refreshing, vm::refresh, Modifier.fillMaxSize()) {
-                ApartmentList(ui, vm, canWrite, links, showNoGpsNote = ui.mode == NetworkMode.MapView)
+                ApartmentList(ui, vm, canWrite, links, showNoGpsNote = true)
             }
         }
     }
@@ -271,11 +273,9 @@ private fun MapView(located: List<NetApartment>, onSelect: (String) -> Unit, onB
     AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
 }
 
-/** The List view, and what the Map view shows when no apartment has a point yet. */
+/** What the Map view shows when no apartment has a point yet. */
 @Composable
 private fun ApartmentList(ui: NetworkMapUiState, vm: NetworkMapViewModel, canWrite: Boolean, links: NetworkLinks, showNoGpsNote: Boolean) {
-    val context = LocalContext.current
-    val (down, partial, ok) = stateCounts(ui.apartments)
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
@@ -290,37 +290,44 @@ private fun ApartmentList(ui: NetworkMapUiState, vm: NetworkMapViewModel, canWri
                 )
             }
         }
-        item(key = "legend") {
-            Text(
-                "Router down $down, some offline $partial, all good $ok",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        items(sortedForList(ui.apartments), key = { it.id }) { a ->
-            Card(
-                onClick = { vm.select(a.id) },
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(a.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 2)
-                        StatusChip(a.marker.label, a.marker.tone)
-                    }
-                    if (a.address.isNotBlank()) {
-                        Text(a.address, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Text(listSubtitle(a), style = MaterialTheme.typography.bodyMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val point = a.point
-                        if (point != null) {
-                            OutlinedButton(onClick = { openMap(context, a.name, point) }) { Text("Open in Google Maps", maxLines = 1) }
-                        } else if (canWrite) {
-                            OutlinedButton(onClick = { links.onAddGps(a.id) }) { Text("Add GPS", maxLines = 1) }
-                        } else {
-                            Text("No location yet", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+        apartmentItems(ui, vm, canWrite, links)
+    }
+}
+
+/** The apartment cards (worst state first) with their legend: under the routers on Network > Routers, and the Map fallback. */
+fun LazyListScope.apartmentItems(ui: NetworkMapUiState, vm: NetworkMapViewModel, canWrite: Boolean, links: NetworkLinks) {
+    val (down, partial, ok) = stateCounts(ui.apartments)
+    item(key = "legend") {
+        Text(
+            "Router down $down, some offline $partial, all good $ok",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    items(sortedForList(ui.apartments), key = { it.id }) { a ->
+        val context = LocalContext.current
+        Card(
+            onClick = { vm.select(a.id) },
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(a.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 2)
+                    StatusChip(a.marker.label, a.marker.tone)
+                }
+                if (a.address.isNotBlank()) {
+                    Text(a.address, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(listSubtitle(a), style = MaterialTheme.typography.bodyMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val point = a.point
+                    if (point != null) {
+                        OutlinedButton(onClick = { openMap(context, a.name, point) }) { Text("Open in Google Maps", maxLines = 1) }
+                    } else if (canWrite) {
+                        OutlinedButton(onClick = { links.onAddGps(a.id) }) { Text("Add GPS", maxLines = 1) }
+                    } else {
+                        Text("No location yet", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -357,7 +364,7 @@ private fun NoLocationPanel(unlocated: List<NetApartment>, canWrite: Boolean, li
 /** The bottom sheet of one apartment: the summary and the equipment installed there, each row opening its screen. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun ApartmentSheet(a: NetApartment, canWrite: Boolean, links: NetworkLinks, onDismiss: () -> Unit) {
+internal fun ApartmentSheet(a: NetApartment, canWrite: Boolean, links: NetworkLinks, onDismiss: () -> Unit) {
     val context = LocalContext.current
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState()) {
         Column(
@@ -408,7 +415,7 @@ private fun ApartmentSheet(a: NetApartment, canWrite: Boolean, links: NetworkLin
                 val point = a.point
                 if (point != null) {
                     OutlinedButton(onClick = { openMap(context, a.name, point) }) {
-                        Icon(Icons.Default.Place, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(OdinIcons.Pin, contentDescription = null, modifier = Modifier.size(18.dp))
                         Text("Open in Google Maps", maxLines = 1, modifier = Modifier.padding(start = 6.dp))
                     }
                 } else if (canWrite) {

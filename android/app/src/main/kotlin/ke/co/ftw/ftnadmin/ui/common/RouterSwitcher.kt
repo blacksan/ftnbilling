@@ -90,7 +90,7 @@ private fun AlertsBell(onClick: () -> Unit) {
             },
         ) {
             Icon(
-                Icons.Outlined.Notifications,
+                OdinIcons.Bell,
                 contentDescription = if (count > 0) pluralStringResource(R.plurals.alerts_open_desc, count, count) else stringResource(R.string.alerts),
             )
         }

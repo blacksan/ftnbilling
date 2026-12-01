@@ -18,7 +18,7 @@ import ke.co.ftw.ftnadmin.ui.customers.add.AddCustomerViewModel
 import ke.co.ftw.ftnadmin.ui.customers.add.ProvisionStatus
 import ke.co.ftw.ftnadmin.ui.customers.add.provisionStatus
 import ke.co.ftw.ftnadmin.ui.customers.macConflictText
-import ke.co.ftw.ftnadmin.ui.home.HomeViewModel
+import ke.co.ftw.ftnadmin.ui.routers.RouterLiveViewModel
 import ke.co.ftw.ftnadmin.ui.more.RouterActionsViewModel
 import ke.co.ftw.ftnadmin.ui.network.ClientFilter
 import ke.co.ftw.ftnadmin.ui.network.NetworkViewModel
@@ -107,7 +107,7 @@ class RoutersV4Test {
         routes["GET /api/v1/routers/r1/live"] = ok(live)
         routes["GET /api/v1/overview"] = ok("""{"revenue":{"today_kes":900,"spark_7d":[1,2,3]},"active":40,"online_now":31,"routers":{"total":3,"online":2},"health":{"expiring_7d":5}}""")
         val sel = MutableStateFlow<String?>("r1")
-        val vm = main.track(HomeViewModel(RouterLiveRepository(api), sel, pollMs = 10))
+        val vm = main.track(RouterLiveViewModel(RouterLiveRepository(api), sel, pollMs = 10))
         await(vm.state) { it.live is Loadable.Ready }
 
         val l = (vm.state.value.live as Loadable.Ready).value
@@ -133,7 +133,7 @@ class RoutersV4Test {
 
     @Test fun liveDashboardPollsWhileResumedAndStopsWhenPaused() = runTest(main.dispatcher) {
         routes["GET /api/v1/routers/r1/live"] = ok(live)
-        val vm = main.track(HomeViewModel(RouterLiveRepository(api), MutableStateFlow("r1"), pollMs = 10))
+        val vm = main.track(RouterLiveViewModel(RouterLiveRepository(api), MutableStateFlow("r1"), pollMs = 10))
         await(vm.state) { it.live is Loadable.Ready }
         vm.startPolling()
         await(vm.state) { it.cpuHistory.size >= 4 }
@@ -149,7 +149,7 @@ class RoutersV4Test {
 
     @Test fun liveDashboardKeepsOldNumbersWhenARefreshFails() = runTest(main.dispatcher) {
         sequences["GET /api/v1/routers/r1/live"] = mutableListOf(ok(live), err(503, "router_unreachable"))
-        val vm = main.track(HomeViewModel(RouterLiveRepository(api), MutableStateFlow("r1")))
+        val vm = main.track(RouterLiveViewModel(RouterLiveRepository(api), MutableStateFlow("r1")))
         await(vm.state) { it.live is Loadable.Ready }
         vm.refresh()
         await(vm.state) { it.staleError != null }

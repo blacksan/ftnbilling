@@ -1,6 +1,7 @@
 package ke.co.ftw.ftnadmin.ui.customers
 
 import androidx.compose.foundation.layout.Arrangement
+import ke.co.ftw.ftnadmin.ui.common.OdinIcons
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,10 +18,16 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import ke.co.ftw.ftnadmin.ui.common.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import ke.co.ftw.ftnadmin.ui.common.PillChip
+import ke.co.ftw.ftnadmin.ui.common.cardEdges
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.background
+import androidx.compose.ui.tooling.preview.Preview
+import ke.co.ftw.ftnadmin.ui.theme.AppTheme
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -72,9 +79,9 @@ fun accountStateLabel(a: Account): String = when {
     else -> a.state.replaceFirstChar { it.uppercase() }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun CustomersScreen(user: UserInfo, onAlerts: () -> Unit, onOpen: (String) -> Unit, onAdd: () -> Unit, onApartments: () -> Unit = {}, onEquipment: () -> Unit = {}) {
+fun CustomersScreen(user: UserInfo, onAlerts: () -> Unit, onOpen: (String) -> Unit, onAdd: () -> Unit) {
     val container = LocalContainer.current
     val vm: CustomersViewModel = viewModel(
         factory = vmFactory { CustomersViewModel(container.accounts, selection = container.routerContext.selection) },
@@ -95,7 +102,7 @@ fun CustomersScreen(user: UserInfo, onAlerts: () -> Unit, onOpen: (String) -> Un
             if (user.canWrite) {
                 ExtendedFloatingActionButton(
                     onClick = onAdd,
-                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                    icon = { Icon(OdinIcons.Plus, contentDescription = null) },
                     text = { Text(stringResource(R.string.add_customer), maxLines = 1, softWrap = false) },
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -116,7 +123,6 @@ fun CustomersScreen(user: UserInfo, onAlerts: () -> Unit, onOpen: (String) -> Un
                         value = ui.query,
                         onValueChange = vm::onQuery,
                         placeholder = { Text(stringResource(R.string.search_customers), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        supportingText = { Text(stringResource(R.string.search_customers_hint)) },
                         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                         trailingIcon = {
                             if (ui.query.isNotEmpty()) {
@@ -131,24 +137,18 @@ fun CustomersScreen(user: UserInfo, onAlerts: () -> Unit, onOpen: (String) -> Un
                             unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                             unfocusedBorderColor = Color.Transparent,
                         ),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().cardEdges(CircleShape),
                     )
                 }
                 item {
-                    // Places to go, apart from the filters below: assist chips with a chevron, not filter chips.
-                    ChipRow(horizontalPadding = 0.dp) {
-                        AssistChip(onClick = onApartments, label = { ChipLabel(stringResource(R.string.apartments)) }, trailingIcon = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) })
-                        AssistChip(onClick = onEquipment, label = { ChipLabel(stringResource(R.string.equipment)) }, trailingIcon = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) })
-                    }
-                }
-                item {
-                    ChipRow(horizontalPadding = 0.dp) {
-                        PillChip(selected = ui.stateFilter == null, onClick = { vm.onStateFilter(null) }, label = { ChipLabel(stringResource(R.string.filter_all)) })
-                        ACCOUNT_STATES.forEach { st ->
+                    // All, Active, Expired, New on one row at 360 dp (no scrolling); a large font wraps them instead.
+                    // Suspended customers have no chip: they are under All, with their Suspended pill, and search finds them.
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        CUSTOMER_FILTERS.forEach { f ->
                             PillChip(
-                                selected = ui.stateFilter == st,
-                                onClick = { vm.onStateFilter(if (ui.stateFilter == st) null else st) },
-                                label = { ChipLabel(st.replaceFirstChar { it.uppercase() }) },
+                                selected = ui.stateFilter == f.state,
+                                onClick = { vm.onStateFilter(if (f.state != null && ui.stateFilter == f.state) null else f.state) },
+                                label = { ChipLabel(f.label) },
                             )
                         }
                     }
@@ -204,4 +204,48 @@ fun AccountRow(a: Account, onClick: () -> Unit) {
             )
         }
     }
+}
+
+/** The Customers list as laid out on screen (search pill, the four filter chips, rows), for the 360 dp previews. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CustomersPreviewBody() {
+    val rows = listOf(
+        Account(id = "1", tenant = "Brian Kariuki", unit = "607", code = "9JG9YZ", state = "active"),
+        Account(id = "2", tenant = "Amina Hassan", unit = "304", code = "K2P7QX", state = "expired"),
+        Account(id = "3", tenant = "Otieno Odhiambo", unit = "102", code = "T8M3RC", state = "active", suspended = true),
+        Account(id = "4", tenant = "Njeri Mwangi", unit = "511", code = "W4H6ZB", state = "new"),
+    )
+    Column(Modifier.background(MaterialTheme.colorScheme.background).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = "",
+            onValueChange = {},
+            placeholder = { Text(stringResource(R.string.search_customers), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            singleLine = true,
+            shape = CircleShape,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                unfocusedBorderColor = Color.Transparent,
+            ),
+            modifier = Modifier.fillMaxWidth().cardEdges(CircleShape),
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CUSTOMER_FILTERS.forEach { f -> PillChip(selected = f.state == null, onClick = {}, label = { ChipLabel(f.label) }) }
+        }
+        rows.forEach { AccountRow(it) {} }
+    }
+}
+
+@Preview(name = "Customers, 360 dp, dark", widthDp = 360, heightDp = 720)
+@Composable
+private fun CustomersDarkPreview() {
+    AppTheme(darkTheme = true) { CustomersPreviewBody() }
+}
+
+@Preview(name = "Customers, 360 dp, light", widthDp = 360, heightDp = 720)
+@Composable
+private fun CustomersLightPreview() {
+    AppTheme(darkTheme = false) { CustomersPreviewBody() }
 }

@@ -78,10 +78,12 @@ class UpdateRepositoryTest {
         clock = clock,
     )
 
+    /** A release with both APK names attached (0.4.0+ always has odin-, legacy runs also ftn-admin-). */
     private fun release(tag: String, published: String, draft: Boolean = false, pre: Boolean = false, infoUrl: String? = null): String {
         val ver = tag.substringAfter("v")
         return """{"tag_name":"$tag","draft":$draft,"prerelease":$pre,"published_at":"$published","assets":[
             {"name":"update.json","browser_download_url":"${infoUrl ?: url("/dl/$tag/update.json")}"},
+            {"name":"odin-$ver.apk","browser_download_url":"${url("/dl/$tag/odin-$ver.apk")}"},
             {"name":"ftn-admin-$ver.apk","browser_download_url":"${url("/dl/$tag/ftn-admin-$ver.apk")}"}]}"""
     }
 
@@ -89,10 +91,10 @@ class UpdateRepositoryTest {
         routes["/repos/blacksan/ftnbilling/releases"] = { MockResponse().setBody("[${items.joinToString(",")}]") }
     }
 
-    private fun serveInfo(tag: String, code: Long, sha: String = apkSha, size: Long = apk.size.toLong()) {
+    private fun serveInfo(tag: String, code: Long, sha: String = apkSha, size: Long = apk.size.toLong(), prefix: String = "ftn-admin") {
         val ver = tag.substringAfter("v")
         routes["/dl/$tag/update.json"] = {
-            MockResponse().setBody("""{"version":"$ver","versionCode":$code,"apk":"ftn-admin-$ver.apk","sha256":"$sha","size":$size,"notes":"## Changes\n* thing"}""")
+            MockResponse().setBody("""{"version":"$ver","versionCode":$code,"apk":"$prefix-$ver.apk","sha256":"$sha","size":$size,"notes":"## Changes\n* thing"}""")
         }
     }
 
@@ -120,6 +122,23 @@ class UpdateRepositoryTest {
         assertEquals(11L, u.versionCode)
         assertEquals(url("/dl/android-v0.2.0/ftn-admin-0.2.0.apk"), u.apkUrl)
         assertTrue(requested.none { it.contains("v1.9.0") || it.contains("0.3.0") || it.contains("0.2.5") })
+    }
+
+    @Test fun acceptsTheOdinApkNameAsWellAsTheLegacyOne() = runBlocking {
+        serveReleases(release("android-v0.4.0", "2026-12-02T10:00:00Z"))
+        serveInfo("android-v0.4.0", code = 20, prefix = "odin")
+        val result = repo().latest()
+        assertTrue(result is UpdateCheck.Available)
+        val u = (result as UpdateCheck.Available).update
+        assertEquals("odin-0.4.0.apk", u.apkName)
+        assertEquals(url("/dl/android-v0.4.0/odin-0.4.0.apk"), u.apkUrl)
+    }
+
+    @Test fun refusesAnApkNameThatIsNeitherOdinNorFtnAdmin() = runBlocking {
+        serveReleases(release("android-v0.4.0", "2026-12-02T10:00:00Z"))
+        serveInfo("android-v0.4.0", code = 20, prefix = "other")
+        val e = runCatching { repo().latest() }.exceptionOrNull()
+        assertTrue("got $e", e is UpdateException)
     }
 
     @Test fun looksOnLaterPagesWhenServerReleasesFillTheFirstOne() = runBlocking {
@@ -310,11 +329,18 @@ class UpdateRepositoryTest {
             it.writeText("x")
             it.setLastModified(now - 1000)
         }
+        val runningOdin = File(dir, "odin-0.1.0.apk").also { it.writeText("x") }
+        val freshOdin = File(dir, "odin-0.5.0.apk").also {
+            it.writeText("x")
+            it.setLastModified(now - 1000)
+        }
         repo(clock = { now }).cleanup()
         assertFalse(part.exists())
         assertFalse(running.exists())
+        assertFalse(runningOdin.exists())
         assertFalse(old.exists())
         assertTrue(fresh.exists())
+        assertTrue(freshOdin.exists())
     }
 
     private fun sha256(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }

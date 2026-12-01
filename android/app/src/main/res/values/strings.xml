@@ -132,8 +132,7 @@
     <string name="no_apartments_yet">No apartments yet.</string>
     <string name="no_apartment_matches">No apartment matches.</string>
     <string name="add_customer">Add customer</string>
-    <string name="search_customers">Search customers</string>
-    <string name="search_customers_hint">House number, name, phone, MAC or code</string>
+    <string name="search_customers">House, name, phone, MAC or code</string>
     <string name="apartments">Apartments</string>
     <string name="equipment">Equipment</string>
     <string name="no_customers_yet">No customers yet.</string>

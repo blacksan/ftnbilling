@@ -1,6 +1,7 @@
 package ke.co.ftw.ftnadmin.ui.payments
 
 import androidx.compose.foundation.layout.Arrangement
+import ke.co.ftw.ftnadmin.ui.common.OdinIcons
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -17,7 +18,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.Card
+import ke.co.ftw.ftnadmin.ui.common.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import ke.co.ftw.ftnadmin.ui.common.PillChip
@@ -104,7 +105,7 @@ fun PaymentsScreen(user: UserInfo, onAlerts: () -> Unit, initialFilter: PaymentF
             if (user.canWrite) {
                 ExtendedFloatingActionButton(
                     onClick = vm::openRecord,
-                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                    icon = { Icon(OdinIcons.Plus, contentDescription = null) },
                     text = { Text(stringResource(R.string.record_payment)) },
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,

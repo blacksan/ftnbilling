@@ -2,7 +2,10 @@
 # A signed release is cut either by pushing a tag android-vX.Y.Z, or from the GitHub web UI:
 # Actions -> android -> Run workflow (branch main) -> version X.Y.Z (the workflow creates the tag).
 # The release is NEVER marked "latest": deploy/install.sh installs the server from releases/latest.
-# The release assets are ftn-admin-X.Y.Z.apk, its .sha256 and update.json (read by the in-app update check).
+# The release assets are odin-X.Y.Z.apk, its .sha256 and update.json (read by the in-app update check).
+# Apps 0.2.0 and 0.3.0 only accept an update file named ftn-admin-*.apk: run the workflow with legacy_name
+# ticked to also attach the same APK as ftn-admin-X.Y.Z.apk (+ .sha256) and point update.json at that name,
+# so phones still on those versions can update in-app. Later apps accept both names.
 name: android
 on:
   push:
@@ -18,6 +21,11 @@ on:
         required: false
         default: ''
         type: string
+      legacy_name:
+        description: 'Also attach the APK as ftn-admin-X.Y.Z.apk and point update.json at it (for phones on app 0.2.0 or 0.3.0).'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -78,6 +86,8 @@ jobs:
       # SHA-256 of the signing certificate every release must carry. A different key means installed apps
       # would refuse the update, so the job fails instead of publishing.
       EXPECTED_CERT_SHA256: 'B9:4C:E4:0D:7A:66:F0:7E:B3:FB:CC:56:F0:FE:9B:EA:1E:D6:CF:5A:46:B1:01:13:D7:F0:6C:96:FA:42:89:C4'
+      # "true" only from Run workflow with legacy_name ticked; tag pushes have no inputs, so it is empty there.
+      LEGACY_NAME: ${{ inputs.legacy_name && 'true' || 'false' }}
     steps:
       - name: Work out tag and version
         env:
@@ -212,22 +222,28 @@ jobs:
           fi
           echo "Signing certificate matches the expected SHA-256."
           mkdir -p out
-          cp "$apk" "out/ftn-admin-$VERSION.apk"
-          (cd out && sha256sum "ftn-admin-$VERSION.apk" > "ftn-admin-$VERSION.apk.sha256")
+          cp "$apk" "out/odin-$VERSION.apk"
+          (cd out && sha256sum "odin-$VERSION.apk" > "odin-$VERSION.apk.sha256")
+          if [ "$LEGACY_NAME" = "true" ]; then
+            # Same bytes under the name the 0.2.0/0.3.0 update check accepts.
+            cp "out/odin-$VERSION.apk" "out/ftn-admin-$VERSION.apk"
+            (cd out && sha256sum "ftn-admin-$VERSION.apk" > "ftn-admin-$VERSION.apk.sha256")
+          fi
           cat out/*.sha256
       - name: Write release notes and update.json
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          sha=$(cut -d' ' -f1 "out/ftn-admin-$VERSION.apk.sha256")
-          size=$(stat -c %s "out/ftn-admin-$VERSION.apk")
+          if [ "$LEGACY_NAME" = "true" ]; then name="ftn-admin-$VERSION.apk"; else name="odin-$VERSION.apk"; fi
+          sha=$(cut -d' ' -f1 "out/$name.sha256")
+          size=$(stat -c %s "out/$name")
           # GitHub's generated notes, also used as the release body so the two never differ.
           gh api -X POST "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
             -f tag_name="$TAG" -f target_commitish="$(git rev-parse HEAD)" --jq .body > out/notes.md 2>/dev/null || : > out/notes.md
           notes=$(head -n 12 out/notes.md | head -c 800)
           jq -n --arg version "$VERSION" --argjson code "${{ github.run_number }}" \
-            --arg apk "ftn-admin-$VERSION.apk" --arg sha "$sha" --argjson size "$size" --arg notes "$notes" \
+            --arg apk "$name" --arg sha "$sha" --argjson size "$size" --arg notes "$notes" \
             '{version:$version, versionCode:$code, apk:$apk, sha256:$sha, size:$size, notes:$notes}' > out/update.json
           cat out/update.json
       - name: Publish release (not latest)
@@ -238,7 +254,9 @@ jobs:
           if [ -s out/notes.md ]; then notes=(--notes-file out/notes.md); else notes=(--generate-notes); fi
           # Draft first, publish after the assets are attached: the update check never sees a half-made release.
           gh release create "$TAG" --draft --latest=false --target "$(git rev-parse HEAD)" --title "FTN Admin $VERSION" "${notes[@]}"
-          gh release upload "$TAG" "out/ftn-admin-$VERSION.apk" "out/ftn-admin-$VERSION.apk.sha256" out/update.json --clobber
+          assets=("out/odin-$VERSION.apk" "out/odin-$VERSION.apk.sha256")
+          if [ "$LEGACY_NAME" = "true" ]; then assets+=("out/ftn-admin-$VERSION.apk" "out/ftn-admin-$VERSION.apk.sha256"); fi
+          gh release upload "$TAG" "${assets[@]}" out/update.json --clobber
           gh release edit "$TAG" --draft=false --latest=false
       - name: Delete decrypted signing files
         if: always()

@@ -1,6 +1,7 @@
 package ke.co.ftw.ftnadmin.ui.customers.add
 
 import ke.co.ftw.ftnadmin.ui.theme.GeistMono
+import ke.co.ftw.ftnadmin.ui.common.OdinIcons
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,7 +20,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import ke.co.ftw.ftnadmin.ui.common.Card
 import androidx.compose.material3.CardDefaults
 import ke.co.ftw.ftnadmin.ui.common.PillChip
 import androidx.compose.material3.Icon
@@ -251,7 +252,7 @@ private fun Form(ui: AddCustomerUiState, vm: AddCustomerViewModel) {
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Devices on this router now", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            IconButton(onClick = vm::refreshDevices) { Icon(Icons.Default.Refresh, contentDescription = "Refresh devices") }
+            IconButton(onClick = vm::refreshDevices) { Icon(OdinIcons.Sync, contentDescription = "Refresh devices") }
         }
         OutlinedTextField(
             ui.deviceQuery, vm::onDeviceQuery, singleLine = true,
@@ -309,7 +310,7 @@ private fun PackageCard(p: ServicePackage, selected: Boolean, onClick: () -> Uni
                 Text("${p.speedMbps} Mbps  |  ${formatDuration(p.durationMin)}", style = MaterialTheme.typography.bodyMedium)
             }
             Text(formatKes(p.priceKes), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
-            if (selected) Icon(Icons.Default.Check, contentDescription = "Selected")
+            if (selected) Icon(OdinIcons.Check, contentDescription = "Selected")
         }
     }
 }
@@ -337,7 +338,7 @@ private fun DeviceCard(c: Client, selected: Boolean, onClick: () -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (selected) Icon(Icons.Default.Check, contentDescription = "Selected")
+            if (selected) Icon(OdinIcons.Check, contentDescription = "Selected")
         }
     }
 }
@@ -354,7 +355,7 @@ private fun ResultCard(a: AddedCustomer, onOpen: () -> Unit, onAnother: () -> Un
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 when (a.status) {
-                    ProvisionStatus.Provisioned -> Icon(Icons.Default.Check, contentDescription = null)
+                    ProvisionStatus.Provisioned -> Icon(OdinIcons.Check, contentDescription = null)
                     ProvisionStatus.Working -> LoadingSpinner(Modifier.padding(4.dp))
                     else -> Unit
                 }

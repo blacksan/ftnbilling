@@ -10,19 +10,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
+import ke.co.ftw.ftnadmin.ui.common.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -55,6 +44,11 @@ import ke.co.ftw.ftnadmin.ui.common.Loadable
 import ke.co.ftw.ftnadmin.ui.common.LocalContainer
 import ke.co.ftw.ftnadmin.ui.common.StatusDot
 import ke.co.ftw.ftnadmin.ui.common.TabScaffold
+import ke.co.ftw.ftnadmin.ui.common.IconRow
+import ke.co.ftw.ftnadmin.ui.common.OdinIcons
+import ke.co.ftw.ftnadmin.ui.common.OverlineLabel
+import ke.co.ftw.ftnadmin.ui.common.RowGroup
+import ke.co.ftw.ftnadmin.ui.common.RowTone
 import ke.co.ftw.ftnadmin.ui.common.vmFactory
 import ke.co.ftw.ftnadmin.ui.theme.AppTheme
 
@@ -86,14 +80,16 @@ fun MoreScreen(
     }
     val id = ui.routerId
     val s = MaterialTheme.colorScheme
-    val x = AppTheme.extended
 
     TabScaffold(title = "More", onAlerts = onAlerts, snackbarHost = { SnackbarHost(snack) }) { inner ->
         Column(
             Modifier.padding(inner).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Heading(if (ui.routerName.isNotBlank()) "Router actions: ${ui.routerName}" else "Router actions")
+            OverlineLabel(
+                if (ui.routerName.isNotBlank()) "Router actions \u00B7 ${ui.routerName}" else "Router actions",
+                Modifier.padding(start = 4.dp, top = 8.dp),
+            )
             if (id == null) {
                 Text(
                     "Pick a router to use these actions, here or in the top bar.",
@@ -111,36 +107,47 @@ fun MoreScreen(
                     }
                 }
             } else {
-                ActionCard("Setup and checks", "Router checks and fixes", Icons.Default.Build, s.surfaceContainerLow, s.onSurface, s.primary, s.onPrimary) { onSetupChecks(id) }
-                ActionCard("Router page", "Status, setup steps, bootstrap line and reset", Icons.Default.Info, s.surfaceContainerLow, s.onSurface, s.primary, s.onPrimary) { onRouterSetup(id) }
-                if (user.canWrite) {
-                    ActionCard(
-                        "Recheck", "Read every check from the router again", Icons.Default.Check,
-                        s.surfaceContainerLow, s.onSurface, s.primary, s.onPrimary,
-                        busy = ui.busy == "recheck",
-                    ) { vm.recheck() }
-                    ActionCard(
-                        "Resync", "Re-apply every customer to the router", Icons.Default.Refresh,
-                        s.surfaceContainerLow, s.onSurface, s.primary, s.onPrimary,
-                        busy = ui.busy == "resync",
-                    ) { vm.resync() }
+                val rows = buildList<@Composable () -> Unit> {
+                    add { IconRow(OdinIcons.Wrench, "Setup and checks", "Router checks and fixes", onClick = { onSetupChecks(id) }) }
+                    add { IconRow(OdinIcons.Info, "Router page", "Status, setup steps, bootstrap line and reset", onClick = { onRouterSetup(id) }) }
+                    if (user.canWrite) {
+                        add {
+                            IconRow(
+                                OdinIcons.Check, if (ui.busy == "recheck") "Recheck..." else "Recheck", "Read every check from the router again",
+                                onClick = { vm.recheck() }, enabled = ui.busy != "recheck",
+                            )
+                        }
+                        add {
+                            IconRow(
+                                OdinIcons.Sync, if (ui.busy == "resync") "Resync..." else "Resync", "Re-apply every customer to the router",
+                                onClick = { vm.resync() }, enabled = ui.busy != "resync",
+                            )
+                        }
+                    }
+                    if (user.isOwner) {
+                        add {
+                            IconRow(
+                                OdinIcons.Power, if (ui.busy == "reboot") "Reboot..." else "Reboot", "Restarts the router. Type its name to confirm.",
+                                onClick = { vm.openReboot() }, tone = RowTone.Error, enabled = ui.busy != "reboot",
+                            )
+                        }
+                    }
                 }
-                if (user.isOwner) {
-                    ActionCard(
-                        "Reboot", "Restarts the router. Type its name to confirm.", Icons.Default.Warning,
-                        s.errorContainer, s.onErrorContainer, s.error, s.onError,
-                        busy = ui.busy == "reboot",
-                    ) { vm.openReboot() }
-                } else {
+                RowGroup(rows = rows)
+                if (!user.isOwner) {
                     Text("Reboot is for owners.", style = MaterialTheme.typography.bodySmall, color = s.onSurfaceVariant)
                 }
             }
 
-            Heading("Manage")
-            ActionCard("Equipment", "Routers, OLTs, ONUs and other equipment", Icons.Default.Place, s.surfaceContainerLow, s.onSurface, s.primary, s.onPrimary, onClick = onEquipment)
-            ActionCard("Apartments", "Apartments, their routers, houses, caretaker and landlord", Icons.Default.Home, s.surfaceContainerLow, s.onSurface, s.primary, s.onPrimary, onClick = onApartments)
-            ActionCard("Alerts", "Open alerts and muted routers", Icons.Default.Notifications, s.surfaceContainerLow, s.onSurface, s.primary, s.onPrimary, onClick = onAlertList)
-            ActionCard("App settings", "Theme, app lock, updates, devices and sign out", Icons.Default.Settings, s.surfaceContainerLow, s.onSurface, s.primary, s.onPrimary, onClick = onSettings)
+            OverlineLabel("Manage", Modifier.padding(start = 4.dp, top = 8.dp))
+            RowGroup(
+                rows = listOf<@Composable () -> Unit>(
+                    { IconRow(OdinIcons.Router, "Equipment", "Routers, OLTs, ONUs and other equipment", onClick = onEquipment) },
+                    { IconRow(OdinIcons.Building, "Apartments", "Apartments, their routers, houses, caretaker and landlord", onClick = onApartments) },
+                    { IconRow(OdinIcons.Bell, "Alerts", "Open alerts and muted routers", onClick = onAlertList, tone = RowTone.Warning) },
+                    { IconRow(OdinIcons.Sliders, "App settings", "Theme, app lock, updates, devices and sign out", onClick = onSettings) },
+                ),
+            )
         }
     }
 
@@ -160,47 +167,5 @@ fun MoreScreen(
             confirmButton = { TextButton(onClick = vm::reboot, enabled = vm.canReboot()) { Text("Reboot", maxLines = 1) } },
             dismissButton = { TextButton(onClick = vm::closeReboot) { Text("Cancel") } },
         )
-    }
-}
-
-@Composable
-private fun Heading(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.onBackground,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(top = 6.dp),
-    )
-}
-
-@Composable
-private fun ActionCard(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    container: Color,
-    content: Color,
-    accent: Color,
-    onAccent: Color,
-    busy: Boolean = false,
-    onClick: () -> Unit,
-) {
-    Card(
-        onClick = onClick,
-        enabled = !busy,
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
-    ) {
-        Row(Modifier.padding(14.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Surface(shape = CircleShape, color = accent, contentColor = onAccent, modifier = Modifier.size(40.dp)) {
-                Icon(icon, contentDescription = null, modifier = Modifier.padding(9.dp))
-            }
-            Column(Modifier.weight(1f)) {
-                Text(if (busy) "$title..." else title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall)
-            }
-        }
     }
 }

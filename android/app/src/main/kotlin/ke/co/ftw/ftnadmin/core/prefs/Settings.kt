@@ -61,6 +61,10 @@ data class AppSettings(
     val updateLastResult: String = "",
     /** JSON of the update found by the last check, so the banner survives a restart; blank = none. */
     val updatePending: String = "",
+    /** Home: whether the Revenue section is open (both open by default; kept across restarts). */
+    val homeRevenueOpen: Boolean = true,
+    /** Home: whether the Network performance section is open. */
+    val homeNetworkOpen: Boolean = true,
 )
 
 private val Context.dataStore by preferencesDataStore(name = "ftn_settings")
@@ -92,6 +96,8 @@ class Settings(private val store: DataStore<Preferences>, scope: CoroutineScope)
             p[UPDATE_LAST_AT] = n.updateLastCheckAt
             p[UPDATE_LAST_RESULT] = n.updateLastResult
             p[UPDATE_PENDING] = n.updatePending
+            p[HOME_REVENUE_OPEN] = n.homeRevenueOpen
+            p[HOME_NETWORK_OPEN] = n.homeNetworkOpen
         }
     }
 
@@ -116,6 +122,8 @@ class Settings(private val store: DataStore<Preferences>, scope: CoroutineScope)
             updateLastCheckAt = this[UPDATE_LAST_AT] ?: d.updateLastCheckAt,
             updateLastResult = this[UPDATE_LAST_RESULT] ?: d.updateLastResult,
             updatePending = this[UPDATE_PENDING] ?: d.updatePending,
+            homeRevenueOpen = this[HOME_REVENUE_OPEN] ?: d.homeRevenueOpen,
+            homeNetworkOpen = this[HOME_NETWORK_OPEN] ?: d.homeNetworkOpen,
         )
     }
 
@@ -134,5 +142,7 @@ class Settings(private val store: DataStore<Preferences>, scope: CoroutineScope)
         val UPDATE_LAST_AT = longPreferencesKey("update_last_check_at")
         val UPDATE_LAST_RESULT = stringPreferencesKey("update_last_result")
         val UPDATE_PENDING = stringPreferencesKey("update_pending")
+        val HOME_REVENUE_OPEN = booleanPreferencesKey("home_revenue_open")
+        val HOME_NETWORK_OPEN = booleanPreferencesKey("home_network_open")
     }
 }

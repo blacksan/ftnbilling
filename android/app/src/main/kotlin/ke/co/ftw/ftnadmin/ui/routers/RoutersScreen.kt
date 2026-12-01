@@ -19,7 +19,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.Card
+import ke.co.ftw.ftnadmin.ui.common.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import ke.co.ftw.ftnadmin.ui.common.PillChip
@@ -82,7 +82,9 @@ import ke.co.ftw.ftnadmin.ui.common.LocalContainer
 import ke.co.ftw.ftnadmin.ui.common.SectionCard
 import ke.co.ftw.ftnadmin.ui.common.Sparkline
 import ke.co.ftw.ftnadmin.ui.common.ThroughputChart
-import ke.co.ftw.ftnadmin.ui.common.parseInstant
+import ke.co.ftw.ftnadmin.ui.common.LatencyChart
+import ke.co.ftw.ftnadmin.ui.common.aggregate
+import ke.co.ftw.ftnadmin.ui.common.toSeries
 import ke.co.ftw.ftnadmin.core.network.UserInfo
 import ke.co.ftw.ftnadmin.ui.common.StatusChip
 import ke.co.ftw.ftnadmin.ui.common.Tone
@@ -211,6 +213,8 @@ fun RouterDetailScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     item { SiteSummary(s.value) }
+                    // The live monitor (throughput, CPU and memory rings, tiles) that Home showed for one router.
+                    item { RouterLivePanel(id) }
                     webfigLaunchUrl(s.value.webfigUrl, user.isOwner)?.let { url -> item { OpenWebFigCard(url) } }
                     item { SetupStepsCard(setupUi, onRetry = setupVm::retry, onChecks = { onChecks(id) }) }
                     item { BootstrapLineCard(setupUi, user.isOwner, onGet = setupVm::getLine, onHide = setupVm::hideLine, wanInterface = s.value.wanInterface, lanPorts = s.value.lanPorts) }
@@ -339,24 +343,25 @@ private fun QoeSection(qoe: Loadable<Qoe>, period: String, onPeriod: (String) ->
             is Loadable.Failed -> Text(qoe.message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             is Loadable.Ready -> {
                 val q = qoe.value
-                LabeledValue("Latency", String.format(Locale.US, "%.1f ms", q.latencyMs))
+                LabeledValue("Latency", q.latencyMs?.let { String.format(Locale.US, "%.1f ms", it) } ?: "-")
                 LabeledValue("Packet loss", String.format(Locale.US, "%.2f%%", q.lossPct))
                 LabeledValue("Download / upload now", "${formatBps(q.wan.downBps)} / ${formatBps(q.wan.upBps)}")
                 if (q.wan.capMbps > 0) {
                     LabeledValue("Uplink capacity", "${q.wan.capMbps} Mbps (peak ${String.format(Locale.US, "%.0f", q.wan.peakUtilPct)}%)")
                 }
-                if (q.series.downBps.size > 1) {
+                // Buckets without a sample (null from the server) are left out; times are the server's own timestamps.
+                val agg = aggregate(listOf(q.toSeries()))
+                if (agg.throughput.size > 1) {
                     Text("Throughput", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     ThroughputChart(
-                        downBps = q.series.downBps,
-                        upBps = q.series.upBps,
-                        // Real sample timestamps from the server when they line up with the samples.
-                        times = q.series.t.map(::parseInstant).takeIf { it.size == q.series.downBps.size }.orEmpty(),
+                        downBps = agg.throughput.map { it.downBps },
+                        upBps = agg.throughput.map { it.upBps },
+                        times = agg.times,
                     )
                 }
-                if (q.series.rttMs.size > 1) {
+                if (agg.latency.size > 1) {
                     Text("Latency", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Sparkline(q.series.rttMs)
+                    LatencyChart(agg.latency)
                 }
                 q.flags.forEach { f ->
                     Text(f.text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)

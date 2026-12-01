@@ -17,7 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -140,7 +139,7 @@ private fun ApartmentRow(a: Apartment, selected: Boolean, onClick: () -> Unit) {
                 if (a.address.isNotBlank()) Text(a.address, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(a.pickerSummary, style = MaterialTheme.typography.bodySmall, color = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            if (selected) Icon(Icons.Default.Check, contentDescription = stringResource(R.string.selected))
+            if (selected) Icon(OdinIcons.Check, contentDescription = stringResource(R.string.selected))
         }
     }
 }

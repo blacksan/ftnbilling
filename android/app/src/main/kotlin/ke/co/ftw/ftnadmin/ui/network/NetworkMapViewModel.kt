@@ -15,10 +15,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** The three views of the Network screen. Map is the default; Live is the router-by-router view the screen had before. */
-enum class NetworkMode(val label: String) { MapView("Map"), ListView("List"), Live("Live") }
+/** Network sub-tabs, in screen order: Routers (the default), Live, Map. */
+enum class NetworkMode(val label: String) { Routers("Routers"), Live("Live"), MapView("Map") }
 
 data class NetworkMapUiState(
-    val mode: NetworkMode = NetworkMode.MapView,
+    val mode: NetworkMode = NetworkMode.Routers,
     val data: Loadable<NetworkMap> = Loadable.Loading,
     /** Id of the apartment whose sheet is open. */
     val selectedId: String? = null,

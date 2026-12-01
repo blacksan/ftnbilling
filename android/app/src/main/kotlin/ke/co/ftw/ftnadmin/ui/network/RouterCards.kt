@@ -1,0 +1,160 @@
+package ke.co.ftw.ftnadmin.ui.network
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import ke.co.ftw.ftnadmin.data.routers.RouterLive
+import ke.co.ftw.ftnadmin.data.routers.RouterLiveRepository
+import ke.co.ftw.ftnadmin.data.routers.RouterSystem
+import ke.co.ftw.ftnadmin.domain.Site
+import ke.co.ftw.ftnadmin.ui.common.Card
+import ke.co.ftw.ftnadmin.ui.common.Loadable
+import ke.co.ftw.ftnadmin.ui.common.OdinIcons
+import ke.co.ftw.ftnadmin.ui.common.StatusChip
+import ke.co.ftw.ftnadmin.ui.common.TintedIcon
+import ke.co.ftw.ftnadmin.ui.common.Tone
+import ke.co.ftw.ftnadmin.ui.common.apiResult
+import ke.co.ftw.ftnadmin.ui.common.bpsToMbps
+import ke.co.ftw.ftnadmin.ui.common.formatMbps
+import ke.co.ftw.ftnadmin.ui.common.formatUptime
+import ke.co.ftw.ftnadmin.ui.common.reachableRouters
+import ke.co.ftw.ftnadmin.ui.common.tileColors
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+/** "RB5009 · RouterOS 7.16": the board (or model) and the RouterOS version, leaving out what is unknown. */
+fun routerModelLine(s: RouterSystem): String = listOfNotNull(
+    s.board.ifBlank { s.model }.takeIf { it.isNotBlank() },
+    s.version.takeIf { it.isNotBlank() }?.let { "RouterOS $it" },
+).joinToString(" · ")
+
+/** "22 houses · up 12d 4h": houses from the router list; uptime only when the router answered. */
+fun routerFootLine(site: Site, live: RouterLive?): String = listOfNotNull(
+    "${site.accounts.total} ${if (site.accounts.total == 1) "house" else "houses"}",
+    live?.takeIf { site.online && it.system.uptimeS > 0 }?.let { "up ${formatUptime(it.system.uptimeS)}" },
+).joinToString(" · ")
+
+/**
+ * Live numbers for the Network > Routers cards: `GET /routers/{id}/live` for each online router (offline ones are not asked).
+ * Polls while the screen is resumed.
+ */
+class RouterCardsViewModel(
+    private val repo: RouterLiveRepository,
+    private val routers: StateFlow<Loadable<List<Site>>>,
+    private val pollMs: Long = 15_000,
+) : ViewModel() {
+    private val _live = MutableStateFlow<Map<String, RouterLive>>(emptyMap())
+    val live: StateFlow<Map<String, RouterLive>> = _live.asStateFlow()
+    private var pollJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            routers.map { (it as? Loadable.Ready)?.value?.map { s -> s.key to s.online } }.distinctUntilChanged().collect { if (it != null) fetch() }
+        }
+    }
+
+    fun startPolling() {
+        if (pollJob?.isActive == true) return
+        pollJob = viewModelScope.launch {
+            while (isActive) {
+                delay(pollMs)
+                fetch()
+            }
+        }
+    }
+
+    fun stopPolling() {
+        pollJob?.cancel()
+        pollJob = null
+    }
+
+    fun refresh() {
+        viewModelScope.launch { fetch() }
+    }
+
+    private suspend fun fetch() {
+        val list = (routers.value as? Loadable.Ready)?.value ?: return
+        val got = coroutineScope {
+            reachableRouters(list).map { s -> async { s.key to apiResult { repo.live(s.key) }.getOrNull() } }.awaitAll()
+        }
+        // A router that did not answer this time keeps no stale numbers.
+        _live.value = got.mapNotNull { (k, l) -> l?.let { k to it } }.toMap()
+    }
+}
+
+/** A router card of Network > Routers (mock-up v2): icon, name, model line, status pill, down/up now, houses and uptime. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun RouterCard(site: Site, live: RouterLive?, onClick: () -> Unit) {
+    val s = MaterialTheme.colorScheme
+    val gold = s.secondary
+    val down = live?.takeIf { site.online }?.wan?.downBps
+    val up = live?.takeIf { site.online }?.wan?.upBps
+    val model = live?.let { routerModelLine(it.system) }.orEmpty()
+    val foot = routerFootLine(site, live)
+    val state = if (site.online) "Online" else "Offline"
+    val desc = listOfNotNull(
+        site.label, model.ifBlank { null }, state,
+        down?.let { "download ${formatMbps(bpsToMbps(it))} Mbps" }, up?.let { "upload ${formatMbps(bpsToMbps(it))} Mbps" }, foot,
+    ).joinToString(", ")
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = desc }, colors = tileColors()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                TintedIcon(OdinIcons.Router, if (site.online) s.primary else s.error)
+                Column(Modifier.weight(1f)) {
+                    Text(site.label, style = MaterialTheme.typography.titleMedium, color = s.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (model.isNotBlank()) {
+                        Text(model, style = MaterialTheme.typography.bodySmall, color = s.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                StatusChip(state, if (site.online) Tone.Good else Tone.Bad)
+            }
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(speed("↓", down, s.primary), style = MaterialTheme.typography.bodySmall, color = s.onSurfaceVariant)
+                Text(speed("↑", up, gold), style = MaterialTheme.typography.bodySmall, color = s.onSurfaceVariant)
+                Text(foot, style = MaterialTheme.typography.bodySmall, color = s.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun speed(arrow: String, bps: Long?, color: androidx.compose.ui.graphics.Color) = buildAnnotatedString {
+    withStyle(SpanStyle(color = color, fontWeight = MaterialTheme.typography.titleSmall.fontWeight, fontSize = MaterialTheme.typography.titleSmall.fontSize)) {
+        append("$arrow ${bps?.let { formatMbps(bpsToMbps(it)) } ?: "—"}")
+    }
+    append(" Mbps")
+}
+

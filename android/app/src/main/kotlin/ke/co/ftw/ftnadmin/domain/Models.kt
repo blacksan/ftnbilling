@@ -297,9 +297,10 @@ data class WanStats(
 @Serializable
 data class QoeSeries(
     val t: List<String> = emptyList(),
-    @SerialName("down_bps") val downBps: List<Long> = emptyList(),
-    @SerialName("up_bps") val upBps: List<Long> = emptyList(),
-    @SerialName("rtt_ms") val rttMs: List<Double> = emptyList(),
+    // The server writes null for a 5-minute bucket with no sample (router unreachable, collector paused).
+    @SerialName("down_bps") val downBps: List<Long?> = emptyList(),
+    @SerialName("up_bps") val upBps: List<Long?> = emptyList(),
+    @SerialName("rtt_ms") val rttMs: List<Double?> = emptyList(),
 )
 
 @Serializable
@@ -307,7 +308,8 @@ data class QoeFlag(val kind: String = "", val text: String = "")
 
 @Serializable
 data class Qoe(
-    @SerialName("latency_ms") val latencyMs: Double = 0.0,
+    /** Average latency of the period; null when the router has no ping data. */
+    @SerialName("latency_ms") val latencyMs: Double? = null,
     @SerialName("loss_pct") val lossPct: Double = 0.0,
     val wan: WanStats = WanStats(),
     val series: QoeSeries = QoeSeries(),
