@@ -414,7 +414,8 @@ body.auth .authlogo{display:block;width:min(232px,72%);height:auto;margin:0 auto
 @keyframes al-strike{from{opacity:0;transform:translate(12%,-20%) scale(.7)}}
 @keyframes al-flash{0%,84%,100%{filter:none}87%{filter:brightness(1.35) drop-shadow(0 0 10px rgba(255,208,110,.95))}90%{filter:none}93%{filter:brightness(1.25) drop-shadow(0 0 16px rgba(255,208,110,.8))}}
 @keyframes al-ping{0%,86%{opacity:0;transform:scale(1)}88%{opacity:.6;transform:scale(1)}100%{opacity:0;transform:scale(1.3)}}
-body.auth h1{font:600 var(--fs-24)/1.2 var(--f-sans);letter-spacing:-.02em;margin:0 0 var(--sp-1)}
+body.auth h1{font:600 var(--fs-24)/1.2 var(--f-sans);letter-spacing:-.02em;margin:0 0 var(--sp-1);text-align:center}
+body.auth h1+p.muted{text-align:center}
 body.auth label{display:block;margin:var(--sp-4) 0 0;font:500 var(--fs-13) var(--f-sans)}
 body.auth input{display:block;width:100%;margin-top:6px}
 body.auth button{width:100%;margin-top:var(--sp-5)}
