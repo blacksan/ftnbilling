@@ -59,12 +59,12 @@ fun markerState(routerStates: List<String>, onusOnline: Int, onusTotal: Int): Ma
 /** The marker state of [a], worked out from its own counts (equal to the server's `state`). */
 val NetApartment.marker: MarkerState get() = markerState(routers.map { it.state }, onusOnline, onusTotal)
 
-/** Marker colours as ARGB longs: Lattice Teal 600, slate, and the error red. Independent of the app theme so a pin is always the same. */
+/** Marker colours as ARGB longs from the Odin Connect palette: deep teal, muted ink, and the error red. Independent of the app theme so a pin is always the same. */
 fun MarkerState.argb(): Long = when (this) {
-    MarkerState.Ok -> 0xFF1A6D6BL
-    MarkerState.Partial -> 0xFF64748BL
-    MarkerState.Down -> 0xFFC0283DL
-    MarkerState.Unknown -> 0xFF8391A7L
+    MarkerState.Ok -> 0xFF187C79L // Odin deep teal (light primary)
+    MarkerState.Partial -> 0xFF567075L // Odin muted ink (light onSurfaceVariant)
+    MarkerState.Down -> 0xFFB3382AL // Odin light error
+    MarkerState.Unknown -> 0xFF8CA5A8L // Odin dark onSurfaceVariant
 }
 
 fun plural(n: Int, one: String, many: String = one + "s"): String = "$n ${if (n == 1) one else many}"

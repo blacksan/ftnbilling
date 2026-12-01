@@ -25,7 +25,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import ke.co.ftw.ftnadmin.ui.common.PillChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -268,7 +268,7 @@ internal fun MoveSheetContent(m: MoveSheet, olts: List<TreeOlt>, vm: EquipmentVi
             Text(stringResource(R.string.place_title, m.onu.title), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
             Text("OLT", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                olts.forEach { o -> FilterChip(m.oltId == o.id, { vm.setMoveOlt(o.id) }, label = { Text(o.name) }) }
+                olts.forEach { o -> PillChip(m.oltId == o.id, { vm.setMoveOlt(o.id) }, label = { Text(o.name) }) }
             }
             if (m.oltId.isNotBlank()) {
                 OutlinedTextField(

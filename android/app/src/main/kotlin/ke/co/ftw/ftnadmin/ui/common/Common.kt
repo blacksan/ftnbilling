@@ -2,6 +2,7 @@ package ke.co.ftw.ftnadmin.ui.common
 
 import android.app.KeyguardManager
 import android.content.Context
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,17 +10,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -27,11 +31,13 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ke.co.ftw.ftnadmin.AppContainer
 import ke.co.ftw.ftnadmin.R
 import ke.co.ftw.ftnadmin.ui.theme.AppTheme
@@ -145,35 +151,111 @@ fun LabeledValue(label: String, value: String, modifier: Modifier = Modifier, mo
 
 enum class Tone { Neutral, Good, Warn, Bad }
 
+/** Text colour of a [Tone]: the status colour itself, as in the mock-up pills. */
+@Composable
+fun Tone.color(): Color = when (this) {
+    Tone.Good -> AppTheme.extended.success
+    Tone.Warn -> AppTheme.extended.warning
+    Tone.Bad -> MaterialTheme.colorScheme.error
+    Tone.Neutral -> MaterialTheme.colorScheme.onSurfaceVariant
+}
+
 /**
- * Small coloured status pill using only theme colours. The text wraps to two lines and then ends in an ellipsis; it is never cut
- * flat. The tone is also in the text (callers pass words such as "Online"), so colour is not the only signal.
+ * Status pill: the tone's colour on a faint tint of it, with a leading dot. The text wraps to two lines and then ends in an
+ * ellipsis; it is never cut flat. The tone is also in the text (callers pass words such as "Online"), so colour is not the
+ * only signal.
  */
 @Composable
 fun StatusChip(text: String, tone: Tone, modifier: Modifier = Modifier) {
-    val ext = AppTheme.extended
-    val scheme = MaterialTheme.colorScheme
-    val (bg: Color, fg: Color) = when (tone) {
-        Tone.Good -> ext.successContainer to ext.onSuccessContainer
-        Tone.Warn -> ext.warningContainer to ext.onWarningContainer
-        Tone.Bad -> scheme.errorContainer to scheme.onErrorContainer
-        Tone.Neutral -> scheme.secondaryContainer to scheme.onSecondaryContainer
-    }
-    Surface(modifier, shape = MaterialTheme.shapes.small, color = bg, contentColor = fg) {
+    val fg = tone.color()
+    val tint = if (MaterialTheme.colorScheme.isDark()) 0.14f else 0.10f
+    // The neutral tone's muted grey is too light on its own tint over the light page (4.3:1); its text uses onSurface.
+    val ink = if (tone == Tone.Neutral) MaterialTheme.colorScheme.onSurface else fg
+    Row(
+        modifier
+            .background(fg.copy(alpha = tint), CircleShape)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(Modifier.size(6.dp).background(fg, CircleShape))
         Text(
             text,
             style = MaterialTheme.typography.labelMedium,
+            color = ink,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
         )
     }
 }
 
+/** Small overline label: 11 sp, upper case, letter-spaced, muted (stat tiles, card headings). */
+@Composable
+fun OverlineLabel(text: String, modifier: Modifier = Modifier, maxLines: Int = 1) {
+    // Upper-cased in the app's current locale, read from the configuration so a locale change recomposes.
+    val locale = LocalConfiguration.current.locales[0]
+    Text(
+        text.uppercase(locale),
+        modifier = modifier,
+        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+/**
+ * Filter chip as a fully round pill: the selected chip is filled with the primary colour, the others sit on the card colour
+ * without an outline.
+ */
+@Composable
+fun PillChip(
+    selected: Boolean,
+    onClick: () -> Unit,
+    label: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+) {
+    val s = MaterialTheme.colorScheme
+    // Unselected chips use the highest container tone so they read as controls on the page, on cards and on sheets. In light
+    // that fill is close to white (1.2:1), so the chip also gets the outline colour (3.8:1 on white cards, 3.5:1 on the page);
+    // outlineVariant would only reach 1.4:1.
+    val edge = if (s.isDark()) Color.Transparent else s.outline
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = label,
+        modifier = modifier.heightIn(min = 36.dp),
+        enabled = enabled,
+        leadingIcon = leadingIcon,
+        trailingIcon = trailingIcon,
+        shape = CircleShape,
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = s.surfaceContainerHighest,
+            labelColor = s.onSurface,
+            iconColor = s.onSurfaceVariant,
+            selectedContainerColor = s.primary,
+            selectedLabelColor = s.onPrimary,
+            selectedLeadingIconColor = s.onPrimary,
+            selectedTrailingIconColor = s.onPrimary,
+        ),
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = enabled,
+            selected = selected,
+            borderColor = edge,
+            selectedBorderColor = Color.Transparent,
+        ),
+    )
+}
+
 fun Context.isDeviceSecure(): Boolean = getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
 
-/** Top bar shared by the top-level screens: title plus a settings shortcut. */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+/**
+ * Top bar of the detail screens: the floating pill header with the back button on the left (or the brand mark when there is
+ * no [onBack]), the title centred, and [actions] plus the optional settings shortcut on the right.
+ */
 @Composable
 fun AppTopBar(
     title: String,
@@ -181,26 +263,19 @@ fun AppTopBar(
     onBack: (() -> Unit)? = null,
     actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
 ) {
-    androidx.compose.material3.TopAppBar(
-        title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        navigationIcon = {
-            if (onBack != null) {
-                androidx.compose.material3.IconButton(onClick = onBack) {
-                    androidx.compose.material3.Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                }
-            }
-        },
+    PillTopBar(
+        center = { PillTitle(title) },
+        navigation = { if (onBack != null) PillBackButton(onBack) else BrandMark() },
         actions = {
             actions()
             if (onSettings != null) {
-                androidx.compose.material3.IconButton(onClick = onSettings) {
+                PillIconButton(onClick = onSettings) {
                     androidx.compose.material3.Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.action_settings))
                 }
             }
         },
     )
 }
-
 
 /** Label for a chip: always one line, so a chip never wraps letter by letter in a tight row. */
 @Composable

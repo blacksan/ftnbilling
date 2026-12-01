@@ -111,17 +111,17 @@ fun MoreScreen(
                     }
                 }
             } else {
-                ActionCard("Setup and checks", "Router checks and fixes", Icons.Default.Build, s.surfaceContainerHigh, s.onSurface, s.primary, s.onPrimary) { onSetupChecks(id) }
-                ActionCard("Router page", "Status, setup steps, bootstrap line and reset", Icons.Default.Info, s.surfaceContainerHigh, s.onSurface, s.primary, s.onPrimary) { onRouterSetup(id) }
+                ActionCard("Setup and checks", "Router checks and fixes", Icons.Default.Build, s.surfaceContainerLow, s.onSurface, s.primary, s.onPrimary) { onSetupChecks(id) }
+                ActionCard("Router page", "Status, setup steps, bootstrap line and reset", Icons.Default.Info, s.surfaceContainerLow, s.onSurface, s.primary, s.onPrimary) { onRouterSetup(id) }
                 if (user.canWrite) {
                     ActionCard(
                         "Recheck", "Read every check from the router again", Icons.Default.Check,
-                        s.surfaceContainerHigh, s.onSurface, s.primary, s.onPrimary,
+                        s.surfaceContainerLow, s.onSurface, s.primary, s.onPrimary,
                         busy = ui.busy == "recheck",
                     ) { vm.recheck() }
                     ActionCard(
                         "Resync", "Re-apply every customer to the router", Icons.Default.Refresh,
-                        s.surfaceContainerHigh, s.onSurface, s.primary, s.onPrimary,
+                        s.surfaceContainerLow, s.onSurface, s.primary, s.onPrimary,
                         busy = ui.busy == "resync",
                     ) { vm.resync() }
                 }
@@ -137,10 +137,10 @@ fun MoreScreen(
             }
 
             Heading("Manage")
-            ActionCard("Equipment", "Routers, OLTs, ONUs and other equipment", Icons.Default.Place, s.surfaceContainerHigh, s.onSurface, s.primary, s.onPrimary, onClick = onEquipment)
-            ActionCard("Apartments", "Apartments, their routers, houses, caretaker and landlord", Icons.Default.Home, s.surfaceContainerHigh, s.onSurface, s.primary, s.onPrimary, onClick = onApartments)
-            ActionCard("Alerts", "Open alerts and muted routers", Icons.Default.Notifications, s.surfaceContainerHigh, s.onSurface, s.primary, s.onPrimary, onClick = onAlertList)
-            ActionCard("App settings", "Theme, app lock, updates, devices and sign out", Icons.Default.Settings, s.surfaceContainerHigh, s.onSurface, s.primary, s.onPrimary, onClick = onSettings)
+            ActionCard("Equipment", "Routers, OLTs, ONUs and other equipment", Icons.Default.Place, s.surfaceContainerLow, s.onSurface, s.primary, s.onPrimary, onClick = onEquipment)
+            ActionCard("Apartments", "Apartments, their routers, houses, caretaker and landlord", Icons.Default.Home, s.surfaceContainerLow, s.onSurface, s.primary, s.onPrimary, onClick = onApartments)
+            ActionCard("Alerts", "Open alerts and muted routers", Icons.Default.Notifications, s.surfaceContainerLow, s.onSurface, s.primary, s.onPrimary, onClick = onAlertList)
+            ActionCard("App settings", "Theme, app lock, updates, devices and sign out", Icons.Default.Settings, s.surfaceContainerLow, s.onSurface, s.primary, s.onPrimary, onClick = onSettings)
         }
     }
 

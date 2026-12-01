@@ -17,7 +17,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import ke.co.ftw.ftnadmin.ui.common.PillChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -92,7 +92,7 @@ fun NetworkScreen(
         Column(Modifier.padding(inner).fillMaxSize()) {
             ChipRow(Modifier.padding(bottom = 4.dp)) {
                 NetworkMode.entries.forEach { m ->
-                    FilterChip(selected = mapUi.mode == m, onClick = { mapVm.setMode(m) }, label = { ChipLabel(m.label) })
+                    PillChip(selected = mapUi.mode == m, onClick = { mapVm.setMode(m) }, label = { ChipLabel(m.label) })
                 }
             }
             when (mapUi.mode) {
@@ -132,7 +132,7 @@ private fun LivePane(
 private fun TabChips(ui: NetworkUiState, vm: NetworkViewModel) {
     ChipRow(Modifier.padding(bottom = 4.dp), horizontalPadding = 0.dp) {
         NetworkTab.entries.forEach { t ->
-            FilterChip(selected = ui.tab == t, onClick = { vm.setTab(t) }, label = { ChipLabel(stringResource(t.labelRes)) })
+            PillChip(selected = ui.tab == t, onClick = { vm.setTab(t) }, label = { ChipLabel(stringResource(t.labelRes)) })
         }
     }
 }
@@ -168,7 +168,7 @@ private fun PickRouter(modifier: Modifier) {
             Card(
                 onClick = { ctx.select(r.key) },
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
             ) {
                 Row(Modifier.padding(16.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     StatusDot(r.online, size = 12.dp, describe = false)
@@ -227,7 +227,7 @@ private fun ClientsPane(
                             }
                         }
                         val name = stringResource(f.labelRes)
-                        FilterChip(
+                        PillChip(
                             selected = ui.filter == f,
                             onClick = { vm.setFilter(f) },
                             label = { ChipLabel(if (count != null) "$name $count" else name) },

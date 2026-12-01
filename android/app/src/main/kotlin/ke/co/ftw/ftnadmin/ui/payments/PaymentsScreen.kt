@@ -20,7 +20,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import ke.co.ftw.ftnadmin.ui.common.PillChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -125,7 +125,7 @@ fun PaymentsScreen(user: UserInfo, onAlerts: () -> Unit, initialFilter: PaymentF
                 item {
                     ChipRow {
                         PaymentFilter.entries.forEach { f ->
-                            FilterChip(selected = ui.filter == f, onClick = { vm.setFilter(f) }, label = { ChipLabel(stringResource(f.labelRes)) })
+                            PillChip(selected = ui.filter == f, onClick = { vm.setFilter(f) }, label = { ChipLabel(stringResource(f.labelRes)) })
                         }
                     }
                 }
@@ -212,7 +212,7 @@ internal fun summaryColumns(widthDp: Float, fontScale: Float): Int {
 
 @Composable
 private fun PaymentRow(p: Payment, canAssign: Boolean, onAssign: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                 Text(formatKes(p.amountKes), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, modifier = Modifier.weight(1f))

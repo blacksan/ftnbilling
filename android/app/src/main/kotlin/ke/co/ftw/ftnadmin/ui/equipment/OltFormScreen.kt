@@ -15,7 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
-import androidx.compose.material3.FilterChip
+import ke.co.ftw.ftnadmin.ui.common.PillChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -86,7 +86,7 @@ fun OltFormScreen(oltId: String?, initialSiteId: String?, onBack: () -> Unit, on
             SectionCard(stringResource(R.string.label_router)) {
                 Text(stringResource(R.string.olt_router_hint), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ui.routers.forEach { r -> FilterChip(f.siteId == r.key, { vm.onRouter(r.key) }, label = { Text(r.label) }) }
+                    ui.routers.forEach { r -> PillChip(f.siteId == r.key, { vm.onRouter(r.key) }, label = { Text(r.label) }) }
                 }
                 f.errors["site_id"]?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
                 Field(f.routerPort, vm::onRouterPort, stringResource(R.string.router_port), f.errors["router_port"], hint = stringResource(R.string.router_port_hint), mono = true)
@@ -105,7 +105,7 @@ fun OltFormScreen(oltId: String?, initialSiteId: String?, onBack: () -> Unit, on
                     // Several apartments can be ticked, so they wrap in view instead of scrolling off to the side.
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ui.apartments.forEach { a ->
-                            FilterChip(a.id in f.ponApartments[port].orEmpty(), { vm.toggleApartment(port, a.id) }, label = { Text(a.name) })
+                            PillChip(a.id in f.ponApartments[port].orEmpty(), { vm.toggleApartment(port, a.id) }, label = { Text(a.name) })
                         }
                     }
                 }

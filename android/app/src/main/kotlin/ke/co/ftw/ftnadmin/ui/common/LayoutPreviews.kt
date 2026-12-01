@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.FilterChip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Surface
@@ -20,7 +19,7 @@ private fun ChipsSample() {
         Surface {
             ChipRow {
                 listOf("All", "Active", "Expired", "Suspended", "New").forEach {
-                    FilterChip(selected = it == "All", onClick = {}, label = { ChipLabel(it) })
+                    PillChip(selected = it == "All", onClick = {}, label = { ChipLabel(it) })
                 }
             }
         }

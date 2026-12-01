@@ -127,7 +127,7 @@ private fun featuresOf(located: List<NetApartment>): FeatureCollection =
         },
     )
 
-/** `match(rank)` over the Lattice Teal / slate / red set of [argb]: the same colours as the web map. */
+/** `match(rank)` over the Odin Connect teal / muted ink / red set of [argb]: the same colours as the web map. */
 private fun colourByRank(): Expression {
     val stops = MarkerState.entries.flatMap { listOf(Expression.literal(it.rank), Expression.color(it.argb().toInt())) }
     return Expression.match(Expression.get("rank"), Expression.color(MarkerState.Unknown.argb().toInt()), *stops.toTypedArray())
@@ -301,7 +301,7 @@ private fun ApartmentList(ui: NetworkMapUiState, vm: NetworkMapViewModel, canWri
             Card(
                 onClick = { vm.select(a.id) },
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -332,7 +332,7 @@ private fun ApartmentList(ui: NetworkMapUiState, vm: NetworkMapViewModel, canWri
 @Composable
 private fun NoLocationPanel(unlocated: List<NetApartment>, canWrite: Boolean, links: NetworkLinks, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
-    Card(modifier.padding(horizontal = 8.dp, vertical = 4.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+    Card(modifier.padding(horizontal = 8.dp, vertical = 4.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("No location yet (${unlocated.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))

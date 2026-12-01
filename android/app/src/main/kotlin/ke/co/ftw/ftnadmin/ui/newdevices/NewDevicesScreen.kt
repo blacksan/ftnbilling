@@ -22,7 +22,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import ke.co.ftw.ftnadmin.ui.common.PillChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -487,7 +487,7 @@ private fun BelongsToSection(sheet: DeviceSheet, b: ke.co.ftw.ftnadmin.domain.Be
         Text("Move into apartment", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             b.moveToChoices.forEach { c ->
-                FilterChip(sheet.moveApartmentId == c.id, { vm.setMoveApartment(c.id) }, label = { Text(c.name) })
+                PillChip(sheet.moveApartmentId == c.id, { vm.setMoveApartment(c.id) }, label = { Text(c.name) })
             }
         }
     }

@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.FilterChip
+import ke.co.ftw.ftnadmin.ui.common.PillChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -218,7 +218,7 @@ fun RouterFormFields(
         Text("How the router gets internet", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             WanMode.all.forEach { m ->
-                FilterChip(
+                PillChip(
                     selected = form.wanMode == m,
                     onClick = { onEdit(RouterField.WAN_MODE) { it.copy(wanMode = m) } },
                     label = { Text(WanMode.label(m)) },
@@ -286,7 +286,7 @@ private fun PortPicker(ports: List<String>, selected: List<String>, onPick: (Str
     if (ports.isEmpty()) return
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         ports.forEach { p ->
-            FilterChip(selected = p in selected, onClick = { onPick(p) }, label = { Text(p) })
+            PillChip(selected = p in selected, onClick = { onPick(p) }, label = { Text(p) })
         }
     }
 }
