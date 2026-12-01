@@ -170,7 +170,7 @@ fun StatusChip(text: String, tone: Tone, modifier: Modifier = Modifier) {
     val fg = tone.color()
     val tint = if (MaterialTheme.colorScheme.isDark()) 0.14f else 0.10f
     // The neutral tone's muted grey is too light on its own tint over the light page (4.3:1); its text uses onSurface.
-    val text = if (tone == Tone.Neutral) MaterialTheme.colorScheme.onSurface else fg
+    val ink = if (tone == Tone.Neutral) MaterialTheme.colorScheme.onSurface else fg
     Row(
         modifier
             .background(fg.copy(alpha = tint), CircleShape)
@@ -182,7 +182,7 @@ fun StatusChip(text: String, tone: Tone, modifier: Modifier = Modifier) {
         Text(
             text,
             style = MaterialTheme.typography.labelMedium,
-            color = text,
+            color = ink,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
