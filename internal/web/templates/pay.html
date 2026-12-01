@@ -3,19 +3,19 @@
 <input type="text" name="voucher" placeholder="Voucher code" aria-label="Voucher code" autocapitalize="characters" autocomplete="off" required maxlength="40">
 <button type="submit" class="grey">Redeem voucher</button></form></div>{{end}}
 {{define "pay"}}{{template "head" .}}
-{{template "brandbar" .Brand}}{{if .SiteName}}<p class="muted m-tight">{{.SiteName}}</p>{{end}}
+{{if .Found}}<header class="paybar"><span class="mark">{{template "brandlogo" .Brand}}</span><span class="pt"><b class="flat">{{.Flat}}</b>{{if or .ByCode .SiteName}}<small>{{if .ByCode}}Account {{.Code}}{{end}}{{if and .ByCode .SiteName}} · {{end}}{{.SiteName}}</small>{{end}}</span><span class="pad" aria-hidden="true"></span></header>
+{{else}}{{template "brandbar" .Brand}}{{if .SiteName}}<p class="muted m-tight">{{.SiteName}}</p>{{end}}{{end}}
 {{if .Found}}
-<div class="card"><div class="flat">{{.Flat}}{{if .ByCode}} · Account {{.Code}}{{end}}</div>
-{{if .ByCode}}<p class="status">{{if eq .State "active"}}<span class="pill active">Active</span><span class="when">until <b class="nb">{{eat .ExpiresAt}}</b></span>
+{{if .ByCode}}<div class="card plan"><span class="lbl">Your plan</span><p class="status">{{if eq .State "active"}}<span class="pill active">Active</span><span class="when">until <b class="nb">{{eat .ExpiresAt}}</b></span>
 {{else if eq .State "expired"}}<span class="pill expired">Plan ended · {{eatd .ExpiresAt}}</span>
 {{else}}<span class="pill new">No package yet</span>{{end}}</p>
-<p class="lead">{{if eq .State "active"}}Top up or change package{{else if eq .State "expired"}}Your internet is paused{{else}}Choose a package to switch on{{end}}</p>{{end}}</div>
+<p class="lead">{{if eq .State "active"}}Top up or change package{{else if eq .State "expired"}}Your internet is paused{{else}}Choose a package to switch on{{end}}</p></div>{{end}}
 {{if .Error}}<p class="err">{{nb .Error}}</p>{{end}}
 {{if .CanPay}}
 <form method="post" action="/pay/start"><input type="hidden" name="_pcsrf" value="{{.CSRF}}"><input type="hidden" name="tok" value="{{.Tok}}">
 {{$sel := .Selected}}{{if .Blocked}}<p class="note">Your plan runs until <b>{{.BlockedUntil}}</b>. Slower packages can be bought when it ends.</p>{{end}}<h2>Choose a package</h2>
 {{range .Groups}}<h2 class="grp">{{.Title}}</h2>
-{{range .Packages}}{{if index $.Blocked .ID}}<label class="pkg off"><input type="radio" name="package" value="{{.ID}}" disabled><b>{{.Name}}</b><small>{{dur .DurationMin}} · {{.SpeedMbps}} Mbps · <strong>{{kesc .PriceKES}}</strong></small><small class="why">From {{$.BlockedShort}}</small></label>{{else}}<label class="pkg"><input type="radio" name="package" value="{{.ID}}"{{if eq .ID $sel}} checked{{end}}><b>{{.Name}}</b><small>{{dur .DurationMin}} · {{.SpeedMbps}} Mbps · <strong>{{kesc .PriceKES}}</strong></small></label>{{end}}
+{{range .Packages}}{{if index $.Blocked .ID}}<label class="pkg off"><input type="radio" name="package" value="{{.ID}}" disabled><b>{{.Name}}</b><small>{{dur .DurationMin}} · {{.SpeedMbps}} Mbps</small><strong class="price">{{kesc .PriceKES}}</strong><small class="why">From {{$.BlockedShort}}</small></label>{{else}}<label class="pkg"><input type="radio" name="package" value="{{.ID}}"{{if eq .ID $sel}} checked{{end}}><b>{{.Name}}</b><small>{{dur .DurationMin}} · {{.SpeedMbps}} Mbps</small><strong class="price">{{kesc .PriceKES}}</strong></label>{{end}}
 {{end}}{{end}}
 <h2>Phone that pays (<span class="nb">M-Pesa</span>)</h2>
 <div class="phonegrp">
@@ -32,7 +32,7 @@
 {{template "voucher" .}}
 <h2>Our packages</h2>
 {{range .Groups}}<h2 class="grp">{{.Title}}</h2>
-{{range .Packages}}<div class="pkg info"><b>{{.Name}}</b><small>{{dur .DurationMin}} · {{.SpeedMbps}} Mbps · <strong>{{kesc .PriceKES}}</strong></small></div>
+{{range .Packages}}<div class="pkg info"><b>{{.Name}}</b><small>{{dur .DurationMin}} · {{.SpeedMbps}} Mbps</small><strong class="price">{{kesc .PriceKES}}</strong></div>
 {{end}}{{end}}
 {{end}}
 {{else if .Choices}}
@@ -43,6 +43,7 @@
 {{end}}</form>
 <p class="center"><a class="tap" href="/pay">Use my account number instead</a></p>
 {{else}}
+<section class="tagline"><h1>Internet fit for the gods.</h1><p>Fibre to your house with the speed of a thunderbolt. Pick a plan, pay by <span class="nb">M-Pesa</span>, and you are online in under a minute.</p></section>
 <div class="card"><b>{{if .Detected}}Check your plan{{else}}Pay for your internet{{end}}</b>
 <p class="muted">Enter your account number{{if .Detected}} or your house number, for example 3B{{end}} to see your plan{{if .CanPay}} and pay with <span class="nb">M-Pesa</span>{{end}}.</p></div>
 {{if .Error}}<p class="err">{{nb .Error}}</p>{{end}}

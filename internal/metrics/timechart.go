@@ -14,10 +14,17 @@ import (
 
 // TimeLine is one line of a TimeChart. Vals is parallel to TimeChartOpts.T; NaN is "no reading" and breaks the line.
 type TimeLine struct {
-	Name  string
-	Color string
-	Vals  []float64
-	Area  bool // a soft fill down to the base line (throughput)
+	Name   string
+	Color  string
+	Vals   []float64
+	Area   bool // a soft fill down to the base line (throughput)
+	Dotted bool // a dotted line instead of the series' own dash pattern
+}
+
+// SpeedLines is SpeedSeries for a TimeChart: values in Mbps, download solid teal with a soft fill,
+// upload dotted gold without fill.
+func SpeedLines(down, up []float64) []TimeLine {
+	return []TimeLine{{Name: "Download", Color: ColTeal, Vals: down, Area: true}, {Name: "Upload", Color: ColGold, Vals: up, Dotted: true}}
 }
 
 // Band is a shaded range of the y axis (the normal operating range of a reading).
@@ -41,6 +48,7 @@ type TimeChartOpts struct {
 	Height   int
 	Label    string // what the chart shows (aria-label)
 	Empty    string
+	Ticks    int // with ZeroBase: the y axis runs in Ticks to Ticks+1 round steps; 0 = the default scale
 }
 
 func finite(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }
@@ -92,6 +100,9 @@ func TimeChart(o TimeChartOpts) template.HTML {
 	yLo, yHi := math.Floor(lo/step)*step, math.Ceil(hi/step)*step
 	if o.ZeroBase {
 		yLo = 0
+		if o.Ticks > 0 {
+			step, yHi = zeroAxis(hi, o.Ticks+1)
+		}
 	}
 	const L, R, T, B = 50, 12, 26, 28
 	pw, ph := float64(W-L-R), float64(H-T-B)
@@ -177,7 +188,7 @@ func TimeChart(o TimeChartOpts) template.HTML {
 			if s.Area {
 				fmt.Fprintf(b, `<path d="%sL%.1f %.1f L%.1f %.1f Z"%s fill="%s" fill-opacity="0.15" stroke="none"/>`, d.String(), r[len(r)-1].x, base, r[0].x, base, tokClass("fs", s.Color), s.Color)
 			}
-			fmt.Fprintf(b, `<path d="%s" fill="none"%s stroke="%s" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"%s/>`, d.String(), tokClass("ss", s.Color), s.Color, seriesDash(si))
+			fmt.Fprintf(b, `<path d="%s" fill="none"%s stroke="%s" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"%s/>`, d.String(), tokClass("ss", s.Color), s.Color, lineDash(si, s.Dotted))
 		}
 	}
 	b.WriteString(`</svg>`)
@@ -185,7 +196,7 @@ func TimeChart(o TimeChartOpts) template.HTML {
 	var lg strings.Builder
 	lg.WriteString(`<ul class="clegend">`)
 	for si, s := range o.Series {
-		fmt.Fprintf(&lg, `<li><svg class="sw" width="26" height="8" viewBox="0 0 26 8" aria-hidden="true"><line x1="1" x2="25" y1="4" y2="4"%s stroke="%s" stroke-width="3" stroke-linecap="round"%s/></svg>%s</li>`, tokClass("ss", s.Color), s.Color, seriesDash(si), esc(s.Name))
+		fmt.Fprintf(&lg, `<li>%s%s</li>`, swatch(s.Color, si, s.Dotted, s.Area), esc(s.Name))
 	}
 	if o.Band != nil {
 		fmt.Fprintf(&lg, `<li><svg class="sw" width="26" height="10" viewBox="0 0 26 10" aria-hidden="true"><rect x="1" y="1" width="24" height="8" fill="#1E7A4C" fill-opacity="0.25"/></svg>%s</li>`, esc(o.Band.Label))

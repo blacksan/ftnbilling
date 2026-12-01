@@ -150,7 +150,7 @@ func nan(p *float64, scale float64) float64 {
 	return *p * scale
 }
 
-// speedChart draws download and upload over the window, in the unit that fits the peak, with the line rate as a dashed cap.
+// speedChart draws download and upload over the window in Mbps, with the line rate as a dashed cap.
 func speedChart(v acs.DashboardView) (template.HTML, string) {
 	maxBps := 0.0
 	for _, p := range v.Throughput.Series {
@@ -160,13 +160,8 @@ func speedChart(v acs.DashboardView) (template.HTML, string) {
 			}
 		}
 	}
-	unit, scale := "Mbit/s", 1e-6
-	switch {
-	case maxBps < 1e6 && maxBps > 0:
-		unit, scale = "kbit/s", 1e-3
-	case maxBps >= 1e9:
-		unit, scale = "Gbit/s", 1e-9
-	}
+	// Speed charts read in Mbps on every scale: the series hold bits per second.
+	unit, scale := "Mbps", 1e-6
 	n := len(v.Throughput.Series)
 	t := make([]time.Time, n)
 	dn, up := make([]float64, n), make([]float64, n)
@@ -176,7 +171,7 @@ func speedChart(v acs.DashboardView) (template.HTML, string) {
 	}
 	opts := metrics.TimeChartOpts{From: v.From, To: v.To, T: t, Unit: unit, ZeroBase: true, GapSecs: gapFor(v), XLayout: xLayoutFor(v),
 		Label: "WAN throughput over time, download and upload", Empty: "No throughput readings in this window yet.",
-		Series: []metrics.TimeLine{{Name: "download", Color: metrics.ColDown, Vals: dn, Area: true}, {Name: "upload", Color: metrics.ColUp, Vals: up, Area: true}}}
+		Series: metrics.SpeedLines(dn, up), Ticks: metrics.SpeedTicks}
 	if v.QoS.LineDown != nil && *v.QoS.LineDown > 0 && maxBps > 0 && *v.QoS.LineDown*scale <= 4*maxBps*scale {
 		opts.CapLine, opts.CapLabel = *v.QoS.LineDown*scale, "line rate (down)"
 	}

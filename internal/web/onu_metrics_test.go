@@ -37,7 +37,7 @@ func TestONUMetricsDashboardRendersChartsTableAndEscapes(t *testing.T) {
 	a.seedONU(t, "onu1", "ZTEGC0001", "", "AA:BB:CC:DD:EE:01")
 	seedONUMetrics(t, a, "onu1", time.Now())
 	page := a.adminGet(t, "/admin/onus/metrics?onu=onu1&range=6h")
-	for _, want := range []string{"Speed over time", "Optical levels", "Devices behind the ONU", "Line rate", "<svg", "<path ", `class="cband"`, "dBm", "Mbit/s",
+	for _, want := range []string{"Speed over time", "Optical levels", "Devices behind the ONU", "Line rate", "<svg", "<path ", `class="cband"`, "dBm", "Mbit/s", ">Mbps<", ">Download</li>", ">Upload</li>",
 		"tv", "192.168.1.11", "1.0 Gbit/s"} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("page lacks %q", want)

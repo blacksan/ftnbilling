@@ -1,74 +1,117 @@
-/* Customer portal (/pay, wait, success): the same tokens as the admin, so it
-   follows light and dark and the same type scale. tokens.css loads first. */
+/* Customer portal (/pay, wait, success, register): the Odin design language on the shared
+   tokens, so it follows light and dark and the same type scale. tokens.css loads first.
+   Fully rounded fields and buttons, large-radius cards with no borders, gold only for prices. */
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;font:400 var(--fs-16)/1.45 var(--f-sans);background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
-main{max-width:480px;margin:0 auto;padding:var(--sp-4) var(--sp-3) var(--sp-8);text-align:center}
+main{max-width:480px;margin:0 auto;padding:var(--sp-4) var(--sp-4) var(--sp-8);text-align:center}
 h1{font-size:var(--fs-24);font-weight:600;letter-spacing:-.02em;line-height:1.2;margin:var(--sp-2) 0}
-h2{font-size:var(--fs-16);font-weight:600;margin:var(--sp-5) 0 var(--sp-2);color:var(--ink)}
-h2.grp{font-size:var(--fs-13);font-weight:500;margin:var(--sp-4) 0 var(--sp-1);color:var(--muted);text-transform:none}
+h2{font:600 11px/1.3 var(--f-sans);letter-spacing:.09em;text-transform:uppercase;margin:var(--sp-5) 4px var(--sp-2);color:var(--muted);text-align:left}
+h2.grp{font-size:11px;margin:var(--sp-4) 4px var(--sp-1);color:var(--muted)}
 a{color:var(--brand-ink);text-underline-offset:2px}
-:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:6px}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r2);padding:var(--sp-4);margin:var(--sp-2) 0}
-.pkg{display:block;border:1px solid var(--line-strong);border-radius:var(--r2);padding:var(--sp-3) var(--sp-4);margin:var(--sp-2) 0;background:var(--surface)}
-.pkg input{float:right;width:22px;height:22px;accent-color:var(--brand)}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:8px}
+.card{background:var(--surface);border:0;border-radius:var(--r2);padding:var(--sp-5);margin:var(--sp-3) 0}
+.card>b:first-child{display:block;font-size:var(--fs-20);font-weight:600;line-height:1.3}
+.card>b:first-child+.muted{margin:var(--sp-2) 0 0}
+.card .muted{line-height:1.45}
+
+/* the landing tagline */
+.tagline{margin:var(--sp-2) 0 var(--sp-4)}
+.tagline h1{font-size:30px;line-height:1.1;letter-spacing:-.03em;margin:0 0 var(--sp-2)}
+.tagline p{margin:0 auto;max-width:36ch;color:var(--muted);font-size:15px;line-height:1.5}
+
+/* the floating account bar on the package step */
+.paybar{display:flex;align-items:center;gap:8px;min-height:68px;margin:var(--sp-1) 0 var(--sp-4);padding:8px;border-radius:var(--r-pill);background:var(--bar);box-shadow:var(--lift)}
+.paybar .mark,.paybar .pad{flex:0 0 52px;width:52px;height:52px}
+.paybar .mark{display:block;overflow:hidden;position:relative;height:48px}
+/* only the globe and bolt of the stacked logo: the wordmark falls below the clipped box */
+.paybar .mark .brandlogo{position:absolute;left:-1px;top:0;width:54px;margin:0}
+.paybar .pt{flex:1;min-width:0;display:flex;flex-direction:column;text-align:center}
+.paybar .pt b{font-size:18px;font-weight:600;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.paybar .pt small{font-size:var(--fs-12);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card.plan{text-align:left}
+.card.plan .lbl{display:block;font:600 11px/1.3 var(--f-sans);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+
+/* option rows: package, phone choice */
+.pkg{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:var(--sp-3);row-gap:2px;min-height:68px;border:0;border-radius:var(--r2);padding:var(--sp-3) var(--sp-4) var(--sp-3) var(--sp-5);margin:var(--sp-2) 0;background:var(--surface);cursor:pointer;transition:background .15s}
+.pkg>b,.pkg>small{grid-column:1}
+.pkg>.price{grid-column:2;grid-row:1/span 3;color:var(--gold);font-weight:600;font-size:var(--fs-16);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pkg>input{grid-column:3;grid-row:1/span 3;width:22px;height:22px;margin:0;accent-color:var(--brand)}
 .pkg b{font-size:var(--fs-16);font-weight:600}
 .pkg small{display:block;color:var(--muted);font-size:var(--fs-13)}
-.pkg:has(input:checked){border-color:var(--brand);background:var(--brand-soft);box-shadow:0 0 0 1px var(--brand)}
-.pkg.off{background:var(--surface-2);border-style:dashed}
+.pkg:has(input:checked){background:var(--brand-soft);box-shadow:inset 0 0 0 2px var(--brand)}
+.pkg:has(input:focus-visible){outline:2px solid var(--focus);outline-offset:2px}
+.pkg.off{background:var(--surface-2);cursor:default}
 .pkg.off b{color:var(--ink-2)}
 .pkg.off .why{color:var(--muted);font-weight:500;margin-top:2px}
-.note{background:var(--brand-soft);color:var(--brand-ink);border-left:3px solid var(--brand);padding:var(--sp-3);border-radius:var(--r1);margin:var(--sp-3) 0}
-input[type=text],input[type=tel],input[type=password]{width:100%;font:inherit;font-size:var(--fs-16);min-height:48px;padding:0 var(--sp-3);color:var(--ink);background:var(--surface);border:1px solid var(--field);border-radius:var(--r1)}
-input::placeholder{color:var(--muted);opacity:1}
-button,.btn{display:block;width:100%;font:500 var(--fs-16)/1 var(--f-sans);min-height:48px;padding:0 var(--sp-4);margin:var(--sp-2) 0;border:1px solid var(--brand);border-radius:var(--r1);background:var(--brand);color:var(--on-brand);text-align:center;text-decoration:none;cursor:pointer;display:flex;align-items:center;justify-content:center}
-button:hover,.btn:hover{filter:brightness(.93)}
-button.alt{background:var(--surface);color:var(--ink);border-color:var(--line-strong)}
-button.grey{background:var(--surface-3);color:var(--ink);border-color:var(--surface-3)}
-.err{background:var(--bad-soft);color:var(--bad);padding:var(--sp-3);border-radius:var(--r1)}
-.warn{background:var(--warn-soft);color:var(--warn);border-left:3px solid var(--warn-fill);padding:var(--sp-3);border-radius:var(--r1)}
-.code{font:500 var(--fs-24)/1.2 var(--f-mono);letter-spacing:2px;background:var(--surface-2);border:1px solid var(--line);padding:var(--sp-2);border-radius:var(--r1);text-align:center}
+.pkg.info{background:var(--surface);cursor:default}
+.pkg strong{color:var(--ink);font-weight:600}
+.pkg>strong.price{color:var(--gold)}
+.note{background:var(--brand-soft);color:var(--brand-ink);padding:var(--sp-3) var(--sp-4);border-radius:var(--r1);margin:var(--sp-3) 0;box-shadow:inset 3px 0 0 var(--brand)}
+
+/* fields and buttons: full pills */
+input[type=text],input[type=tel],input[type=password]{width:100%;font:inherit;font-size:17px;font-weight:500;min-height:56px;padding:0 22px;color:var(--ink);background:var(--surface);border:1px solid var(--field);border-radius:var(--r-pill)}
+input::placeholder{color:var(--muted);opacity:1;font-weight:400}
+button,.btn{display:flex;align-items:center;justify-content:center;width:100%;font:600 var(--fs-16)/1.2 var(--f-sans);min-height:56px;padding:0 var(--sp-5);margin:var(--sp-3) 0;border:1px solid var(--brand);border-radius:var(--r-pill);background:var(--brand);color:var(--on-brand);text-align:center;text-decoration:none;cursor:pointer;transition:filter .12s}
+button:hover,.btn:hover{filter:brightness(1.08)}
+button:active,.btn:active{transform:translateY(1px)}
+button.alt,.btn.alt{background:var(--surface);color:var(--ink);border-color:var(--surface)}
+button.grey{background:var(--surface-2);color:var(--ink);border-color:var(--surface-2)}
+button.alt:hover,.btn.alt:hover,button.grey:hover{background:var(--surface-3);filter:none}
+select{width:100%;font:inherit;font-size:var(--fs-16);min-height:56px;padding:0 22px;color:var(--ink);background:var(--surface);border:1px solid var(--field);border-radius:var(--r-pill)}
+input[type=text]:focus-visible,input[type=tel]:focus-visible,input[type=password]:focus-visible,select:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-color:var(--focus)}
+.card input[type=text],.card input[type=tel],.card select{background:var(--surface-2)}
+
+/* notices */
+.err{background:var(--bad-soft);color:var(--bad);padding:var(--sp-3) var(--sp-4);border-radius:var(--r1)}
+.warn{background:var(--warn-soft);color:var(--warn);padding:var(--sp-3) var(--sp-4);border-radius:var(--r1);box-shadow:inset 3px 0 0 var(--warn-fill)}
+.ok{background:var(--ok-soft);color:var(--ok);padding:var(--sp-3) var(--sp-4);border-radius:var(--r1);font-weight:500}
+.card.ok{background:var(--ok-soft);color:var(--ok)}.card.ok .muted{color:var(--ok)}.card.ok .code{background:var(--surface);color:var(--ink)}
+.code{font:500 var(--fs-24)/1.2 var(--f-mono);letter-spacing:2px;background:var(--surface-2);border:0;padding:var(--sp-3);border-radius:var(--r-pill);text-align:center}
 .flat{font-size:var(--fs-20);font-weight:600}
-.pill{white-space:nowrap;display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:99px;font-size:var(--fs-13);font-weight:500;background:var(--surface-2);border:1px solid var(--line);color:var(--ink-2)}
-.pill::before{content:"";width:6px;height:6px;border-radius:99px;background:var(--muted)}
-.pill.active::before{background:var(--ok)}.pill.new::before{background:var(--brand)}
-.pill.suspended{background:var(--bad-soft);color:var(--bad);border-color:transparent}.pill.suspended::before{background:var(--bad)}
+.pill{white-space:nowrap;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:var(--r-pill);font-size:var(--fs-12);font-weight:600;background:var(--surface-2);border:0;color:var(--ink-2)}
+.pill::before{content:"";width:6px;height:6px;border-radius:var(--r-pill);background:var(--muted)}
+.pill.active{background:var(--ok-soft);color:var(--ok)}.pill.active::before{background:var(--ok)}
+.pill.new{background:var(--brand-soft);color:var(--brand-ink)}.pill.new::before{background:var(--brand)}
+.pill.expired{background:var(--warn-soft);color:var(--warn)}.pill.expired::before{background:var(--warn-fill)}
+.pill.suspended{background:var(--bad-soft);color:var(--bad)}.pill.suspended::before{background:var(--bad)}
 .muted{color:var(--muted);font-size:var(--fs-14)}
 details summary{display:list-item;min-height:44px;padding:var(--sp-3) 0;box-sizing:border-box;color:var(--brand-ink);cursor:pointer;font-weight:500}
 .brandbar{margin:var(--sp-5) 0 var(--sp-4)}
-.brandbar .brandlogo{width:min(168px,46%)}
+.brandbar .brandlogo{width:min(150px,42%)}
 .bw{font-weight:600;letter-spacing:-.01em}.bwa{color:var(--side-accent)}
 .center{text-align:center}
-.ok{background:var(--ok-soft);color:var(--ok);padding:var(--sp-3);border-radius:var(--r1);font-weight:500}
-.card.ok{background:var(--ok-soft);color:var(--ok);border-color:transparent}.card.ok .muted{color:var(--ok)}.card.ok .code{background:var(--surface);color:var(--ink)}
 .m-tight{margin:0 0 var(--sp-1)}.m-sm{margin:var(--sp-2) 0}.m-flat{margin:var(--sp-3) 0 2px}.m-foot{margin-top:var(--sp-6)}
-/* contacts and the registration form */
-.contacts{margin-top:var(--sp-5)}
-.cbtns{display:grid;gap:var(--sp-2)}
-.cbtns .btn{margin:0}
-.btn.alt{background:var(--surface);color:var(--ink);border-color:var(--line-strong)}
-select{width:100%;font:inherit;font-size:var(--fs-16);min-height:48px;padding:0 var(--sp-3);color:var(--ink);background:var(--surface);border:1px solid var(--field);border-radius:var(--r1)}
-.fld{display:block;margin:var(--sp-3) 0 0;font-size:var(--fs-14);color:var(--muted)}
-.fld input,.fld select{margin-top:var(--sp-1);color:var(--ink)}
+
+/* contacts: a row of pill buttons that wraps on narrow screens */
+.contacts{margin-top:var(--sp-6)}
+.contacts h2{text-align:center;margin:0 0 var(--sp-3)}
+.cbtns{display:flex;flex-wrap:wrap;gap:10px}
+.cbtns .btn{flex:1 1 auto;width:auto;margin:0;padding:0 var(--sp-5);font-size:15px}
+.cbtns .btn:not(.alt){background:var(--surface);color:var(--ink);border-color:var(--surface)}
+.cbtns .btn:not(.alt):hover{background:var(--surface-3);filter:none}
+
+/* the registration form */
+.fld{display:block;margin:var(--sp-4) 0 0;font:600 11px/1.3 var(--f-sans);letter-spacing:.09em;text-transform:uppercase;color:var(--muted);text-align:left;padding-left:4px}
+.fld input,.fld select{margin-top:var(--sp-2);color:var(--ink);text-transform:none;letter-spacing:0}
 .ck{display:flex;gap:var(--sp-3);align-items:center;min-height:48px;margin:var(--sp-2) 0;padding:var(--sp-2) 0;font-size:var(--fs-14)}
 .ck input{width:24px;height:24px;flex:none;accent-color:var(--brand)}
 .hp{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
-input[type=text]:focus-visible,input[type=tel]:focus-visible,select:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 /* The other-number box belongs to "Pay with another number" and shows only then. A browser without :has() keeps it visible. */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @supports selector(:has(a)){.phonegrp:has(input[name=phone_src]) .otherphone{display:none}.phonegrp:has(input[value=other]:checked) .otherphone{display:block}}
+.otherphone{display:block;margin:var(--sp-2) 0}
 a.tap{display:inline-flex;align-items:center;min-height:44px;padding:0 var(--sp-2)}
 .nb{white-space:nowrap}
 .status{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-2);margin:var(--sp-2) 0}
 .when{font-size:var(--fs-14);color:var(--ink-2)}
 .lead{font-weight:600;margin:var(--sp-2) 0 0}
-.pkg strong{color:var(--ink);font-weight:600}
-.pkg.info{background:var(--surface-2)}
-.hint{display:block;margin-top:var(--sp-1);font-size:var(--fs-13);color:var(--muted);line-height:1.35}
-.pkg{min-height:48px}
+.hint{display:block;margin-top:var(--sp-1);font-size:var(--fs-13);color:var(--muted);line-height:1.35;text-transform:none;letter-spacing:0;font-weight:400}
 .card a.tap{padding-left:0}
 /* Centred like the sign-in card: headings, cards, fields and notices. Option rows that carry a
-   radio or checkbox, and the bordered notes, stay left-aligned so they read as lists. */
+   radio or checkbox, and the notes, stay left-aligned so they read as lists. */
 .pkg,.ck,.note,.warn{text-align:left}
 input[type=text],input[type=tel],input[type=password],select{text-align:center}
+.card.plan .status{justify-content:flex-start}
 .status{justify-content:center}
 details>p{text-align:left}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}

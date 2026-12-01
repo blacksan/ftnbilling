@@ -45,10 +45,6 @@ func (s *Server) collectorFor(w http.ResponseWriter, r *http.Request, site strin
 	return col, site, true
 }
 
-func mbpsSeries(name, color string, v []float64) metrics.LineSeries {
-	return metrics.LineSeries{Name: name, Color: color, Vals: v}
-}
-
 func tbText(gb float64) string {
 	if gb >= 1000 {
 		return fmt.Sprintf("%.2f TB", gb/1000)
@@ -78,11 +74,11 @@ func (s *Server) adminMetrics(w http.ResponseWriter, r *http.Request) {
 	cfg := col.Config()
 
 	wan := metrics.LineChart(metrics.LineOpts{T: rep.WAN.T, XLayout: lay, Unit: "Mbps", CapLine: cfg.WANCapMbps, CapLabel: fmt.Sprintf("capacity %.0f", cfg.WANCapMbps),
-		Series: []metrics.LineSeries{mbpsSeries("download", metrics.ColDown, rep.WAN.Vals["down"]), mbpsSeries("upload", metrics.ColUp, rep.WAN.Vals["up"])},
-		Empty:  "No WAN data yet. It appears once the router answers."})
+		Series: metrics.SpeedSeries(rep.WAN.Vals["down"], rep.WAN.Vals["up"]), Ticks: metrics.SpeedTicks,
+		Empty: "No WAN data yet. It appears once the router answers."})
 	olt := metrics.LineChart(metrics.LineOpts{T: rep.OLT.T, XLayout: lay, Unit: "Mbps",
-		Series: []metrics.LineSeries{mbpsSeries("to houses", metrics.ColDown, rep.OLT.Vals["down"]), mbpsSeries("from houses", metrics.ColUp, rep.OLT.Vals["up"])},
-		Empty:  "No OLT port data yet."})
+		Series: metrics.SpeedSeries(rep.OLT.Vals["down"], rep.OLT.Vals["up"]), Ticks: metrics.SpeedTicks,
+		Empty: "No OLT port data yet."})
 
 	// Top 10 flats by download.
 	top := append([]metrics.FlatRow(nil), rep.Flats...)
@@ -162,8 +158,8 @@ func (s *Server) adminMetricsFlat(w http.ResponseWriter, r *http.Request) {
 	}
 	lay := metrics.XLayout(fr.Tier, period)
 	line := metrics.LineChart(metrics.LineOpts{T: fr.Series.T, XLayout: lay, Unit: "Mbps", CapLine: fr.Row.CapMbps, CapLabel: fmt.Sprintf("package %.0f", fr.Row.CapMbps),
-		Series: []metrics.LineSeries{mbpsSeries("download", metrics.ColDown, fr.Series.Vals["down"]), mbpsSeries("upload", metrics.ColUp, fr.Series.Vals["up"])},
-		Empty:  "No traffic recorded for this house in this period."})
+		Series: metrics.SpeedSeries(fr.Series.Vals["down"], fr.Series.Vals["up"]), Ticks: metrics.SpeedTicks,
+		Empty: "No traffic recorded for this house in this period."})
 	pg.Data = map[string]any{"F": fr, "Row": fr.Row, "Period": string(period), "Periods": metrics.Periods,
 		"Chart": line, "SvcChart": svcBars(fr.Services)}
 	s.render(w, "admin_metrics_flat", pg)
