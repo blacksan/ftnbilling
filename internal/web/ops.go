@@ -8,6 +8,7 @@ import (
 	"ispbill/internal/alerts"
 	"ispbill/internal/fleet"
 	"ispbill/internal/notify"
+	"ispbill/internal/payments"
 )
 
 // Ops are the optional Phase 2 services behind the fleet, uptime, alerts and
@@ -20,6 +21,8 @@ type Ops struct {
 	Tenant *notify.Tenant
 	// Inbound serves /wa/webhook; set only when WA_APP_SECRET and WA_VERIFY_TOKEN are.
 	Inbound *notify.Inbound
+	// KCBBuni is the KCB Buni provider, for the Settings "test credentials" button.
+	KCBBuni *payments.KCBBuni
 }
 
 // SetOps installs the Phase 2 services. Call it before Handler.

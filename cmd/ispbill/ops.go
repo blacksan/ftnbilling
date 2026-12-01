@@ -109,7 +109,7 @@ func payHintOf(c config.Config) string {
 // tenant message scanners. Each saves its file when ctx ends; wg tracks them.
 // Everything the Settings pages can change is applied through setm's appliers,
 // so a save takes effect without a restart.
-func startOps(ctx context.Context, wg *sync.WaitGroup, setm *settings.Manager, mp *payments.Mpesa, st *store.Store, svc *billing.Service, mgr *sites.Manager, log *slog.Logger) (web.Ops, error) {
+func startOps(ctx context.Context, wg *sync.WaitGroup, setm *settings.Manager, mp *payments.Mpesa, buni *payments.KCBBuni, st *store.Store, svc *billing.Service, mgr *sites.Manager, log *slog.Logger) (web.Ops, error) {
 	cfg := setm.Effective()
 	box, err := notify.Open(notify.Options{Path: filepath.Join(cfg.DataDir, "outbox.json"), Senders: map[string]notify.Sender{}, Log: log, WADailyLimit: cfg.WADailyLimit})
 	if err != nil {
@@ -159,6 +159,7 @@ func startOps(ctx context.Context, wg *sync.WaitGroup, setm *settings.Manager, m
 		tenant.SetPayHint(payHintOf(c))
 		inbound.SetReplyInfo(payHintOf(c), c.SupportPhone)
 	})
+	setm.OnApply(settings.SecKCB, func(c config.Config) { buni.SetConfig(kcbConf(c)) })
 	waResume := resumeOnNewWAToken(box.Resume)
 	setm.OnApply(settings.SecWhatsApp, func(c config.Config) {
 		live.Store(&c)
@@ -194,7 +195,7 @@ func startOps(ctx context.Context, wg *sync.WaitGroup, setm *settings.Manager, m
 	run(engine.Run)
 	run(tenant.Run) // sends nothing while the WhatsApp channel has no sender
 	log.Info("monitoring started", "email", cfg.EmailConfigured(), "whatsapp", cfg.WhatsAppConfigured())
-	return web.Ops{Fleet: prober, Alerts: engine, Box: box, Tenant: tenant, Inbound: inbound}, nil
+	return web.Ops{Fleet: prober, Alerts: engine, Box: box, Tenant: tenant, Inbound: inbound, KCBBuni: buni}, nil
 }
 
 func emailTargets(cfg config.Config) []string {

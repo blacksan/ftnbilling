@@ -275,6 +275,34 @@ func (s *Server) settingsMpesaOAuth(w http.ResponseWriter, r *http.Request) {
 	s.back(w, r, to, "Daraja accepted the key and secret: an access token was issued, valid for "+ago(ttl)+".")
 }
 
+func (s *Server) settingsSaveKCB(w http.ResponseWriter, r *http.Request) {
+	to := "/admin/settings/kcbbuni"
+	ch, ok := s.saveSection(w, r, settings.SecKCB, to)
+	if !ok {
+		return
+	}
+	s.back(w, r, to, savedMsg(ch))
+}
+
+func (s *Server) settingsKCBOAuth(w http.ResponseWriter, r *http.Request) {
+	to := "/admin/settings/kcbbuni"
+	if !s.allow(w, r, s.testRL, to, "tests") {
+		return
+	}
+	if s.ops.KCBBuni == nil {
+		s.back(w, r, to, "Error: KCB Buni is not available in this build")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), testTimeout)
+	defer cancel()
+	ttl, err := s.ops.KCBBuni.TestOAuth(ctx)
+	if err != nil {
+		s.back(w, r, to, "Error: "+err.Error())
+		return
+	}
+	s.back(w, r, to, "KCB Buni accepted the key and secret: an access token was issued, valid for "+ago(ttl)+".")
+}
+
 func (s *Server) settingsMpesaRegister(w http.ResponseWriter, r *http.Request) {
 	to := "/admin/settings/mpesa"
 	if !s.allow(w, r, s.testRL, to, "registrations") {
