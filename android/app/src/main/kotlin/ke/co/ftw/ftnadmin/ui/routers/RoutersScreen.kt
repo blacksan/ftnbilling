@@ -81,6 +81,8 @@ import ke.co.ftw.ftnadmin.ui.common.LoadingSpinner
 import ke.co.ftw.ftnadmin.ui.common.LocalContainer
 import ke.co.ftw.ftnadmin.ui.common.SectionCard
 import ke.co.ftw.ftnadmin.ui.common.Sparkline
+import ke.co.ftw.ftnadmin.ui.common.ThroughputChart
+import ke.co.ftw.ftnadmin.ui.common.parseInstant
 import ke.co.ftw.ftnadmin.core.network.UserInfo
 import ke.co.ftw.ftnadmin.ui.common.StatusChip
 import ke.co.ftw.ftnadmin.ui.common.Tone
@@ -344,8 +346,13 @@ private fun QoeSection(qoe: Loadable<Qoe>, period: String, onPeriod: (String) ->
                     LabeledValue("Uplink capacity", "${q.wan.capMbps} Mbps (peak ${String.format(Locale.US, "%.0f", q.wan.peakUtilPct)}%)")
                 }
                 if (q.series.downBps.size > 1) {
-                    Text("Download", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Sparkline(q.series.downBps.map { it.toDouble() })
+                    Text("Throughput", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    ThroughputChart(
+                        downBps = q.series.downBps,
+                        upBps = q.series.upBps,
+                        // Real sample timestamps from the server when they line up with the samples.
+                        times = q.series.t.map(::parseInstant).takeIf { it.size == q.series.downBps.size }.orEmpty(),
+                    )
                 }
                 if (q.series.rttMs.size > 1) {
                     Text("Latency", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

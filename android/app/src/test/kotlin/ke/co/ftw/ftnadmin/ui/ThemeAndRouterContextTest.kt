@@ -1,6 +1,7 @@
 package ke.co.ftw.ftnadmin.ui
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import ke.co.ftw.ftnadmin.core.network.ApiClient
@@ -111,15 +112,15 @@ class ThemeAndRouterContextTest {
         assertEquals(Color(0xFFF2F6F6), b.light.background)
         assertEquals(Color(0xFFFFFFFF), b.light.surfaceContainerLow)
         assertEquals(Color(0xFFFFFFFF), b.light.surfaceContainerLowest)
-        assertEquals(Color(0xFF1B8380), b.light.primary)
+        assertEquals(Color(0xFF187C79), b.light.primary)
         assertEquals(Color(0xFFFFFFFF), b.light.onPrimary)
-        assertEquals(Color(0xFFA86B00), b.light.secondary)
+        assertEquals(Color(0xFFA46800), b.light.secondary)
         assertEquals(Color(0xFF0E2A30), b.light.onSurface)
         assertEquals(Color(0xFF567075), b.light.onSurfaceVariant)
         assertEquals(Color(0xFF0E2A30), b.light.inverseSurface)
         assertEquals(Color(0xFFFFFFFF), b.light.inverseOnSurface)
         assertEquals(Color(0xFFB3382A), b.light.error)
-        assertEquals(Color(0xFF1B7A4B), b.extended.success)
+        assertEquals(Color(0xFF187346), b.extended.success)
     }
 
     @Test fun brandTextKeepsReadableContrastInBothSchemes() {
@@ -142,8 +143,18 @@ class ThemeAndRouterContextTest {
             assertContrast("$name warning on cards", x.warning, s.surfaceContainerLow)
             assertContrast("$name success container pair", x.onSuccessContainer, x.successContainer)
             assertContrast("$name warning container pair", x.onWarningContainer, x.warningContainer)
-            // The gold secondary is used for large figures (the revenue number); large text needs 3:1.
-            assertContrast("$name secondary on cards", s.secondary, s.surfaceContainerLow, min = 3.0)
+            assertContrast("$name secondary on cards", s.secondary, s.surfaceContainerLow)
+            assertContrast("$name onSecondary on secondary", s.onSecondary, s.secondary)
+            assertContrast("$name primary on page", s.primary, s.background)
+            // Status pills (StatusChip): the tone's text on a faint tint of the tone, over the page and over cards.
+            val tint = if (name == "dark") 0.14f else 0.10f
+            listOf(s.background, s.surfaceContainerLow).forEachIndexed { i, page ->
+                listOf("good" to x.success, "warn" to x.warning, "bad" to s.error).forEach { (tone, fg) ->
+                    assertContrast("$name $tone pill on surface $i", fg, fg.copy(alpha = tint).compositeOver(page))
+                }
+                // Neutral pills tint with onSurfaceVariant and write in onSurface.
+                assertContrast("$name neutral pill on surface $i", s.onSurface, s.onSurfaceVariant.copy(alpha = tint).compositeOver(page))
+            }
         }
     }
 

@@ -39,6 +39,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -111,12 +113,16 @@ private fun RouterSwitcherTitle(title: String) {
     val label = current?.label ?: stringResource(R.string.all_routers)
     val stateWord = stringResource(onlineStateRes(current?.online ?: allOnline))
     val switchDesc = stringResource(R.string.router_switcher_desc, label, stateWord)
+    val expanded = stringResource(R.string.state_expanded)
+    val collapsed = stringResource(R.string.state_collapsed)
 
     Box {
         Column(
             Modifier
+                .minimumInteractiveComponentSize()
                 .clip(MaterialTheme.shapes.small)
                 .clickable(role = Role.Button) { open = true }
+                .semantics { stateDescription = if (open) expanded else collapsed }
                 .padding(horizontal = 8.dp, vertical = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

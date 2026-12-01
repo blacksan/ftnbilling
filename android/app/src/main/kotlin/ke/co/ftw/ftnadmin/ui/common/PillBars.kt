@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -77,7 +77,7 @@ fun FloatingPill(modifier: Modifier = Modifier, content: @Composable RowScope.()
     Row(
         modifier
             .fillMaxWidth()
-            .height(PillBarHeight)
+            .heightIn(min = PillBarHeight)
             .shadow(
                 elevation = 16.dp,
                 shape = CircleShape,
@@ -144,7 +144,8 @@ fun PillTitle(title: String, modifier: Modifier = Modifier, subtitle: String? = 
 internal fun PillTitleText(title: String) {
     Text(
         title,
-        style = MaterialTheme.typography.titleLarge,
+        // Mock-up header title: 18 sp semibold.
+        style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp, lineHeight = 24.sp),
         color = MaterialTheme.colorScheme.onSurface,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,

@@ -127,7 +127,7 @@ private fun featuresOf(located: List<NetApartment>): FeatureCollection =
         },
     )
 
-/** `match(rank)` over the Lattice Teal / slate / red set of [argb]: the same colours as the web map. */
+/** `match(rank)` over the Odin Connect teal / muted ink / red set of [argb]: the same colours as the web map. */
 private fun colourByRank(): Expression {
     val stops = MarkerState.entries.flatMap { listOf(Expression.literal(it.rank), Expression.color(it.argb().toInt())) }
     return Expression.match(Expression.get("rank"), Expression.color(MarkerState.Unknown.argb().toInt()), *stops.toTypedArray())

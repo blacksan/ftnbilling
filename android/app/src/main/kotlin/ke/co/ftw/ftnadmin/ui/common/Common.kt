@@ -169,6 +169,8 @@ fun Tone.color(): Color = when (this) {
 fun StatusChip(text: String, tone: Tone, modifier: Modifier = Modifier) {
     val fg = tone.color()
     val tint = if (MaterialTheme.colorScheme.isDark()) 0.14f else 0.10f
+    // The neutral tone's muted grey is too light on its own tint over the light page (4.3:1); its text uses onSurface.
+    val text = if (tone == Tone.Neutral) MaterialTheme.colorScheme.onSurface else fg
     Row(
         modifier
             .background(fg.copy(alpha = tint), CircleShape)
@@ -180,7 +182,7 @@ fun StatusChip(text: String, tone: Tone, modifier: Modifier = Modifier) {
         Text(
             text,
             style = MaterialTheme.typography.labelMedium,
-            color = fg,
+            color = text,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
@@ -217,6 +219,10 @@ fun PillChip(
     trailingIcon: (@Composable () -> Unit)? = null,
 ) {
     val s = MaterialTheme.colorScheme
+    // Unselected chips use the highest container tone so they read as controls on the page, on cards and on sheets. In light
+    // that fill is close to white (1.2:1), so the chip also gets the outline colour (3.8:1 on white cards, 3.5:1 on the page);
+    // outlineVariant would only reach 1.4:1.
+    val edge = if (s.isDark()) Color.Transparent else s.outline
     FilterChip(
         selected = selected,
         onClick = onClick,
@@ -227,7 +233,7 @@ fun PillChip(
         trailingIcon = trailingIcon,
         shape = CircleShape,
         colors = FilterChipDefaults.filterChipColors(
-            containerColor = s.surfaceContainerLow,
+            containerColor = s.surfaceContainerHighest,
             labelColor = s.onSurface,
             iconColor = s.onSurfaceVariant,
             selectedContainerColor = s.primary,
@@ -238,7 +244,7 @@ fun PillChip(
         border = FilterChipDefaults.filterChipBorder(
             enabled = enabled,
             selected = selected,
-            borderColor = Color.Transparent,
+            borderColor = edge,
             selectedBorderColor = Color.Transparent,
         ),
     )

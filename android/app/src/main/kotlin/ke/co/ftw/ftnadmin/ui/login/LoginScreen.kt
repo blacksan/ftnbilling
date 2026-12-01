@@ -81,10 +81,11 @@ private fun fieldColors(): TextFieldColors {
         unfocusedContainerColor = s.surfaceContainerLow,
         disabledContainerColor = s.surfaceContainerLow,
         errorContainerColor = s.surfaceContainerLow,
-        focusedIndicatorColor = Color.Transparent,
+        // A primary underline shows focus and a red one shows an error; at rest the field has none.
+        focusedIndicatorColor = s.primary,
         unfocusedIndicatorColor = Color.Transparent,
         disabledIndicatorColor = Color.Transparent,
-        errorIndicatorColor = Color.Transparent,
+        errorIndicatorColor = s.error,
     )
 }
 

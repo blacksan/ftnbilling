@@ -37,9 +37,10 @@ data class ExtendedColors(
  */
 object OdinColors {
     val Teal = Color(0xFF5CC8C2)
-    val TealDeep = Color(0xFF1B8380)
+    // Darkened from the mock-up's #1B8380 / #A86B00 so primary text on the page and white on gold reach 4.5:1.
+    val TealDeep = Color(0xFF187C79)
     val Gold = Color(0xFFF4B43A)
-    val GoldDeep = Color(0xFFA86B00)
+    val GoldDeep = Color(0xFFA46800)
     val Ink = Color(0xFF0E2A30)
     val Night = Color(0xFF0A1316)
 }
@@ -124,7 +125,8 @@ val OdinConnectBrand = Brand(
         scrim = Color(0xFF000000),
     ),
     extended = ExtendedColors(
-        success = Color(0xFF1B7A4B),
+        // Darkened from #1B7A4B so the success pill (tinted on the page colour) keeps 4.5:1.
+        success = Color(0xFF187346),
         onSuccess = Color(0xFFFFFFFF),
         successContainer = Color(0xFFDDEFE5),
         onSuccessContainer = Color(0xFF0B3D24),

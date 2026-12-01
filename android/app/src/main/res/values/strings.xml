@@ -4,6 +4,8 @@
     <string name="action_try_again">Try again</string>
     <string name="action_back">Back</string>
     <string name="action_settings">Settings</string>
+    <string name="state_expanded">Expanded</string>
+    <string name="state_collapsed">Collapsed</string>
     <string name="state_online">Online</string>
     <string name="state_offline">Offline</string>
     <string name="state_unknown">Unknown</string>

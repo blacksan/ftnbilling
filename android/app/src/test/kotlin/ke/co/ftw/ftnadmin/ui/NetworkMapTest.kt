@@ -137,13 +137,13 @@ class NetworkMapTest {
         assertEquals(listOf("ok", "partial", "down", "unknown"), MarkerState.entries.map { it.wire })
     }
 
-    @Test fun markerWordsToneRankAndColoursAreTheLatticeTealSet() {
+    @Test fun markerWordsToneRankAndColoursAreTheOdinSet() {
         assertEquals(listOf("All good", "Some offline", "Router down", "No router"), MarkerState.entries.map { it.label })
         assertEquals(Tone.Good, MarkerState.Ok.tone)
         assertEquals(Tone.Bad, MarkerState.Down.tone)
         assertTrue(MarkerState.Down.rank > MarkerState.Partial.rank && MarkerState.Partial.rank > MarkerState.Ok.rank && MarkerState.Ok.rank > MarkerState.Unknown.rank)
-        assertEquals(0xFF1A6D6BL, MarkerState.Ok.argb()) // Lattice Teal 600
-        assertEquals(0xFFC0283DL, MarkerState.Down.argb())
+        assertEquals(0xFF187C79L, MarkerState.Ok.argb()) // Odin deep teal
+        assertEquals(0xFFB3382AL, MarkerState.Down.argb()) // Odin error red
         // no orange (hue ~30) anywhere in the palette
         for (s in MarkerState.entries) {
             val c = s.argb()

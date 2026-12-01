@@ -59,7 +59,9 @@ import ke.co.ftw.ftnadmin.ui.common.Loadable
 import ke.co.ftw.ftnadmin.ui.common.LocalContainer
 import ke.co.ftw.ftnadmin.ui.common.OverlineLabel
 import ke.co.ftw.ftnadmin.ui.common.RingStatCard
-import ke.co.ftw.ftnadmin.ui.common.Sparkline
+import ke.co.ftw.ftnadmin.ui.common.ThroughputChart
+import ke.co.ftw.ftnadmin.ui.common.parseInstant
+import ke.co.ftw.ftnadmin.ui.common.sampleTimes
 import ke.co.ftw.ftnadmin.ui.common.StatCard
 import ke.co.ftw.ftnadmin.ui.common.StatusChip
 import ke.co.ftw.ftnadmin.ui.common.StatusDot
@@ -350,11 +352,12 @@ private fun ThroughputHero(l: RouterLive) {
                     )
                 }
             }
-            Sparkline(
-                l.throughput.downBps.map { it.toDouble() },
-                height = 66.dp,
-                second = l.throughput.upBps.map { it.toDouble() },
-                grid = true,
+            ThroughputChart(
+                downBps = l.throughput.downBps,
+                upBps = l.throughput.upBps,
+                // The series ends at the snapshot time, one sample every step_s seconds.
+                times = parseInstant(l.generatedAt)?.let { end -> sampleTimes(l.throughput.downBps.size, end, l.throughput.stepS) }.orEmpty(),
+                stepS = l.throughput.stepS,
             )
             Text(
                 wanLine,
