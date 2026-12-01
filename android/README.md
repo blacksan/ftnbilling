@@ -1,6 +1,6 @@
 # FTN Admin (Android)
 
-Native admin app for the ftnbilling server (`https://isp.ftw.co.ke`, REST API `/api/v1`): home
+Native admin app for the ftnbilling server (`https://odin.co.ke`, REST API `/api/v1`): home
 dashboard and live router status, customers and payments, alerts, new devices on a router, router
 setup (bootstrap line, checks, reset) and remote WinBox details. It signs in with the admin's
 username and password (plus a second factor when the server asks for one); the access and refresh

@@ -40,7 +40,7 @@ android {
         versionCode = providers.gradleProperty("versionCode").map(String::toInt).getOrElse(1)
         versionName = providers.gradleProperty("versionName").getOrElse("0.1.0-dev")
 
-        buildConfigField("String", "API_BASE", "\"https://isp.ftw.co.ke\"")
+        buildConfigField("String", "API_BASE", "\"https://odin.co.ke\"")
         // The in-app update check is for signed release builds; the .debug app is installed by hand.
         buildConfigField("boolean", "UPDATES_ENABLED", "true")
     }
@@ -67,7 +67,7 @@ android {
             versionNameSuffix = "-debug"
             buildConfigField("boolean", "UPDATES_ENABLED", "false")
             // Debug builds may point at a staging server: -PapiBase=https://staging.example (https only).
-            val debugBase = providers.gradleProperty("apiBase").getOrElse("https://isp.ftw.co.ke")
+            val debugBase = providers.gradleProperty("apiBase").getOrElse("https://odin.co.ke")
             require(debugBase.startsWith("https://")) { "apiBase must be https" }
             buildConfigField("String", "API_BASE", "\"$debugBase\"")
         }

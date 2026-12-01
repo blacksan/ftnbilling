@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
-const val DEFAULT_PUBLIC_URL = "https://isp.ftw.co.ke"
+const val DEFAULT_PUBLIC_URL = "https://odin.co.ke"
 
 /** How the app picks light or dark: follow the phone, or force one. */
 enum class ThemeMode(val key: String, val label: String) {
