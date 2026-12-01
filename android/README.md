@@ -34,7 +34,7 @@ become "latest" (the server workflow `release.yml` passes `--latest` for the sam
 Each release has three assets: `odin-X.Y.Z.apk`, `odin-X.Y.Z.apk.sha256` and
 `update.json` (read by the in-app update check, see below). Releases before 0.4.0 named the APK
 `ftn-admin-X.Y.Z.apk`; apps 0.2.0 and 0.3.0 only accept that name in their update check (later apps accept
-both). While phones are still on those versions, tick **legacy_name** in Run workflow: the release then also
+both). While phones are still on those versions, keep **legacy_name** on in Run workflow (the default; tag pushes always count as legacy): the release then also
 carries the same APK as `ftn-admin-X.Y.Z.apk` (+ `.sha256`) and `update.json` points at that name.
 
 **Secret.** The signing key lives in this repository, encrypted: `android/signing/ftn-admin-signing.enc`
@@ -49,8 +49,9 @@ naming it. The job also refuses to publish unless the APK is signed with the exp
 
 1. GitHub > Actions > **android** > **Run workflow**.
 2. Branch `main`, `version` = for example `0.2.0` (digits `X.Y.Z`). The workflow creates the tag
-   `android-v0.2.0` and the release. Leave `version` empty to only run a build. Tick `legacy_name` while
-   any phone still runs app 0.2.0 or 0.3.0 (see above); a pushed tag never adds the legacy name.
+   `android-v0.2.0` and the release. Leave `version` empty to only run a build. `legacy_name` is on by default
+   (and always on for a pushed tag) while phones may still run app 0.2.0 or 0.3.0 (see above); switch its default
+   off in `.github/workflows/android.yml` once every phone runs 0.4.0 or later.
 3. Wait for the `release` job. Phones with "Check for updates automatically" on offer the update
    within about six hours; More > App settings > Check for updates does it at once.
 

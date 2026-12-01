@@ -74,13 +74,14 @@ fun NetworkScreen(
         },
     )
     val mapVm: NetworkMapViewModel = viewModel(factory = vmFactory { NetworkMapViewModel(container.networkMap) })
-    val cardsVm: RouterCardsViewModel = viewModel(factory = vmFactory { RouterCardsViewModel(container.routerLive, container.routerContext.routers) })
-    LifecycleResumeEffect(cardsVm) {
-        cardsVm.startPolling()
+    val cardsVm: RouterCardsViewModel = viewModel(factory = vmFactory { RouterCardsViewModel(container.routerLive, container.routerContext::reload) })
+    val mapUi by mapVm.state.collectAsStateWithLifecycle()
+    // The router cards poll only while the Routers sub-tab is on screen and the app is resumed.
+    LifecycleResumeEffect(cardsVm, mapUi.mode) {
+        if (mapUi.mode == NetworkMode.Routers) cardsVm.startPolling()
         onPauseOrDispose { cardsVm.stopPolling() }
     }
     val ui by vm.state.collectAsStateWithLifecycle()
-    val mapUi by mapVm.state.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }
     LaunchedEffect(ui.message) {
         ui.message?.let {
@@ -124,7 +125,7 @@ private fun RoutersPane(cardsVm: RouterCardsViewModel, mapUi: NetworkMapUiState,
     PullToRefreshBox(
         mapUi.refreshing,
         onRefresh = {
-            ctx.refresh()
+            // The cards' run reloads the router list too.
             cardsVm.refresh()
             mapVm.refresh()
         },

@@ -6,12 +6,13 @@ import java.time.Instant
 import java.util.Locale
 
 /**
- * Pure helpers for the Home "Network performance" cards (JVM-tested in NetworkAggregateTest): per-router QoE series are
- * aligned on 5-minute buckets and summed (throughput) or averaged (latency); routers that are offline or whose request
- * failed are left out and counted for the "N/M routers in aggregate" note.
+ * Pure helpers for the Home "Network performance" cards (JVM-tested in NetworkAggregateTest): each router's QoE series for
+ * today (the server's `period=24h`, which is the day so far since midnight EAT) is aligned on 5-minute buckets and summed
+ * (throughput) or averaged (latency); routers that are offline, whose request failed or that sent no data are left out and
+ * counted for the "N/M routers in aggregate" note.
  */
 
-/** The server's QoE resolution for the day view: 5-minute buckets. */
+/** The server's QoE resolution for today (since midnight EAT): 5-minute buckets. */
 const val BUCKET_S = 300L
 
 /** One router's QoE series as the server sends it; any value may be null (a bucket without a sample). */
@@ -38,34 +39,39 @@ data class NetworkAggregate(val throughput: List<ThroughputPoint>, val latency: 
 fun bucketStart(t: Instant, stepS: Long = BUCKET_S): Instant = Instant.ofEpochSecond(Math.floorDiv(t.epochSecond, stepS) * stepS)
 
 /**
- * Aligns the routers' samples on [stepS] buckets. Throughput: the sum of the routers that have a download sample in the
- * bucket (their upload added alongside); a bucket where no router has one is left out rather than drawn as zero.
- * Latency: the mean of the routers that have a round-trip sample in the bucket.
+ * Aligns the routers' samples on [stepS] buckets, leaving out the bucket still being filled (it ends after [now]).
+ * Throughput: the sum of the routers that have download data, only in buckets where every one of them has a sample (a
+ * bucket where one is missing is skipped, so the chart shows a gap rather than a dip). Latency: the mean of the routers
+ * that have ping data, under the same every-router rule.
  */
-fun aggregate(series: List<RouterSeries>, stepS: Long = BUCKET_S): NetworkAggregate {
-    val down = sortedMapOf<Instant, Long>()
-    val up = HashMap<Instant, Long>()
-    val rttSum = sortedMapOf<Instant, Double>()
-    val rttN = HashMap<Instant, Int>()
+fun aggregate(series: List<RouterSeries>, now: Instant? = null, stepS: Long = BUCKET_S): NetworkAggregate {
+    fun finished(b: Instant) = now == null || b.epochSecond + stepS <= now.epochSecond
+    val downs = ArrayList<Map<Instant, Pair<Long, Long>>>()
+    val rtts = ArrayList<Map<Instant, Double>>()
     for (s in series) {
+        val d = HashMap<Instant, Pair<Long, Long>>()
+        val r = HashMap<Instant, Double>()
         s.times.forEachIndexed { i, t ->
             if (t == null) return@forEachIndexed
             val b = bucketStart(t, stepS)
-            s.down.getOrNull(i)?.let { d ->
-                down[b] = (down[b] ?: 0L) + d
-                up[b] = (up[b] ?: 0L) + (s.up.getOrNull(i) ?: 0L)
-            }
-            s.rtt.getOrNull(i)?.let { r ->
-                rttSum[b] = (rttSum[b] ?: 0.0) + r
-                rttN[b] = (rttN[b] ?: 0) + 1
-            }
+            if (!finished(b)) return@forEachIndexed
+            s.down.getOrNull(i)?.let { v -> d[b] = v to (s.up.getOrNull(i) ?: 0L) }
+            s.rtt.getOrNull(i)?.let { v -> r[b] = v }
         }
+        if (d.isNotEmpty()) downs += d
+        if (r.isNotEmpty()) rtts += r
     }
+    val tBuckets = downs.map { it.keys }.reduceOrNull { acc, k -> acc intersect k }.orEmpty().sorted()
+    val lBuckets = rtts.map { it.keys }.reduceOrNull { acc, k -> acc intersect k }.orEmpty().sorted()
     return NetworkAggregate(
-        throughput = down.map { (t, d) -> ThroughputPoint(t, d, up[t] ?: 0L) },
-        latency = rttSum.map { (t, sum) -> LatencyPoint(t, sum / (rttN[t] ?: 1)) },
+        throughput = tBuckets.map { b -> ThroughputPoint(b, downs.sumOf { it.getValue(b).first }, downs.sumOf { it.getValue(b).second }) },
+        latency = lBuckets.map { b -> LatencyPoint(b, rtts.sumOf { it.getValue(b) } / rtts.size) },
     )
 }
+
+/** True when a router's QoE answer carries anything: a sample in its series, or a current WAN reading. */
+fun Qoe.hasData(): Boolean =
+    series.downBps.any { it != null } || series.rttMs.any { it != null } || wan.downBps != null
 
 /** The routers the aggregate asks for: online ones only, so an unreachable router is never polled and never times out. */
 fun reachableRouters(scope: List<Site>): List<Site> = scope.filter { it.online }
@@ -116,20 +122,24 @@ data class NetworkPerf(
 
 /**
  * Builds [NetworkPerf] from the routers in [scope] and the QoE [answers] keyed by router key. A router missing from
- * [answers] (offline, so not asked, or its request failed this refresh) is left out of the throughput and latency
- * aggregate and lowers the inclusion count; the uptime numbers still count every router in scope.
+ * [answers] (offline, so not asked, or its request failed this refresh) or whose answer has no data at all is left out of
+ * the throughput and latency aggregate and lowers the inclusion count; the uptime numbers still count every router in
+ * scope. [now] drops the bucket still being filled.
  */
-fun networkPerf(scope: List<Site>, answers: Map<String, Qoe>): NetworkPerf {
-    val qs = scope.mapNotNull { answers[it.key] }
-    val agg = aggregate(qs.map { it.toSeries() })
+fun networkPerf(scope: List<Site>, answers: Map<String, Qoe>, now: Instant? = null): NetworkPerf {
+    val qs = scope.mapNotNull { answers[it.key] }.filter { it.hasData() }
+    val agg = aggregate(qs.map { it.toSeries() }, now)
     val periodLatency = qs.mapNotNull { it.latencyMs }.takeIf { it.isNotEmpty() }?.average()
+    val downs = qs.mapNotNull { it.wan.downBps }
+    val ups = qs.mapNotNull { it.wan.upBps }
     return NetworkPerf(
         visible = scope.size,
         up = scope.count { it.online },
         inclusion = Inclusion(qs.size, scope.size),
         aggregate = agg,
-        nowDownBps = if (qs.isEmpty()) null else qs.sumOf { it.wan.downBps },
-        nowUpBps = if (qs.isEmpty()) null else qs.sumOf { it.wan.upBps },
+        // Only routers with a current reading add to "now"; none means no figure rather than a made-up 0.
+        nowDownBps = downs.takeIf { it.isNotEmpty() }?.sum(),
+        nowUpBps = ups.takeIf { it.isNotEmpty() }?.sum(),
         nowLatencyMs = agg.latency.lastOrNull()?.ms ?: periodLatency,
     )
 }

@@ -64,6 +64,7 @@ import ke.co.ftw.ftnadmin.domain.Qoe
 import ke.co.ftw.ftnadmin.domain.QoeSeries
 import ke.co.ftw.ftnadmin.domain.Site
 import ke.co.ftw.ftnadmin.domain.WanStats
+import ke.co.ftw.ftnadmin.ui.common.BUCKET_S
 import ke.co.ftw.ftnadmin.ui.common.Card
 import ke.co.ftw.ftnadmin.ui.common.Inclusion
 import ke.co.ftw.ftnadmin.ui.common.LatencyChart
@@ -124,13 +125,7 @@ fun HomeScreen(
     val container = LocalContainer.current
     val vm: HomeViewModel = viewModel(
         factory = vmFactory {
-            HomeViewModel(
-                container.routerLive,
-                container.sites,
-                container.routerContext.routers,
-                container.routerContext.selection,
-                container.settings,
-            )
+            HomeViewModel(HomeSource.of(container.routerLive, container.sites, container.routerContext), container.routerContext.selection, container.settings)
         },
     )
     val ui by vm.state.collectAsStateWithLifecycle()
@@ -142,10 +137,7 @@ fun HomeScreen(
     TabScaffold(title = "Home", onAlerts = onAlerts) { inner ->
         PullToRefreshBox(
             ui.refreshing,
-            onRefresh = {
-                container.routerContext.refresh()
-                vm.refresh()
-            },
+            onRefresh = vm::refresh,
             modifier = Modifier.padding(inner).fillMaxSize(),
         ) {
             HomeContent(
@@ -384,6 +376,7 @@ private fun ThroughputCard(p: NetworkPerf, all: Boolean) {
                         upBps = t.map { it.upBps },
                         times = p.aggregate.times,
                         plotHeight = 110.dp,
+                        gapS = BUCKET_S,
                     )
                 } else {
                     Muted("No samples yet today.")
@@ -419,7 +412,7 @@ private fun LatencyCard(p: NetworkPerf, all: Boolean) {
             p.inclusion.none -> Muted("No routers reachable")
             else -> {
                 BigFigure(p.nowLatencyMs?.let { String.format(Locale.US, "%.0f", it) } ?: "-", "ms")
-                if (p.aggregate.latency.size > 1) LatencyChart(p.aggregate.latency, plotHeight = 80.dp) else Muted("No ping samples yet today.")
+                if (p.aggregate.latency.size > 1) LatencyChart(p.aggregate.latency, plotHeight = 80.dp, gapS = BUCKET_S) else Muted("No ping samples yet today.")
             }
         }
     }

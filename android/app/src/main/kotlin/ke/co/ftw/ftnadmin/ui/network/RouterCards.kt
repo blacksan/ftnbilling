@@ -26,7 +26,6 @@ import ke.co.ftw.ftnadmin.data.routers.RouterLiveRepository
 import ke.co.ftw.ftnadmin.data.routers.RouterSystem
 import ke.co.ftw.ftnadmin.domain.Site
 import ke.co.ftw.ftnadmin.ui.common.Card
-import ke.co.ftw.ftnadmin.ui.common.Loadable
 import ke.co.ftw.ftnadmin.ui.common.OdinIcons
 import ke.co.ftw.ftnadmin.ui.common.StatusChip
 import ke.co.ftw.ftnadmin.ui.common.TintedIcon
@@ -45,10 +44,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 /** "RB5009 · RouterOS 7.16": the board (or model) and the RouterOS version, leaving out what is unknown. */
 fun routerModelLine(s: RouterSystem): String = listOfNotNull(
@@ -63,30 +62,29 @@ fun routerFootLine(site: Site, live: RouterLive?): String = listOfNotNull(
 ).joinToString(" · ")
 
 /**
- * Live numbers for the Network > Routers cards: `GET /routers/{id}/live` for each online router (offline ones are not asked).
- * Polls while the screen is resumed.
+ * Live numbers for the Network > Routers cards: each run reloads the router list ([reloadRouters], so the pills and which
+ * routers are asked are current), then asks `GET /routers/{id}/live` for each online router, at most
+ * [ke.co.ftw.ftnadmin.ui.home.ROUTER_REQUEST_PARALLELISM] at once. Runs only between [startPolling] and [stopPolling]
+ * (while the Routers sub-tab is on screen).
  */
 class RouterCardsViewModel(
     private val repo: RouterLiveRepository,
-    private val routers: StateFlow<Loadable<List<Site>>>,
+    private val reloadRouters: suspend () -> Result<List<Site>>,
     private val pollMs: Long = 15_000,
 ) : ViewModel() {
     private val _live = MutableStateFlow<Map<String, RouterLive>>(emptyMap())
     val live: StateFlow<Map<String, RouterLive>> = _live.asStateFlow()
     private var pollJob: Job? = null
+    private var runJob: Job? = null
+    private val permits = Semaphore(ke.co.ftw.ftnadmin.ui.home.ROUTER_REQUEST_PARALLELISM)
 
-    init {
-        viewModelScope.launch {
-            routers.map { (it as? Loadable.Ready)?.value?.map { s -> s.key to s.online } }.distinctUntilChanged().collect { if (it != null) fetch() }
-        }
-    }
-
+    /** Fetches at once, then every [pollMs]. */
     fun startPolling() {
         if (pollJob?.isActive == true) return
         pollJob = viewModelScope.launch {
             while (isActive) {
+                launchRun().join()
                 delay(pollMs)
-                fetch()
             }
         }
     }
@@ -94,16 +92,24 @@ class RouterCardsViewModel(
     fun stopPolling() {
         pollJob?.cancel()
         pollJob = null
+        runJob?.cancel()
+        runJob = null
     }
 
     fun refresh() {
-        viewModelScope.launch { fetch() }
+        launchRun()
+    }
+
+    /** One run at a time: a new one cancels the one in flight. */
+    private fun launchRun(): Job {
+        runJob?.cancel()
+        return viewModelScope.launch { fetch() }.also { runJob = it }
     }
 
     private suspend fun fetch() {
-        val list = (routers.value as? Loadable.Ready)?.value ?: return
+        val list = reloadRouters().getOrNull() ?: return
         val got = coroutineScope {
-            reachableRouters(list).map { s -> async { s.key to apiResult { repo.live(s.key) }.getOrNull() } }.awaitAll()
+            reachableRouters(list).map { s -> async { s.key to permits.withPermit { apiResult { repo.live(s.key) }.getOrNull() } } }.awaitAll()
         }
         // A router that did not answer this time keeps no stale numbers.
         _live.value = got.mapNotNull { (k, l) -> l?.let { k to it } }.toMap()

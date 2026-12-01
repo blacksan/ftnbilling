@@ -52,6 +52,9 @@ data class ChartLine(
  * Line chart with labelled axes: Y from 0 to a nice maximum ([speedAxis]; or 0..[fixedMax]) with 3-4 gridlines, tick labels
  * and the [unit] over the axis; X in 24-hour HH:mm (or relative time when the samples have no timestamps). The first line
  * gets an end dot. A legend names the lines that have a label. TalkBack reads [summary] only.
+ *
+ * With a timestamp for every point, points sit at their time (not evenly by index), and with [gapS] the line breaks where
+ * two neighbours are more than 1.5 x [gapS] seconds apart, so missing samples show as a gap.
  */
 @Composable
 fun AxisLineChart(
@@ -63,8 +66,24 @@ fun AxisLineChart(
     stepS: Int? = null,
     plotHeight: Dp = 72.dp,
     fixedMax: Double? = null,
+    gapS: Long? = null,
 ) {
     val main = lines.firstOrNull()?.values.orEmpty()
+    val at: List<Instant>? = times.takeIf { it.size == main.size && it.all { t -> t != null } }?.map { it!! }
+    // Index ranges drawn as one stroke: split where the time step is larger than 1.5 buckets.
+    val segments: List<IntRange> = run {
+        if (at == null || gapS == null) return@run listOf(main.indices)
+        val out = ArrayList<IntRange>()
+        var start = 0
+        for (i in 1 until at.size) {
+            if (at[i].epochSecond - at[i - 1].epochSecond > gapS * 3 / 2) {
+                out += start until i
+                start = i
+            }
+        }
+        out += start until at.size
+        out
+    }
     if (main.size < 2) return
     val shown = lines.filter { it.values.size >= 2 }
     val axis = if (fixedMax != null) SpeedAxis(fixedMax, niceStep(fixedMax / 2.0)) else speedAxis(shown.flatMap { it.values }.maxOrNull() ?: 0.0)
@@ -93,7 +112,9 @@ fun AxisLineChart(
             val right = size.width - dot
             val w = right - left
             fun y(v: Double) = bottom - (v / axis.max).toFloat().coerceIn(0f, 1f) * plotH
-            fun x(i: Int, n: Int) = left + w * i / (n - 1)
+            val span = at?.let { (it.last().epochSecond - it.first().epochSecond).toFloat() }?.takeIf { it > 0f }
+            fun x(i: Int, n: Int): Float =
+                if (at != null && span != null) left + w * ((at[i].epochSecond - at.first().epochSecond) / span) else left + w * i / (n - 1)
 
             axis.ticks.forEachIndexed { i, t ->
                 val yy = y(t)
@@ -102,9 +123,9 @@ fun AxisLineChart(
                 drawText(l, topLeft = Offset(gutter - 6.dp.toPx() - l.size.width, yy - l.size.height / 2f))
             }
 
-            fun path(v: List<Double>, stepped: Boolean): Path = Path().apply {
-                moveTo(x(0, v.size), y(v[0]))
-                for (i in 1 until v.size) {
+            fun path(v: List<Double>, stepped: Boolean, seg: IntRange): Path = Path().apply {
+                moveTo(x(seg.first, v.size), y(v[seg.first]))
+                for (i in (seg.first + 1)..seg.last) {
                     if (stepped) {
                         lineTo(x(i, v.size), y(v[i - 1]))
                         lineTo(x(i, v.size), y(v[i]))
@@ -115,22 +136,26 @@ fun AxisLineChart(
                 }
             }
             shown.forEach { line ->
-                val p = path(line.values, line.stepped)
-                if (line.fill && !line.dotted) {
-                    val area = Path().apply {
-                        addPath(p)
-                        lineTo(x(line.values.size - 1, line.values.size), bottom)
-                        lineTo(left, bottom)
-                        close()
-                    }
-                    drawPath(area, line.color.copy(alpha = 0.13f))
-                }
                 val stroke = if (line.dotted) {
                     Stroke(2.dp.toPx(), cap = StrokeCap.Round, pathEffect = dotted(density.density))
                 } else {
                     Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                 }
-                drawPath(p, line.color, style = stroke)
+                // Segments apply to lines sharing the main line's points (same length); others draw whole.
+                val segs = if (line.values.size == main.size) segments else listOf(line.values.indices)
+                segs.filter { !it.isEmpty() }.forEach { seg ->
+                    val p = path(line.values, line.stepped, seg)
+                    if (line.fill && !line.dotted && seg.last > seg.first) {
+                        val area = Path().apply {
+                            addPath(p)
+                            lineTo(x(seg.last, line.values.size), bottom)
+                            lineTo(x(seg.first, line.values.size), bottom)
+                            close()
+                        }
+                        drawPath(area, line.color.copy(alpha = 0.13f))
+                    }
+                    if (seg.last > seg.first) drawPath(p, line.color, style = stroke) else drawCircle(line.color, 1.5.dp.toPx(), Offset(x(seg.first, line.values.size), y(line.values[seg.first])))
+                }
             }
             drawCircle(shown.first().color, radius = dot, center = Offset(right, y(main.last())))
 
@@ -167,6 +192,7 @@ fun ThroughputChart(
     times: List<Instant?> = emptyList(),
     stepS: Int? = null,
     plotHeight: Dp = 72.dp,
+    gapS: Long? = null,
 ) {
     if (downBps.size < 2) return
     val down = downBps.map(::bpsToMbps)
@@ -188,6 +214,7 @@ fun ThroughputChart(
         times = times,
         stepS = stepS,
         plotHeight = plotHeight,
+        gapS = gapS,
     )
 }
 
@@ -212,7 +239,7 @@ private fun LegendItem(label: String, color: Color, dottedLine: Boolean, style: 
 
 /** Latency chart in ms (solid primary line with a soft fill) over the points' own timestamps. */
 @Composable
-fun LatencyChart(points: List<LatencyPoint>, modifier: Modifier = Modifier, plotHeight: Dp = 64.dp) {
+fun LatencyChart(points: List<LatencyPoint>, modifier: Modifier = Modifier, plotHeight: Dp = 64.dp, gapS: Long? = null) {
     if (points.size < 2) return
     val ms = points.map { it.ms }
     AxisLineChart(
@@ -222,5 +249,6 @@ fun LatencyChart(points: List<LatencyPoint>, modifier: Modifier = Modifier, plot
         modifier = modifier,
         times = points.map { it.t },
         plotHeight = plotHeight,
+        gapS = gapS,
     )
 }

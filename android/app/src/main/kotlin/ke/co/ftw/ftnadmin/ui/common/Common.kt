@@ -211,9 +211,10 @@ fun selectedPillColors(): Pair<Color, Color> {
 }
 
 /**
- * Filter chip as a fully round pill. Unselected chips sit on the card colour with the card edges (outline and soft shadow,
- * [cardEdges]) so they read as controls on the page, on cards and on sheets; the selected chip is filled with
- * [selectedPillColors].
+ * Filter chip as a fully round pill. Unselected chips use the highest container tone and a 1 dp `outline` border, drawn by
+ * the chip itself around the 38 dp pill (not the 48 dp touch box): at least 3:1 against the page, cards and sheets in both
+ * themes (light 3.5:1 on the page, 3.8:1 on white; dark 4.1:1 on the page, 3.7:1 on cards). The selected chip is filled
+ * with [selectedPillColors]. The soft card edge ([cardEdges]) is for cards, tiles and the search pill only.
  */
 @Composable
 fun PillChip(
@@ -227,18 +228,17 @@ fun PillChip(
 ) {
     val s = MaterialTheme.colorScheme
     val (on, onOn) = selectedPillColors()
-    val edged = if (selected) modifier else modifier.cardEdges(CircleShape)
     FilterChip(
         selected = selected,
         onClick = onClick,
         label = label,
-        modifier = edged.heightIn(min = 38.dp),
+        modifier = modifier.heightIn(min = 38.dp),
         enabled = enabled,
         leadingIcon = leadingIcon,
         trailingIcon = trailingIcon,
         shape = CircleShape,
         colors = FilterChipDefaults.filterChipColors(
-            containerColor = s.surfaceContainerLow,
+            containerColor = s.surfaceContainerHighest,
             labelColor = s.onSurface,
             iconColor = s.onSurfaceVariant,
             selectedContainerColor = on,
@@ -246,11 +246,10 @@ fun PillChip(
             selectedLeadingIconColor = onOn,
             selectedTrailingIconColor = onOn,
         ),
-        // The edge comes from cardEdges; the chip's own border stays off.
         border = FilterChipDefaults.filterChipBorder(
             enabled = enabled,
             selected = selected,
-            borderColor = Color.Transparent,
+            borderColor = s.outline,
             selectedBorderColor = Color.Transparent,
         ),
     )

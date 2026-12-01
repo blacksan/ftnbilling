@@ -36,13 +36,20 @@ class RouterContext(
 
     /** Reloads the router list. Keeps the old list on screen when the reload fails. */
     fun refresh() {
-        scope.launch {
-            val r = apiResult { sites.sites() }
-            _routers.value = r.fold(
-                { l -> Loadable.Ready(l.sortedWith(compareBy<Site> { it.online }.thenBy { it.label.lowercase() })) },
-                { e -> if (_routers.value is Loadable.Ready) _routers.value else Loadable.Failed(e.userMessage()) },
-            )
-        }
+        scope.launch { reload() }
+    }
+
+    /**
+     * Reloads the router list and returns the fresh list, or the failure (the old list stays on screen then). Screens that
+     * poll per router call this first, so online/offline states and which routers are asked follow reality.
+     */
+    suspend fun reload(): Result<List<Site>> {
+        val r = apiResult { sites.sites() }.map { l -> l.sortedWith(compareBy<Site> { it.online }.thenBy { it.label.lowercase() }) }
+        _routers.value = r.fold(
+            { l -> Loadable.Ready(l) },
+            { e -> if (_routers.value is Loadable.Ready) _routers.value else Loadable.Failed(e.userMessage()) },
+        )
+        return r
     }
 
     fun select(routerId: String?) {

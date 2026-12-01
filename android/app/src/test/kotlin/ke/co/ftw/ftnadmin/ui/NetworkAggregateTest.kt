@@ -31,7 +31,7 @@ class NetworkAggregateTest {
     private val t0 = Instant.parse("2026-12-02T15:00:00Z")
     private fun at(min: Long) = t0.plusSeconds(min * 60)
 
-    private fun qoe(times: List<Instant>, down: List<Long?>, up: List<Long?>, rtt: List<Double?>, nowDown: Long = 0, nowUp: Long = 0, lat: Double? = null) =
+    private fun qoe(times: List<Instant>, down: List<Long?>, up: List<Long?>, rtt: List<Double?>, nowDown: Long? = null, nowUp: Long? = null, lat: Double? = null) =
         Qoe(latencyMs = lat, wan = WanStats(downBps = nowDown, upBps = nowUp), series = QoeSeries(times.map { it.toString() }, down, up, rtt))
 
     @Test fun bucketsAlignOnFiveMinutes() {
@@ -40,15 +40,28 @@ class NetworkAggregateTest {
         assertEquals(at(5), bucketStart(at(5)))
     }
 
-    @Test fun throughputIsSummedAndLatencyAveragedPerBucket() {
+    @Test fun throughputIsSummedAndLatencyAveragedOnlyWhereEveryRouterHasASample() {
         val a = RouterSeries(listOf(at(0), at(5), at(10)), listOf(10, 20, 30), listOf(1, 2, 3), listOf(10.0, 20.0, null))
-        // Router b samples a minute later in each bucket: the same buckets.
+        // Router b samples a minute later in each bucket (the same buckets) and misses the 5-minute download sample.
         val b = RouterSeries(listOf(at(1), at(6), at(11)), listOf(100, null, 300), listOf(10, null, 30), listOf(30.0, 40.0, 50.0))
         val agg = aggregate(listOf(a, b))
-        assertEquals(listOf(at(0), at(5), at(10)), agg.times)
-        assertEquals(listOf(110L, 20L, 330L), agg.throughput.map { it.downBps })
-        assertEquals(listOf(11L, 2L, 33L), agg.throughput.map { it.upBps })
-        assertEquals(listOf(20.0, 30.0, 50.0), agg.latency.map { it.ms })
+        // Bucket 5 is skipped (b has no download there), not drawn as a dip to a's 20.
+        assertEquals(listOf(at(0), at(10)), agg.times)
+        assertEquals(listOf(110L, 330L), agg.throughput.map { it.downBps })
+        assertEquals(listOf(11L, 33L), agg.throughput.map { it.upBps })
+        // Latency: bucket 10 is skipped (a has no ping there).
+        assertEquals(listOf(at(0), at(5)), agg.latencyTimes)
+        assertEquals(listOf(20.0, 30.0), agg.latency.map { it.ms })
+    }
+
+    @Test fun theBucketStillBeingFilledIsLeftOut() {
+        val a = RouterSeries(listOf(at(0), at(5), at(10)), listOf(10, 20, 30), listOf(1, 2, 3), listOf(1.0, 2.0, 3.0))
+        // At 15:12 the 15:10 bucket runs to 15:15: unfinished.
+        val agg = aggregate(listOf(a), now = at(12))
+        assertEquals(listOf(at(0), at(5)), agg.times)
+        assertEquals(listOf(at(0), at(5)), agg.latencyTimes)
+        // At 15:15 it is complete.
+        assertEquals(3, aggregate(listOf(a), now = at(15)).throughput.size)
     }
 
     @Test fun aBucketWithoutAnyDownloadSampleIsLeftOutNotDrawnAsZero() {
@@ -76,25 +89,28 @@ class NetworkAggregateTest {
             Site(id = "b", name = "B", online = true),
             Site(id = "c", name = "C", online = false),
             Site(id = "d", name = "D", online = true),
+            Site(id = "e", name = "E", online = true),
         )
-        assertEquals(listOf("a", "b", "d"), reachableRouters(sites).map { it.key })
+        assertEquals(listOf("a", "b", "d", "e"), reachableRouters(sites).map { it.key })
         val times = listOf(at(0), at(5))
         // "b" was asked but its request failed: only a and d answered.
         val answers = mapOf(
             "a" to qoe(times, listOf(10_000_000, 20_000_000), listOf(1_000_000, 2_000_000), listOf(10.0, 20.0), nowDown = 20_000_000, nowUp = 2_000_000),
             "d" to qoe(times, listOf(5_000_000, 5_000_000), listOf(500_000, 500_000), listOf(30.0, 40.0), nowDown = 5_000_000, nowUp = 500_000),
+            // "e" answered but has no samples and no WAN reading: it does not count as included.
+            "e" to qoe(times, listOf(null, null), listOf(null, null), listOf(null, null)),
         )
         val p = networkPerf(sites, answers)
-        assertEquals(Inclusion(2, 4), p.inclusion)
-        assertEquals("2/4 routers in aggregate", p.inclusion.note)
+        assertEquals(Inclusion(2, 5), p.inclusion)
+        assertEquals("2/5 routers in aggregate", p.inclusion.note)
         assertEquals(listOf(15_000_000L, 25_000_000L), p.aggregate.throughput.map { it.downBps })
         assertEquals(25_000_000L, p.nowDownBps)
         assertEquals(2_500_000L, p.nowUpBps)
         assertEquals(30.0, p.nowLatencyMs!!, 1e-9) // the latest aggregated sample: (20 + 40) / 2
         // Uptime counts every router in scope, the offline one as down.
-        assertEquals(4, p.visible)
-        assertEquals(3, p.up)
-        assertEquals(75.0, p.upPercent, 1e-9)
+        assertEquals(5, p.visible)
+        assertEquals(4, p.up)
+        assertEquals(80.0, p.upPercent, 1e-9)
     }
 
     @Test fun noRouterReachableMeansNoAggregate() {
@@ -108,8 +124,25 @@ class NetworkAggregateTest {
     }
 
     @Test fun latencyFallsBackToThePeriodAverageWithoutSamples() {
-        val p = networkPerf(listOf(Site(id = "a", online = true)), mapOf("a" to qoe(emptyList(), emptyList(), emptyList(), emptyList(), lat = 17.5)))
+        val p = networkPerf(listOf(Site(id = "a", online = true)), mapOf("a" to qoe(emptyList(), emptyList(), emptyList(), emptyList(), nowDown = 0, lat = 17.5)))
         assertEquals(17.5, p.nowLatencyMs!!, 1e-9)
+        assertEquals("a real 0 reading counts as now", 0L, p.nowDownBps)
+    }
+
+    @Test fun routersWithoutACurrentWanReadingAreNotSummedAsZero() {
+        val times = listOf(at(0), at(5))
+        val sites = listOf(Site(id = "a", online = true), Site(id = "b", online = true))
+        val p = networkPerf(
+            sites,
+            mapOf(
+                "a" to qoe(times, listOf(1, 2), listOf(1, 1), listOf(null, null), nowDown = 7, nowUp = 3),
+                "b" to qoe(times, listOf(1, 2), listOf(1, 1), listOf(null, null)),
+            ),
+        )
+        assertEquals(Inclusion(2, 2), p.inclusion)
+        assertEquals(7L, p.nowDownBps)
+        assertEquals(3L, p.nowUpBps)
+        assertNull(networkPerf(listOf(sites[1]), mapOf("b" to qoe(times, listOf(1, 2), listOf(1, 1), listOf(null, null)))).nowDownBps)
     }
 
     @Test fun scopeIsEveryRouterOrThePickedOne() {

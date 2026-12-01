@@ -345,7 +345,7 @@ private fun QoeSection(qoe: Loadable<Qoe>, period: String, onPeriod: (String) ->
                 val q = qoe.value
                 LabeledValue("Latency", q.latencyMs?.let { String.format(Locale.US, "%.1f ms", it) } ?: "-")
                 LabeledValue("Packet loss", String.format(Locale.US, "%.2f%%", q.lossPct))
-                LabeledValue("Download / upload now", "${formatBps(q.wan.downBps)} / ${formatBps(q.wan.upBps)}")
+                LabeledValue("Download / upload now", "${q.wan.downBps?.let(::formatBps) ?: "-"} / ${q.wan.upBps?.let(::formatBps) ?: "-"}")
                 if (q.wan.capMbps > 0) {
                     LabeledValue("Uplink capacity", "${q.wan.capMbps} Mbps (peak ${String.format(Locale.US, "%.0f", q.wan.peakUtilPct)}%)")
                 }

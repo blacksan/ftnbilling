@@ -3,9 +3,10 @@
 # Actions -> android -> Run workflow (branch main) -> version X.Y.Z (the workflow creates the tag).
 # The release is NEVER marked "latest": deploy/install.sh installs the server from releases/latest.
 # The release assets are odin-X.Y.Z.apk, its .sha256 and update.json (read by the in-app update check).
-# Apps 0.2.0 and 0.3.0 only accept an update file named ftn-admin-*.apk: run the workflow with legacy_name
-# ticked to also attach the same APK as ftn-admin-X.Y.Z.apk (+ .sha256) and point update.json at that name,
-# so phones still on those versions can update in-app. Later apps accept both names.
+# Apps 0.2.0 and 0.3.0 only accept an update file named ftn-admin-*.apk. While legacy_name is on (the default,
+# and always for tag pushes) the release also carries the same APK as ftn-admin-X.Y.Z.apk (+ .sha256) and
+# update.json points at that name, so phones still on those versions can update in-app. Later apps accept both.
+# Switch the legacy_name default to false (and drop the tag-push rule below) once every phone runs 0.4.0 or later.
 name: android
 on:
   push:
@@ -22,9 +23,9 @@ on:
         default: ''
         type: string
       legacy_name:
-        description: 'Also attach the APK as ftn-admin-X.Y.Z.apk and point update.json at it (for phones on app 0.2.0 or 0.3.0).'
+        description: 'Also attach the APK as ftn-admin-X.Y.Z.apk and point update.json at it (for phones on app 0.2.0 or 0.3.0). Turn the default off once every phone runs 0.4.0+.'
         required: false
-        default: false
+        default: true
         type: boolean
 
 permissions:
@@ -86,8 +87,8 @@ jobs:
       # SHA-256 of the signing certificate every release must carry. A different key means installed apps
       # would refuse the update, so the job fails instead of publishing.
       EXPECTED_CERT_SHA256: 'B9:4C:E4:0D:7A:66:F0:7E:B3:FB:CC:56:F0:FE:9B:EA:1E:D6:CF:5A:46:B1:01:13:D7:F0:6C:96:FA:42:89:C4'
-      # "true" only from Run workflow with legacy_name ticked; tag pushes have no inputs, so it is empty there.
-      LEGACY_NAME: ${{ inputs.legacy_name && 'true' || 'false' }}
+      # Tag pushes have no inputs: they count as legacy, like the Run workflow default.
+      LEGACY_NAME: ${{ (github.event_name != 'workflow_dispatch' || inputs.legacy_name) && 'true' || 'false' }}
     steps:
       - name: Work out tag and version
         env:
@@ -246,6 +247,18 @@ jobs:
             --arg apk "$name" --arg sha "$sha" --argjson size "$size" --arg notes "$notes" \
             '{version:$version, versionCode:$code, apk:$apk, sha256:$sha, size:$size, notes:$notes}' > out/update.json
           cat out/update.json
+      - name: Check update.json against the file it names
+        run: |
+          set -eu
+          cat out/update.json
+          apk=$(jq -r .apk out/update.json)
+          case "$apk" in */*|""|.*) echo "::error::update.json names an unexpected file: $apk"; exit 1;; esac
+          test -f "out/$apk" || { echo "::error::update.json names $apk but out/$apk does not exist."; exit 1; }
+          (cd out && sha256sum -c "$apk.sha256")
+          want=$(jq -r .sha256 out/update.json)
+          got=$(cut -d' ' -f1 "out/$apk.sha256")
+          [ "$want" = "$got" ] || { echo "::error::update.json sha256 $want does not match $apk ($got)."; exit 1; }
+          [ "$(jq -r .size out/update.json)" = "$(stat -c %s "out/$apk")" ] || { echo "::error::update.json size does not match $apk."; exit 1; }
       - name: Publish release (not latest)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -253,7 +266,7 @@ jobs:
           set -eu
           if [ -s out/notes.md ]; then notes=(--notes-file out/notes.md); else notes=(--generate-notes); fi
           # Draft first, publish after the assets are attached: the update check never sees a half-made release.
-          gh release create "$TAG" --draft --latest=false --target "$(git rev-parse HEAD)" --title "FTN Admin $VERSION" "${notes[@]}"
+          gh release create "$TAG" --draft --latest=false --target "$(git rev-parse HEAD)" --title "Odin Connect $VERSION" "${notes[@]}"
           assets=("out/odin-$VERSION.apk" "out/odin-$VERSION.apk.sha256")
           if [ "$LEGACY_NAME" = "true" ]; then assets+=("out/ftn-admin-$VERSION.apk" "out/ftn-admin-$VERSION.apk.sha256"); fi
           gh release upload "$TAG" "${assets[@]}" out/update.json --clobber

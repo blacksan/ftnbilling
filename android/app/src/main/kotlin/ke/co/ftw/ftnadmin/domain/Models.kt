@@ -288,8 +288,9 @@ data class Site(
 
 @Serializable
 data class WanStats(
-    @SerialName("down_bps") val downBps: Long = 0,
-    @SerialName("up_bps") val upBps: Long = 0,
+    // Null when the server has no current reading for the router (it writes null rather than a stale 0).
+    @SerialName("down_bps") val downBps: Long? = null,
+    @SerialName("up_bps") val upBps: Long? = null,
     @SerialName("cap_mbps") val capMbps: Int = 0,
     @SerialName("peak_util_pct") val peakUtilPct: Double = 0.0,
 )
