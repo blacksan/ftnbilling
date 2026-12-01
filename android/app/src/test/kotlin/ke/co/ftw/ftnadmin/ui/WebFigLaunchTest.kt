@@ -8,7 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class WebFigLaunchTest {
-    private val url = "https://isp.ftw.co.ke/admin/routers/webfig?id=s1a2b3c"
+    private val url = "https://odin.co.ke/admin/routers/webfig?id=s1a2b3c"
 
     @Test fun ownersGetTheServersAdminPage() {
         assertEquals(url, webfigLaunchUrl(url, isOwner = true))
@@ -23,7 +23,7 @@ class WebFigLaunchTest {
     }
 
     @Test fun onlyHttpsIsEverOpened() {
-        assertNull(webfigLaunchUrl("http://isp.ftw.co.ke/admin/routers/webfig?id=s1", isOwner = true))
+        assertNull(webfigLaunchUrl("http://odin.co.ke/admin/routers/webfig?id=s1", isOwner = true))
         assertNull(webfigLaunchUrl("intent://x#Intent;end", isOwner = true))
         assertNull(webfigLaunchUrl("javascript:alert(1)", isOwner = true))
     }

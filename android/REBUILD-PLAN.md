@@ -31,7 +31,7 @@ Code facts that shape the plan:
 
 Removed: wg-admin (interface, UDP 51821, `deploy/ftnbilling-admin-peer`, doctor checks, backup of `wg-admin.conf`), `ADMIN_ALLOW_CIDR`/`AdminAllowCIDR`/`adminAllowed`/`adminNet`, Basic auth + cache, Caddy `@admin` 403 block; in the app `tunnel/`, `web/`, WireGuard + zxing deps, VpnService, CAMERA permission, cleartext exception for 10.98.0.1. Kept: `fromTunnel` (routers must never reach admin or API).
 
-## B. API contract: `https://isp.ftw.co.ke/api/v1`
+## B. API contract: `https://odin.co.ke/api/v1`
 
 Conventions: JSON UTF-8; RFC 3339 UTC times; money integer KES; MACs `AA:BB:CC:DD:EE:FF` (input accepts any common form). Auth `Authorization: Bearer <access_token>`; cookies ignored on `/api/`. Mutating calls accept `Idempotency-Key` (UUID); server replays stored response for 24 h per device.
 
@@ -229,7 +229,7 @@ Branching: integration branch `rebuild` (cut from `admin-settings`, PR #3). W0 l
 - Keep: `ui/theme/*` unchanged, `core/crypto/*` (Keystore AES-GCM `SecretStore` holds tokens), `auth/AppLock.kt`, `ui/lock/`, `core/prefs/Settings.kt`.
 - Layers (single `:app`, package `ke.co.ftw.ftnadmin`): `core/network` (`ApiClient` on OkHttp, bearer interceptor, `Authenticator` with single-flight refresh, `ApiError` from envelope, idempotency-key interceptor); `data/<feature>` (DTOs, remote source, repository for auth, dashboard, accounts, payments, sites, alerts); `domain` (models, MAC normaliser/validator, a few use cases); `ui/<feature>` (screen, ViewModel with `StateFlow` UI state, navigation).
 - Screens: Login (password, TOTP, recovery); Dashboard; Customers list/search/filter + detail (activate/extend, suspend, change package, edit MAC showing `mac_in_use` with owning flat); Payments (list, record, assign unmatched); Buildings (list, detail, ONT, QoE); Alerts (mute); Settings (devices, app lock, logout).
-- `network_security_config.xml`: system CAs only, no cleartext; `API_BASE` = `https://isp.ftw.co.ke`, overridable in debug.
+- `network_security_config.xml`: system CAs only, no cleartext; `API_BASE` = `https://odin.co.ke`, overridable in debug.
 - Tests: MockWebServer for login, refresh, reuse-revoked, 409 mapping; ViewModel tests; MAC validator tests. CI `lint testDebugUnitTest assembleDebug`.
 - Accept: first commit is a green-CI skeleton; no WireGuard/WebView code remains; tokens never written outside `SecretStore`.
 

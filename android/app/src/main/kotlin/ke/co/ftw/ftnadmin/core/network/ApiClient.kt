@@ -169,7 +169,7 @@ class ApiClient(
             .build()
 
         /**
-         * Builds the production client. [baseUrl] is the server root, e.g. `https://isp.ftw.co.ke`.
+         * Builds the production client. [baseUrl] is the server root, e.g. `https://odin.co.ke`.
          * The refresh client is separate so refreshing never recurses into the authenticator.
          */
         fun create(
