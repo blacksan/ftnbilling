@@ -129,7 +129,7 @@ private fun ApartmentRow(a: Apartment, selected: Boolean, onClick: () -> Unit) {
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = if (selected) scheme.primaryContainer else scheme.surfaceContainerHigh,
+            containerColor = if (selected) scheme.primaryContainer else scheme.surfaceContainerHighest,
             contentColor = if (selected) scheme.onPrimaryContainer else scheme.onSurface,
         ),
         border = if (selected) BorderStroke(2.dp, scheme.primary) else null,

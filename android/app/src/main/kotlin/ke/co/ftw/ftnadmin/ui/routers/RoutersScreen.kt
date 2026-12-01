@@ -22,7 +22,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import ke.co.ftw.ftnadmin.ui.common.PillChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -118,7 +118,7 @@ fun RoutersTab(vm: RoutersViewModel, onOpen: (String) -> Unit, modifier: Modifie
 
 @Composable
 private fun RouterRow(s: Site, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 // The chip says Online or Offline in words, so there is no separate status dot here.
@@ -330,7 +330,7 @@ private fun SiteSummary(s: Site) {
 private fun QoeSection(qoe: Loadable<Qoe>, period: String, onPeriod: (String) -> Unit) {
     SectionCard("Quality of experience") {
         ChipRow(horizontalPadding = 0.dp) {
-            QOE_PERIODS.forEach { p -> FilterChip(selected = period == p, onClick = { onPeriod(p) }, label = { ChipLabel(qoePeriodLabel(p)) }) }
+            QOE_PERIODS.forEach { p -> PillChip(selected = period == p, onClick = { onPeriod(p) }, label = { ChipLabel(qoePeriodLabel(p)) }) }
         }
         when (qoe) {
             Loadable.Loading -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { LoadingSpinner() }

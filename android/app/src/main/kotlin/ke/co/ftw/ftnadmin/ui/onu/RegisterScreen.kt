@@ -13,7 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
+import ke.co.ftw.ftnadmin.ui.common.PillChip
 import androidx.compose.ui.text.input.KeyboardType
 import ke.co.ftw.ftnadmin.ui.common.ChipLabel
 import ke.co.ftw.ftnadmin.ui.common.ChipRow
@@ -125,7 +125,7 @@ fun RegisterScreen(user: UserInfo, onBack: () -> Unit) {
                 if (ui.olts.isNotEmpty()) {
                     Text("OLT (optional)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ui.olts.forEach { o -> FilterChip(f.oltId == o.id, { vm.onOlt(o.id) }, label = { Text(o.name.ifBlank { o.mac }) }) }
+                        ui.olts.forEach { o -> PillChip(f.oltId == o.id, { vm.onOlt(o.id) }, label = { Text(o.name.ifBlank { o.mac }) }) }
                     }
                     if (f.oltId.isNotBlank()) {
                         OutlinedTextField(

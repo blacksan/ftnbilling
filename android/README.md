@@ -133,10 +133,14 @@ while the Map view is open.
 
 ## Theme
 
-The app follows the owner's standard Android theme (Material 3 Expressive). Code lives in
-`app/src/main/kotlin/ke/co/ftw/ftnadmin/ui/theme/` (`Color.kt`, `Shape.kt`, `Type.kt`, `Theme.kt`),
-brand `FastTechNetBrand`, entry point `AppTheme(...)`. Screens never hard-code colours, shapes or text
-sizes: use `MaterialTheme.colorScheme` / `shapes` / `typography`, and `AppTheme.extended` for status
+The app follows the owner's standard Android theme (Material 3 Expressive) with the **Odin Connect** brand: deep teal-ink
+surfaces, the globe's teal (`primary`) and the thunderbolt's gold (`secondary`), the Outfit font for all text and Geist Mono
+for machine identifiers. The approved mock-ups and their generator (the source of every colour, size and icon) are in
+`android/design/`. Code lives in `app/src/main/kotlin/ke/co/ftw/ftnadmin/ui/theme/` (`Color.kt`, `Shape.kt`, `Type.kt`,
+`Theme.kt`), brand `OdinConnectBrand`, entry point `AppTheme(...)`. Shared pieces are in `ui/common/`: the floating pill header
+(`PillBars.kt`), the duotone tab icons (`OdinIcons.kt`), stat tiles, sparkline and ring gauge. On phones the tabs use a floating
+pill bottom bar (`ui/nav/MainShell.kt`); from 600 dp wide the navigation rail is used. Screens never hard-code colours, shapes or
+text sizes: use `MaterialTheme.colorScheme` / `shapes` / `typography`, and `AppTheme.extended` for status
 (tunnel Up = success, Connecting = warning, Error = error). Dynamic colour is off by default and can be
 enabled in Settings ("Use wallpaper colours (Android 12+)"). `material3` is pinned to `1.5.0-rc01` in
 `gradle/libs.versions.toml` (overrides the BOM). The XML theme uses an AppCompat DayNight parent because

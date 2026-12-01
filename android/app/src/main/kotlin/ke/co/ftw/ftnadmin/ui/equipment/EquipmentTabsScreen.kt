@@ -16,7 +16,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
+import ke.co.ftw.ftnadmin.ui.common.PillChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -162,13 +162,13 @@ fun EquipmentTabsScreen(
                     }
                     item {
                         ChipRow(horizontalPadding = 0.dp) {
-                            ONU_STATUSES.forEach { s -> FilterChip(ui.onuStatus == s, { tabsVm.toggleOnuStatus(s) }, label = { ChipLabel(onuStatusLabel(s)) }) }
+                            ONU_STATUSES.forEach { s -> PillChip(ui.onuStatus == s, { tabsVm.toggleOnuStatus(s) }, label = { ChipLabel(onuStatusLabel(s)) }) }
                         }
                     }
                     if (treeUi.allOlts.isNotEmpty()) {
                         item {
                             ChipRow(horizontalPadding = 0.dp) {
-                                treeUi.allOlts.forEach { o -> FilterChip(ui.onuOltId == o.id, { tabsVm.toggleOnuOlt(o.id) }, label = { ChipLabel(o.name) }) }
+                                treeUi.allOlts.forEach { o -> PillChip(ui.onuOltId == o.id, { tabsVm.toggleOnuOlt(o.id) }, label = { ChipLabel(o.name) }) }
                             }
                         }
                     }

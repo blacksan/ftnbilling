@@ -17,7 +17,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.FilterChip
+import ke.co.ftw.ftnadmin.ui.common.PillChip
 import ke.co.ftw.ftnadmin.ui.common.LoadingSpinner
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.OutlinedTextField
@@ -509,7 +509,7 @@ private fun MoveSheet(account: Account, ui: DetailUiState, vm: CustomerDetailVie
             Text(stringResource(R.string.label_router), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 chosen?.routers?.forEach { r ->
-                    FilterChip(selected = routerId == r.key, onClick = { routerId = r.key }, label = { Text(r.label) })
+                    PillChip(selected = routerId == r.key, onClick = { routerId = r.key }, label = { Text(r.label) })
                 }
             }
         }

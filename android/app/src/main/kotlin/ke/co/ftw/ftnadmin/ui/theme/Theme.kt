@@ -14,13 +14,13 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 
-val LocalExtendedColors = staticCompositionLocalOf { FastTechNetBrand.extended }
+val LocalExtendedColors = staticCompositionLocalOf { OdinConnectBrand.extended }
 
 /** Material 3 Expressive theme. Dynamic colour is opt-in so the brand stays the default. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AppTheme(
-    brand: Brand = FastTechNetBrand,
+    brand: Brand = OdinConnectBrand,
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit,

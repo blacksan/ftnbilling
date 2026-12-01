@@ -17,7 +17,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import ke.co.ftw.ftnadmin.ui.common.PillChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -347,7 +347,7 @@ private fun BenchCard(ui: BenchUiState, vm: BenchViewModel) {
             Text("Learned devices", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             ChipRow(horizontalPadding = 0.dp) {
                 ui.devices.forEach { d ->
-                    FilterChip(selected = ui.mac.equals(d.mac, ignoreCase = true), onClick = { vm.setMac(d.mac) }, label = { ChipLabel(d.mac) })
+                    PillChip(selected = ui.mac.equals(d.mac, ignoreCase = true), onClick = { vm.setMac(d.mac) }, label = { ChipLabel(d.mac) })
                 }
             }
         }

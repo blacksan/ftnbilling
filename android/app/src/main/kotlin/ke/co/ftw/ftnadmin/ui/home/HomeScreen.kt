@@ -1,33 +1,31 @@
 package ke.co.ftw.ftnadmin.ui.home
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountBox
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,10 +36,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.material.icons.filled.Lan
-import androidx.compose.material.icons.filled.Memory
-import androidx.compose.material.icons.filled.Router
-import androidx.compose.material.icons.filled.Speed
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -60,22 +57,27 @@ import ke.co.ftw.ftnadmin.ui.common.ChipRow
 import ke.co.ftw.ftnadmin.ui.common.ErrorState
 import ke.co.ftw.ftnadmin.ui.common.Loadable
 import ke.co.ftw.ftnadmin.ui.common.LocalContainer
+import ke.co.ftw.ftnadmin.ui.common.OverlineLabel
+import ke.co.ftw.ftnadmin.ui.common.RingStatCard
+import ke.co.ftw.ftnadmin.ui.common.Sparkline
 import ke.co.ftw.ftnadmin.ui.common.StatCard
 import ke.co.ftw.ftnadmin.ui.common.StatusChip
 import ke.co.ftw.ftnadmin.ui.common.StatusDot
 import ke.co.ftw.ftnadmin.ui.common.TabScaffold
 import ke.co.ftw.ftnadmin.ui.common.Tone
+import ke.co.ftw.ftnadmin.ui.common.color
 import ke.co.ftw.ftnadmin.ui.common.formatAge
 import ke.co.ftw.ftnadmin.ui.common.formatKes
 import ke.co.ftw.ftnadmin.ui.common.formatPct
 import ke.co.ftw.ftnadmin.ui.common.formatUptime
 import ke.co.ftw.ftnadmin.ui.common.splitBps
+import ke.co.ftw.ftnadmin.ui.common.tileColors
 import ke.co.ftw.ftnadmin.ui.common.vmFactory
 import ke.co.ftw.ftnadmin.ui.update.UpdateCard
 import java.util.Locale
 
 private const val LARGE_FONT_SCALE = 1.3f
-private val CARD_MIN_HEIGHT = 152.dp
+private val CARD_MIN_HEIGHT = 112.dp
 
 /** Pill text and tone for the fleet: green only when every router is online. */
 internal fun networkStatus(online: Int, total: Int): Pair<String, Tone> = when {
@@ -203,72 +205,52 @@ private fun LazyGridScope.routerCards(
                 value = SetupState.label(l.setupState),
                 sub = "Tap to see the setup steps.",
                 tone = CardTone.Info,
-                icon = Icons.Default.Build,
                 onClick = onSetup,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
     }
-    val down = splitBps(l.wan.downBps)
+    full { ThroughputHero(l) }
     card {
-        StatCard(
-            "Online houses", l.flats.online.toString(), Cardmod,
-            unit = "of ${l.flats.total}",
-            sub = "${l.flats.active} active, ${l.flats.expired} expired",
-            tone = CardTone.Feature, icon = Icons.Default.Person,
-            spark = ui.onlineHistory,
-        )
-    }
-    card {
-        StatCard(
-            "Throughput", down.first, Cardmod,
-            unit = down.second,
-            sub = "Up ${splitBps(l.wan.upBps).let { "${it.first} ${it.second}" }}",
-            tone = CardTone.Brand, icon = Icons.Default.Speed,
-            spark = l.throughput.downBps.map { it.toDouble() },
-        )
-    }
-    card {
-        StatCard(
-            "CPU", formatPct(l.system.cpuLoadPct), Cardmod,
-            unit = "%",
+        RingStatCard(
+            "CPU", l.system.cpuLoadPct, formatPct(l.system.cpuLoadPct), Cardmod,
             sub = if (l.system.cpuCount > 0) "${l.system.cpuCount} cores" else "",
-            tone = if (l.system.cpuLoadPct >= 85) CardTone.Bad else CardTone.Info, icon = Icons.Default.Settings,
+            color = if (l.system.cpuLoadPct >= 85) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
             spark = ui.cpuHistory,
         )
     }
     card {
-        StatCard(
-            "Memory", formatPct(l.system.memPct), Cardmod,
-            unit = "%",
+        RingStatCard(
+            "Memory", l.system.memPct, formatPct(l.system.memPct), Cardmod,
             sub = if (l.system.memTotalBytes > 0) "${l.system.memUsedBytes / MIB} of ${l.system.memTotalBytes / MIB} MiB" else "",
-            tone = if (l.system.memPct >= 90) CardTone.Bad else CardTone.Teal, icon = Icons.Default.Info,
+            color = if (l.system.memPct >= 90) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
             spark = ui.memHistory,
         )
     }
     card {
         StatCard(
-            "Uptime", formatUptime(l.system.uptimeS), Cardmod,
-            sub = l.system.tempC?.let { String.format(Locale.US, "%.0f \u00B0C", it) }.orEmpty(),
-            tone = CardTone.Neutral, icon = Icons.Default.DateRange,
+            "Online houses", l.flats.online.toString(), Cardmod,
+            unit = "of ${l.flats.total}",
+            sub = "${l.flats.active} active, ${l.flats.expired} expired",
+            tone = CardTone.Teal,
+            spark = ui.onlineHistory,
         )
     }
     card {
         StatCard(
-            "RouterOS", l.system.version.ifBlank { "-" }, Cardmod,
-            sub = listOf(l.system.board, l.system.model).filter { it.isNotBlank() }.distinct().joinToString(" "),
-            tone = CardTone.Neutral, icon = Icons.Default.Memory,
+            "Revenue today", formatKes(l.revenue.todayKes).removePrefix("KES "), Cardmod,
+            unit = "KES",
+            sub = "Month ${formatKes(l.revenue.monthKes)}",
+            tone = CardTone.Feature,
         )
     }
     card {
         StatCard(
-            "WAN", if (l.wan.running) "Up" else "Down", Cardmod,
-            sub = buildString {
-                if (l.wan.iface.isNotBlank()) append(l.wan.iface).append(", ")
-                append(formatPct(l.wan.utilPct)).append("% used")
-                if (l.wan.capMbps > 0) append(" of ").append(l.wan.capMbps).append(" Mbps")
-            },
-            tone = if (l.wan.running) CardTone.Good else CardTone.Bad, icon = Icons.Default.Router,
+            "Expiring soon", l.flats.expiring7d.toString(), Cardmod,
+            unit = "in 7 days",
+            sub = "${l.flats.suspended} suspended",
+            tone = if (l.flats.expiring7d > 0) CardTone.Warn else CardTone.Neutral,
+            onClick = onExpiring,
         )
     }
     card {
@@ -279,7 +261,21 @@ private fun LazyGridScope.routerCards(
                 l.tunnel.handshakeAgeS?.let { "handshake $it s ago" },
                 l.tunnel.lossPct?.let { "loss ${formatPct(it)}%" },
             ).joinToString(", "),
-            tone = CardTone.Info, icon = Icons.Default.Lan,
+            tone = CardTone.Info,
+        )
+    }
+    card {
+        StatCard(
+            "Uptime", formatUptime(l.system.uptimeS), Cardmod,
+            sub = l.system.tempC?.let { String.format(Locale.US, "%.0f \u00B0C", it) }.orEmpty(),
+            tone = CardTone.Neutral,
+        )
+    }
+    card {
+        StatCard(
+            "RouterOS", l.system.version.ifBlank { "-" }, Cardmod,
+            sub = listOf(l.system.board, l.system.model).filter { it.isNotBlank() }.distinct().joinToString(" "),
+            tone = CardTone.Neutral,
         )
     }
     card {
@@ -287,24 +283,7 @@ private fun LazyGridScope.routerCards(
             "ONTs", l.equipment.ont.toString(), Cardmod,
             unit = "on ${l.equipment.olt} OLT",
             sub = "${l.ontsBound} bound",
-            tone = CardTone.Teal, icon = Icons.Default.Home,
-        )
-    }
-    card {
-        StatCard(
-            "Revenue today", formatKes(l.revenue.todayKes).removePrefix("KES "), Cardmod,
-            unit = "KES",
-            sub = "Month ${formatKes(l.revenue.monthKes)}",
-            tone = CardTone.Good, icon = Icons.Default.AccountBox,
-        )
-    }
-    card {
-        StatCard(
-            "Expiring soon", l.flats.expiring7d.toString(), Cardmod,
-            unit = "in 7 days",
-            sub = "${l.flats.suspended} suspended",
-            tone = if (l.flats.expiring7d > 0) CardTone.Warn else CardTone.Neutral, icon = Icons.Default.Warning,
-            onClick = onExpiring,
+            tone = CardTone.Teal,
         )
     }
     card {
@@ -312,7 +291,7 @@ private fun LazyGridScope.routerCards(
             "Alerts", l.openAlerts.toString(), Cardmod,
             unit = "open",
             sub = if (l.unregisteredOnline > 0) "${l.unregisteredOnline} new devices online" else "",
-            tone = if (l.openAlerts > 0) CardTone.Bad else CardTone.Neutral, icon = Icons.Default.Notifications,
+            tone = if (l.openAlerts > 0) CardTone.Bad else CardTone.Neutral,
             onClick = onAlerts,
         )
     }
@@ -322,6 +301,70 @@ private fun LazyGridScope.routerCards(
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/**
+ * Hero card of a router (mock-up Home): the download figure large, upload beside it, the WAN state pill, the download curve
+ * with the upload as a dotted line, and the WAN interface and use under it.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ThroughputHero(l: RouterLive) {
+    val down = splitBps(l.wan.downBps)
+    val up = splitBps(l.wan.upBps)
+    val wanText = if (l.wan.running) "WAN up" else "WAN down"
+    val wanLine = buildString {
+        if (l.wan.iface.isNotBlank()) append(l.wan.iface).append(", ")
+        append(formatPct(l.wan.utilPct)).append("% used")
+        if (l.wan.capMbps > 0) append(" of ").append(l.wan.capMbps).append(" Mbps")
+    }
+    val desc = "Throughput, down ${down.first} ${down.second}, up ${up.first} ${up.second}, $wanText, $wanLine"
+    Card(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = desc }, colors = tileColors()) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 14.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                OverlineLabel("Throughput", Modifier.weight(1f))
+                StatusChip(wanText, if (l.wan.running) Tone.Good else Tone.Bad)
+            }
+            FlowRow(
+                Modifier.padding(top = 6.dp, bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.Bottom,
+            ) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(down.first, style = MaterialTheme.typography.displayLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+                    Text(
+                        down.second,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
+                    )
+                }
+                Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(16.dp))
+                    Text(
+                        "${up.first} ${up.second}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
+                }
+            }
+            Sparkline(
+                l.throughput.downBps.map { it.toDouble() },
+                height = 66.dp,
+                second = l.throughput.upBps.map { it.toDouble() },
+                grid = true,
+            )
+            Text(
+                wanLine,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
     }
 }
 
@@ -349,21 +392,20 @@ private fun LazyGridScope.fleetCards(
             "Revenue today", formatKes(o.revenue.todayKes).removePrefix("KES "), Cardmod,
             unit = "KES",
             sub = "Yesterday ${formatKes(o.revenue.yesterdayKes)}",
-            tone = CardTone.Feature, icon = Icons.Default.AccountBox,
+            tone = CardTone.Feature,
             spark = o.revenue.spark7d.map { it.toDouble() },
         )
     }
     card {
-        StatCard("Month revenue", formatKes(o.revenue.monthKes).removePrefix("KES "), Cardmod, unit = "KES", tone = CardTone.Good, icon = Icons.Default.AccountBox)
+        StatCard("Month revenue", formatKes(o.revenue.monthKes).removePrefix("KES "), Cardmod, unit = "KES", tone = CardTone.Good)
     }
-    card { StatCard("Active", o.active.toString(), Cardmod, unit = "houses", tone = CardTone.Brand, icon = Icons.Default.Person) }
-    card { StatCard("Online now", o.onlineNow.toString(), Cardmod, unit = "devices", tone = CardTone.Teal, icon = Icons.Default.Lan) }
+    card { StatCard("Active", o.active.toString(), Cardmod, unit = "houses", tone = CardTone.Brand) }
+    card { StatCard("Online now", o.onlineNow.toString(), Cardmod, unit = "devices", tone = CardTone.Teal) }
     card {
         StatCard(
             "Routers online", "${o.routers.online}", Cardmod,
             unit = "of ${o.routers.total}",
             tone = if (o.routers.total > 0 && o.routers.online >= o.routers.total) CardTone.Good else CardTone.Bad,
-            icon = Icons.Default.Home,
         )
     }
     card {
@@ -371,25 +413,25 @@ private fun LazyGridScope.fleetCards(
             "Expiring soon", o.health.expiring7d.toString(), Cardmod,
             unit = "in 7 days",
             sub = "${o.health.atRisk} at risk, ${o.health.churned} churned",
-            tone = if (o.health.expiring7d > 0) CardTone.Warn else CardTone.Neutral, icon = Icons.Default.Warning,
+            tone = if (o.health.expiring7d > 0) CardTone.Warn else CardTone.Neutral,
         )
     }
     if (o.next.isNotEmpty()) {
         full { SectionTitle("Needs attention") }
-        o.next.forEach { n ->
-            val action: (() -> Unit)? = when {
-                n.kind.contains("device") -> onNewDevices
-                n.kind.contains("unmatched") || n.kind.contains("payment") -> onUnmatched
-                n.kind.contains("alert") -> onAlerts
-                else -> null
-            }
-            full {
-                StatCard(
-                    n.text.ifBlank { n.kind }, n.count.toString(), Modifier.fillMaxWidth(),
-                    tone = if (n.count > 0) CardTone.Warn else CardTone.Neutral,
-                    icon = Icons.Default.Warning, onClick = action,
-                    labelMaxLines = 3,
-                )
+        full {
+            Card(Modifier.fillMaxWidth(), colors = tileColors()) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
+                    o.next.forEachIndexed { i, n ->
+                        val action: (() -> Unit)? = when {
+                            n.kind.contains("device") -> onNewDevices
+                            n.kind.contains("unmatched") || n.kind.contains("payment") -> onUnmatched
+                            n.kind.contains("alert") -> onAlerts
+                            else -> null
+                        }
+                        if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        AttentionRow(n.text.ifBlank { n.kind }, n.count, if (n.count > 0) Tone.Warn else Tone.Neutral, action)
+                    }
+                }
             }
         }
     }
@@ -406,7 +448,7 @@ private fun LazyGridScope.fleetCards(
                     b.name.ifBlank { b.routerId }, down.first, Modifier.fillMaxWidth(),
                     unit = down.second,
                     sub = "${formatPct(b.utilPct)}% of uplink, ${b.online} houses online",
-                    tone = CardTone.Info, icon = Icons.Default.Speed,
+                    tone = CardTone.Info,
                     onClick = { onPick(b.routerId) },
                 )
             }
@@ -416,12 +458,25 @@ private fun LazyGridScope.fleetCards(
 
 @Composable
 private fun SectionTitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.onBackground,
-        modifier = Modifier.padding(top = 8.dp),
-    )
+    OverlineLabel(text, Modifier.padding(start = 4.dp, top = 8.dp))
+}
+
+/** One "needs attention" line: a tone dot, the sentence, its count and a chevron when it opens something. */
+@Composable
+private fun AttentionRow(text: String, count: Int, tone: Tone, onClick: (() -> Unit)?) {
+    val clickable = if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).then(clickable).semantics(mergeDescendants = true) {}.padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(8.dp).background(tone.color(), CircleShape))
+        Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(count.toString(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+        if (onClick != null) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }
 
 @Composable
@@ -429,10 +484,10 @@ private fun RouterRow(r: Site, onClick: () -> Unit, onOpen: () -> Unit) {
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        colors = tileColors(),
     ) {
-        Row(Modifier.padding(14.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            StatusDot(r.online, size = 12.dp, describe = false)
+        Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 14.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            StatusDot(r.online, size = 10.dp, describe = false)
             Column(Modifier.weight(1f)) {
                 Text(r.label, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 // The state in words as well as the dot's colour.
