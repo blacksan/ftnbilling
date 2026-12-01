@@ -15,22 +15,24 @@ import (
 )
 
 // fakeBuni is a stand-in for KCB Buni: an OAuth2 token endpoint and the STK
-// push endpoint, on one test server.
+// push endpoint, on one test server, answering with the shapes from KCB's spec.
 type fakeBuni struct {
-	mu       sync.Mutex
-	oauth    int
-	tokAuth  string // Authorization header on the token request
-	tokGrant string // grant_type form value
-	stkBody  map[string]any
-	stkAuth  string
-	reject   bool // when true, the STK push answers a non-zero ResponseCode
+	mu            sync.Mutex
+	oauth         int
+	tokAuth       string // Authorization header on the token request
+	tokGrant      string // grant_type form value
+	stkBody       map[string]any
+	stkAuth       string
+	stkOperation  string
+	reject        bool // STK answers header.statusCode "1" (bad request)
+	checkoutFalse bool // success, but CheckoutRequestID is boolean false (id only in callback)
 }
 
 func (f *fakeBuni) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	switch {
-	case strings.HasSuffix(r.URL.Path, "/oauth2/token"):
+	case strings.HasSuffix(r.URL.Path, "/token"):
 		f.oauth++
 		f.tokAuth = r.Header.Get("Authorization")
 		_ = r.ParseForm()
@@ -39,15 +41,19 @@ func (f *fakeBuni) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		io.WriteString(w, `{"access_token":"TESTTOK","token_type":"Bearer","expires_in":3600}`)
 	case strings.HasSuffix(r.URL.Path, "/stkpush"):
 		f.stkAuth = r.Header.Get("Authorization")
+		f.stkOperation = r.Header.Get("operation")
 		b, _ := io.ReadAll(r.Body)
 		f.stkBody = map[string]any{}
 		json.Unmarshal(b, &f.stkBody)
 		w.Header().Set("Content-Type", "application/json")
-		if f.reject {
-			io.WriteString(w, `{"response":{"ResponseCode":"1","ResponseDescription":"Insufficient funds"}}`)
-			return
+		switch {
+		case f.reject:
+			io.WriteString(w, `{"response":{},"header":{"statusDescription":"STK Push Backend Posting Failure: Bad Request","statusCode":"1"}}`)
+		case f.checkoutFalse:
+			io.WriteString(w, `{"response":{"MerchantRequestID":"7432-920544-1","ResponseCode":"0","CustomerMessage":"Success. Request accepted for processing","CheckoutRequestID":false,"ResponseDescription":"Success. Request accepted for processing"},"header":{"statusDescription":"Success","statusCode":"0"}}`)
+		default:
+			io.WriteString(w, `{"response":{"MerchantRequestID":"7432-920544-1","ResponseCode":"0","CustomerMessage":"Success","CheckoutRequestID":"ws_CO_KCB","ResponseDescription":"Success"},"header":{"statusDescription":"Success","statusCode":"0"}}`)
 		}
-		io.WriteString(w, `{"response":{"CheckoutRequestID":"ws_CO_KCB","ResponseCode":"0","ResponseDescription":"Success. Request accepted for processing"}}`)
 	default:
 		http.NotFound(w, r)
 	}
@@ -60,11 +66,10 @@ func newBuni(t *testing.T, r *rig, fb *fakeBuni) *payments.KCBBuni {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	k := payments.NewKCBBuni(payments.KCBBuniConfig{
 		Enabled:         true,
-		TokenURL:        srv.URL + "/oauth2/token",
-		BaseURL:         srv.URL,
+		BaseURL:         srv.URL, // token endpoint derived as {BaseURL}/token
 		ConsumerKey:     "ckey",
 		ConsumerSecret:  "csecret",
-		OrgShortCode:    "522522",
+		OrgShortCode:    "522533",
 		SharedShortCode: true,
 	}, r.svc, r.st, func() string { return "https://example.org/pay/cb/t/tok/stk" }, log)
 	k.SetClock(r.clock)
@@ -91,7 +96,7 @@ func TestKCBBuniSTKPushRequestShape(t *testing.T) {
 		"phoneNumber":     "254712345678",
 		"amount":          "50", // string, no decimals
 		"invoiceNumber":   r.acct.Code,
-		"orgShortCode":    "522522",
+		"orgShortCode":    "522533",
 		"sharedShortCode": true,
 		"callbackUrl":     "https://example.org/pay/cb/t/tok/stk",
 	}
@@ -103,7 +108,10 @@ func TestKCBBuniSTKPushRequestShape(t *testing.T) {
 	if fb.stkAuth != "Bearer TESTTOK" {
 		t.Errorf("stk auth = %q", fb.stkAuth)
 	}
-	// The CheckoutRequestID is stored so the callback can match the order.
+	if fb.stkOperation != "STKPush" {
+		t.Errorf("operation header = %q, want STKPush", fb.stkOperation)
+	}
+	// A string CheckoutRequestID is stored so the callback matches directly.
 	got, _ := r.svc.GetOrder(o.ID)
 	if got.CheckoutRequestID != "ws_CO_KCB" {
 		t.Errorf("checkout id = %q, want ws_CO_KCB", got.CheckoutRequestID)
@@ -114,6 +122,23 @@ func TestKCBBuniSTKPushRequestShape(t *testing.T) {
 	}
 	if fb.oauth != 1 {
 		t.Errorf("oauth called %d times, want 1 (token should be cached)", fb.oauth)
+	}
+}
+
+// KCB can accept the push (code 0) but return CheckoutRequestID as boolean
+// false; the push still succeeded, and no checkout id is stored (the callback
+// will match by phone and amount).
+func TestKCBBuniSTKPushCheckoutFalse(t *testing.T) {
+	r := newRig(t)
+	fb := &fakeBuni{checkoutFalse: true}
+	k := newBuni(t, r, fb)
+	o := r.order(t, "1 Day")
+	if err := k.Start(context.Background(), o); err != nil {
+		t.Fatalf("push with a false checkout id should succeed: %v", err)
+	}
+	got, _ := r.svc.GetOrder(o.ID)
+	if got.CheckoutRequestID != "" {
+		t.Errorf("checkout id = %q, want empty (none in the sync response)", got.CheckoutRequestID)
 	}
 }
 
@@ -134,7 +159,7 @@ func TestKCBBuniSTKPushRejected(t *testing.T) {
 func TestKCBBuniDisabledWithoutCreds(t *testing.T) {
 	r := newRig(t)
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	k := payments.NewKCBBuni(payments.KCBBuniConfig{Enabled: true, OrgShortCode: "522522"}, r.svc, r.st,
+	k := payments.NewKCBBuni(payments.KCBBuniConfig{Enabled: true, OrgShortCode: "522533"}, r.svc, r.st,
 		func() string { return "" }, log)
 	if k.Enabled() {
 		t.Error("provider reports enabled without consumer key/secret")

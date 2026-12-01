@@ -3,6 +3,8 @@ package payments
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -140,9 +142,19 @@ func (k *KCBBuni) fetchToken(ctx context.Context, keep bool) (string, time.Durat
 	if c.ConsumerKey == "" || c.ConsumerSecret == "" {
 		return "", 0, errors.New("kcb buni oauth: the consumer key and secret are not set")
 	}
+	// The token endpoint lives on the same host as the API: {base}/token, with
+	// grant_type in both the query string and the form body, Basic-authed with
+	// the consumer key/secret (per KCB's spec).
 	tokenURL := c.TokenURL
 	if tokenURL == "" {
-		tokenURL = DefaultBuniTokenURL
+		tokenURL = strings.TrimRight(c.BaseURL, "/") + "/token"
+	}
+	if !strings.Contains(tokenURL, "grant_type=") {
+		if strings.Contains(tokenURL, "?") {
+			tokenURL += "&grant_type=client_credentials"
+		} else {
+			tokenURL += "?grant_type=client_credentials"
+		}
 	}
 	form := url.Values{"grant_type": {"client_credentials"}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, tokenURL, strings.NewReader(form.Encode()))
@@ -210,6 +222,13 @@ func (k *KCBBuni) Start(ctx context.Context, o store.Order) error {
 	if err != nil {
 		return err
 	}
+	if id == "" {
+		// KCB accepted the push but did not return a usable CheckoutRequestID in
+		// the sync response; the callback carries the real id and is matched to
+		// this order by phone and amount.
+		k.log.Info("kcb buni stk push accepted without a sync checkout id; the callback will match by phone and amount", "order", o.ID)
+		return nil
+	}
 	if err := k.c.SetCheckoutID(o.ID, id); err != nil {
 		k.log.Error("kcb buni stk push accepted but its checkout id could not be stored; the payment will be matched by phone and amount", "order", o.ID, "checkout", id, "err", err)
 		return fmt.Errorf("%w: %v", ErrPushUncertain, err)
@@ -217,7 +236,12 @@ func (k *KCBBuni) Start(ctx context.Context, o store.Order) error {
 	return nil
 }
 
-// stkPush sends one STK push and returns its CheckoutRequestID.
+// stkPush sends one STK push and returns the sync CheckoutRequestID, which may
+// be empty: KCB's accepted-for-processing response can carry CheckoutRequestID
+// as boolean false, with the real id arriving only in the callback. An empty
+// return on success is not an error — the caller then relies on phone+amount
+// matching in the callback. A non-empty error means the push was rejected (or,
+// wrapped in ErrPushUncertain, that it may or may not have been sent).
 func (k *KCBBuni) stkPush(ctx context.Context, phone string, amount int, accountRef string) (string, error) {
 	tok, err := k.token(ctx)
 	if err != nil {
@@ -242,6 +266,11 @@ func (k *KCBBuni) stkPush(ctx context.Context, phone string, amount int, account
 	}
 	req.Header.Set("Authorization", "Bearer "+tok)
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("accept", "application/json")
+	// Gateway routing headers required by the KCB Buni STK endpoint.
+	req.Header.Set("routeCode", "207")
+	req.Header.Set("operation", "STKPush")
+	req.Header.Set("messageId", newMessageID())
 	resp, err := k.hc.Do(req)
 	if err != nil {
 		if isDialError(err) {
@@ -250,47 +279,62 @@ func (k *KCBBuni) stkPush(ctx context.Context, phone string, amount int, account
 		return "", fmt.Errorf("%w: kcb buni stk push: %s", ErrPushUncertain, k.scrub(err.Error()))
 	}
 	defer resp.Body.Close()
-	rb, rerr := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
-	// Buni wraps the STK answer; both the flat and the response/header shapes
-	// are documented, so read either.
+	rb, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
 	var r struct {
-		CheckoutRequestID   string `json:"CheckoutRequestID"`
-		ResponseCode        string `json:"ResponseCode"`
-		ResponseDescription string `json:"ResponseDescription"`
-		Response            struct {
-			CheckoutRequestID   string          `json:"CheckoutRequestID"`
+		Response struct {
+			MerchantRequestID   string          `json:"MerchantRequestID"`
 			ResponseCode        json.RawMessage `json:"ResponseCode"`
+			CustomerMessage     string          `json:"CustomerMessage"`
+			CheckoutRequestID   json.RawMessage `json:"CheckoutRequestID"` // may be a string OR boolean false
 			ResponseDescription string          `json:"ResponseDescription"`
 		} `json:"response"`
 		Header struct {
 			StatusCode        json.RawMessage `json:"statusCode"`
 			StatusDescription string          `json:"statusDescription"`
 		} `json:"header"`
-		ErrorMessage string `json:"errorMessage"`
+		Fault struct {
+			Code        json.RawMessage `json:"code"`
+			Message     string          `json:"message"`
+			Description string          `json:"description"`
+		} `json:"fault"`
 	}
-	jerr := json.Unmarshal(rb, &r)
-	checkout := r.CheckoutRequestID
-	if checkout == "" {
-		checkout = r.Response.CheckoutRequestID
+	_ = json.Unmarshal(rb, &r)
+	statusCode := rawString(r.Header.StatusCode)
+	respCode := rawString(r.Response.ResponseCode)
+	// Success: HTTP 200 and the gateway or M-Pesa reports code 0.
+	if resp.StatusCode == 200 && (statusCode == "0" || respCode == "0") {
+		return checkoutString(r.Response.CheckoutRequestID), nil
 	}
-	code := r.ResponseCode
-	if code == "" {
-		code = rawString(r.Response.ResponseCode)
+	// Rejected. A fault (bad/missing token) or any non-200 that is a server
+	// error is uncertain; a plain bad request is a definite rejection.
+	msg := firstNonEmpty(r.Fault.Message, r.Fault.Description, r.Header.StatusDescription, r.Response.ResponseDescription, r.Response.CustomerMessage)
+	if msg == "" {
+		msg = "HTTP " + strconv.Itoa(resp.StatusCode)
 	}
-	if resp.StatusCode == 200 && (rerr != nil || jerr != nil || (code == "0" && checkout == "")) {
-		return "", fmt.Errorf("%w: kcb buni stk push: unreadable answer", ErrPushUncertain)
+	if resp.StatusCode >= 500 || resp.StatusCode == 0 {
+		return "", fmt.Errorf("%w: kcb buni stk push: %s", ErrPushUncertain, k.scrub(msg))
 	}
-	if resp.StatusCode != 200 || (code != "0" && code != "") || checkout == "" {
-		msg := firstNonEmpty(r.ErrorMessage, r.ResponseDescription, r.Response.ResponseDescription, r.Header.StatusDescription)
-		if msg == "" {
-			msg = "HTTP " + strconv.Itoa(resp.StatusCode)
-		}
-		if resp.StatusCode >= 500 && r.ErrorMessage == "" {
-			return "", fmt.Errorf("%w: kcb buni stk push rejected: %s", ErrPushUncertain, k.scrub(msg))
-		}
-		return "", fmt.Errorf("kcb buni stk push rejected: %s", k.scrub(msg))
+	return "", fmt.Errorf("kcb buni stk push rejected: %s", k.scrub(msg))
+}
+
+// checkoutString returns the CheckoutRequestID when the field is a JSON string,
+// or "" when it is absent or the boolean false KCB sends while a push is still
+// being processed.
+func checkoutString(raw json.RawMessage) string {
+	var s string
+	if err := json.Unmarshal(raw, &s); err == nil {
+		return s
 	}
-	return checkout, nil
+	return ""
+}
+
+// newMessageID returns a unique id for the STK request's messageId header.
+func newMessageID() string {
+	var buf [8]byte
+	if _, err := rand.Read(buf[:]); err != nil {
+		return fmt.Sprintf("ODIN-%d", time.Now().UnixNano())
+	}
+	return "ODIN-" + hex.EncodeToString(buf[:])
 }
 
 func firstNonEmpty(ss ...string) string {
@@ -304,7 +348,7 @@ func firstNonEmpty(ss ...string) string {
 
 // Default Buni endpoints. The token endpoint is shared across environments; the
 // API host differs (UAT vs the production host KCB issues at go-live).
-const (
-	DefaultBuniTokenURL   = "https://accounts.buni.kcbgroup.com/oauth2/token"
-	DefaultBuniBaseURLUAT = "https://uat.buni.kcbgroup.com"
-)
+// DefaultBuniBaseURLUAT is KCB Buni's UAT API host. The token endpoint is
+// {base}/token and STK push is {base}/mm/api/request/1.0.0/stkpush; the
+// production host is issued by KCB at go-live.
+const DefaultBuniBaseURLUAT = "https://uat.buni.kcbgroup.com"
