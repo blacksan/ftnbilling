@@ -75,6 +75,20 @@ type Config struct {
 	MpesaCallbackTokenPrev      string
 	MpesaCallbackTokenPrevUntil time.Time
 
+	// KCB Buni: an alternative M-Pesa STK collection path through KCB Bank's
+	// API gateway, so a reseller collects M-Pesa without its own Safaricom
+	// Paybill. When KCBBuniEnabled is true and the credentials are set, the
+	// M-Pesa STK button routes through Buni instead of Daraja; the result
+	// callback is the same stkCallback shape, credited by the shared handler.
+	KCBBuniEnabled         bool
+	KCBBuniConsumerKey     string
+	KCBBuniConsumerSecret  string
+	KCBBuniBaseURL         string // API host, e.g. https://uat.buni.kcbgroup.com
+	KCBBuniTokenURL        string // OAuth2 token endpoint (defaults to the shared Buni one)
+	KCBBuniShortcode       string // KCB collection shortcode, e.g. 522522
+	KCBBuniSharedShortcode bool   // true for the shared short code (OrgPassKey then empty)
+	KCBBuniPasskey         string // only when using your own (non-shared) short code
+
 	// Multi-building (WireGuard) settings. WGPublicKey is the server's public
 	// key (the installer generates the private key); routers peer with it.
 	WGPublicKey           string
@@ -208,6 +222,15 @@ func Load(getenv func(string) string) (Config, error) {
 		MpesaInitiator:          get("MPESA_INITIATOR_NAME", ""),
 		MpesaSecurityCredential: get("MPESA_SECURITY_CREDENTIAL", ""),
 		MpesaConfirmReceipts:    strings.ToLower(get("MPESA_CONFIRM_RECEIPTS", "off")),
+
+		KCBBuniEnabled:         parseBool(get("KCB_BUNI_ENABLED", "")),
+		KCBBuniConsumerKey:     get("KCB_BUNI_CONSUMER_KEY", ""),
+		KCBBuniConsumerSecret:  get("KCB_BUNI_CONSUMER_SECRET", ""),
+		KCBBuniBaseURL:         strings.TrimRight(get("KCB_BUNI_BASE_URL", ""), "/"),
+		KCBBuniTokenURL:        get("KCB_BUNI_TOKEN_URL", ""),
+		KCBBuniShortcode:       get("KCB_BUNI_SHORTCODE", ""),
+		KCBBuniSharedShortcode: parseBool(get("KCB_BUNI_SHARED_SHORTCODE", "true")),
+		KCBBuniPasskey:         get("KCB_BUNI_PASSKEY", ""),
 	}
 	var errs []error
 	num := func(k string, def float64) float64 {
@@ -406,6 +429,15 @@ func (c Config) CheckAdminPass() error {
 func (c Config) MpesaEnabled() bool {
 	return c.MpesaKey != "" && c.MpesaSecret != "" && c.MpesaShortcode != "" &&
 		c.MpesaPasskey != "" && c.PublicBaseURL != ""
+}
+
+// KCBBuniCollect is true when KCB Buni should handle M-Pesa STK collection: the
+// admin turned it on, the credentials and shortcode are set, and a public base
+// URL exists for the callback. When true the M-Pesa STK button routes through
+// Buni instead of Daraja (the shared stkCallback handler credits either).
+func (c Config) KCBBuniCollect() bool {
+	return c.KCBBuniEnabled && c.KCBBuniConsumerKey != "" && c.KCBBuniConsumerSecret != "" &&
+		c.KCBBuniShortcode != "" && c.PublicBaseURL != ""
 }
 
 // MpesaConfirm tells whether M-Pesa receipts are confirmed with Daraja's

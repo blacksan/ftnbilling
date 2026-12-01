@@ -102,6 +102,10 @@ func run(log *slog.Logger) error {
 	mp.SetSpool(payments.NewSpool(filepath.Join(cfg.DataDir, "spool")))
 	mp.SetLegacyQueryUntil(payments.LegacyQueryDeadline(cfg.DataDir, time.Now(), log.Warn))
 	defer mp.Close()
+	// KCB Buni STK: an alternative M-Pesa collection path. Its result is the same
+	// stkCallback shape Daraja posts, so it reuses mp's STK callback URL and the
+	// shared crediting handler; the provider owns only the outbound push.
+	buni := payments.NewKCBBuni(kcbConf(setm.Effective()), svc, st, func() string { return mp.CallbackPathURL("stk") }, log)
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -130,6 +134,14 @@ func run(log *slog.Logger) error {
 		"test":    &payments.Test{Enabled_: cfg.TestMode, Delay: 3 * time.Second, C: svc, Logf: log.Warn},
 		"voucher": payments.Voucher{C: svc},
 		"mpesa":   mp,
+		"kcbbuni": buni,
+	}
+	// When KCB Buni collection is on, the M-Pesa STK button routes through Buni
+	// instead of Daraja. Bound at startup: switching the collection provider
+	// takes effect on the next restart (saved credentials still apply live).
+	if setm.Effective().KCBBuniCollect() {
+		providers["mpesa"] = buni
+		log.Info("M-Pesa STK collection routed through KCB Buni", "shortcode", setm.Effective().KCBBuniShortcode)
 	}
 	if cfg.TestMode {
 		log.Warn("TEST_MODE=true: the test payment button grants free access")

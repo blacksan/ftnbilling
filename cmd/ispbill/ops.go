@@ -50,6 +50,24 @@ func (a alertInputs) Live(id string) (metrics.Live, metrics.Config, bool) {
 	return col.Snapshot(), col.Config(), true
 }
 
+// kcbConf maps the effective configuration to the KCB Buni client's.
+func kcbConf(c config.Config) payments.KCBBuniConfig {
+	base := c.KCBBuniBaseURL
+	if base == "" {
+		base = payments.DefaultBuniBaseURLUAT
+	}
+	return payments.KCBBuniConfig{
+		Enabled:         c.KCBBuniCollect(),
+		TokenURL:        c.KCBBuniTokenURL, // "" lets the provider use its default
+		BaseURL:         base,
+		ConsumerKey:     c.KCBBuniConsumerKey,
+		ConsumerSecret:  c.KCBBuniConsumerSecret,
+		OrgShortCode:    c.KCBBuniShortcode,
+		SharedShortCode: c.KCBBuniSharedShortcode,
+		OrgPassKey:      c.KCBBuniPasskey,
+	}
+}
+
 // mpesaConf maps the effective configuration to the Daraja client's.
 func mpesaConf(c config.Config) payments.MpesaConfig {
 	confirm, _ := c.MpesaConfirm()
