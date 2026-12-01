@@ -22,6 +22,7 @@
   --info:#1F5FBF;--info-soft:#E8F0FD;
   --chart-1:#1B8380;--chart-2:#8A6300;--chart-3:#B8628F;--chart-4:#6E868A;--chart-5:#1F5FBF;--chart-grid:#D3DFE0;
   --lift:0 12px 32px rgba(14,42,48,.14);
+  --hover:brightness(.92); /* hover darkens in light, so white text on teal keeps its contrast */
   --teal-50:#EDF7F7;--teal-100:#D2EDEC;--teal-200:#A6DAD8;--teal-300:#6FC0BE;--teal-400:#3FA2A0;--teal-500:#238683;--teal-600:#1A6D6B;--teal-700:#175756;--teal-800:#144645;--teal-900:#0F3433;
 }
 /* ---- tokens: dark, when the system asks and nothing is chosen ------------ */
@@ -40,6 +41,7 @@
     --info:#7FB0FF;--info-soft:#14284A;
     --chart-1:#5CC8C2;--chart-2:#F4C43A;--chart-3:#E08BB8;--chart-4:#8CA5A8;--chart-5:#7FB0FF;--chart-grid:#24393F;
     --lift:0 12px 32px rgba(0,0,0,.45);
+    --hover:brightness(1.08);
     --teal-50:#EDF7F7;--teal-100:#D2EDEC;--teal-200:#A6DAD8;--teal-300:#6FC0BE;--teal-400:#3FA2A0;--teal-500:#238683;--teal-600:#1A6D6B;--teal-700:#175756;--teal-800:#144645;--teal-900:#0F3433;
   }
 }
@@ -58,6 +60,7 @@
   --info:#7FB0FF;--info-soft:#14284A;
   --chart-1:#5CC8C2;--chart-2:#F4C43A;--chart-3:#E08BB8;--chart-4:#8CA5A8;--chart-5:#7FB0FF;--chart-grid:#24393F;
   --lift:0 12px 32px rgba(0,0,0,.45);
+  --hover:brightness(1.08);
   --teal-50:#EDF7F7;--teal-100:#D2EDEC;--teal-200:#A6DAD8;--teal-300:#6FC0BE;--teal-400:#3FA2A0;--teal-500:#238683;--teal-600:#1A6D6B;--teal-700:#175756;--teal-800:#144645;--teal-900:#0F3433;
 }
 

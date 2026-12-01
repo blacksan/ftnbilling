@@ -91,6 +91,17 @@ func zeroAxis(top float64, n int) (step, max float64) {
 	}
 }
 
+// speedAxis is zeroAxis for a speed chart: top is the larger of the data peak and the cap line,
+// and the axis gets one more round step only when the data peak sits exactly on the top gridline
+// (940 -> 1000, 9.5 -> 10, a 100 cap over lower data -> 100).
+func speedAxis(top, peak float64, n int) (step, max float64) {
+	step, max = zeroAxis(top, n)
+	if peak > 0 && math.Abs(peak-max) < max*1e-9 {
+		step, max = zeroAxis(top*1.05, n)
+	}
+	return step, max
+}
+
 func fmtTick(v float64) string {
 	switch {
 	case v >= 100 || v == math.Trunc(v):
@@ -219,7 +230,7 @@ func LineChart(o LineOpts) template.HTML {
 	step := niceStep(top*1.05, 4)
 	yMax := math.Ceil(top*1.05/step) * step
 	if o.Ticks > 0 {
-		step, yMax = zeroAxis(top*1.05, o.Ticks+1)
+		step, yMax = speedAxis(top, maxV, o.Ticks+1)
 	}
 	if yMax <= 0 {
 		yMax = 1
@@ -237,9 +248,10 @@ func LineChart(o LineOpts) template.HTML {
 	b := svgOpen(W, H, "time series chart")
 	fmt.Fprintf(b, `<rect x="0.5" y="0.5" width="%d" height="%d" rx="6" class="cbg" fill="#ffffff" stroke="%s"/>`, W-1, H-1, colGrid)
 	// grid + y labels
-	for v := 0.0; v <= yMax+step/2; v += step {
+	for k := 0; float64(k)*step <= yMax+step/2; k++ {
+		v := float64(k) * step
 		fmt.Fprintf(b, `<line x1="%d" x2="%d" y1="%.1f" y2="%.1f" class="cg" stroke="%s" stroke-width="1"/>`, L, W-R, y(v), y(v), colGrid)
-		fmt.Fprintf(b, `<text x="%d" y="%.1f" text-anchor="end" font-size="11.5" class="cm" fill="%s">%s</text>`, L-6, y(v)+4, colMuted, fmtTick(v))
+		fmt.Fprintf(b, `<text x="%d" y="%.1f" text-anchor="end" font-size="11.5" class="cm" fill="%s">%s</text>`, L-6, y(v)+4, colMuted, tickText(v, step))
 	}
 	fmt.Fprintf(b, `<text x="%d" y="14" font-size="11.5" class="cm" fill="%s">%s</text>`, 8, colMuted, esc(o.Unit))
 	// x labels

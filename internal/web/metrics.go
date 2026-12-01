@@ -45,6 +45,13 @@ func (s *Server) collectorFor(w http.ResponseWriter, r *http.Request, site strin
 	return col, site, true
 }
 
+// oltSeries is the speed pair of the OLT port chart: the download/upload styling, named by direction.
+func oltSeries(down, up []float64) []metrics.LineSeries {
+	s := metrics.SpeedSeries(down, up)
+	s[0].Name, s[1].Name = "to houses", "from houses"
+	return s
+}
+
 func tbText(gb float64) string {
 	if gb >= 1000 {
 		return fmt.Sprintf("%.2f TB", gb/1000)
@@ -77,7 +84,7 @@ func (s *Server) adminMetrics(w http.ResponseWriter, r *http.Request) {
 		Series: metrics.SpeedSeries(rep.WAN.Vals["down"], rep.WAN.Vals["up"]), Ticks: metrics.SpeedTicks,
 		Empty: "No WAN data yet. It appears once the router answers."})
 	olt := metrics.LineChart(metrics.LineOpts{T: rep.OLT.T, XLayout: lay, Unit: "Mbps",
-		Series: metrics.SpeedSeries(rep.OLT.Vals["down"], rep.OLT.Vals["up"]), Ticks: metrics.SpeedTicks,
+		Series: oltSeries(rep.OLT.Vals["down"], rep.OLT.Vals["up"]), Ticks: metrics.SpeedTicks,
 		Empty: "No OLT port data yet."})
 
 	// Top 10 flats by download.

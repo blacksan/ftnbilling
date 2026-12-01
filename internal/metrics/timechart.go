@@ -82,12 +82,14 @@ func TimeChart(o TimeChartOpts) template.HTML {
 	if o.Band != nil {
 		lo, hi = math.Min(lo, o.Band.Lo), math.Max(hi, o.Band.Hi)
 	}
+	dataHi := hi
 	if o.CapLine > 0 {
 		hi = math.Max(hi, o.CapLine)
 	}
 	if o.ZeroBase {
 		lo = 0
 	}
+	rawHi := hi
 	if hi-lo < 1e-9 {
 		hi, lo = hi+1, lo-1
 	}
@@ -101,7 +103,7 @@ func TimeChart(o TimeChartOpts) template.HTML {
 	if o.ZeroBase {
 		yLo = 0
 		if o.Ticks > 0 {
-			step, yHi = zeroAxis(hi, o.Ticks+1)
+			step, yHi = speedAxis(rawHi, dataHi, o.Ticks+1)
 		}
 	}
 	const L, R, T, B = 50, 12, 26, 28
@@ -121,7 +123,8 @@ func TimeChart(o TimeChartOpts) template.HTML {
 			fmt.Fprintf(b, `<rect x="%d" y="%.1f" width="%.1f" height="%.1f" class="cband" fill="#1E7A4C" fill-opacity="0.13"><title>%s</title></rect>`, L, b0, pw, b1-b0, esc(o.Band.Label))
 		}
 	}
-	for v := yLo; v <= yHi+step/2; v += step {
+	for k := 0; yLo+float64(k)*step <= yHi+step/2; k++ {
+		v := yLo + float64(k)*step
 		fmt.Fprintf(b, `<line x1="%d" x2="%d" y1="%.1f" y2="%.1f" class="cg" stroke="%s" stroke-width="1"/>`, L, W-R, y(v), y(v), colGrid)
 		fmt.Fprintf(b, `<text x="%d" y="%.1f" text-anchor="end" font-size="13" class="cm" fill="%s">%s</text>`, L-6, y(v)+4, colMuted, esc(tickText(v, step)))
 	}
@@ -208,16 +211,33 @@ func TimeChart(o TimeChartOpts) template.HTML {
 	return template.HTML(string(chartBox(b.String())) + lg.String())
 }
 
-// tickText writes a tick with as many decimals as the step needs ("-21", "-21.5", "0.25").
+// tickText writes a tick with as many decimals as the step needs to print every gridline value
+// exactly, without trailing zeros ("-21", "-21.5", "0.25", "0.025", "0.002").
 func tickText(v, step float64) string {
 	if math.Abs(v) < step/1000 {
 		v = 0
 	}
-	switch {
-	case step >= 1:
-		return fmt.Sprintf("%.0f", v)
-	case step >= 0.1:
-		return fmt.Sprintf("%.1f", v)
+	t := fmt.Sprintf("%.*f", stepDecimals(step), v)
+	if strings.Contains(t, ".") {
+		t = strings.TrimRight(strings.TrimRight(t, "0"), ".")
 	}
-	return fmt.Sprintf("%.2f", v)
+	if t == "-0" {
+		t = "0"
+	}
+	return t
+}
+
+// stepDecimals is the number of decimals that prints a step (and so every multiple of it) exactly.
+func stepDecimals(step float64) int {
+	step = math.Abs(step)
+	if step == 0 || math.IsNaN(step) || math.IsInf(step, 0) {
+		return 0
+	}
+	for d := 0; d < 9; d++ {
+		x := step * math.Pow(10, float64(d))
+		if math.Abs(x-math.Round(x)) < 1e-6*math.Max(1, x) {
+			return d
+		}
+	}
+	return 9
 }
