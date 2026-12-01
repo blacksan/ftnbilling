@@ -570,6 +570,7 @@ func (s *Server) apiRoutes(mux *http.ServeMux) {
 	s.liveRoutes(h)
 	s.portsRoutes(h)
 	s.overviewRoutes(h)
+	s.availabilityRoutes(h)
 
 	// Anything else under /api/v1/ is a clean JSON 404 (and cookies are never read here).
 	mux.HandleFunc("/api/v1/", func(w http.ResponseWriter, r *http.Request) {

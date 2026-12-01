@@ -19,6 +19,7 @@ const (
 	ColCap   = "#c0283d" // capacity / limit line
 	ColTeal  = "#1b8380" // download on speed charts: the brand teal (--brand)
 	ColGold  = "#8a6300" // upload on speed charts: the bolt gold (--gold)
+	ColOK    = "#1b7a4b" // availability: the success colour (--ok)
 	colInk   = "#0f172a"
 	colMuted = "#475569"
 	colGrid  = "#cbd5e1"
@@ -31,6 +32,7 @@ type LineSeries struct {
 	Vals   []float64
 	Area   bool // a soft fill down to zero under the line
 	Dotted bool // a dotted line instead of the series' own dash pattern
+	Step   bool // a stepped line: each value holds until the next bucket (availability)
 }
 
 // SpeedSeries is the download/upload pair of a throughput chart, values in Mbps:
@@ -54,6 +56,14 @@ type LineOpts struct {
 	Height   int
 	Empty    string // text when there is no data
 	Ticks    int    // when set, the y axis runs from 0 in Ticks to Ticks+1 round steps; 0 = the default scale
+	YFixed   bool   // with YMax and Ticks: the axis is exactly 0..YMax in Ticks equal steps (percentages)
+}
+
+// UptimeChart is the availability chart: percent up per bucket as a stepped line in the success
+// colour over a soft fill, on a fixed 0-100 % axis.
+func UptimeChart(t []time.Time, pct []float64, xLayout, name, empty string) template.HTML {
+	return LineChart(LineOpts{T: t, XLayout: xLayout, Unit: "% up", YMax: 100, Ticks: 4, YFixed: true, Height: 220, Empty: empty,
+		Series: []LineSeries{{Name: name, Color: ColOK, Vals: pct, Area: true, Step: true}}})
 }
 
 func esc(s string) string { return html.EscapeString(s) }
@@ -136,6 +146,8 @@ func tokClass(kind, c string) string {
 		t = "t"
 	case ColGold:
 		t = "g"
+	case ColOK:
+		t = "o"
 	}
 	if t == "" {
 		return ""
@@ -232,6 +244,9 @@ func LineChart(o LineOpts) template.HTML {
 	if o.Ticks > 0 {
 		step, yMax = speedAxis(top, maxV, o.Ticks+1)
 	}
+	if o.YFixed && o.YMax > 0 && o.Ticks > 0 {
+		step, yMax = o.YMax/float64(o.Ticks), o.YMax
+	}
 	if yMax <= 0 {
 		yMax = 1
 	}
@@ -307,11 +322,14 @@ func LineChart(o LineOpts) template.HTML {
 			}
 			var d strings.Builder
 			for i, p := range r {
-				c := "L"
-				if i == 0 {
-					c = "M"
+				switch {
+				case i == 0:
+					fmt.Fprintf(&d, "M%.1f %.1f", p.x, p.y)
+				case s.Step:
+					fmt.Fprintf(&d, "H%.1fV%.1f", p.x, p.y)
+				default:
+					fmt.Fprintf(&d, "L%.1f %.1f", p.x, p.y)
 				}
-				fmt.Fprintf(&d, "%s%.1f %.1f", c, p.x, p.y)
 			}
 			if s.Area {
 				fmt.Fprintf(b, `<path d="%sL%.1f %.1f L%.1f %.1f Z"%s fill="%s" fill-opacity="0.15" stroke="none"/>`, d.String(), r[len(r)-1].x, y(0), r[0].x, y(0), tokClass("fs", s.Color), s.Color)

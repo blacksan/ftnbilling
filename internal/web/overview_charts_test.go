@@ -1,0 +1,51 @@
+package web_test
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"ispbill/internal/billing"
+	"ispbill/internal/store"
+)
+
+// The Overview shows the Money and Network groups only with data behind them, and the router page
+// and the Uptime page carry the availability chart.
+func TestOverviewChartGroupsAndAvailabilityPanels(t *testing.T) {
+	r := newOpsRig(t)
+	a := r.joined(t, "Alpha Court", "10.99.0.2", true)
+	r.joined(t, "Beta Heights", "10.99.0.3", false)
+	page := body(t, r.admin("GET", "/admin", nil))
+	if strings.Contains(page, `data-ov="money"`) {
+		t.Error("Money group without any payment")
+	}
+	r.probe(3)
+	acct, err := r.svc.CreateAccount(billing.AccountInput{SiteID: a.ID, Flat: "B4", MAC: "AA:BB:CC:00:00:44"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.st.Update(func(d *store.Data) error {
+		d.Payments["t1"] = store.Payment{Key: "t1", SiteID: a.ID, Method: "mpesa-c2b", Status: store.PayApplied, AmountKES: 12500, AccountID: acct.ID, PaidAt: r.svc.Now().Add(-time.Hour), CreatedAt: r.svc.Now()}
+		return nil
+	})
+	page = body(t, r.admin("GET", "/admin", nil))
+	for _, want := range []string{`<details class="ovgroup" open data-ov="money">`, "Revenue per day", "Revenue per month", "Revenue by plan", "Revenue by payment method", "New subscribers per week",
+		"12,500", `data-ov="network"`, "Routers up", ">% up<"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("overview lacks %q", want)
+		}
+	}
+	if !strings.Contains(page, "Today") || !strings.Contains(page, "What") {
+		t.Error("the existing Overview content must stay")
+	}
+	view := body(t, r.admin("GET", "/admin/routers/view?id="+a.ID+"&up=today", nil))
+	for _, want := range []string{`id="avail"`, "Availability", ">% up<", `aria-current="page">Today<`, "100.00%"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("router page lacks %q", want)
+		}
+	}
+	up := body(t, r.admin("GET", "/admin/uptime?site="+a.ID, nil))
+	if !strings.Contains(up, `id="avail"`) || !strings.Contains(up, `aria-current="page">7 days<`) {
+		t.Error("uptime page lacks the availability chart")
+	}
+}

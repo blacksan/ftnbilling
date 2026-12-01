@@ -285,7 +285,7 @@ func payMethodName(m string) string {
 // Handler returns the full HTTP handler with middleware applied.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/pay", http.StatusFound) })
+	mux.HandleFunc("GET /{$}", s.home) // the landing page on the main site, /pay for everything else (landing.go)
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("GET /j/{token}", s.joinScript)
 	mux.HandleFunc("GET /j/{token}/reset", s.joinReset)

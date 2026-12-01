@@ -747,3 +747,18 @@ td a{text-decoration:none}td a:hover{text-decoration:underline}
 /* small phones: Alerts stays in the drawer; the hidden router select still shows keyboard focus */
 @media(max-width:400px){.top .bell{display:none}}
 .rsw:focus-within{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--r-pill)}
+
+/* ---- Overview chart groups (Money, Network) and availability ------------------------------------ */
+.ovgroup{margin:0 0 var(--sp-4)}
+.ovgroup>summary{display:flex;align-items:center;gap:var(--sp-3);min-height:44px;padding:0 var(--sp-2);list-style:none;cursor:pointer;border-radius:var(--r-pill)}
+.ovgroup>summary::-webkit-details-marker{display:none}
+.ovgroup>summary h2{font:600 var(--fs-20)/1.2 var(--f-sans);letter-spacing:-.01em;color:var(--ink)}
+.ovgroup>summary::after{content:"";width:8px;height:8px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg) translateY(-2px);transition:transform .15s var(--ease)}
+.ovgroup[open]>summary::after{transform:rotate(-135deg) translateY(-1px)}
+.ovcharts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:14px;margin-top:var(--sp-2)}
+.ovcharts>.panel{margin:0}
+.ovcharts .panel-h{flex-wrap:wrap;align-items:baseline}
+.ovcharts .panel-h .muted{font-size:var(--fs-12)}
+svg.chart .fso,svg.sw .fso{fill:var(--ok)}svg.chart .sso,svg.sw .sso{stroke:var(--ok)}
+svg.bars text.unit{font-weight:600}
+.avail-h .panel-h{margin:0}.avail-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-2) var(--sp-3);margin:0 0 var(--sp-3)}

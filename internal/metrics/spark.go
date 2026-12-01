@@ -68,7 +68,34 @@ type VBar struct {
 // BarsV draws vertical bars on a zero baseline: rounded tops, a faint grid at
 // the top and middle, the maximum written once, and a wide invisible hit
 // target per column that carries the tooltip.
-func BarsV(bars []VBar, w, h int, label string) template.HTML {
+func BarsV(bars []VBar, w, h int, label string) template.HTML { return barsV(bars, w, h, label, "") }
+
+// BarsVUnit is BarsV with a unit above the axis and the tick and tooltip values grouped in
+// thousands ("12,500"), for money.
+func BarsVUnit(bars []VBar, w, h int, label, unit string) template.HTML {
+	return barsV(bars, w, h, label, unit)
+}
+
+// Grouped writes a whole number with thousands separators ("61,500"); a fraction keeps one decimal.
+func Grouped(v float64) string {
+	neg := v < 0
+	v = math.Abs(v)
+	whole := int64(v)
+	frac := ""
+	if f := v - float64(whole); f >= 0.05 {
+		frac = fmt.Sprintf("%.1f", f)[1:]
+	}
+	s := fmt.Sprint(whole)
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	if neg {
+		s = "-" + s
+	}
+	return s + frac
+}
+
+func barsV(bars []VBar, w, h int, label, unit string) template.HTML {
 	if w <= 0 {
 		w = 560
 	}
@@ -86,12 +113,18 @@ func BarsV(bars []VBar, w, h int, label string) template.HTML {
 		max = math.Max(max, v.Value)
 	}
 	top := niceMax(max)
-	const left, bottom, topPad = 26.0, 22.0, 14.0
+	tick := fmtTick
+	left, bottom, topPad := 26.0, 22.0, 14.0
+	if unit != "" {
+		tick = Grouped
+		left, topPad = math.Max(26, 8+7*float64(len(Grouped(top)))), 24
+		fmt.Fprintf(&b, `<text class="unit" x="2" y="11" text-anchor="start">%s</text>`, esc(unit))
+	}
 	plotH := float64(h) - bottom - topPad
 	plotW := float64(w) - left - 4
 	for _, f := range []float64{1, .5} {
 		y := topPad + plotH*(1-f)
-		fmt.Fprintf(&b, `<line class="gl" x1="%.0f" x2="%d" y1="%.1f" y2="%.1f"/><text x="%.0f" y="%.1f" text-anchor="end">%s</text>`, left, w-2, y, y, left-5, y+4, fmtTick(top*f))
+		fmt.Fprintf(&b, `<line class="gl" x1="%.0f" x2="%d" y1="%.1f" y2="%.1f"/><text x="%.0f" y="%.1f" text-anchor="end">%s</text>`, left, w-2, y, y, left-5, y+4, tick(top*f))
 	}
 	fmt.Fprintf(&b, `<line x1="%.0f" x2="%d" y1="%.1f" y2="%.1f" stroke="var(--chart-grid)" stroke-width="1.5"/>`, left, w-2, topPad+plotH, topPad+plotH)
 	slot := plotW / float64(len(bars))
@@ -115,7 +148,7 @@ func BarsV(bars []VBar, w, h int, label string) template.HTML {
 		}
 		hit := v.Hint
 		if hit == "" {
-			hit = fmt.Sprintf("%s: %s", v.Label, fmtTick(v.Value))
+			hit = fmt.Sprintf("%s: %s", v.Label, tick(v.Value))
 		}
 		fmt.Fprintf(&b, `<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="transparent"><title>%s</title></rect>`, left+slot*float64(i), topPad, slot, plotH, esc(hit))
 		if i%every == 0 {

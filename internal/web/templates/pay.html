@@ -50,6 +50,7 @@
 <form method="post" action="/pay/find"><input type="hidden" name="_pcsrf" value="{{.CSRF}}">
 <input type="text" name="code" placeholder="{{if .Detected}}Account number or house number{{else}}Account number{{end}}" value="{{.Typed}}" aria-label="{{if .Detected}}Account number or house number{{else}}Account number{{end}}" autocapitalize="characters" autocomplete="off" required maxlength="40">
 <button type="submit">Continue</button></form>
+{{if .Home}}<p class="center"><a class="tap" href="/#plans">See our plans and prices</a></p>{{end}}
 {{end}}
 {{if and (not .Found) .Detected}}<div class="card"><b>New here?</b><p class="muted">If you do not have an account yet, register and we will set you up.</p><a class="btn alt" href="/pay/register">Register for internet</a></div>{{end}}
 {{template "contacts" .Contacts}}

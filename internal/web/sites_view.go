@@ -361,6 +361,9 @@ func (s *Server) siteView(w http.ResponseWriter, r *http.Request, st store.Site,
 	if tab == "equipment" {
 		s.routerEquipmentData(p.Data, st.ID)
 	}
+	if tab == "overview" {
+		p.Data["Avail"] = s.availPanel(st.ID, availPeriodOf(r.URL.Query().Get("up")), url.Values{"id": {st.ID}}, "/admin/routers/view")
+	}
 	if cmd != "" {
 		w.Header().Set("Cache-Control", "no-store")
 	}

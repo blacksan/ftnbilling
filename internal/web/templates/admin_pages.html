@@ -29,11 +29,17 @@
 <section class="panel" aria-labelledby="h-health"><div class="panel-h"><h2 id="h-health">Subscriber health</h2></div>
 <dl class="kv"><dt>Active, not seen for 7 days</dt><dd>{{$o.AtRisk}}</dd><dt>Plans ending in 7 days</dt><dd>{{$o.Expiring7}}</dd><dt>Gone for over 30 days</dt><dd>{{$o.Churned}}</dd></dl></section>
 </div></div>
+{{template "ovgroup" (dict "Key" "money" "Title" "Money" "Charts" $o.Money)}}
+{{template "ovgroup" (dict "Key" "network" "Title" "Network" "Charts" $o.Network)}}
 {{if $o.Tasks}}<section class="panel" aria-labelledby="h-tasks"><div class="panel-h"><h2 id="h-tasks">Pending router actions</h2></div>
 <div class="tw" style="border:0;margin:0"><table class="rs"><thead><tr>{{if .Data.ShowSite}}<th>Router</th>{{end}}<th>Account code</th><th>What</th><th class="n">Tries</th><th>Next try</th><th>Last error</th></tr></thead><tbody>
 {{$d := .}}{{range $o.Tasks}}<tr>{{if $d.Data.ShowSite}}<td data-label="Router">{{index $d.Data.SiteNames .SiteID}}</td>{{end}}<td data-label="Account code"><code>{{.Code}}</code></td><td data-label="What">{{.Reason}}</td><td class="n" data-label="Tries">{{.Attempts}}</td><td data-label="Next try">{{eat .NextTry}}</td><td class="bad" data-label="Error">{{.LastErr}}</td></tr>{{end}}</tbody></table></div>
 <p class="muted" style="margin:10px 0 0">Retried automatically.</p></section>{{end}}
 {{template "afoot" .}}{{end}}
+
+{{/* ovgroup: one collapsible group of Overview charts; works without script (details/summary). */}}
+{{define "ovgroup"}}{{if .Charts}}<details class="ovgroup" open data-ov="{{.Key}}"><summary><h2>{{.Title}}</h2></summary>
+<div class="ovcharts">{{range .Charts}}<section class="panel"><div class="panel-h"><h2>{{.Title}}</h2><span class="muted">{{.Sub}}</span></div>{{.Chart}}</section>{{end}}</div></details>{{end}}{{end}}
 
 {{define "admin_accounts"}}{{template "ahead" .}}{{$d := .}}{{$c := .Data.Cnt}}
 <div class="stats">

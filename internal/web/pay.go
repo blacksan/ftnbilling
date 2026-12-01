@@ -210,6 +210,7 @@ func (s *Server) payAgain(w http.ResponseWriter, r *http.Request) {
 // visitor already named by its code.
 type payPage struct {
 	Brand, Support, SiteName, Site string
+	Home                           bool // the home page with the plans answers this visitor (landing.go)
 	Contacts                       supportContacts
 	Error                          string
 	Detected                       bool   // the building was recognised from the visitor's address
@@ -315,6 +316,7 @@ func (s *Server) payBase(r *http.Request) payPage {
 		siteID = st.ID
 	}
 	p.CanPay = p.Mpesa || p.Test
+	p.Home = !p.Detected && s.wantsLanding(r)
 	p.Contacts = s.contacts(siteID)
 	p.Support = p.Contacts.Words()
 	return p

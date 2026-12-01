@@ -273,6 +273,7 @@ func (s *Server) adminUptime(w http.ResponseWriter, r *http.Request) {
 	ts, vs := s.ops.Fleet.RTT(cur.ID, metrics.TD, from, now.Add(time.Minute))
 	chart := metrics.LineChart(metrics.LineOpts{T: ts, XLayout: "2 Jan", Unit: "ms (daily average tunnel round trip)", Height: 220,
 		Series: []metrics.LineSeries{{Name: "tunnel RTT", Color: metrics.ColViol, Vals: vs}}, Empty: "No probe data yet. It fills as the monitor runs."})
+	p.Data["Avail"] = s.availPanel(cur.ID, availPeriodOf(r.URL.Query().Get("up")), url.Values{"site": {cur.ID}, "days": {fmt.Sprint(days)}}, "/admin/uptime")
 	outs := s.ops.Fleet.Outages(cur.ID, from)
 	type outRow struct {
 		Start, End, Dur, Cause string
