@@ -2,8 +2,8 @@
 <resources>
     <!-- Lattice Teal: splash backing is teal 900. -->
     <color name="ftn_teal_900">#0F3433</color>
-    <!-- Odin Connect launcher backing: near-black so the gold raven emblem reads strongly. -->
-    <color name="odin_icon_background">#0B0B0C</color>
+    <!-- Odin Connect launcher backing: deep teal-ink behind the teal globe and gold thunderbolt. -->
+    <color name="odin_icon_background">#0E2A30</color>
     <!-- Brand surface; keep equal to FastTechNetBrand.light/dark surface in ui/theme/Color.kt. -->
     <color name="ftn_surface">#F8FAFC</color>
 </resources>
