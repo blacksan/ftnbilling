@@ -41,9 +41,9 @@ button:focus-visible,.btn:focus-visible,summary:focus-visible,a.tab:focus-visibl
 .side .brandlogo .al-connect{fill:var(--side-accent);animation:none}
 .side .brandlogo .al-ping{stroke:var(--side-accent)}
 .side .brandlogo .al-bolt{animation:al-flash 6s 1.6s ease-in-out infinite}
-/* Keep the sidebar cheap to paint: the lights are about 2px there, so they stay lit without twinkling,
+/* Keep the sidebar cheap to paint: the lights are about 2px there, so they stay lit without sparkling,
    and nothing animates while the mobile drawer is closed. */
-.side .brandlogo .al-city circle{animation:none}
+.side .brandlogo .al-city use{animation:none}
 @media(max-width:900px){body:not(.nav-open) .side .brandlogo *{animation:none}}
 .side a.nav,.side summary{position:relative;display:flex;align-items:center;gap:var(--sp-3);min-height:36px;padding:0 var(--sp-3);border-radius:var(--r1);color:var(--on-side);text-decoration:none;font-weight:500;font-size:var(--fs-14);cursor:pointer;list-style:none;user-select:none}
 .side a.nav:hover,.side summary:hover{background:rgba(255,255,255,.08)}
