@@ -51,3 +51,36 @@ func TestBuildMoney(t *testing.T) {
 		t.Error("no data, no charts")
 	}
 }
+
+// Around EAT midnight the day, week and month buckets follow EAT, not UTC: at 00:30 EAT a payment from
+// 23:59 EAT is yesterday and one from 00:10 is today; at 23:30 EAT one from 00:05 the same day is today.
+func TestBuildMoneyNearMidnightEAT(t *testing.T) {
+	at := func(y int, m time.Month, d, h, min int) time.Time {
+		return time.Date(y, m, d, h, min, 0, 0, billing.EAT)
+	}
+	pay := func(t time.Time, kes int) store.Payment {
+		return store.Payment{Method: "mpesa-c2b", Status: store.PayApplied, AmountKES: kes, PaidAt: t}
+	}
+	// 00:30 EAT on 1 Dec is 21:30 UTC on 30 Nov: a UTC day would put both payments on the same day.
+	now := at(2026, 12, 1, 0, 30).UTC()
+	m := buildMoney([]store.Payment{pay(at(2026, 11, 30, 23, 59), 700), pay(at(2026, 12, 1, 0, 10), 300)}, []store.Account{{CreatedAt: at(2026, 11, 30, 23, 0)}, {CreatedAt: at(2026, 12, 1, 0, 5)}}, now)
+	if m.Days[29] != 300 || m.Days[28] != 700 {
+		t.Errorf("00:30 EAT: today %d, yesterday %d", m.Days[29], m.Days[28])
+	}
+	if m.Months[11] != 300 || m.Months[10] != 700 {
+		t.Errorf("00:30 EAT on the 1st: this month %d, last month %d", m.Months[11], m.Months[10])
+	}
+	// 1 Dec 2026 is a Tuesday: 30 Nov (Monday) and 1 Dec share a week
+	if m.Weeks[11] != 2 {
+		t.Errorf("00:30 EAT: weeks %v", m.Weeks)
+	}
+	// 23:30 EAT is 20:30 UTC the same day
+	now = at(2026, 12, 2, 23, 30).UTC()
+	m = buildMoney([]store.Payment{pay(at(2026, 12, 2, 0, 5), 1500), pay(at(2026, 12, 2, 23, 25), 2500), pay(at(2026, 12, 1, 23, 55), 400)}, nil, now)
+	if m.Days[29] != 4000 || m.Days[28] != 400 {
+		t.Errorf("23:30 EAT: today %d, yesterday %d", m.Days[29], m.Days[28])
+	}
+	if !m.DayStart.Equal(at(2026, 11, 3, 0, 0)) {
+		t.Errorf("window starts %v", m.DayStart)
+	}
+}

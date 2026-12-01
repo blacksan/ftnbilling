@@ -24,10 +24,13 @@ func TestOverviewChartGroupsAndAvailabilityPanels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.st.Update(func(d *store.Data) error {
-		d.Payments["t1"] = store.Payment{Key: "t1", SiteID: a.ID, Method: "mpesa-c2b", Status: store.PayApplied, AmountKES: 12500, AccountID: acct.ID, PaidAt: r.svc.Now().Add(-time.Hour), CreatedAt: r.svc.Now()}
+	// Payment keys are M-Pesa receipt codes: upper case (the Postgres store enforces it).
+	if err := r.st.Update(func(d *store.Data) error {
+		d.Payments["TST1ABCDEF"] = store.Payment{Key: "TST1ABCDEF", SiteID: a.ID, Method: "mpesa-c2b", Status: store.PayApplied, AmountKES: 12500, AccountID: acct.ID, PaidAt: r.svc.Now().Add(-time.Minute), CreatedAt: r.svc.Now()}
 		return nil
-	})
+	}); err != nil {
+		t.Fatal(err)
+	}
 	page = body(t, r.admin("GET", "/admin", nil))
 	for _, want := range []string{`<details class="ovgroup" open data-ov="money">`, "Revenue per day", "Revenue per month", "Revenue by plan", "Revenue by payment method", "New subscribers per week",
 		"12,500", `data-ov="network"`, "Routers up", ">% up<"} {
