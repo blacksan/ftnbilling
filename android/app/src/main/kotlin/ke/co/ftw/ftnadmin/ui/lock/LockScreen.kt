@@ -1,6 +1,7 @@
 package ke.co.ftw.ftnadmin.ui.lock
 
 import androidx.activity.compose.LocalActivity
+import ke.co.ftw.ftnadmin.ui.common.OdinIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -69,7 +70,7 @@ fun LockScreen() {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
+        Icon(OdinIcons.Lock, contentDescription = null, modifier = Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(16.dp))
         Text("Odin Connect is locked", style = MaterialTheme.typography.headlineSmall)
         message?.let {

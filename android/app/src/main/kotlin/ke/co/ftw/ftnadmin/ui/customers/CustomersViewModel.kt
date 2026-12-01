@@ -21,6 +21,20 @@ import kotlinx.coroutines.launch
 /** Account states the server filters on (`?state=`). Null means all. */
 val ACCOUNT_STATES = listOf("active", "expired", "suspended", "new")
 
+/** A Customers filter chip: the `?state=` value (null = all) and its label. */
+data class CustomerFilter(val state: String?, val label: String)
+
+/**
+ * The Customers filter chips, exactly All, Active, Expired, New: they fit one row at 360 dp. Suspended has no chip of its
+ * own; suspended customers are listed under All with their Suspended pill, and search finds them.
+ */
+val CUSTOMER_FILTERS = listOf(
+    CustomerFilter(null, "All"),
+    CustomerFilter("active", "Active"),
+    CustomerFilter("expired", "Expired"),
+    CustomerFilter("new", "New"),
+)
+
 data class CustomersUiState(
     val query: String = "",
     val stateFilter: String? = null,

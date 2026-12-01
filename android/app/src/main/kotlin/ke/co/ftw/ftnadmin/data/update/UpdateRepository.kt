@@ -144,6 +144,7 @@ class UpdateRepository(
         val now = clock()
         updatesDir.listFiles()?.forEach { f ->
             val stale = f.name.endsWith(".part") ||
+                f.name == "odin-$currentVersionName.apk" ||
                 f.name == "ftn-admin-$currentVersionName.apk" ||
                 now - f.lastModified() > MAX_AGE_MS
             if (stale) f.delete()
@@ -260,7 +261,8 @@ class UpdateRepository(
         private const val MAX_AGE_MS = 24L * 60 * 60 * 1000
         private const val USER_AGENT = "ftn-admin-android"
         private val VERSION = Regex("""\d+\.\d+\.\d+""")
-        private val APK_NAME = Regex("""ftn-admin-[0-9A-Za-z._-]+\.apk""")
+        /** Release file names: `odin-X.Y.Z.apk` from 0.4.0 on, `ftn-admin-X.Y.Z.apk` before (still accepted). */
+        private val APK_NAME = Regex("""(?:odin|ftn-admin)-[0-9A-Za-z._-]+\.apk""")
         private val SHA256 = Regex("""[0-9a-fA-F]{64}""")
 
         /** Newest published release whose tag starts with `android-v`; drafts, prereleases and server `v*` tags are skipped. */

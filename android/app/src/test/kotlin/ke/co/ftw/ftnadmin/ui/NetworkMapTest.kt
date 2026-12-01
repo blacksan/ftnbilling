@@ -222,7 +222,7 @@ class NetworkMapTest {
     @Test fun viewModelLoadsSelectsAndDismisses() = runTest(main.dispatcher) {
         routes["GET /api/v1/network/map"] = MockResponse().setBody(mapJson)
         val vm = main.track(NetworkMapViewModel(NetworkMapRepository(api)))
-        assertEquals(NetworkMode.MapView, vm.state.value.mode)
+        assertEquals("Routers is the tab the Network screen opens on", NetworkMode.Routers, vm.state.value.mode)
         await(vm.state) { it.data is Loadable.Ready }
         assertEquals(listOf("Hilltop", "Bluegum"), vm.state.value.located.map { it.name })
         assertEquals(listOf("No Pin Court"), vm.state.value.unlocated.map { it.name })
@@ -239,13 +239,13 @@ class NetworkMapTest {
         routes["GET /api/v1/network/map"] = MockResponse().setBody(mapJson)
         val vm = main.track(NetworkMapViewModel(NetworkMapRepository(api)))
         await(vm.state) { it.data is Loadable.Ready }
-        assertEquals(listOf("Map", "List", "Live"), NetworkMode.entries.map { it.label })
+        assertEquals(listOf("Routers", "Live", "Map"), NetworkMode.entries.map { it.label })
         vm.select("a1")
         vm.setMode(NetworkMode.Live)
         assertEquals(NetworkMode.Live, vm.state.value.mode)
         assertNull(vm.state.value.selected)
-        vm.setMode(NetworkMode.ListView)
-        assertEquals(NetworkMode.ListView, vm.state.value.mode)
+        vm.setMode(NetworkMode.MapView)
+        assertEquals(NetworkMode.MapView, vm.state.value.mode)
     }
 
     @Test fun viewModelReportsAFailureThenRecoversOnRetry() = runTest(main.dispatcher) {

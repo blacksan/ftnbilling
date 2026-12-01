@@ -154,6 +154,18 @@ class UpdateManagerTest {
         assertEquals(1, source.checks)
     }
 
+    @Test fun odinNamedUpdateIsShownAndRememberedToo() = runBlocking {
+        val odin = update.copy(version = "0.4.0", versionCode = 20, apkName = "odin-0.4.0.apk")
+        source.next = { UpdateCheck.Available(odin) }
+        val m = manager()
+        m.check()
+        assertEquals(odin, m.state.value.available)
+        val again = manager()
+        again.onAppStart()
+        withTimeout(5_000) { again.state.first { it.available != null } }
+        assertEquals("odin-0.4.0.apk", again.state.value.available?.apkName)
+    }
+
     @Test fun rememberedUpdateIsDroppedOnceTheAppHasIt() = runBlocking {
         source.next = { UpdateCheck.Available(update) }
         manager().check()

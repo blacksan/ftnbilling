@@ -1,6 +1,7 @@
 package ke.co.ftw.ftnadmin.ui.routers.setup
 
 import ke.co.ftw.ftnadmin.ui.theme.GeistMono
+import ke.co.ftw.ftnadmin.ui.common.OdinIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,7 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import ke.co.ftw.ftnadmin.ui.common.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import ke.co.ftw.ftnadmin.ui.common.PillChip
@@ -221,7 +222,7 @@ internal fun CommandBox(text: String, modifier: Modifier = Modifier) {
 internal fun CopyButton(label: String, text: String, modifier: Modifier = Modifier) {
     val clipboard = LocalClipboardManager.current
     OutlinedButton(onClick = { clipboard.setText(AnnotatedString(text)) }, modifier = modifier.fillMaxWidth()) {
-        Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+        Icon(OdinIcons.Copy, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(label)
     }

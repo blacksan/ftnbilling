@@ -17,7 +17,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
@@ -204,9 +203,18 @@ fun OverlineLabel(text: String, modifier: Modifier = Modifier, maxLines: Int = 1
     )
 }
 
+/** Selected pill colours of the design (bottom bar and chips): primary in dark, the ink inverse surface in light. */
+@Composable
+fun selectedPillColors(): Pair<Color, Color> {
+    val s = MaterialTheme.colorScheme
+    return if (s.isDark()) s.primary to s.onPrimary else s.inverseSurface to s.inverseOnSurface
+}
+
 /**
- * Filter chip as a fully round pill: the selected chip is filled with the primary colour, the others sit on the card colour
- * without an outline.
+ * Filter chip as a fully round pill. Unselected chips use the highest container tone and a 1 dp `outline` border, drawn by
+ * the chip itself around the 38 dp pill (not the 48 dp touch box): at least 3:1 against the page, cards and sheets in both
+ * themes (light 3.5:1 on the page, 3.8:1 on white; dark 4.1:1 on the page, 3.7:1 on cards). The selected chip is filled
+ * with [selectedPillColors]. The soft card edge ([cardEdges]) is for cards, tiles and the search pill only.
  */
 @Composable
 fun PillChip(
@@ -219,15 +227,12 @@ fun PillChip(
     trailingIcon: (@Composable () -> Unit)? = null,
 ) {
     val s = MaterialTheme.colorScheme
-    // Unselected chips use the highest container tone so they read as controls on the page, on cards and on sheets. In light
-    // that fill is close to white (1.2:1), so the chip also gets the outline colour (3.8:1 on white cards, 3.5:1 on the page);
-    // outlineVariant would only reach 1.4:1.
-    val edge = if (s.isDark()) Color.Transparent else s.outline
+    val (on, onOn) = selectedPillColors()
     FilterChip(
         selected = selected,
         onClick = onClick,
         label = label,
-        modifier = modifier.heightIn(min = 36.dp),
+        modifier = modifier.heightIn(min = 38.dp),
         enabled = enabled,
         leadingIcon = leadingIcon,
         trailingIcon = trailingIcon,
@@ -236,15 +241,15 @@ fun PillChip(
             containerColor = s.surfaceContainerHighest,
             labelColor = s.onSurface,
             iconColor = s.onSurfaceVariant,
-            selectedContainerColor = s.primary,
-            selectedLabelColor = s.onPrimary,
-            selectedLeadingIconColor = s.onPrimary,
-            selectedTrailingIconColor = s.onPrimary,
+            selectedContainerColor = on,
+            selectedLabelColor = onOn,
+            selectedLeadingIconColor = onOn,
+            selectedTrailingIconColor = onOn,
         ),
         border = FilterChipDefaults.filterChipBorder(
             enabled = enabled,
             selected = selected,
-            borderColor = edge,
+            borderColor = s.outline,
             selectedBorderColor = Color.Transparent,
         ),
     )
@@ -270,7 +275,7 @@ fun AppTopBar(
             actions()
             if (onSettings != null) {
                 PillIconButton(onClick = onSettings) {
-                    androidx.compose.material3.Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.action_settings))
+                    androidx.compose.material3.Icon(OdinIcons.Sliders, contentDescription = stringResource(R.string.action_settings))
                 }
             }
         },

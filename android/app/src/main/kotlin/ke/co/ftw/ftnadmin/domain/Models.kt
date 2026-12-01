@@ -288,8 +288,9 @@ data class Site(
 
 @Serializable
 data class WanStats(
-    @SerialName("down_bps") val downBps: Long = 0,
-    @SerialName("up_bps") val upBps: Long = 0,
+    // Null when the server has no current reading for the router (it writes null rather than a stale 0).
+    @SerialName("down_bps") val downBps: Long? = null,
+    @SerialName("up_bps") val upBps: Long? = null,
     @SerialName("cap_mbps") val capMbps: Int = 0,
     @SerialName("peak_util_pct") val peakUtilPct: Double = 0.0,
 )
@@ -297,9 +298,10 @@ data class WanStats(
 @Serializable
 data class QoeSeries(
     val t: List<String> = emptyList(),
-    @SerialName("down_bps") val downBps: List<Long> = emptyList(),
-    @SerialName("up_bps") val upBps: List<Long> = emptyList(),
-    @SerialName("rtt_ms") val rttMs: List<Double> = emptyList(),
+    // The server writes null for a 5-minute bucket with no sample (router unreachable, collector paused).
+    @SerialName("down_bps") val downBps: List<Long?> = emptyList(),
+    @SerialName("up_bps") val upBps: List<Long?> = emptyList(),
+    @SerialName("rtt_ms") val rttMs: List<Double?> = emptyList(),
 )
 
 @Serializable
@@ -307,7 +309,8 @@ data class QoeFlag(val kind: String = "", val text: String = "")
 
 @Serializable
 data class Qoe(
-    @SerialName("latency_ms") val latencyMs: Double = 0.0,
+    /** Average latency of the period; null when the router has no ping data. */
+    @SerialName("latency_ms") val latencyMs: Double? = null,
     @SerialName("loss_pct") val lossPct: Double = 0.0,
     val wan: WanStats = WanStats(),
     val series: QoeSeries = QoeSeries(),

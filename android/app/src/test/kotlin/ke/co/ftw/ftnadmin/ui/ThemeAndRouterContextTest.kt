@@ -145,6 +145,12 @@ class ThemeAndRouterContextTest {
             assertContrast("$name warning container pair", x.onWarningContainer, x.warningContainer)
             assertContrast("$name secondary on cards", s.secondary, s.surfaceContainerLow)
             assertContrast("$name onSecondary on secondary", s.onSecondary, s.secondary)
+            // The 14 dp hazard icon of the "N/M routers in aggregate" note (warning colour) is a graphic: 3:1 on cards.
+            assertContrast("$name warning icon on cards", x.warning, s.surfaceContainerLow, min = 3.0)
+            // Unselected filter chips: the outline border is their control boundary on the page, cards and sheets.
+            listOf(s.background, s.surfaceContainerLow).forEachIndexed { i, bg ->
+                assertContrast("$name chip outline on surface $i", s.outline, bg, min = 3.0)
+            }
             assertContrast("$name primary on page", s.primary, s.background)
             // Status pills (StatusChip): the tone's text on a faint tint of the tone, over the page and over cards.
             val tint = if (name == "dark") 0.14f else 0.10f

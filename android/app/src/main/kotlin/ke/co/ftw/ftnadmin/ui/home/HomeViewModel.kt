@@ -2,80 +2,143 @@ package ke.co.ftw.ftnadmin.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import ke.co.ftw.ftnadmin.core.prefs.Settings
 import ke.co.ftw.ftnadmin.data.routers.Overview
-import ke.co.ftw.ftnadmin.data.routers.RouterLive
+import ke.co.ftw.ftnadmin.data.routers.RouterContext
 import ke.co.ftw.ftnadmin.data.routers.RouterLiveRepository
+import ke.co.ftw.ftnadmin.data.sites.SitesRepository
+import ke.co.ftw.ftnadmin.domain.Qoe
+import ke.co.ftw.ftnadmin.domain.Site
 import ke.co.ftw.ftnadmin.ui.common.Loadable
+import ke.co.ftw.ftnadmin.ui.common.NetworkPerf
 import ke.co.ftw.ftnadmin.ui.common.apiResult
+import ke.co.ftw.ftnadmin.ui.common.homeScope
+import ke.co.ftw.ftnadmin.ui.common.networkPerf
+import ke.co.ftw.ftnadmin.ui.common.reachableRouters
 import ke.co.ftw.ftnadmin.ui.common.userMessage
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import java.time.Instant
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
-/** How many poll samples are kept for the CPU / memory / online sparklines. */
-const val HISTORY_SIZE = 40
+/** At most this many per-router requests at once (QoE on Home, live on Network > Routers). */
+const val ROUTER_REQUEST_PARALLELISM = 4
+
+/** What Home reads; [of] wires the real repositories, tests pass fakes. */
+interface HomeSource {
+    suspend fun overview(routerId: String?): Overview
+
+    /** The router's QoE for today, since midnight EAT (the server's `period=24h`). */
+    suspend fun qoeToday(routerId: String): Qoe
+
+    /** Reloads the router list (so online states are fresh) and returns it; throws when it cannot be loaded. */
+    suspend fun routers(): List<Site>
+
+    companion object {
+        fun of(live: RouterLiveRepository, sites: SitesRepository, ctx: RouterContext): HomeSource = object : HomeSource {
+            override suspend fun overview(routerId: String?) = live.overview(routerId)
+            override suspend fun qoeToday(routerId: String) = sites.qoe(routerId, "24h")
+            override suspend fun routers(): List<Site> = ctx.reload().getOrThrow()
+        }
+    }
+}
 
 data class HomeUiState(
-    /** Selected router, or null for "All routers". */
+    /** Router picked in the top-bar switcher, or null for "All routers". */
     val routerId: String? = null,
-    val live: Loadable<RouterLive> = Loadable.Loading,
     val overview: Loadable<Overview> = Loadable.Loading,
+    val perf: Loadable<NetworkPerf> = Loadable.Loading,
     val refreshing: Boolean = false,
     /** A refresh failed but older numbers are still on screen. */
     val staleError: String? = null,
-    val cpuHistory: List<Double> = emptyList(),
-    val memHistory: List<Double> = emptyList(),
-    val onlineHistory: List<Double> = emptyList(),
+    val revenueOpen: Boolean = true,
+    val networkOpen: Boolean = true,
 )
 
 /**
- * Home tab: live cards for the selected router, fleet totals for "All routers".
- * Polls every [pollMs] while the screen is resumed ([startPolling] / [stopPolling]).
+ * Home: revenue and "needs attention" from `GET /overview` (scoped to the picked router), and the Network performance
+ * cards from each reachable router's QoE for today. Each performance run first reloads the router list (so online states
+ * and which routers are asked are current), skips offline routers, asks at most [ROUTER_REQUEST_PARALLELISM] at once, and
+ * drops a router whose request fails from that run. Only one run is in flight: a new one cancels the old. Nothing is
+ * fetched while Home is not resumed ([startPolling] / [stopPolling]); the open or closed sections are kept in settings.
  */
-@OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel(
-    private val repo: RouterLiveRepository,
+    private val source: HomeSource,
     selection: StateFlow<String?>,
-    private val pollMs: Long = 5_000,
+    private val settings: Settings,
+    private val pollMs: Long = 15_000,
+    /** Performance runs happen every this many overview polls (4 x 15 s = 60 s). */
+    private val perfEveryPolls: Int = 4,
+    private val clock: () -> Instant = Instant::now,
 ) : ViewModel() {
     private val _state = MutableStateFlow(HomeUiState(routerId = selection.value))
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
     private var pollJob: Job? = null
+    private var perfJob: Job? = null
+    private val permits = Semaphore(ROUTER_REQUEST_PARALLELISM)
 
     init {
         viewModelScope.launch {
-            selection.collectLatest { id ->
-                _state.value = HomeUiState(routerId = id)
-                fetch(id)
+            // The first value is the one the state was built with; later picks reset the screen.
+            selection.drop(1).collect { id ->
+                _state.update { HomeUiState(routerId = id, revenueOpen = it.revenueOpen, networkOpen = it.networkOpen) }
+                // Only a resumed Home fetches; a pick made on another tab is fetched when Home comes back.
+                if (pollJob != null) restartPolling()
             }
+        }
+        viewModelScope.launch {
+            settings.flow.collect { s -> _state.update { it.copy(revenueOpen = s.homeRevenueOpen, networkOpen = s.homeNetworkOpen) } }
         }
     }
 
     fun retry() {
-        val id = _state.value.routerId
-        _state.update { it.copy(live = Loadable.Loading, overview = Loadable.Loading, staleError = null) }
-        viewModelScope.launch { fetch(id) }
+        _state.update { it.copy(overview = Loadable.Loading, perf = Loadable.Loading, staleError = null) }
+        viewModelScope.launch { fetchOverview(_state.value.routerId) }
+        launchPerf()
     }
 
     /** Pull to refresh. */
     fun refresh() {
         _state.update { it.copy(refreshing = true) }
-        viewModelScope.launch { fetch(_state.value.routerId) }
+        viewModelScope.launch {
+            fetchOverview(_state.value.routerId)
+            launchPerf().join()
+            _state.update { it.copy(refreshing = false) }
+        }
     }
 
+    fun setRevenueOpen(open: Boolean) {
+        _state.update { it.copy(revenueOpen = open) }
+        viewModelScope.launch { settings.update { it.copy(homeRevenueOpen = open) } }
+    }
+
+    fun setNetworkOpen(open: Boolean) {
+        _state.update { it.copy(networkOpen = open) }
+        viewModelScope.launch { settings.update { it.copy(homeNetworkOpen = open) } }
+    }
+
+    /** Fetches at once, then polls the overview every [pollMs] and the performance cards every [perfEveryPolls] polls. */
     fun startPolling() {
         if (pollJob?.isActive == true) return
         pollJob = viewModelScope.launch {
+            var n = 0
             while (isActive) {
+                val id = _state.value.routerId
+                fetchOverview(id)
+                if (n % perfEveryPolls == 0) launchPerf().join()
+                n++
                 delay(pollMs)
-                fetch(_state.value.routerId)
             }
         }
     }
@@ -83,42 +146,55 @@ class HomeViewModel(
     fun stopPolling() {
         pollJob?.cancel()
         pollJob = null
+        perfJob?.cancel()
+        perfJob = null
     }
 
-    private suspend fun fetch(id: String?) {
-        if (id != null) {
-            val r = apiResult { repo.live(id) }
-            _state.update { cur ->
-                if (cur.routerId != id) return@update cur
-                r.fold(
-                    { l ->
-                        cur.copy(
-                            live = Loadable.Ready(l),
-                            refreshing = false,
-                            staleError = null,
-                            cpuHistory = (cur.cpuHistory + l.system.cpuLoadPct).takeLast(HISTORY_SIZE),
-                            memHistory = (cur.memHistory + l.system.memPct).takeLast(HISTORY_SIZE),
-                            onlineHistory = (cur.onlineHistory + l.flats.online.toDouble()).takeLast(HISTORY_SIZE),
-                        )
-                    },
-                    { e ->
-                        if (cur.live is Loadable.Ready) cur.copy(refreshing = false, staleError = e.userMessage())
-                        else cur.copy(live = Loadable.Failed(e.userMessage()), refreshing = false)
-                    },
-                )
-            }
-        } else {
-            val r = apiResult { repo.overview() }
-            _state.update { cur ->
-                if (cur.routerId != null) return@update cur
-                r.fold(
-                    { o -> cur.copy(overview = Loadable.Ready(o), refreshing = false, staleError = null) },
-                    { e ->
-                        if (cur.overview is Loadable.Ready) cur.copy(refreshing = false, staleError = e.userMessage())
-                        else cur.copy(overview = Loadable.Failed(e.userMessage()), refreshing = false)
-                    },
-                )
-            }
+    private fun restartPolling() {
+        stopPolling()
+        startPolling()
+    }
+
+    /** Starts a performance run, cancelling the one in flight. */
+    private fun launchPerf(): Job {
+        perfJob?.cancel()
+        val id = _state.value.routerId
+        return viewModelScope.launch { fetchPerf(id) }.also { perfJob = it }
+    }
+
+    private suspend fun fetchOverview(id: String?) {
+        val r = apiResult { source.overview(id) }
+        _state.update { cur ->
+            if (cur.routerId != id) return@update cur
+            r.fold(
+                { o -> cur.copy(overview = Loadable.Ready(o), staleError = null) },
+                { e ->
+                    if (cur.overview is Loadable.Ready) cur.copy(staleError = e.userMessage())
+                    else cur.copy(overview = Loadable.Failed(e.userMessage()))
+                },
+            )
         }
+    }
+
+    private suspend fun fetchPerf(id: String?) {
+        val list = apiResult { source.routers() }.getOrElse { e ->
+            // No router list: an error with Retry (or keep the last cards and say the refresh failed).
+            _state.update { cur ->
+                when {
+                    cur.routerId != id -> cur
+                    cur.perf is Loadable.Ready -> cur.copy(staleError = e.userMessage())
+                    else -> cur.copy(perf = Loadable.Failed(e.userMessage()))
+                }
+            }
+            return
+        }
+        val scope = homeScope(list, id)
+        val answers: Map<String, Qoe> = coroutineScope {
+            reachableRouters(scope).map { s ->
+                async { s.key to permits.withPermit { apiResult { source.qoeToday(s.key) }.getOrNull() } }
+            }.awaitAll()
+        }.mapNotNull { (k, q) -> q?.let { k to it } }.toMap()
+        val perf = networkPerf(scope, answers, clock())
+        _state.update { cur -> if (cur.routerId != id) cur else cur.copy(perf = Loadable.Ready(perf)) }
     }
 }

@@ -29,6 +29,12 @@ data class ExtendedColors(
     /** Gold fill for warning chips and icons; always paired with [onWarningFill] and a label. */
     val warningFill: Color,
     val onWarningFill: Color,
+    /** 1 dp edge of cards, unselected chips, the search field and stat tiles (see ui/common/OdinCard.kt). */
+    val cardOutline: Color,
+    /** Top-edge highlight blended into the card outline (dark only; transparent in light). */
+    val cardHighlight: Color,
+    /** Tint of the card shadow (the ink colour in light, black in dark). */
+    val cardShadow: Color,
 )
 
 /**
@@ -137,6 +143,10 @@ val OdinConnectBrand = Brand(
         onWarningContainer = Color(0xFF3D2700),
         warningFill = Color(0xFFE39A14),
         onWarningFill = Color(0xFF2B1A00),
+        // Ink at 6 %: a hairline that separates white cards from the #F2F6F6 page, with the shadow.
+        cardOutline = Color(0x0F0E2A30),
+        cardHighlight = Color(0x00FFFFFF),
+        cardShadow = OdinColors.Ink,
     ),
     extendedDark = ExtendedColors(
         success = Color(0xFF5BD69B),
@@ -149,5 +159,10 @@ val OdinConnectBrand = Brand(
         onWarningContainer = Color(0xFFFFE0A8),
         warningFill = OdinColors.Gold,
         onWarningFill = Color(0xFF3A2700),
+        // Teal-tinted light #8CC8C8 at 16 %: shadows barely show on dark, so the outline carries the edge.
+        cardOutline = Color(0x298CC8C8),
+        // White at 7 %, as the mock-up's inset top highlight.
+        cardHighlight = Color(0x12FFFFFF),
+        cardShadow = Color(0xFF000000),
     ),
 )

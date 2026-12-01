@@ -1,6 +1,7 @@
 package ke.co.ftw.ftnadmin.ui.apartments
 
 import android.app.Activity
+import ke.co.ftw.ftnadmin.ui.common.OdinIcons
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -27,7 +28,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import ke.co.ftw.ftnadmin.ui.common.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -116,7 +117,7 @@ fun ApartmentsScreen(user: UserInfo, onBack: () -> Unit, onOpen: (String) -> Uni
             if (user.canWrite) {
                 ExtendedFloatingActionButton(
                     onClick = onAdd,
-                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                    icon = { Icon(OdinIcons.Plus, contentDescription = null) },
                     text = { Text(stringResource(R.string.new_apartment), maxLines = 1, softWrap = false) },
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -279,7 +280,7 @@ fun ApartmentDetailScreen(
                                 AssistChip(
                                     onClick = { vm.link(s.key) },
                                     enabled = !ui.busy,
-                                    leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) },
+                                    leadingIcon = { Icon(OdinIcons.Plus, contentDescription = null) },
                                     label = { Text(s.label) },
                                 )
                             }
@@ -335,7 +336,7 @@ fun ViewOnMapChip(name: String, point: GpsPoint, modifier: Modifier = Modifier) 
     AssistChip(
         onClick = { openMap(context, name, point) },
         label = { Text(stringResource(R.string.view_on_map)) },
-        leadingIcon = { Icon(Icons.Default.Place, contentDescription = null) },
+        leadingIcon = { Icon(OdinIcons.Pin, contentDescription = null) },
         modifier = modifier,
     )
 }

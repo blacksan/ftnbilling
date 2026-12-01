@@ -31,8 +31,11 @@ If the toolchain ever fails to resolve, the fallback is AGP 8.13.x, Gradle 8.14.
 A release is a signed APK published as a GitHub Release that is never marked "latest":
 `deploy/install.sh` installs the server from `releases/latest`, so an Android release must not
 become "latest" (the server workflow `release.yml` passes `--latest` for the same reason).
-Each release has three assets: `ftn-admin-X.Y.Z.apk`, `ftn-admin-X.Y.Z.apk.sha256` and
-`update.json` (read by the in-app update check, see below).
+Each release has three assets: `odin-X.Y.Z.apk`, `odin-X.Y.Z.apk.sha256` and
+`update.json` (read by the in-app update check, see below). Releases before 0.4.0 named the APK
+`ftn-admin-X.Y.Z.apk`; apps 0.2.0 and 0.3.0 only accept that name in their update check (later apps accept
+both). While phones are still on those versions, keep **legacy_name** on in Run workflow (the default; tag pushes always count as legacy): the release then also
+carries the same APK as `ftn-admin-X.Y.Z.apk` (+ `.sha256`) and `update.json` points at that name.
 
 **Secret.** The signing key lives in this repository, encrypted: `android/signing/ftn-admin-signing.enc`
 (AES-256-CBC, PBKDF2, 600000 iterations; a tar of `release.jks` and `signing.env`). The only secret
@@ -46,7 +49,9 @@ naming it. The job also refuses to publish unless the APK is signed with the exp
 
 1. GitHub > Actions > **android** > **Run workflow**.
 2. Branch `main`, `version` = for example `0.2.0` (digits `X.Y.Z`). The workflow creates the tag
-   `android-v0.2.0` and the release. Leave `version` empty to only run a build.
+   `android-v0.2.0` and the release. Leave `version` empty to only run a build. `legacy_name` is on by default
+   (and always on for a pushed tag) while phones may still run app 0.2.0 or 0.3.0 (see above); switch its default
+   off in `.github/workflows/android.yml` once every phone runs 0.4.0 or later.
 3. Wait for the `release` job. Phones with "Check for updates automatically" on offer the update
    within about six hours; More > App settings > Check for updates does it at once.
 
@@ -71,8 +76,8 @@ is opened. Debug builds (`.debug` application id) show the section disabled.
 ## Install (sideload) and verify
 
 ```
-sha256sum -c ftn-admin-X.Y.Z.apk.sha256
-adb install ftn-admin-X.Y.Z.apk      # or open the APK on the phone
+sha256sum -c odin-X.Y.Z.apk.sha256
+adb install odin-X.Y.Z.apk      # or open the APK on the phone (ftn-admin-X.Y.Z.apk for releases before 0.4.0)
 ```
 
 ## Using it

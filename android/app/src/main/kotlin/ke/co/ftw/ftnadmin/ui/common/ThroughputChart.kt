@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,16 +32,157 @@ import androidx.compose.ui.unit.dp
 import java.time.Instant
 import java.time.ZoneId
 
-/** Dotted stroke of the upload series (round 1 dp dashes, 5 dp apart): solid vs dotted tells the series apart without colour. */
+/** Dotted stroke (round 1 dp dashes, 5 dp apart): solid vs dotted tells series apart without colour. */
 private fun dotted(density: Float) = PathEffect.dashPathEffect(floatArrayOf(1f * density, 5f * density))
 
 /**
- * Throughput chart with labelled axes: Y in Mbps from 0 to a nice maximum with 3-4 gridlines, X in clock time (or relative
- * time when the samples have no timestamps). Download is the solid primary line with a soft fill; upload is a dotted
- * secondary (gold) line without fill. A legend names both series. TalkBack reads one summary of the current values.
+ * One series of an [AxisLineChart]. [fill] draws the soft area under it; [dotted] draws it dotted (no fill); [stepped]
+ * draws horizontal-then-vertical steps instead of a curve. [label] names it in the legend.
+ */
+data class ChartLine(
+    val values: List<Double>,
+    val color: Color,
+    val label: String? = null,
+    val fill: Boolean = false,
+    val dotted: Boolean = false,
+    val stepped: Boolean = false,
+)
+
+/**
+ * Line chart with labelled axes: Y from 0 to a nice maximum ([speedAxis]; or 0..[fixedMax]) with 3-4 gridlines, tick labels
+ * and the [unit] over the axis; X in 24-hour HH:mm (or relative time when the samples have no timestamps). The first line
+ * gets an end dot. A legend names the lines that have a label. TalkBack reads [summary] only.
  *
- * [downBps] and [upBps] are in bits per second, as the server sends them. [times] are the samples' timestamps when known
- * (same length as [downBps]); otherwise [stepS] gives relative labels ("-10m", "now").
+ * With a timestamp for every point, points sit at their time (not evenly by index), and with [gapS] the line breaks where
+ * two neighbours are more than 1.5 x [gapS] seconds apart, so missing samples show as a gap.
+ */
+@Composable
+fun AxisLineChart(
+    lines: List<ChartLine>,
+    unit: String,
+    summary: String,
+    modifier: Modifier = Modifier,
+    times: List<Instant?> = emptyList(),
+    stepS: Int? = null,
+    plotHeight: Dp = 72.dp,
+    fixedMax: Double? = null,
+    gapS: Long? = null,
+) {
+    val main = lines.firstOrNull()?.values.orEmpty()
+    val at: List<Instant>? = times.takeIf { it.size == main.size && it.all { t -> t != null } }?.map { it!! }
+    // Index ranges drawn as one stroke: split where the time step is larger than 1.5 buckets.
+    val segments: List<IntRange> = run {
+        if (at == null || gapS == null) return@run listOf(main.indices)
+        val out = ArrayList<IntRange>()
+        var start = 0
+        for (i in 1 until at.size) {
+            if (at[i].epochSecond - at[i - 1].epochSecond > gapS * 3 / 2) {
+                out += start until i
+                start = i
+            }
+        }
+        out += start until at.size
+        out
+    }
+    if (main.size < 2) return
+    val shown = lines.filter { it.values.size >= 2 }
+    val axis = if (fixedMax != null) SpeedAxis(fixedMax, niceStep(fixedMax / 2.0)) else speedAxis(shown.flatMap { it.values }.maxOrNull() ?: 0.0)
+    val ticks = remember(main.size, times, stepS) { seriesTicks(main.size, times, stepS, ZoneId.systemDefault()) }
+
+    val grid = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+    val labelStyle: TextStyle = MaterialTheme.typography.labelSmall.copy(
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        letterSpacing = MaterialTheme.typography.bodySmall.letterSpacing,
+    )
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val lineH = with(density) { labelStyle.lineHeight.toDp() }
+
+    Column(modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = summary }) {
+        Text(unit, style = labelStyle)
+        // Room above the plot for half a label (the top tick is centred on its gridline) and below for the time labels.
+        Canvas(Modifier.fillMaxWidth().height(plotHeight + lineH + lineH / 2 + 4.dp)) {
+            val tickLayouts = axis.ticks.map { measurer.measure(formatTick(it), labelStyle) }
+            val gutter = tickLayouts.maxOf { it.size.width }.toFloat() + 6.dp.toPx()
+            val top = lineH.toPx() / 2f
+            val plotH = plotHeight.toPx()
+            val bottom = top + plotH
+            val dot = 4.dp.toPx()
+            val left = gutter
+            val right = size.width - dot
+            val w = right - left
+            fun y(v: Double) = bottom - (v / axis.max).toFloat().coerceIn(0f, 1f) * plotH
+            val span = at?.let { (it.last().epochSecond - it.first().epochSecond).toFloat() }?.takeIf { it > 0f }
+            fun x(i: Int, n: Int): Float =
+                if (at != null && span != null) left + w * ((at[i].epochSecond - at.first().epochSecond) / span) else left + w * i / (n - 1)
+
+            axis.ticks.forEachIndexed { i, t ->
+                val yy = y(t)
+                drawLine(grid, Offset(left, yy), Offset(size.width, yy), strokeWidth = 1.dp.toPx())
+                val l = tickLayouts[i]
+                drawText(l, topLeft = Offset(gutter - 6.dp.toPx() - l.size.width, yy - l.size.height / 2f))
+            }
+
+            fun path(v: List<Double>, stepped: Boolean, seg: IntRange): Path = Path().apply {
+                moveTo(x(seg.first, v.size), y(v[seg.first]))
+                for (i in (seg.first + 1)..seg.last) {
+                    if (stepped) {
+                        lineTo(x(i, v.size), y(v[i - 1]))
+                        lineTo(x(i, v.size), y(v[i]))
+                    } else {
+                        val mx = (x(i - 1, v.size) + x(i, v.size)) / 2f
+                        cubicTo(mx, y(v[i - 1]), mx, y(v[i]), x(i, v.size), y(v[i]))
+                    }
+                }
+            }
+            shown.forEach { line ->
+                val stroke = if (line.dotted) {
+                    Stroke(2.dp.toPx(), cap = StrokeCap.Round, pathEffect = dotted(density.density))
+                } else {
+                    Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                }
+                // Segments apply to lines sharing the main line's points (same length); others draw whole.
+                val segs = if (line.values.size == main.size) segments else listOf(line.values.indices)
+                segs.filter { !it.isEmpty() }.forEach { seg ->
+                    val p = path(line.values, line.stepped, seg)
+                    if (line.fill && !line.dotted && seg.last > seg.first) {
+                        val area = Path().apply {
+                            addPath(p)
+                            lineTo(x(seg.last, line.values.size), bottom)
+                            lineTo(x(seg.first, line.values.size), bottom)
+                            close()
+                        }
+                        drawPath(area, line.color.copy(alpha = 0.13f))
+                    }
+                    if (seg.last > seg.first) drawPath(p, line.color, style = stroke) else drawCircle(line.color, 1.5.dp.toPx(), Offset(x(seg.first, line.values.size), y(line.values[seg.first])))
+                }
+            }
+            drawCircle(shown.first().color, radius = dot, center = Offset(right, y(main.last())))
+
+            // Time labels: first left-aligned, last right-aligned, middle centred, so none is clipped at the edges.
+            ticks.forEach { t ->
+                val l = measurer.measure(t.label, labelStyle)
+                val cx = x(t.index, main.size)
+                val lx = when (t.index) {
+                    0 -> left
+                    main.size - 1 -> size.width - l.size.width
+                    else -> cx - l.size.width / 2f
+                }.coerceIn(0f, (size.width - l.size.width).coerceAtLeast(0f))
+                drawText(l, topLeft = Offset(lx, bottom + 4.dp.toPx()))
+            }
+        }
+        val legend = shown.filter { it.label != null }
+        if (legend.size > 1) {
+            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                legend.forEach { LegendItem(it.label.orEmpty(), it.color, it.dotted, labelStyle) }
+            }
+        }
+    }
+}
+
+/**
+ * Throughput chart: download (solid primary with a soft fill) and upload (dotted secondary/gold, no fill) in Mbps, with a
+ * legend and a TalkBack summary of the current values. [downBps] and [upBps] are bits per second, as the server sends them.
  */
 @Composable
 fun ThroughputChart(
@@ -50,91 +192,30 @@ fun ThroughputChart(
     times: List<Instant?> = emptyList(),
     stepS: Int? = null,
     plotHeight: Dp = 72.dp,
+    gapS: Long? = null,
 ) {
     if (downBps.size < 2) return
     val down = downBps.map(::bpsToMbps)
     val up = upBps.map(::bpsToMbps).takeIf { it.size >= 2 }.orEmpty()
-    val axis = speedAxis((down + up).maxOrNull() ?: 0.0)
-    val ticks = remember(downBps.size, times, stepS) { seriesTicks(down.size, times, stepS, ZoneId.systemDefault()) }
-
     val s = MaterialTheme.colorScheme
-    val downColor = s.primary
-    val upColor = s.secondary
-    val grid = s.onSurface.copy(alpha = 0.08f)
-    val labelStyle: TextStyle = MaterialTheme.typography.labelSmall.copy(color = s.onSurfaceVariant, letterSpacing = MaterialTheme.typography.bodySmall.letterSpacing)
-    val measurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    val lineH = with(density) { labelStyle.lineHeight.toDp() }
-
     val summary = buildString {
         append("Throughput chart. Download now ${formatMbps(down.last())} Mbps")
         if (up.isNotEmpty()) append(", upload now ${formatMbps(up.last())} Mbps")
-        append(", peak ${formatMbps((down + up).max())} Mbps")
-        if (ticks.size >= 2) append(", from ${ticks.first().label} to ${ticks.last().label}")
-        append(".")
+        append(", peak ${formatMbps((down + up).max())} Mbps.")
     }
-
-    Column(modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = summary }) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Mbps", style = labelStyle, modifier = Modifier.weight(1f))
-            LegendItem("Download", downColor, dottedLine = false, style = labelStyle)
-            if (up.isNotEmpty()) LegendItem("Upload", upColor, dottedLine = true, style = labelStyle)
-        }
-        // Room above the plot for half a label (the top tick is centred on its gridline) and below for the time labels.
-        Canvas(Modifier.fillMaxWidth().height(plotHeight + lineH + lineH / 2 + 4.dp)) {
-            val tickLayouts = axis.ticks.map { measurer.measure(formatTick(it), labelStyle) }
-            val gutter = (tickLayouts.maxOf { it.size.width }).toFloat() + 6.dp.toPx()
-            val top = lineH.toPx() / 2f
-            val plotH = plotHeight.toPx()
-            val bottom = top + plotH
-            val dot = 4.dp.toPx()
-            val left = gutter
-            val right = size.width - dot
-            val w = right - left
-            fun y(v: Double) = bottom - (v / axis.max).toFloat() * plotH
-            fun x(i: Int, n: Int) = left + w * i / (n - 1)
-
-            axis.ticks.forEachIndexed { i, t ->
-                val yy = y(t)
-                drawLine(grid, Offset(left, yy), Offset(size.width, yy), strokeWidth = 1.dp.toPx())
-                val l = tickLayouts[i]
-                drawText(l, topLeft = Offset(gutter - 6.dp.toPx() - l.size.width, yy - l.size.height / 2f))
-            }
-
-            fun curve(v: List<Double>): Path = Path().apply {
-                moveTo(x(0, v.size), y(v[0]))
-                for (i in 1 until v.size) {
-                    val mx = (x(i - 1, v.size) + x(i, v.size)) / 2f
-                    cubicTo(mx, y(v[i - 1]), mx, y(v[i]), x(i, v.size), y(v[i]))
-                }
-            }
-            val downPath = curve(down)
-            val area = Path().apply {
-                addPath(downPath)
-                lineTo(right, bottom)
-                lineTo(left, bottom)
-                close()
-            }
-            drawPath(area, downColor.copy(alpha = 0.13f))
-            drawPath(downPath, downColor, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-            if (up.isNotEmpty()) {
-                drawPath(curve(up), upColor, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, pathEffect = dotted(density.density)))
-            }
-            drawCircle(downColor, radius = dot, center = Offset(right, y(down.last())))
-
-            // Time labels: first left-aligned, last right-aligned, middle centred, so none is clipped at the edges.
-            ticks.forEach { t ->
-                val l = measurer.measure(t.label, labelStyle)
-                val cx = x(t.index, down.size)
-                val lx = when (t.index) {
-                    0 -> left
-                    down.size - 1 -> size.width - l.size.width
-                    else -> cx - l.size.width / 2f
-                }.coerceIn(0f, (size.width - l.size.width).coerceAtLeast(0f))
-                drawText(l, topLeft = Offset(lx, bottom + 4.dp.toPx()))
-            }
-        }
-    }
+    AxisLineChart(
+        lines = listOfNotNull(
+            ChartLine(down, s.primary, label = "Download", fill = true),
+            up.takeIf { it.isNotEmpty() }?.let { ChartLine(it, s.secondary, label = "Upload", dotted = true) },
+        ),
+        unit = "Mbps",
+        summary = summary,
+        modifier = modifier,
+        times = times,
+        stepS = stepS,
+        plotHeight = plotHeight,
+        gapS = gapS,
+    )
 }
 
 @Composable
@@ -154,4 +235,20 @@ private fun LegendItem(label: String, color: Color, dottedLine: Boolean, style: 
         }
         Text(label, style = style)
     }
+}
+
+/** Latency chart in ms (solid primary line with a soft fill) over the points' own timestamps. */
+@Composable
+fun LatencyChart(points: List<LatencyPoint>, modifier: Modifier = Modifier, plotHeight: Dp = 64.dp, gapS: Long? = null) {
+    if (points.size < 2) return
+    val ms = points.map { it.ms }
+    AxisLineChart(
+        lines = listOf(ChartLine(ms, MaterialTheme.colorScheme.primary, fill = true)),
+        unit = "ms",
+        summary = "Latency chart. Now ${String.format(java.util.Locale.US, "%.0f", ms.last())} ms, peak ${String.format(java.util.Locale.US, "%.0f", ms.max())} ms.",
+        modifier = modifier,
+        times = points.map { it.t },
+        plotHeight = plotHeight,
+        gapS = gapS,
+    )
 }

@@ -332,9 +332,6 @@ private fun Destinations(nav: NavHostController, user: UserInfo) {
             HomeScreen(
                 user = user,
                 onAlerts = openAlerts,
-                onSetup = { nav.navigate(RouterRoute(it)) },
-                onRouter = { nav.navigate(RouterRoute(it)) },
-                onExpiring = { nav.navigate(CustomersRoute) { launchSingleTop = true } },
                 onNewDevices = { nav.navigate(NewDevicesRoute()) },
                 onUnmatchedPayments = { nav.navigate(PaymentsRoute(unmatched = true)) },
             )
@@ -363,8 +360,6 @@ private fun Destinations(nav: NavHostController, user: UserInfo) {
                 onAlerts = openAlerts,
                 onOpen = openAccount,
                 onAdd = { nav.navigate(AddCustomerRoute()) },
-                onApartments = { nav.navigate(ApartmentsRoute) },
-                onEquipment = { nav.navigate(EquipmentRoute()) },
             )
         }
         composable<EquipmentRoute> { e ->

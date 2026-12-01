@@ -14,7 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import ke.co.ftw.ftnadmin.ui.common.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import ke.co.ftw.ftnadmin.ui.common.PillChip
@@ -47,6 +47,8 @@ import ke.co.ftw.ftnadmin.ui.common.LoadingSpinner
 import ke.co.ftw.ftnadmin.ui.common.LocalContainer
 import ke.co.ftw.ftnadmin.ui.common.StatusDot
 import ke.co.ftw.ftnadmin.ui.common.TabScaffold
+import ke.co.ftw.ftnadmin.ui.common.OverlineLabel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import ke.co.ftw.ftnadmin.ui.common.onlineStateRes
 import ke.co.ftw.ftnadmin.ui.common.vmFactory
 
@@ -72,8 +74,14 @@ fun NetworkScreen(
         },
     )
     val mapVm: NetworkMapViewModel = viewModel(factory = vmFactory { NetworkMapViewModel(container.networkMap) })
-    val ui by vm.state.collectAsStateWithLifecycle()
+    val cardsVm: RouterCardsViewModel = viewModel(factory = vmFactory { RouterCardsViewModel(container.routerLive, container.routerContext::reload) })
     val mapUi by mapVm.state.collectAsStateWithLifecycle()
+    // The router cards poll only while the Routers sub-tab is on screen and the app is resumed.
+    LifecycleResumeEffect(cardsVm, mapUi.mode) {
+        if (mapUi.mode == NetworkMode.Routers) cardsVm.startPolling()
+        onPauseOrDispose { cardsVm.stopPolling() }
+    }
+    val ui by vm.state.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }
     LaunchedEffect(ui.message) {
         ui.message?.let {
@@ -96,11 +104,60 @@ fun NetworkScreen(
                 }
             }
             when (mapUi.mode) {
+                NetworkMode.Routers -> RoutersPane(cardsVm, mapUi, mapVm, user.canWrite, links)
                 NetworkMode.Live -> LivePane(ui, vm, user, onOpenCustomer, onChangeMac, onCreateCustomer)
-                else -> NetworkMapPane(mapUi, mapVm, user.canWrite, links)
+                NetworkMode.MapView -> NetworkMapPane(mapUi, mapVm, user.canWrite, links)
             }
         }
     }
+}
+
+/**
+ * Network > Routers: a card per router the user can see (live download/upload, houses, uptime; tap for the router page),
+ * then the apartments with their state (the list this tab replaced), each opening its sheet.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RoutersPane(cardsVm: RouterCardsViewModel, mapUi: NetworkMapUiState, mapVm: NetworkMapViewModel, canWrite: Boolean, links: NetworkLinks) {
+    val ctx = LocalContainer.current.routerContext
+    val routers by ctx.routers.collectAsStateWithLifecycle()
+    val live by cardsVm.live.collectAsStateWithLifecycle()
+    PullToRefreshBox(
+        mapUi.refreshing,
+        onRefresh = {
+            // The cards' run reloads the router list too.
+            cardsVm.refresh()
+            mapVm.refresh()
+        },
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            when (val r = routers) {
+                Loadable.Loading -> item(key = "r-loading") { PaneMessage { LoadingSpinner() } }
+                is Loadable.Failed -> item(key = "r-failed") {
+                    PaneMessage {
+                        Text(r.message, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+                        Button(onClick = ctx::refresh) { Text(stringResource(R.string.action_try_again)) }
+                    }
+                }
+                is Loadable.Ready -> if (r.value.isEmpty()) {
+                    item(key = "r-empty") { PaneMessage { Text("No routers yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+                } else {
+                    items(r.value, key = { "router-" + it.key }) { site -> RouterCard(site, live[site.key]) { links.onRouter(site.key) } }
+                }
+            }
+            val apartments = (mapUi.data as? Loadable.Ready)?.value?.apartments.orEmpty()
+            if (apartments.isNotEmpty()) {
+                item(key = "apt-h") { OverlineLabel("Apartments", Modifier.padding(start = 4.dp, top = 8.dp)) }
+                apartmentItems(mapUi, mapVm, canWrite, links)
+            }
+        }
+    }
+    mapUi.selected?.let { a -> ApartmentSheet(a, canWrite, links, onDismiss = mapVm::dismiss) }
 }
 
 /** The router-by-router view (clients and interfaces of the selected router). */

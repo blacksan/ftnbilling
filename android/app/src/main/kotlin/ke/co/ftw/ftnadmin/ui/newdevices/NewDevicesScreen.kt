@@ -1,6 +1,7 @@
 package ke.co.ftw.ftnadmin.ui.newdevices
 
 import androidx.compose.foundation.background
+import ke.co.ftw.ftnadmin.ui.common.OdinIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import ke.co.ftw.ftnadmin.ui.common.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import ke.co.ftw.ftnadmin.ui.common.PillChip
@@ -315,7 +316,7 @@ private fun DeviceRow(d: NewDevice, onClick: () -> Unit) {
                     )
                 }
             }
-            IconButton(onClick = { clipboard.setText(AnnotatedString(d.mac)) }) { Icon(Icons.Default.ContentCopy, contentDescription = stringResource(R.string.copy_mac)) }
+            IconButton(onClick = { clipboard.setText(AnnotatedString(d.mac)) }) { Icon(OdinIcons.Copy, contentDescription = stringResource(R.string.copy_mac)) }
         }
     }
 }
