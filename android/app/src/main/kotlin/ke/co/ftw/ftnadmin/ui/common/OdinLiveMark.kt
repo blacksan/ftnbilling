@@ -189,8 +189,10 @@ fun OdinLiveMark(
             val centre = Offset(g.CX, g.CY)
             onDrawBehind {
                 val ms = if (still) 0L else time.longValue
+                // this.size: the draw area (the composable's `size` parameter is a Dp and would shadow it).
+                val half = Offset(this.size.width / 2f, this.size.height / 2f)
                 withTransform({
-                    translate(size.width / 2f, size.height / 2f)
+                    translate(half.x, half.y)
                     scale(k, k, Offset.Zero)
                     translate(-g.CX, -g.CY)
                 }) {
