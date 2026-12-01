@@ -2,7 +2,7 @@
    follows light and dark and the same type scale. tokens.css loads first. */
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;font:400 var(--fs-16)/1.45 var(--f-sans);background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
-main{max-width:480px;margin:0 auto;padding:var(--sp-4) var(--sp-3) var(--sp-8)}
+main{max-width:480px;margin:0 auto;padding:var(--sp-4) var(--sp-3) var(--sp-8);text-align:center}
 h1{font-size:var(--fs-24);font-weight:600;letter-spacing:-.02em;line-height:1.2;margin:var(--sp-2) 0}
 h2{font-size:var(--fs-16);font-weight:600;margin:var(--sp-5) 0 var(--sp-2);color:var(--ink)}
 h2.grp{font-size:var(--fs-13);font-weight:500;margin:var(--sp-4) 0 var(--sp-1);color:var(--muted);text-transform:none}
@@ -34,9 +34,8 @@ button.grey{background:var(--surface-3);color:var(--ink);border-color:var(--surf
 .pill.suspended{background:var(--bad-soft);color:var(--bad);border-color:transparent}.pill.suspended::before{background:var(--bad)}
 .muted{color:var(--muted);font-size:var(--fs-14)}
 details summary{display:list-item;min-height:44px;padding:var(--sp-3) 0;box-sizing:border-box;color:var(--brand-ink);cursor:pointer;font-weight:500}
-.brandbar{display:flex;align-items:center;gap:var(--sp-3);margin:var(--sp-2) 0 var(--sp-3);padding:var(--sp-4);border-radius:var(--r2);color:var(--on-side);background:var(--side)}
-.brandbar img{height:44px;width:auto;display:block}
-.brandbar small{display:block;color:var(--side-mut);font-size:var(--fs-13);font-weight:400}
+.brandbar{margin:var(--sp-5) 0 var(--sp-4)}
+.brandbar .brandlogo{width:min(168px,46%)}
 .bw{font-weight:600;letter-spacing:-.01em}.bwa{color:var(--side-accent)}
 .center{text-align:center}
 .ok{background:var(--ok-soft);color:var(--ok);padding:var(--sp-3);border-radius:var(--r1);font-weight:500}
@@ -67,3 +66,9 @@ a.tap{display:inline-flex;align-items:center;min-height:44px;padding:0 var(--sp-
 .hint{display:block;margin-top:var(--sp-1);font-size:var(--fs-13);color:var(--muted);line-height:1.35}
 .pkg{min-height:48px}
 .card a.tap{padding-left:0}
+/* Centred like the sign-in card: headings, cards, fields and notices. Option rows that carry a
+   radio or checkbox, and the bordered notes, stay left-aligned so they read as lists. */
+.pkg,.ck,.note,.warn{text-align:left}
+input[type=text],input[type=tel],input[type=password],select{text-align:center}
+.status{justify-content:center}
+details>p{text-align:left}
