@@ -31,6 +31,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -41,7 +42,6 @@ import ke.co.ftw.ftnadmin.AppContainer
 import ke.co.ftw.ftnadmin.R
 import ke.co.ftw.ftnadmin.ui.theme.AppTheme
 import ke.co.ftw.ftnadmin.ui.theme.GeistMono
-import java.util.Locale
 
 val LocalContainer = compositionLocalOf<AppContainer> { error("AppContainer not provided") }
 
@@ -190,8 +190,10 @@ fun StatusChip(text: String, tone: Tone, modifier: Modifier = Modifier) {
 /** Small overline label: 11 sp, upper case, letter-spaced, muted (stat tiles, card headings). */
 @Composable
 fun OverlineLabel(text: String, modifier: Modifier = Modifier, maxLines: Int = 1) {
+    // Upper-cased in the app's current locale, read from the configuration so a locale change recomposes.
+    val locale = LocalConfiguration.current.locales[0]
     Text(
-        text.uppercase(Locale.getDefault()),
+        text.uppercase(locale),
         modifier = modifier,
         style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
