@@ -75,18 +75,21 @@
 
 /* Brand logo: the inline "brandlogo" partial (layout.html). Colours follow the theme: globe and
    CONNECT in the brand teal, "odin" in the ink colour, bolt in gold, city lights in warm white.
-   On load the globe and wording fade in and the bolt strikes. After that the globe turns slowly
-   (a map strip sliding 620 units, one full turn, behind a round clip), the city lights twinkle,
+   On load the globe and wording fade in and the bolt strikes. After that the globe turns
+   (a map strip sliding 620 units, one full turn a minute, behind a round clip), the city lights sparkle,
    and every six seconds the bolt flashes and a ring pulses outward. Each page sets the width; the admin
    sidebar (app.css) also swaps in the sidebar colours and trims the animation. */
 .brandlogo{display:block;height:auto;margin-left:auto;margin-right:auto;overflow:visible}
 .brandlogo .al-globe{fill:var(--brand);transform-box:view-box;transform-origin:215px 215px;animation:al-in .6s ease-out both}
-.brandlogo .al-spin{animation:al-spin 90s linear infinite}
-.brandlogo .al-city{fill:#FFF3C2;stroke:rgba(6,38,42,.6);stroke-width:1.8}
-.brandlogo .al-city circle{animation:al-twinkle 2.4s ease-in-out infinite alternate}
-.brandlogo .al-city .c2{animation-duration:3.1s;animation-delay:-.8s}
-.brandlogo .al-city .c3{animation-duration:1.9s;animation-delay:-1.3s}
-.brandlogo .al-city .c4{animation-duration:3.7s;animation-delay:-2.1s}
+.brandlogo .al-spin{animation:al-spin 60s linear infinite}
+.brandlogo .al-city{fill:#FFF3C2;stroke:rgba(6,38,42,.55);stroke-width:1.2}
+/* Each light rests small and steady, then glints: it flares to a four-point star and settles, twice.
+   Five rhythms, started at different points, so the glints look scattered. */
+.brandlogo .al-city use{transform:scale(.62);animation:al-sparkle 4.6s ease-in-out infinite}
+.brandlogo .al-city .c2{animation-duration:5.9s;animation-delay:-1.7s}
+.brandlogo .al-city .c3{animation-duration:3.8s;animation-delay:-2.9s}
+.brandlogo .al-city .c4{animation-duration:7.1s;animation-delay:-4.3s}
+.brandlogo .al-city .c5{animation-duration:5.2s;animation-delay:-.6s}
 .brandlogo .al-city .al-home{fill:#FFD46B}
 .brandlogo .al-odin{fill:var(--ink);animation:al-rise .5s .35s ease-out both}
 .brandlogo .al-connect{fill:var(--brand-ink);animation:al-rise .5s .5s ease-out both}
@@ -95,7 +98,7 @@
 .brandlogo .al-ping2{animation-delay:1.9s}
 @keyframes al-in{from{opacity:0;transform:scale(.94)}}
 @keyframes al-spin{to{transform:translateX(620px)}}
-@keyframes al-twinkle{from{opacity:.2}to{opacity:1}}
+@keyframes al-sparkle{0%,72%,100%{transform:scale(.62) rotate(0deg);fill-opacity:.85}78%{transform:scale(1.7) rotate(45deg);fill-opacity:1}84%{transform:scale(.8) rotate(90deg)}89%{transform:scale(1.3) rotate(135deg);fill-opacity:1}95%{transform:scale(.62) rotate(180deg)}}
 @keyframes al-rise{from{opacity:0;transform:translateY(6px)}}
 @keyframes al-strike{from{opacity:0;transform:translate(12%,-20%) scale(.7)}}
 @keyframes al-flash{0%,84%,100%{filter:none}87%{filter:brightness(1.35) drop-shadow(0 0 10px rgba(255,208,110,.95))}90%{filter:none}93%{filter:brightness(1.25) drop-shadow(0 0 16px rgba(255,208,110,.8))}}
