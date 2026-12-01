@@ -4,7 +4,7 @@
    checks WCAG contrast, so keep each custom property on the form
    --name:#rrggbb;  */
 
-@font-face{font-family:"FTN Sans";font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/geist-latin-wght-normal.woff2) format("woff2")}
+@font-face{font-family:"FTN Sans";font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/outfit-latin-wght-normal.woff2) format("woff2")}
 @font-face{font-family:"FTN Mono";font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/geist-mono-latin-wght-normal.woff2) format("woff2")}
 
 /* ---- tokens: light (default) ------------------------------------------- */
@@ -57,7 +57,7 @@
 
 /* ---- shared, theme independent: type, space, radius, motion --------------- */
 :root{
-  --f-sans:"FTN Sans",Geist,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-sans:"FTN Sans",Outfit,system-ui,-apple-system,"Segoe UI",sans-serif;
   --f-mono:"FTN Mono","Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
   /* one type scale */
   --fs-12:12px;--fs-13:13px;--fs-14:14px;--fs-16:16px;--fs-20:20px;--fs-24:24px;--fs-32:32px;
