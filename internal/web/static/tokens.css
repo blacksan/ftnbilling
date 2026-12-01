@@ -1,4 +1,4 @@
-/* Fast Tech Net design tokens: direction C, "Lattice Teal".
+/* Odin Connect design tokens: dark-first ink and teal, gold only for the bolt.
    Shared by the admin (app.css), the sign-in pages and the customer portal
    (portal.css). tokens_test.go parses the three colour blocks below and
    checks WCAG contrast, so keep each custom property on the form
@@ -10,48 +10,57 @@
 /* ---- tokens: light (default) ------------------------------------------- */
 :root{
   color-scheme:light;
-  --bg:#F8FAFC;--surface:#FFFFFF;--surface-2:#F1F5F9;--surface-3:#E2E8F0;
-  --line:#E2E8F0;--line-strong:#8391A7;--field:#64748B;
-  --ink:#0F172A;--ink-2:#334155;--muted:#475569;
-  --brand:#1A6D6B;--on-brand:#FFFFFF;--brand-ink:#175756;--brand-soft:#EDF7F7;--brand-hi:#6FC0BE;--focus:#1A6D6B;
-  --side:#0F3433;--on-side:#FFFFFF;--side-mut:#A9C9C8;--side-accent:#6FC0BE;
-  --ok:#1E7A4C;--ok-soft:#E7F6EE;
-  --warn:#7A5800;--warn-soft:#FFF6D6;--warn-fill:#F5B800;--on-warn-fill:#0F172A;
-  --bad:#C0283D;--bad-soft:#FDECEF;
+  --bg:#F2F6F6;--surface:#FFFFFF;--surface-2:#EAF1F1;--surface-3:#E1EAEA;--bar:#FFFFFF;
+  --line:#DCE6E7;--line-strong:#6E868A;--field:#6E868A;
+  --ink:#0E2A30;--ink-2:#2D474C;--muted:#4F686D;
+  --brand:#1B8380;--on-brand:#FFFFFF;--brand-ink:#166E6B;--brand-soft:#E2F1F0;--brand-hi:#5CC8C2;--focus:#1B8380;
+  --side:#FFFFFF;--on-side:#0E2A30;--side-mut:#4F686D;--side-accent:#1B8380;
+  --gold:#8A6300;--gold-soft:#FBF0D6;
+  --ok:#1B7A4B;--ok-soft:#E4F4EC;
+  --warn:#7A5800;--warn-soft:#FFF4D6;--warn-fill:#F5B800;--on-warn-fill:#0E2A30;
+  --bad:#B3382A;--bad-soft:#FCEBE8;
   --info:#1F5FBF;--info-soft:#E8F0FD;
-  --chart-1:#0072B2;--chart-2:#009E73;--chart-3:#B8628F;--chart-4:#64748B;--chart-5:#1B7FB8;--chart-grid:#CBD5E1;
+  --chart-1:#1B8380;--chart-2:#8A6300;--chart-3:#B8628F;--chart-4:#6E868A;--chart-5:#1F5FBF;--chart-grid:#D3DFE0;
+  --lift:0 12px 32px rgba(14,42,48,.14);
+  --hover:brightness(.92); /* hover darkens in light, so white text on teal keeps its contrast */
   --teal-50:#EDF7F7;--teal-100:#D2EDEC;--teal-200:#A6DAD8;--teal-300:#6FC0BE;--teal-400:#3FA2A0;--teal-500:#238683;--teal-600:#1A6D6B;--teal-700:#175756;--teal-800:#144645;--teal-900:#0F3433;
 }
 /* ---- tokens: dark, when the system asks and nothing is chosen ------------ */
 @media (prefers-color-scheme:dark){
   :root:not([data-theme=light]){
     color-scheme:dark;
-    --bg:#0E1420;--surface:#151C2B;--surface-2:#1B2436;--surface-3:#243047;
-    --line:#243047;--line-strong:#5A6B88;--field:#7587A5;
-    --ink:#F1F5F9;--ink-2:#CBD5E1;--muted:#94A3B8;
-    --brand:#6FC0BE;--on-brand:#0F3433;--brand-ink:#6FC0BE;--brand-soft:#123635;--brand-hi:#6FC0BE;--focus:#6FC0BE;
-    --side:#0A0F1A;--on-side:#F1F5F9;--side-mut:#94A3B8;--side-accent:#6FC0BE;
-    --ok:#4CC38A;--ok-soft:#10301F;
-    --warn:#F5C842;--warn-soft:#3A2E08;--warn-fill:#F5B800;--on-warn-fill:#0F172A;
-    --bad:#FF7A8A;--bad-soft:#3F1620;
+    --bg:#0A1316;--surface:#111D21;--surface-2:#172A2F;--surface-3:#1F363C;--bar:#1A2D32;
+    --line:#1E3238;--line-strong:#5F7B80;--field:#6B878B;
+    --ink:#EAF3F2;--ink-2:#C3D4D3;--muted:#8CA5A8;
+    --brand:#5CC8C2;--on-brand:#06282A;--brand-ink:#5CC8C2;--brand-soft:#143A3A;--brand-hi:#5CC8C2;--focus:#5CC8C2;
+    --side:#1A2D32;--on-side:#EAF3F2;--side-mut:#8CA5A8;--side-accent:#5CC8C2;
+    --gold:#F4C43A;--gold-soft:#33301A;
+    --ok:#5BD69B;--ok-soft:#12322A;
+    --warn:#F5C842;--warn-soft:#3A3010;--warn-fill:#F5B800;--on-warn-fill:#0A1316;
+    --bad:#FF8A7A;--bad-soft:#3A1E1C;
     --info:#7FB0FF;--info-soft:#14284A;
-    --chart-1:#56B4E9;--chart-2:#2FC59B;--chart-3:#E08BB8;--chart-4:#94A3B8;--chart-5:#F0E442;--chart-grid:#33415A;
+    --chart-1:#5CC8C2;--chart-2:#F4C43A;--chart-3:#E08BB8;--chart-4:#8CA5A8;--chart-5:#7FB0FF;--chart-grid:#24393F;
+    --lift:0 12px 32px rgba(0,0,0,.45);
+    --hover:brightness(1.08);
     --teal-50:#EDF7F7;--teal-100:#D2EDEC;--teal-200:#A6DAD8;--teal-300:#6FC0BE;--teal-400:#3FA2A0;--teal-500:#238683;--teal-600:#1A6D6B;--teal-700:#175756;--teal-800:#144645;--teal-900:#0F3433;
   }
 }
 /* ---- tokens: dark, chosen with the toggle -------------------------------- */
 :root[data-theme=dark]{
   color-scheme:dark;
-  --bg:#0E1420;--surface:#151C2B;--surface-2:#1B2436;--surface-3:#243047;
-  --line:#243047;--line-strong:#5A6B88;--field:#7587A5;
-  --ink:#F1F5F9;--ink-2:#CBD5E1;--muted:#94A3B8;
-  --brand:#6FC0BE;--on-brand:#0F3433;--brand-ink:#6FC0BE;--brand-soft:#123635;--brand-hi:#6FC0BE;--focus:#6FC0BE;
-  --side:#0A0F1A;--on-side:#F1F5F9;--side-mut:#94A3B8;--side-accent:#6FC0BE;
-  --ok:#4CC38A;--ok-soft:#10301F;
-  --warn:#F5C842;--warn-soft:#3A2E08;--warn-fill:#F5B800;--on-warn-fill:#0F172A;
-  --bad:#FF7A8A;--bad-soft:#3F1620;
+  --bg:#0A1316;--surface:#111D21;--surface-2:#172A2F;--surface-3:#1F363C;--bar:#1A2D32;
+  --line:#1E3238;--line-strong:#5F7B80;--field:#6B878B;
+  --ink:#EAF3F2;--ink-2:#C3D4D3;--muted:#8CA5A8;
+  --brand:#5CC8C2;--on-brand:#06282A;--brand-ink:#5CC8C2;--brand-soft:#143A3A;--brand-hi:#5CC8C2;--focus:#5CC8C2;
+  --side:#1A2D32;--on-side:#EAF3F2;--side-mut:#8CA5A8;--side-accent:#5CC8C2;
+  --gold:#F4C43A;--gold-soft:#33301A;
+  --ok:#5BD69B;--ok-soft:#12322A;
+  --warn:#F5C842;--warn-soft:#3A3010;--warn-fill:#F5B800;--on-warn-fill:#0A1316;
+  --bad:#FF8A7A;--bad-soft:#3A1E1C;
   --info:#7FB0FF;--info-soft:#14284A;
-  --chart-1:#56B4E9;--chart-2:#2FC59B;--chart-3:#E08BB8;--chart-4:#94A3B8;--chart-5:#F0E442;--chart-grid:#33415A;
+  --chart-1:#5CC8C2;--chart-2:#F4C43A;--chart-3:#E08BB8;--chart-4:#8CA5A8;--chart-5:#7FB0FF;--chart-grid:#24393F;
+  --lift:0 12px 32px rgba(0,0,0,.45);
+  --hover:brightness(1.08);
   --teal-50:#EDF7F7;--teal-100:#D2EDEC;--teal-200:#A6DAD8;--teal-300:#6FC0BE;--teal-400:#3FA2A0;--teal-500:#238683;--teal-600:#1A6D6B;--teal-700:#175756;--teal-800:#144645;--teal-900:#0F3433;
 }
 
@@ -63,13 +72,13 @@
   --fs-12:12px;--fs-13:13px;--fs-14:14px;--fs-16:16px;--fs-20:20px;--fs-24:24px;--fs-32:32px;
   /* 4px spacing scale */
   --sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:20px;--sp-6:24px;--sp-8:32px;--sp-10:40px;
-  /* radius: controls 10, cards 14, dialogs 20, pills full */
-  --r1:10px;--r2:14px;--r3:14px;--r4:20px;--r-pill:99px;
-  --row-h:40px;--ctl-h:40px;
-  --side-w:240px;--top-h:56px;
+  /* radius: small boxes 14, cards 24, dialogs 28; buttons, inputs, nav items and bars are full pills */
+  --r1:14px;--r2:24px;--r3:24px;--r4:28px;--r-pill:999px;
+  --row-h:44px;--ctl-h:44px;
+  --side-w:252px;--top-h:68px;--gap:16px;
   /* page content column: capped and centred so cards never stretch edge to edge */
-  --page-w:1160px;
-  --shadow:0 1px 2px rgba(15,23,42,.05),0 8px 24px -12px rgba(15,23,42,.14);
+  --page-w:1320px;
+  --shadow:var(--lift);
   --ease:cubic-bezier(.2,.7,.2,1);
 }
 

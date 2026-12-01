@@ -315,7 +315,7 @@ func TestCaptiveExpiredFlatPaysWithMpesaAndComesBack(t *testing.T) {
 	// The page recognises the building from the router's WireGuard endpoint and asks for the flat.
 	r := c.visit("GET", "/pay", "isp.ftw.co.ke", nil)
 	html := body(t, r)
-	for _, want := range []string{"Riverside Court", "Check your plan", "0722 000 111"} {
+	for _, want := range []string{"Riverside Court", "Check your plan", "0722 000 111", "Internet fit for the gods.", "speed of a thunderbolt"} {
 		if !strings.Contains(html, want) {
 			t.Errorf("landing lacks %q", want)
 		}

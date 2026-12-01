@@ -17,6 +17,8 @@ const (
 	ColViol  = "#b8628f"
 	ColMag   = "#64748b"
 	ColCap   = "#c0283d" // capacity / limit line
+	ColTeal  = "#1b8380" // download on speed charts: the brand teal (--brand)
+	ColGold  = "#8a6300" // upload on speed charts: the bolt gold (--gold)
 	colInk   = "#0f172a"
 	colMuted = "#475569"
 	colGrid  = "#cbd5e1"
@@ -24,10 +26,21 @@ const (
 
 // LineSeries is one line of a LineChart. NaN values break the line.
 type LineSeries struct {
-	Name  string
-	Color string
-	Vals  []float64
+	Name   string
+	Color  string
+	Vals   []float64
+	Area   bool // a soft fill down to zero under the line
+	Dotted bool // a dotted line instead of the series' own dash pattern
 }
+
+// SpeedSeries is the download/upload pair of a throughput chart, values in Mbps:
+// download a solid teal line over a soft fill, upload a dotted gold line without fill.
+func SpeedSeries(down, up []float64) []LineSeries {
+	return []LineSeries{{Name: "Download", Color: ColTeal, Vals: down, Area: true}, {Name: "Upload", Color: ColGold, Vals: up, Dotted: true}}
+}
+
+// SpeedTicks asks a speed chart for 3 to 4 labelled gridlines above zero (Ticks+1 is the most steps).
+const SpeedTicks = 3
 
 // LineOpts configures LineChart.
 type LineOpts struct {
@@ -40,6 +53,7 @@ type LineOpts struct {
 	YMax     float64
 	Height   int
 	Empty    string // text when there is no data
+	Ticks    int    // when set, the y axis runs from 0 in Ticks to Ticks+1 round steps; 0 = the default scale
 }
 
 func esc(s string) string { return html.EscapeString(s) }
@@ -57,6 +71,35 @@ func niceStep(max float64, n int) float64 {
 		}
 	}
 	return 10 * mag
+}
+
+// zeroAxis picks a round step and the axis top for a scale from 0 that must reach top in at most
+// n steps (and, for n >= 3, at least 3): the smallest of 1, 2, 2.5 and 5 times a power of ten that fits.
+func zeroAxis(top float64, n int) (step, max float64) {
+	if top <= 0 || math.IsNaN(top) || math.IsInf(top, 0) {
+		return 1, float64(n)
+	}
+	mag := math.Pow(10, math.Floor(math.Log10(top/float64(n)))-1)
+	for {
+		for _, m := range []float64{1, 2, 2.5, 5} {
+			st := m * mag
+			if k := math.Ceil(top/st - 1e-9); k <= float64(n) {
+				return st, k * st
+			}
+		}
+		mag *= 10
+	}
+}
+
+// speedAxis is zeroAxis for a speed chart: top is the larger of the data peak and the cap line,
+// and the axis gets one more round step only when the data peak sits exactly on the top gridline
+// (940 -> 1000, 9.5 -> 10, a 100 cap over lower data -> 100).
+func speedAxis(top, peak float64, n int) (step, max float64) {
+	step, max = zeroAxis(top, n)
+	if peak > 0 && math.Abs(peak-max) < max*1e-9 {
+		step, max = zeroAxis(top*1.05, n)
+	}
+	return step, max
 }
 
 func fmtTick(v float64) string {
@@ -89,6 +132,10 @@ func tokClass(kind, c string) string {
 		t = "5"
 	case ColCap:
 		t = "b"
+	case ColTeal:
+		t = "t"
+	case ColGold:
+		t = "g"
 	}
 	if t == "" {
 		return ""
@@ -107,6 +154,25 @@ func seriesDash(i int) string {
 		return ` stroke-dasharray="9 3 2 3"`
 	}
 	return ""
+}
+
+// lineDash is the dash of series i: dotted when asked, else its own pattern.
+func lineDash(i int, dotted bool) string {
+	if dotted {
+		return ` stroke-dasharray="0.1 5"`
+	}
+	return seriesDash(i)
+}
+
+// swatch is a legend sample that repeats a series' colour, dash and (for an area) its fill.
+func swatch(c string, i int, dotted, area bool) string {
+	var b strings.Builder
+	b.WriteString(`<svg class="sw" width="26" height="10" viewBox="0 0 26 10" aria-hidden="true">`)
+	if area {
+		fmt.Fprintf(&b, `<rect x="1" y="5" width="24" height="5"%s fill="%s" fill-opacity="0.15"/>`, tokClass("fs", c), c)
+	}
+	fmt.Fprintf(&b, `<line x1="2" x2="24" y1="5" y2="5"%s stroke="%s" stroke-width="3" stroke-linecap="round"%s/></svg>`, tokClass("ss", c), c, lineDash(i, dotted))
+	return b.String()
 }
 
 func chartBox(svg string) template.HTML {
@@ -163,6 +229,9 @@ func LineChart(o LineOpts) template.HTML {
 	}
 	step := niceStep(top*1.05, 4)
 	yMax := math.Ceil(top*1.05/step) * step
+	if o.Ticks > 0 {
+		step, yMax = speedAxis(top, maxV, o.Ticks+1)
+	}
 	if yMax <= 0 {
 		yMax = 1
 	}
@@ -179,9 +248,10 @@ func LineChart(o LineOpts) template.HTML {
 	b := svgOpen(W, H, "time series chart")
 	fmt.Fprintf(b, `<rect x="0.5" y="0.5" width="%d" height="%d" rx="6" class="cbg" fill="#ffffff" stroke="%s"/>`, W-1, H-1, colGrid)
 	// grid + y labels
-	for v := 0.0; v <= yMax+step/2; v += step {
+	for k := 0; float64(k)*step <= yMax+step/2; k++ {
+		v := float64(k) * step
 		fmt.Fprintf(b, `<line x1="%d" x2="%d" y1="%.1f" y2="%.1f" class="cg" stroke="%s" stroke-width="1"/>`, L, W-R, y(v), y(v), colGrid)
-		fmt.Fprintf(b, `<text x="%d" y="%.1f" text-anchor="end" font-size="11.5" class="cm" fill="%s">%s</text>`, L-6, y(v)+4, colMuted, fmtTick(v))
+		fmt.Fprintf(b, `<text x="%d" y="%.1f" text-anchor="end" font-size="11.5" class="cm" fill="%s">%s</text>`, L-6, y(v)+4, colMuted, tickText(v, step))
 	}
 	fmt.Fprintf(b, `<text x="%d" y="14" font-size="11.5" class="cm" fill="%s">%s</text>`, 8, colMuted, esc(o.Unit))
 	// x labels
@@ -209,37 +279,44 @@ func LineChart(o LineOpts) template.HTML {
 	if o.CapLine > 0 {
 		fmt.Fprintf(b, `<line x1="%d" x2="%d" y1="%.1f" y2="%.1f"%s stroke="%s" stroke-width="1.5" stroke-dasharray="3 3"/>`, L, W-R, y(o.CapLine), y(o.CapLine), tokClass("ss", ColCap), ColCap)
 	}
-	// series
+	// series: each unbroken run is one path; an area series gets a soft fill down to zero first
 	for si, s := range o.Series {
-		var d strings.Builder
-		pen := false
-		runLen := 0
-		lastX, lastY := 0.0, 0.0
-		flush := func() {
-			if runLen == 1 {
-				fmt.Fprintf(b, `<circle cx="%.1f" cy="%.1f" r="2.5"%s fill="%s"/>`, lastX, lastY, tokClass("fs", s.Color), s.Color)
-			}
-		}
+		type pt struct{ x, y float64 }
+		var runs [][]pt
+		var cur []pt
 		for i, v := range s.Vals {
 			if i >= n {
 				break
 			}
 			if math.IsNaN(v) || math.IsInf(v, 0) {
-				flush()
-				pen, runLen = false, 0
+				if len(cur) > 0 {
+					runs = append(runs, cur)
+					cur = nil
+				}
 				continue
 			}
-			cmd := "L"
-			if !pen {
-				cmd, pen, runLen = "M", true, 0
-			}
-			runLen++
-			lastX, lastY = x(i), y(v)
-			fmt.Fprintf(&d, "%s%.1f %.1f", cmd, lastX, lastY)
+			cur = append(cur, pt{x(i), y(v)})
 		}
-		flush()
-		if d.Len() > 0 {
-			fmt.Fprintf(b, `<path d="%s" fill="none"%s stroke="%s" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"%s/>`, d.String(), tokClass("ss", s.Color), s.Color, seriesDash(si))
+		if len(cur) > 0 {
+			runs = append(runs, cur)
+		}
+		for _, r := range runs {
+			if len(r) == 1 {
+				fmt.Fprintf(b, `<circle cx="%.1f" cy="%.1f" r="2.5"%s fill="%s"/>`, r[0].x, r[0].y, tokClass("fs", s.Color), s.Color)
+				continue
+			}
+			var d strings.Builder
+			for i, p := range r {
+				c := "L"
+				if i == 0 {
+					c = "M"
+				}
+				fmt.Fprintf(&d, "%s%.1f %.1f", c, p.x, p.y)
+			}
+			if s.Area {
+				fmt.Fprintf(b, `<path d="%sL%.1f %.1f L%.1f %.1f Z"%s fill="%s" fill-opacity="0.15" stroke="none"/>`, d.String(), r[len(r)-1].x, y(0), r[0].x, y(0), tokClass("fs", s.Color), s.Color)
+			}
+			fmt.Fprintf(b, `<path d="%s" fill="none"%s stroke="%s" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"%s/>`, d.String(), tokClass("ss", s.Color), s.Color, lineDash(si, s.Dotted))
 		}
 	}
 	// legend: HTML under the chart (not inside the scrolling SVG), so series names stay in
@@ -252,7 +329,7 @@ func LineChart(o LineOpts) template.HTML {
 	if nl > 0 {
 		lg.WriteString(`<ul class="clegend">`)
 		for si, s := range o.Series {
-			fmt.Fprintf(&lg, `<li><svg class="sw" width="26" height="8" viewBox="0 0 26 8" aria-hidden="true"><line x1="1" x2="25" y1="4" y2="4"%s stroke="%s" stroke-width="3" stroke-linecap="round"%s/></svg>%s</li>`, tokClass("ss", s.Color), s.Color, seriesDash(si), esc(s.Name))
+			fmt.Fprintf(&lg, `<li>%s%s</li>`, swatch(s.Color, si, s.Dotted, s.Area), esc(s.Name))
 		}
 		if o.CapLine > 0 {
 			fmt.Fprintf(&lg, `<li><svg class="sw" width="26" height="8" viewBox="0 0 26 8" aria-hidden="true"><line x1="1" x2="25" y1="4" y2="4"%s stroke="%s" stroke-width="2" stroke-dasharray="3 3"/></svg>%s</li>`, tokClass("ss", ColCap), ColCap, esc(o.CapLabel))
@@ -373,7 +450,7 @@ func XLayout(t Tier, p Period) string {
 	case t == T5:
 		return "15:04"
 	case t == TH:
-		return "Mon 15h"
+		return "Mon 15:04"
 	}
 	return "2 Jan"
 }

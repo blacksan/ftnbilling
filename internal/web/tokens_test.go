@@ -137,6 +137,20 @@ func TestDesignTokensContrast(t *testing.T) {
 		text("brand-ink", "brand-soft")
 		text("ink", "brand-soft")
 		text("muted", "brand-soft")
+		// floating bars (header, drawer, account bar) and the gold used for prices and counts
+		for _, k := range []string{"bar", "gold", "gold-soft"} {
+			if tok[k] == "" {
+				t.Fatalf("%s: token --%s missing", th.name, k)
+			}
+		}
+		text("ink", "bar")
+		text("muted", "bar")
+		for _, bg := range []string{"bg", "surface", "surface-2", "bar", "brand-soft", "gold-soft"} {
+			text("gold", bg)
+		}
+		text("ink", "gold-soft")
+		text("brand-ink", "on-brand") // count chip on the active nav pill
+		text("muted", "surface-2")    // placeholders
 		text("on-side", "side")
 		text("side-mut", "side")
 		text("on-warn-fill", "warn-fill") // warning icon chip

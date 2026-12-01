@@ -14,10 +14,17 @@ import (
 
 // TimeLine is one line of a TimeChart. Vals is parallel to TimeChartOpts.T; NaN is "no reading" and breaks the line.
 type TimeLine struct {
-	Name  string
-	Color string
-	Vals  []float64
-	Area  bool // a soft fill down to the base line (throughput)
+	Name   string
+	Color  string
+	Vals   []float64
+	Area   bool // a soft fill down to the base line (throughput)
+	Dotted bool // a dotted line instead of the series' own dash pattern
+}
+
+// SpeedLines is SpeedSeries for a TimeChart: values in Mbps, download solid teal with a soft fill,
+// upload dotted gold without fill.
+func SpeedLines(down, up []float64) []TimeLine {
+	return []TimeLine{{Name: "Download", Color: ColTeal, Vals: down, Area: true}, {Name: "Upload", Color: ColGold, Vals: up, Dotted: true}}
 }
 
 // Band is a shaded range of the y axis (the normal operating range of a reading).
@@ -41,6 +48,7 @@ type TimeChartOpts struct {
 	Height   int
 	Label    string // what the chart shows (aria-label)
 	Empty    string
+	Ticks    int // with ZeroBase: the y axis runs in Ticks to Ticks+1 round steps; 0 = the default scale
 }
 
 func finite(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }
@@ -74,12 +82,14 @@ func TimeChart(o TimeChartOpts) template.HTML {
 	if o.Band != nil {
 		lo, hi = math.Min(lo, o.Band.Lo), math.Max(hi, o.Band.Hi)
 	}
+	dataHi := hi
 	if o.CapLine > 0 {
 		hi = math.Max(hi, o.CapLine)
 	}
 	if o.ZeroBase {
 		lo = 0
 	}
+	rawHi := hi
 	if hi-lo < 1e-9 {
 		hi, lo = hi+1, lo-1
 	}
@@ -92,6 +102,9 @@ func TimeChart(o TimeChartOpts) template.HTML {
 	yLo, yHi := math.Floor(lo/step)*step, math.Ceil(hi/step)*step
 	if o.ZeroBase {
 		yLo = 0
+		if o.Ticks > 0 {
+			step, yHi = speedAxis(rawHi, dataHi, o.Ticks+1)
+		}
 	}
 	const L, R, T, B = 50, 12, 26, 28
 	pw, ph := float64(W-L-R), float64(H-T-B)
@@ -110,7 +123,8 @@ func TimeChart(o TimeChartOpts) template.HTML {
 			fmt.Fprintf(b, `<rect x="%d" y="%.1f" width="%.1f" height="%.1f" class="cband" fill="#1E7A4C" fill-opacity="0.13"><title>%s</title></rect>`, L, b0, pw, b1-b0, esc(o.Band.Label))
 		}
 	}
-	for v := yLo; v <= yHi+step/2; v += step {
+	for k := 0; yLo+float64(k)*step <= yHi+step/2; k++ {
+		v := yLo + float64(k)*step
 		fmt.Fprintf(b, `<line x1="%d" x2="%d" y1="%.1f" y2="%.1f" class="cg" stroke="%s" stroke-width="1"/>`, L, W-R, y(v), y(v), colGrid)
 		fmt.Fprintf(b, `<text x="%d" y="%.1f" text-anchor="end" font-size="13" class="cm" fill="%s">%s</text>`, L-6, y(v)+4, colMuted, esc(tickText(v, step)))
 	}
@@ -177,7 +191,7 @@ func TimeChart(o TimeChartOpts) template.HTML {
 			if s.Area {
 				fmt.Fprintf(b, `<path d="%sL%.1f %.1f L%.1f %.1f Z"%s fill="%s" fill-opacity="0.15" stroke="none"/>`, d.String(), r[len(r)-1].x, base, r[0].x, base, tokClass("fs", s.Color), s.Color)
 			}
-			fmt.Fprintf(b, `<path d="%s" fill="none"%s stroke="%s" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"%s/>`, d.String(), tokClass("ss", s.Color), s.Color, seriesDash(si))
+			fmt.Fprintf(b, `<path d="%s" fill="none"%s stroke="%s" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"%s/>`, d.String(), tokClass("ss", s.Color), s.Color, lineDash(si, s.Dotted))
 		}
 	}
 	b.WriteString(`</svg>`)
@@ -185,7 +199,7 @@ func TimeChart(o TimeChartOpts) template.HTML {
 	var lg strings.Builder
 	lg.WriteString(`<ul class="clegend">`)
 	for si, s := range o.Series {
-		fmt.Fprintf(&lg, `<li><svg class="sw" width="26" height="8" viewBox="0 0 26 8" aria-hidden="true"><line x1="1" x2="25" y1="4" y2="4"%s stroke="%s" stroke-width="3" stroke-linecap="round"%s/></svg>%s</li>`, tokClass("ss", s.Color), s.Color, seriesDash(si), esc(s.Name))
+		fmt.Fprintf(&lg, `<li>%s%s</li>`, swatch(s.Color, si, s.Dotted, s.Area), esc(s.Name))
 	}
 	if o.Band != nil {
 		fmt.Fprintf(&lg, `<li><svg class="sw" width="26" height="10" viewBox="0 0 26 10" aria-hidden="true"><rect x="1" y="1" width="24" height="8" fill="#1E7A4C" fill-opacity="0.25"/></svg>%s</li>`, esc(o.Band.Label))
@@ -197,16 +211,33 @@ func TimeChart(o TimeChartOpts) template.HTML {
 	return template.HTML(string(chartBox(b.String())) + lg.String())
 }
 
-// tickText writes a tick with as many decimals as the step needs ("-21", "-21.5", "0.25").
+// tickText writes a tick with as many decimals as the step needs to print every gridline value
+// exactly, without trailing zeros ("-21", "-21.5", "0.25", "0.025", "0.002").
 func tickText(v, step float64) string {
 	if math.Abs(v) < step/1000 {
 		v = 0
 	}
-	switch {
-	case step >= 1:
-		return fmt.Sprintf("%.0f", v)
-	case step >= 0.1:
-		return fmt.Sprintf("%.1f", v)
+	t := fmt.Sprintf("%.*f", stepDecimals(step), v)
+	if strings.Contains(t, ".") {
+		t = strings.TrimRight(strings.TrimRight(t, "0"), ".")
 	}
-	return fmt.Sprintf("%.2f", v)
+	if t == "-0" {
+		t = "0"
+	}
+	return t
+}
+
+// stepDecimals is the number of decimals that prints a step (and so every multiple of it) exactly.
+func stepDecimals(step float64) int {
+	step = math.Abs(step)
+	if step == 0 || math.IsNaN(step) || math.IsInf(step, 0) {
+		return 0
+	}
+	for d := 0; d < 9; d++ {
+		x := step * math.Pow(10, float64(d))
+		if math.Abs(x-math.Round(x)) < 1e-6*math.Max(1, x) {
+			return d
+		}
+	}
+	return 9
 }
