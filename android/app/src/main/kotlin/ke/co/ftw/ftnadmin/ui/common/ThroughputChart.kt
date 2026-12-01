@@ -67,6 +67,7 @@ fun AxisLineChart(
     plotHeight: Dp = 72.dp,
     fixedMax: Double? = null,
     gapS: Long? = null,
+    timePattern: String = CLOCK_PATTERN,
 ) {
     val main = lines.firstOrNull()?.values.orEmpty()
     val at: List<Instant>? = times.takeIf { it.size == main.size && it.all { t -> t != null } }?.map { it!! }
@@ -87,7 +88,7 @@ fun AxisLineChart(
     if (main.size < 2) return
     val shown = lines.filter { it.values.size >= 2 }
     val axis = if (fixedMax != null) SpeedAxis(fixedMax, niceStep(fixedMax / 2.0)) else speedAxis(shown.flatMap { it.values }.maxOrNull() ?: 0.0)
-    val ticks = remember(main.size, times, stepS) { seriesTicks(main.size, times, stepS, ZoneId.systemDefault()) }
+    val ticks = remember(main.size, times, stepS, timePattern) { seriesTicks(main.size, times, stepS, ZoneId.systemDefault(), timePattern) }
 
     val grid = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
     val labelStyle: TextStyle = MaterialTheme.typography.labelSmall.copy(
@@ -250,5 +251,30 @@ fun LatencyChart(points: List<LatencyPoint>, modifier: Modifier = Modifier, plot
         times = points.map { it.t },
         plotHeight = plotHeight,
         gapS = gapS,
+    )
+}
+
+/**
+ * Uptime chart: percent of probes answered per bucket as a stepped line in the success colour with a soft fill, 0-100 %.
+ * Buckets with no probe are left out by [UptimeHistory] and show as gaps.
+ */
+@Composable
+fun UptimeChart(h: UptimeHistory, modifier: Modifier = Modifier, plotHeight: Dp = 72.dp) {
+    if (h.pct.size < 2) return
+    val summary = buildString {
+        append("Uptime chart, ${h.pct.size} points. ")
+        h.overallPct?.let { append("Overall ${String.format(java.util.Locale.US, "%.1f", it)} percent. ") }
+        append("Lowest ${String.format(java.util.Locale.US, "%.0f", h.pct.min())} percent.")
+    }
+    AxisLineChart(
+        lines = listOf(ChartLine(h.pct, ke.co.ftw.ftnadmin.ui.theme.AppTheme.extended.success, fill = true, stepped = true)),
+        unit = "%",
+        summary = summary,
+        modifier = modifier,
+        times = h.times,
+        plotHeight = plotHeight,
+        fixedMax = 100.0,
+        gapS = h.bucketS,
+        timePattern = timePatternFor(h.bucketS),
     )
 }

@@ -278,3 +278,35 @@ data class CreatedRouter(
     val router: Site = Site(),
     val join: JoinCommand = JoinCommand(),
 )
+
+/** One router in the fleet `GET /availability` answer. [status] is up, down or unknown. */
+@Serializable
+data class AvailabilityRouter(
+    val id: String = "",
+    val name: String = "",
+    val status: String = "",
+    @SerialName("overall_pct") val overallPct: Double? = null,
+)
+
+/**
+ * `GET /availability?period=` (fleet, or one router with `site=`) and `GET /routers/{id}/availability?period=`
+ * (docs/api/v10-availability.md): percent of probes answered per bucket, oldest first. [pct] is null where nothing was
+ * probed. With the fleet monitor off ([monitor] false) the series are empty.
+ */
+@Serializable
+data class Availability(
+    val period: String = "",
+    val from: String = "",
+    val to: String = "",
+    @SerialName("bucket_s") val bucketS: Long = 0,
+    val monitor: Boolean = false,
+    val t: List<String> = emptyList(),
+    val pct: List<Double?> = emptyList(),
+    @SerialName("overall_pct") val overallPct: Double? = null,
+    @SerialName("up_now") val upNow: Int = 0,
+    val total: Int = 0,
+    val routers: List<AvailabilityRouter> = emptyList(),
+    @SerialName("router_id") val routerId: String = "",
+    val name: String = "",
+    val status: String = "",
+)

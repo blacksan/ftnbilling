@@ -231,6 +231,7 @@ fun RouterDetailScreen(
                         }
                     }
                     item { QoeSection(ui.qoe, ui.period, vm::setPeriod) }
+                    item { RouterUptimeSection(id) }
                     item { Text(stringResource(R.string.onus), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground) }
                     when (val o = ui.onts) {
                         Loadable.Loading -> item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { LoadingSpinner() } }

@@ -116,6 +116,8 @@ data class NetworkPerf(
     val nowUpBps: Long?,
     /** Latest aggregated latency sample, else the mean of the routers' period averages; null without ping data. */
     val nowLatencyMs: Double?,
+    /** Share of routers up through today, from `GET /availability`; null when the server has none (or no such API yet). */
+    val uptime: UptimeHistory? = null,
 ) {
     val upPercent: Double get() = percentUp(up, visible)
 }

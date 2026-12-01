@@ -44,6 +44,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ke.co.ftw.ftnadmin.BuildConfig
 import ke.co.ftw.ftnadmin.R
 import ke.co.ftw.ftnadmin.ui.common.LocalContainer
+import ke.co.ftw.ftnadmin.ui.common.OdinLiveMark
 import ke.co.ftw.ftnadmin.ui.common.SecureScreen
 import ke.co.ftw.ftnadmin.ui.common.vmFactory
 import ke.co.ftw.ftnadmin.ui.theme.FieldShape
@@ -99,7 +100,8 @@ private fun BrandLockup() {
         },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Image(painterResource(R.drawable.ic_odin_mark), contentDescription = null, modifier = Modifier.size(150.dp))
+        // The living mark at the static mark's proportions (ring 311 of 400 units), with every city light.
+        OdinLiveMark(size = 150.dp, ringDiameter = 150.dp * (311f / 400f), allLights = true)
         Text("odin", style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.onSurface)
         Text(
             "CONNECT",

@@ -42,6 +42,17 @@ class RouterLiveRepository(private val api: ApiClient) {
             query = mapOf("q" to query?.trim(), "kind" to kind, "online" to online?.toString()),
         )
 
+    /**
+     * Share of routers up over time (`today`, `7d` or `30d`); [routerId] scopes it to one router. Servers before the
+     * availability API answer 404.
+     */
+    suspend fun availability(period: String, routerId: String? = null): Availability =
+        api.get("availability", query = mapOf("period" to period, "site" to routerId))
+
+    /** One router's availability over time. */
+    suspend fun routerAvailability(routerId: String, period: String): Availability =
+        api.get("routers", routerId, "availability", query = mapOf("period" to period))
+
     /** Fleet totals. Pass a router id to scope them to one router. */
     suspend fun overview(routerId: String? = null): Overview = api.get("overview", query = mapOf("router" to routerId))
 
