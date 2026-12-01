@@ -402,7 +402,7 @@ svg.topo a:focus-visible .nd{stroke:var(--focus);stroke-width:3}
 /* ---- auth pages ----------------------------------------------------------------------------- */
 body.auth{display:grid;place-items:center;min-height:100vh;padding:var(--sp-4);background:radial-gradient(900px 420px at 85% -10%,var(--brand-soft),transparent 60%),var(--bg)}
 body.auth main{width:100%;max-width:420px}
-body.auth .card{padding:var(--sp-8);border-radius:var(--r2);box-shadow:var(--shadow);margin:0}
+body.auth .card{padding:var(--sp-8);border-radius:var(--r2);box-shadow:var(--shadow);margin:0;text-align:center}
 body.auth .authlogo{display:block;width:min(232px,72%);height:auto;margin:0 auto var(--sp-5);overflow:visible}
 .authlogo .al-globe{fill:var(--brand);transform-box:fill-box;transform-origin:50% 50%;animation:al-in .6s ease-out both}
 .authlogo .al-odin{fill:var(--ink);animation:rise .5s .35s ease-out both}
@@ -417,7 +417,7 @@ body.auth .authlogo{display:block;width:min(232px,72%);height:auto;margin:0 auto
 body.auth h1{font:600 var(--fs-24)/1.2 var(--f-sans);letter-spacing:-.02em;margin:0 0 var(--sp-1);text-align:center}
 body.auth h1+p.muted{text-align:center}
 body.auth label{display:block;margin:var(--sp-4) 0 0;font:500 var(--fs-13) var(--f-sans)}
-body.auth input{display:block;width:100%;margin-top:6px}
+body.auth input{display:block;width:100%;margin-top:6px;text-align:center}
 body.auth button{width:100%;margin-top:var(--sp-5)}
 body.auth button.alt{background:transparent;color:var(--ink);border-color:var(--line-strong)}
 body.auth .err{background:var(--bad-soft);color:var(--bad);padding:var(--sp-3);border-radius:var(--r1);margin:var(--sp-3) 0}
