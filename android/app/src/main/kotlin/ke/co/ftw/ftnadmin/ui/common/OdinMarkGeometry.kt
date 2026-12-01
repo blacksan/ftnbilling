@@ -4,18 +4,18 @@ package ke.co.ftw.ftnadmin.ui.common
 
 /** Geometry of the living Odin Connect mark, in the web logo's SVG units (globe centre 215,215). */
 internal object OdinMarkGeometry {
-    /** Globe centre. */
-    const val CX = 215f
-    const val CY = 215f
+    /** Globe centre (the pulse ring's centre). */
+    const val CX = 215.0f
+    const val CY = 215.0f
 
     /** Width of the map strip: the land is drawn twice this far apart and slides one width per turn. */
     const val REPEAT = 620.0f
 
-    /** The pulse ring (al-ping): centre and radius. */
-    const val PING_R = 161f
+    /** The pulse ring (al-ping) radius. */
+    const val PING_R = 161.0f
 
-    /** Outer radius of the teal ring. */
-    const val RING_R = 167.1f
+    /** Outer radius of the teal ring, measured from the ring path. */
+    const val RING_R = 167.21f
 
     /** Rest scale of a city light (the 0.62 of the al-sparkle keyframes). */
     const val LIGHT_REST = 0.62f

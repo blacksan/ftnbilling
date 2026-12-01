@@ -100,7 +100,7 @@ class HomeViewModelTest {
 
         override suspend fun availabilityToday(routerId: String?): Availability {
             availabilityCalls += routerId
-            return availability ?: throw ApiError(404, ErrorCode.NOT_FOUND, "Not found")
+            return availability ?: throw ApiError(404, ErrorCode.NOT_FOUND, ke.co.ftw.ftnadmin.ui.common.NO_SUCH_CALL)
         }
     }
 

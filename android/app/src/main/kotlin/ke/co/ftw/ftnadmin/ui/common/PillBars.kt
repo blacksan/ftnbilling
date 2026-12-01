@@ -93,14 +93,14 @@ fun FloatingPill(modifier: Modifier = Modifier, content: @Composable RowScope.()
 }
 
 /**
- * The living Odin Connect mark in the header's left slot: a 52 dp box like the alerts button on the right, the globe ring
- * as wide as that button's circle, so both sides balance and the title stays centred. The bolt reaches a little past the
- * box (about 4 dp up and down), inside the pill's 8 dp padding. Decorative.
+ * The living Odin Connect mark in the header's left slot: a 52 dp box like the alerts button on the right, so both sides
+ * balance and the title stays centred. The globe ring is 48 dp, so the bolt tips (about 2 dp past the box) and the widest
+ * pulse ring (about 4 dp past it) keep at least 3 dp from the pill's edge. Decorative.
  */
 @Composable
 fun BrandMark(modifier: Modifier = Modifier) {
     Box(modifier.size(PillButtonSize), contentAlignment = Alignment.Center) {
-        OdinLiveMark(size = PillButtonSize, ringDiameter = PillButtonSize)
+        OdinLiveMark(size = PillButtonSize, ringDiameter = 48.dp)
     }
 }
 

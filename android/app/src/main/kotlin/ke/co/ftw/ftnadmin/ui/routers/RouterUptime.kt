@@ -94,14 +94,19 @@ class RouterUptimeViewModel(
     }
 }
 
-/** Router page card: period chips, the router's overall share and the stepped uptime chart (or "History not available yet"). */
+/** The router page's uptime view model (the page's pull to refresh also refreshes it). */
 @Composable
-fun RouterUptimeSection(routerId: String, modifier: Modifier = Modifier) {
+fun routerUptimeViewModel(routerId: String): RouterUptimeViewModel {
     val container = LocalContainer.current
-    val vm: RouterUptimeViewModel = viewModel(
+    return viewModel(
         key = "router-uptime-$routerId",
         factory = vmFactory { RouterUptimeViewModel(routerId) { id, p -> container.routerLive.routerAvailability(id, p) } },
     )
+}
+
+/** Router page card: period chips, the router's overall share and the stepped uptime chart (or "History not available yet"). */
+@Composable
+fun RouterUptimeSection(vm: RouterUptimeViewModel, modifier: Modifier = Modifier) {
     val ui by vm.state.collectAsStateWithLifecycle()
     SectionCard("Uptime", modifier) {
         ChipRow(horizontalPadding = 0.dp) {
@@ -119,7 +124,7 @@ fun RouterUptimeSection(routerId: String, modifier: Modifier = Modifier) {
                     Text("History not available yet", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     LabeledValue("Up for the period", v.overallPct?.let { String.format(Locale.US, "%.2f %%", it) } ?: "-")
-                    if (v.pct.size > 1) UptimeChart(v) else Text("Not enough samples yet.", style = MaterialTheme.typography.bodySmall)
+                    if (v.pct.size > 1) UptimeChart(v) else Text("No samples yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

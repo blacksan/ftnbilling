@@ -66,6 +66,12 @@ fun tickIndices(n: Int): List<Int> = when {
 fun sampleTimes(n: Int, end: Instant, stepS: Int): List<Instant> =
     (0 until n).map { end.minusSeconds((n - 1 - it).toLong() * stepS) }
 
+/**
+ * The server's clock: its 5-minute, hourly and daily buckets start on EAT boundaries (midnight EAT for "today"), so charts
+ * of server buckets label their axis in this zone whatever the phone's zone. Live "now" series keep the device zone.
+ */
+val SERVER_ZONE: ZoneId = ZoneId.of("Africa/Nairobi")
+
 /** Owner's rule: always the 24-hour clock ("10:00", "23:59"), whatever the device's 12/24-hour setting; no AM/PM. */
 const val CLOCK_PATTERN = "HH:mm"
 

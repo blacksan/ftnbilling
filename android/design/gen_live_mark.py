@@ -34,6 +34,18 @@ city = one(r'<g class="al-city">(.*?)</g></g><g class="al-city"')
 lights = re.findall(r'translate\(([-\d.]+) ([-\d.]+)\)"><use href="#bl-star" class="c(\d)( al-home)?"', city)
 
 
+def outer_radius(d, cx, cy):
+    """Largest distance from the centre over the path's points (the ring path is absolute M/L/Z only)."""
+    if re.search(r"[a-z]", d.replace("e", "")):
+        sys.exit("ring path has relative commands; outer_radius expects absolute coordinates")
+    nums = list(map(float, re.findall(r"-?\d+\.?\d*", d)))
+    return max(((x - cx) ** 2 + (y - cy) ** 2) ** 0.5 for x, y in zip(nums[0::2], nums[1::2]))
+
+
+cx, cy, ping_r = (float(v) for v in ping)
+ring_r = outer_radius(ring, cx, cy)
+
+
 def chunks(s, n=150):
     return [s[i:i + n] for i in range(0, len(s), n)]
 
@@ -50,11 +62,11 @@ out.append("// partial \"brandlogo\"). Do not edit by hand: change the web logo 
 out.append("package ke.co.ftw.ftnadmin.ui.common\n\n")
 out.append("/** Geometry of the living Odin Connect mark, in the web logo's SVG units (globe centre 215,215). */\n")
 out.append("internal object OdinMarkGeometry {\n")
-out.append("    /** Globe centre. */\n    const val CX = 215f\n    const val CY = 215f\n\n")
+out.append("    /** Globe centre (the pulse ring's centre). */\n    const val CX = %sf\n    const val CY = %sf\n\n" % (repr(cx), repr(cy)))
 out.append("    /** Width of the map strip: the land is drawn twice this far apart and slides one width per turn. */\n")
 out.append("    const val REPEAT = %sf\n\n" % repr(abs(repeat)))
-out.append("    /** The pulse ring (al-ping): centre and radius. */\n    const val PING_R = %sf\n\n" % ping[2])
-out.append("    /** Outer radius of the teal ring. */\n    const val RING_R = 167.1f\n\n")
+out.append("    /** The pulse ring (al-ping) radius. */\n    const val PING_R = %sf\n\n" % repr(ping_r))
+out.append("    /** Outer radius of the teal ring, measured from the ring path. */\n    const val RING_R = %.2ff\n\n" % ring_r)
 out.append("    /** Rest scale of a city light (the 0.62 of the al-sparkle keyframes). */\n    const val LIGHT_REST = 0.62f\n\n")
 out.append(kstr("DISC", disc))
 out.append(kstr("RING", ring))

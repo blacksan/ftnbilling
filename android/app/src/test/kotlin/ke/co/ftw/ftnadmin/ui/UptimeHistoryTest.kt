@@ -5,6 +5,7 @@ import ke.co.ftw.ftnadmin.core.network.ApiJson
 import ke.co.ftw.ftnadmin.core.network.ErrorCode
 import ke.co.ftw.ftnadmin.data.routers.Availability
 import ke.co.ftw.ftnadmin.ui.common.Loadable
+import ke.co.ftw.ftnadmin.ui.common.NO_SUCH_CALL
 import ke.co.ftw.ftnadmin.ui.common.clockTicks
 import ke.co.ftw.ftnadmin.ui.common.isMissingEndpoint
 import ke.co.ftw.ftnadmin.ui.common.timePatternFor
@@ -44,14 +45,29 @@ class UptimeHistoryTest {
         assertEquals(99.62, h.overallPct!!, 0.0)
     }
 
-    @Test fun noHistoryWhenTheMonitorIsOffOrNothingWasProbed() {
+    @Test fun noHistoryWhenTheMonitorIsOffAndNoSamplesWhenNothingWasProbed() {
         assertNull(Availability(monitor = false, t = listOf("2026-12-02T00:00:00Z"), pct = listOf(100.0)).toHistory())
-        assertNull(Availability(monitor = true).toHistory())
-        assertNull(Availability(monitor = true, t = listOf("2026-12-02T00:00:00Z"), pct = listOf(null)).toHistory())
+        // The monitor runs but nothing is probed yet: a history with no points ("No samples yet"), not "not available".
+        assertTrue(Availability(monitor = true).toHistory()!!.pct.isEmpty())
+        assertTrue(Availability(monitor = true, t = listOf("2026-12-02T00:00:00Z"), pct = listOf(null)).toHistory()!!.pct.isEmpty())
     }
 
-    @Test fun missingEndpointIsA404() {
-        assertTrue(ApiError(404, ErrorCode.NOT_FOUND, "Not found").isMissingEndpoint())
+    @Test fun theLastStepEndsAtTheBucketEndButNotPastNow() {
+        val a = Availability(
+            monitor = true, bucketS = 300, to = "2026-12-02T09:14:03Z",
+            t = listOf("2026-12-02T09:05:00Z", "2026-12-02T09:10:00Z"), pct = listOf(100.0, 100.0),
+        )
+        assertEquals(Instant.parse("2026-12-02T09:14:03Z"), a.toHistory()!!.end)
+        val done = a.copy(to = "2026-12-02T10:00:00Z")
+        assertEquals(Instant.parse("2026-12-02T09:15:00Z"), done.toHistory()!!.end)
+    }
+
+    @Test fun onlyAMissingCallCountsAsAMissingEndpoint() {
+        // An older server's catch-all for unknown /api/v1/ calls, and a bare 404 (no JSON envelope, e.g. from a proxy).
+        assertTrue(ApiError(404, ErrorCode.NOT_FOUND, NO_SUCH_CALL).isMissingEndpoint())
+        assertTrue(ApiError(404, ErrorCode.UNKNOWN, "The server answered with an error (HTTP 404).").isMissingEndpoint())
+        // The API's own not_found (an unknown or removed router) is a real error.
+        assertFalse(ApiError(404, ErrorCode.NOT_FOUND, "No such router.").isMissingEndpoint())
         assertFalse(ApiError(503, "router_unreachable", "x").isMissingEndpoint())
         assertFalse(IllegalStateException().isMissingEndpoint())
     }
@@ -67,7 +83,7 @@ class UptimeHistoryTest {
     }
 
     @Test fun routerUptimeFallsBackOn404AndShowsGaps() = runTest(main.dispatcher) {
-        var answer: () -> Availability = { throw ApiError(404, ErrorCode.NOT_FOUND, "Not found") }
+        var answer: () -> Availability = { throw ApiError(404, ErrorCode.NOT_FOUND, NO_SUCH_CALL) }
         val periods = mutableListOf<String>()
         val vm = main.track(RouterUptimeViewModel("r1") { _, p -> periods += p; answer() })
         runCurrent()
@@ -92,6 +108,12 @@ class UptimeHistoryTest {
         runCurrent()
         assertTrue(vm.state.value.history is Loadable.Ready)
         vm.setPeriod("30d")
+        runCurrent()
+        assertTrue(vm.state.value.history is Loadable.Failed)
+
+        // A removed router (the API's own not_found) is an error too, not "no history".
+        answer = { throw ApiError(404, ErrorCode.NOT_FOUND, "No such router.") }
+        vm.setPeriod("today")
         runCurrent()
         assertTrue(vm.state.value.history is Loadable.Failed)
     }

@@ -65,6 +65,7 @@ import ke.co.ftw.ftnadmin.domain.QoeSeries
 import ke.co.ftw.ftnadmin.domain.Site
 import ke.co.ftw.ftnadmin.domain.WanStats
 import ke.co.ftw.ftnadmin.ui.common.BUCKET_S
+import ke.co.ftw.ftnadmin.ui.common.SERVER_ZONE
 import ke.co.ftw.ftnadmin.ui.common.Card
 import ke.co.ftw.ftnadmin.ui.common.Inclusion
 import ke.co.ftw.ftnadmin.ui.common.LatencyChart
@@ -378,6 +379,7 @@ private fun ThroughputCard(p: NetworkPerf, all: Boolean) {
                         times = p.aggregate.times,
                         plotHeight = 110.dp,
                         gapS = BUCKET_S,
+                        zone = SERVER_ZONE,
                     )
                 } else {
                     Muted("No samples yet today.")

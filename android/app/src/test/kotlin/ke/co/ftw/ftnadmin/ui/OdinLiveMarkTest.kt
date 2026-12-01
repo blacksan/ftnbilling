@@ -1,7 +1,10 @@
 package ke.co.ftw.ftnadmin.ui
 
 import androidx.compose.ui.graphics.vector.PathParser
+import ke.co.ftw.ftnadmin.ui.common.MARK_FRAME_MS
 import ke.co.ftw.ftnadmin.ui.common.MARK_SPIN_MS
+import ke.co.ftw.ftnadmin.ui.common.markPose
+import ke.co.ftw.ftnadmin.ui.common.markTimeMs
 import ke.co.ftw.ftnadmin.ui.common.OdinMarkGeometry
 import ke.co.ftw.ftnadmin.ui.common.boltFlash
 import ke.co.ftw.ftnadmin.ui.common.markLights
@@ -34,6 +37,19 @@ class OdinLiveMarkTest {
             val o = markSpinOffset(ms)
             assertTrue("$ms -> $o", o >= 0f && o < g.REPEAT)
         }
+    }
+
+    @Test fun marksAtTheSameFrameShowTheSamePoseAndTimeRunsOn() {
+        val frame = 987_654_321_012_345L
+        // Two marks (the outgoing and incoming headers of a tab slide) read the same frame clock: same pose.
+        assertEquals(markPose(markTimeMs(frame)), markPose(markTimeMs(frame)))
+        // Frames within the same ~30 fps slot share the time, so both marks skip the same frames.
+        val t = markTimeMs(frame)
+        assertEquals(0L, Math.floorMod(t, MARK_FRAME_MS))
+        assertEquals(t, markTimeMs(t * 1_000_000 + (MARK_FRAME_MS - 1) * 1_000_000))
+        // The time is the clock itself (no per-mark start): after a pause of 10 s the pose is 10 s further on.
+        val later = markTimeMs(frame + 10_000_000_000L)
+        assertTrue(later - t in (10_000 - MARK_FRAME_MS)..(10_000 + MARK_FRAME_MS))
     }
 
     @Test fun twinkleStaysWithinItsKeyframes() {

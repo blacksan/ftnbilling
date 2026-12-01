@@ -1,5 +1,9 @@
 package ke.co.ftw.ftnadmin.ui.common
 
+import android.content.ContentResolver
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
@@ -7,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -14,6 +19,8 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -124,15 +131,60 @@ fun pingScale(phase: Float): Float {
 fun markLights(all: Boolean): IntArray =
     OdinMarkGeometry.LIGHT_CLASS.indices.filter { all || OdinMarkGeometry.LIGHT_CLASS[it] == 1 || OdinMarkGeometry.LIGHT_CLASS[it] == 3 }.toIntArray()
 
-/** True when the system animator duration scale is 0 (Settings > Accessibility > Remove animations, or developer options). */
+/** Animation frames are at most this far apart (about 30 fps): the mark moves slowly, so this halves the redraws. */
+const val MARK_FRAME_MS = 33L
+
+/**
+ * The mark's time for a frame: the frame clock in ms, rounded down to [MARK_FRAME_MS]. Every mark on screen reads the same
+ * frame clock, so two marks (the outgoing and incoming headers during a tab slide) show the same pose, and the phase runs
+ * on across tab switches instead of restarting.
+ */
+fun markTimeMs(frameNanos: Long): Long {
+    val ms = frameNanos / 1_000_000
+    return ms - Math.floorMod(ms, MARK_FRAME_MS)
+}
+
+/** The mark's pose at [ms] (for tests and previews; the draw code computes the same values without an object). */
+data class MarkPose(val spin: Float, val flash: Float, val ping1: Float, val ping2: Float, val sparkle: List<Float>)
+
+fun markPose(ms: Long): MarkPose = MarkPose(
+    spin = markSpinOffset(ms),
+    flash = boltFlash(markPhase(ms, MARK_FLASH_MS, MARK_FLASH_DELAY_MS)),
+    ping1 = pingAlpha(markPhase(ms, MARK_FLASH_MS, MARK_FLASH_DELAY_MS)),
+    ping2 = pingAlpha(markPhase(ms, MARK_FLASH_MS, MARK_PING2_DELAY_MS)),
+    sparkle = (1..5).map { sparkleScale(sparklePhase(ms, it)) },
+)
+
+private fun animatorScale(resolver: ContentResolver): Float =
+    Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+
+/**
+ * True while the system animator duration scale is 0 (Settings > Accessibility > Remove animations, or developer
+ * options). Observed, so turning animations off or on applies at once.
+ */
 @Composable
-private fun reducedMotion(): Boolean {
+private fun animationsOff(): Boolean {
     val resolver = LocalContext.current.contentResolver
-    return remember(resolver) { Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    val scale by produceState(initialValue = animatorScale(resolver), resolver) {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                value = animatorScale(resolver)
+            }
+        }
+        resolver.registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, observer)
+        awaitDispose { resolver.unregisterContentObserver(observer) }
+    }
+    return scale == 0f
 }
 
 private fun parse(d: String, evenOdd: Boolean = false): Path =
     PathParser().parsePathString(d).toPath().also { if (evenOdd) it.fillType = PathFillType.EvenOdd }
+
+/** The mark's paths, parsed once per process (they never change and are only read when drawing). */
+private val MARK_PATHS: MarkPaths by lazy {
+    val g = OdinMarkGeometry
+    MarkPaths(parse(g.DISC), parse(g.RING, evenOdd = true), parse(g.LAND, evenOdd = true), parse(g.BOLT), parse(g.STAR))
+}
 
 /**
  * The living Odin Connect mark, as on the website: the land turns inside the teal ring (one turn a minute, seamless),
@@ -152,9 +204,7 @@ fun OdinLiveMark(
     allLights: Boolean = false,
 ) {
     val g = OdinMarkGeometry
-    val paths = remember {
-        MarkPaths(parse(g.DISC), parse(g.RING, evenOdd = true), parse(g.LAND, evenOdd = true), parse(g.BOLT), parse(g.STAR))
-    }
+    val paths = MARK_PATHS
     val lights = remember(allLights) { markLights(allLights) }
     val ring = MaterialTheme.colorScheme.primary
     val x = AppTheme.extended
@@ -164,27 +214,31 @@ fun OdinLiveMark(
     val glow = x.markBoltGlow
     val edgeColor = x.markCityEdge
 
-    val still = reducedMotion()
+    val still = animationsOff()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val state by lifecycle.currentStateAsState()
     val running = !still && state.isAtLeast(Lifecycle.State.RESUMED)
-    val time = remember { mutableLongStateOf(0L) }
+    val time = remember { mutableLongStateOf(markTimeMs(System.nanoTime())) }
     LaunchedEffect(running) {
         if (!running) return@LaunchedEffect
-        // Continue from where it stopped, so a resume does not jump.
-        val base = time.longValue
-        val start = withFrameNanos { it }
-        while (true) withFrameNanos { now -> time.longValue = base + (now - start) / 1_000_000 }
+        // The shared frame clock, at most ~30 fps: the state (and so a redraw) changes only when the rounded time does.
+        while (true) {
+            withFrameNanos { now ->
+                val t = markTimeMs(now)
+                if (t != time.longValue) time.longValue = t
+            }
+        }
     }
 
     Spacer(
-        modifier.size(size).drawWithCache {
+        // Its own layer: a frame re-records only the mark, not the header around it.
+        modifier.size(size).graphicsLayer {}.drawWithCache {
             val k = ringDiameter.toPx() / (2 * g.RING_R)
             val minLight = 1.dp.toPx() / k // a light is at least 1 dp across...
             val lightBoost = max(1f, minLight / (2 * 5.2f * g.LIGHT_REST))
             val pingStroke = Stroke(width = 3f)
             val edge = Stroke(width = 1.2f)
-            val glowStrokes = arrayOf(Stroke(width = 18f), Stroke(width = 9f))
+            val glowStrokes = arrayOf(Stroke(width = 18f, join = StrokeJoin.Round), Stroke(width = 9f, join = StrokeJoin.Round))
             val showEdge = k > 0.25f // the dark outline of a light only where it is wider than about half a pixel
             val centre = Offset(g.CX, g.CY)
             onDrawBehind {
