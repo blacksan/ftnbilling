@@ -213,10 +213,11 @@ func TestSettingsSecretsNeverRendered(t *testing.T) {
 
 func TestSettingsSaveKCB(t *testing.T) {
 	r := newSetRig(t)
+	// Secret fields (the key and secret) require the current password.
 	_, msg, _ := r.post("/admin/settings/kcbbuni", url.Values{
 		"kcb.enabled": {"1"}, "kcb.consumer_key": {"ckey12345"}, "kcb.consumer_secret": {"csecret12345"},
 		"kcb.shortcode": {"522533"}, "kcb.shared_shortcode": {"1"}, "kcb.passkey": {""},
-		"kcb.base_url": {"https://uat.buni.kcbgroup.com"},
+		"kcb.base_url": {"https://uat.buni.kcbgroup.com"}, "current_password": {pw},
 	})
 	if !strings.HasPrefix(msg, "Saved") {
 		t.Fatalf("save: %q", msg)
@@ -224,8 +225,8 @@ func TestSettingsSaveKCB(t *testing.T) {
 	if page := r.get(t, "/admin/settings/kcbbuni"); !strings.Contains(page, "522533") {
 		t.Error("short code not shown after save")
 	}
-	// A too-short consumer key is rejected.
-	if _, msg, _ = r.post("/admin/settings/kcbbuni", url.Values{"kcb.consumer_key": {"short"}}); !strings.HasPrefix(msg, "Error") {
+	// A too-short consumer key is rejected (password supplied, so it reaches validation).
+	if _, msg, _ = r.post("/admin/settings/kcbbuni", url.Values{"kcb.consumer_key": {"short"}, "current_password": {pw}}); !strings.HasPrefix(msg, "Error") {
 		t.Errorf("short key accepted: %q", msg)
 	}
 }
