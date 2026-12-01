@@ -88,7 +88,7 @@ class AppLock(private val settings: Settings, scope: CoroutineScope) {
 
     /** Prompts and unlocks on success. */
     fun unlockWithPrompt(activity: FragmentActivity, onResult: (AuthResult) -> Unit) {
-        prompt(activity, "Unlock FTN Admin") { r ->
+        prompt(activity, "Unlock Odin Connect") { r ->
             if (r is AuthResult.Success) unlock()
             onResult(r)
         }

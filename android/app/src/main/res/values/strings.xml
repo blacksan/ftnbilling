@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">FTN Admin</string>
+    <string name="app_name">Odin Connect</string>
     <string name="action_try_again">Try again</string>
     <string name="action_back">Back</string>
     <string name="action_settings">Settings</string>

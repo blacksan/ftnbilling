@@ -85,7 +85,7 @@
 {{if .CanWrite}}<div class="grid2" id="add">
 <div class="card"><b>Add an ONU</b><form method="post" action="/admin/equipment/save" class="mt-2 f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="next" value="/admin/equipment?tab=onu"><input type="hidden" name="kind" value="ont">{{template "sitepick" .}}
 <label class="half">Serial<input name="serial" value="{{.Data.AddSerial}}"></label><label class="half">GPON serial<input name="gpon_serial" placeholder="if different"></label><label class="half">WAN MAC<input name="mac" placeholder="AA:BB:CC:DD:EE:FF"></label><label class="half">Model<input name="model" value="{{.Data.AddModel}}"></label><button>Add ONU</button></form>
-<p class="muted" style="margin:6px 0 0">Starts in stock. Use the WAN MAC the router sees: the label MAC is often the LAN MAC, so confirm it on New devices when the ONU first connects (TR-069 reports it too). Open the ONU to set its OLT and PON port.</p></div>
+<p class="muted" style="margin:6px 0 0">Starts in stock. Use the WAN MAC the router sees; the label MAC is often the LAN MAC. Open the ONU to set its OLT and PON port.</p></div>
 <div class="card"><b>Import a list (CSV)</b><p class="muted" style="margin:4px 0">One item per line: <code>kind,serial,mac,model[,gpon serial]</code>, with kind onu, switch, ap, splitter, ups ... A serial already in the register is skipped.</p>
 <form method="post" action="/admin/equipment/import" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="next" value="/admin/equipment?tab=onu"><textarea name="lines" rows="4" placeholder="e.g. onu,ZTEG12345678,AA:BB:CC:DD:EE:01,F601"></textarea><button>Import</button></form></div></div>{{end}}
 {{template "afoot" .}}{{end}}

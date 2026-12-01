@@ -1,4 +1,4 @@
-/* Fast Tech Net admin: small vanilla script. No framework, no network except
+/* Odin Connect admin: small vanilla script. No framework, no network except
    this site. Every handler the pages used to carry inline lives here, so the
    admin CSP can refuse inline script. */
 "use strict";

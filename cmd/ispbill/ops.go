@@ -102,7 +102,7 @@ func startOps(ctx context.Context, wg *sync.WaitGroup, setm *settings.Manager, m
 	var live atomic.Pointer[config.Config]
 	live.Store(&cfg)
 	engine := alerts.New(alerts.Options{
-		Path: filepath.Join(cfg.DataDir, "alerts.json"), In: alertInputs{st, mgr, prober}, Out: box, Log: log, Lang: cfg.WALang,
+		Path: filepath.Join(cfg.DataDir, "alerts.json"), In: alertInputs{st, mgr, prober}, Out: box, Log: log, Lang: cfg.WALang, Brand: cfg.BrandName,
 		Backup: func(now time.Time) string { return alerts.BackupProblem(backupPath, now) },
 		Targets: func() alerts.Targets {
 			c := *live.Load()

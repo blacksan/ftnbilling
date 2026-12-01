@@ -17,5 +17,5 @@
 <td class="act">{{if eq .M.Status "queued"}}{{if or (ne .M.Kind "admin_alert") (eq $.Role "owner")}}<form method="post" action="/admin/messages/cancel" class="i"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.M.ID}}"><button>Cancel</button></form>{{end}}
 {{else if or (eq .M.Status "failed") (eq .M.Status "skipped") (eq .M.Status "cancelled")}}<form method="post" action="/admin/messages/retry" class="i"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.M.ID}}"><button>Retry</button></form>{{end}}</td></tr>
 {{else}}<tr><td colspan="8">No messages{{if or .Data.Status .Data.Channel}} match this filter{{else}} yet{{end}}.</td></tr>{{end}}</table></div>
-<p class="muted">Showing the newest 400. Each message is sent once: a repeated event does not create a second one. Failed messages are retried up to 8 times with growing waits before they show here as failed.</p>
+<p class="muted">Showing the newest 400. Failed messages are retried up to 8 times first.</p>
 {{template "afoot" .}}{{end}}

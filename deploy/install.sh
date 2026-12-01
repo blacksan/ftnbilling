@@ -17,7 +17,8 @@
 # are public, protected by the app's own login with a second factor), WireGuard
 # wg0 for the routers, WireGuard wg-mgmt for remote WinBox (your laptop or phone
 # reaches the routers' WinBox through this server; devices are added with
-# ftnbilling-mgmt), ufw, rclone (Google Drive backup), unattended security
+# ftnbilling-mgmt), ufw, fail2ban (SSH brute-force bans), rclone (Google Drive
+# backup), unattended security
 # upgrades, a swap file on small servers, 6-hourly database dumps and a monthly
 # restore drill. See deploy/README.md.
 #
@@ -40,6 +41,7 @@
 #   FROM_SOURCE=1 skip releases, clone BRANCH and build on the server.
 #   NO_POSTGRES=1 keep the JSON-file store; do not install PostgreSQL.
 #   NO_FIREWALL=1 do not touch ufw.
+#   NO_FAIL2BAN=1 do not install/enable fail2ban (SSH brute-force protection).
 #   DRY_RUN=1     print what would be done; change nothing (works without root).
 #   ADMIN_PASS    a random one is generated on first install.
 #   CADDY_MPESA_IPS  space- or comma-separated IPs/CIDRs that Caddy lets reach
@@ -364,7 +366,7 @@ packages() {
   step "system packages (apt)"
   apt_get update -qq
   apt_install curl ca-certificates gnupg git tar xz-utils unzip jq ufw qrencode wireguard-tools \
-    debian-keyring debian-archive-keyring apt-transport-https unattended-upgrades cron iputils-ping traceroute
+    debian-keyring debian-archive-keyring apt-transport-https unattended-upgrades cron iputils-ping traceroute fail2ban
 }
 
 # ---------------------------------------------------------------------------
@@ -405,6 +407,22 @@ system_setup() {
   printf '// Fast Tech Net: security updates only (the distro default origins), never reboot by itself.\nUnattended-Upgrade::Automatic-Reboot "false";\nUnattended-Upgrade::Remove-Unused-Dependencies "true";\n' \
     | writef 644 root:root /etc/apt/apt.conf.d/52ftnbilling-unattended
   run systemctl enable --now unattended-upgrades
+  # SSH brute-force protection. jail.local is ours and survives package upgrades;
+  # the systemd backend reads the journal, so it works whatever port SSH is on.
+  # Coexists with ufw (fail2ban inserts its own chain). Trusted subnets (loopback
+  # and the WireGuard tunnels) are never banned. NO_FAIL2BAN=1 skips it.
+  if [ "${NO_FAIL2BAN:-0}" = 1 ]; then
+    note "fail2ban: NO_FAIL2BAN=1, skipped"
+  else
+    local f2bport
+    f2bport=$(sshd -T 2>/dev/null | awk '/^port /{print $2; exit}' || true); f2bport=${f2bport:-22}
+    printf '[DEFAULT]\nbantime = 1h\nfindtime = 10m\nmaxretry = 5\nbantime.increment = true\nbantime.maxtime = 1w\nbackend = systemd\nignoreip = 127.0.0.1/8 ::1 %s %s\n\n[sshd]\nenabled = true\nport = %s\n' \
+      "$WG_SUBNET" "${MGMT_SUBNET:-10.98.0.0/24}" "$f2bport" \
+      | writef 644 root:root /etc/fail2ban/jail.local
+    run systemctl enable --now fail2ban
+    [ "$WROTE" = 1 ] && try systemctl reload fail2ban
+    note "fail2ban: SSH jail active (5 fails/10 min -> 1 h ban, escalating to 1 week)"
+  fi
 }
 
 # ---------------------------------------------------------------------------
@@ -1092,9 +1110,14 @@ SQL
 # real payments, which are then never credited. Set
 # CADDY_MPESA_IPS="<ip/cidr> ..." once you have Safaricom's current ranges.
 #
-# SUGGESTED, UNVERIFIED (written from memory; verify with Safaricom before use;
-# they have changed addresses before):
-#   CADDY_MPESA_IPS="196.201.214.200 196.201.214.206 196.201.213.114 196.201.214.207 196.201.214.208 196.201.213.44 196.201.212.127 196.201.212.138 196.201.212.129 196.201.212.136 196.201.212.74 196.201.212.69"
+# SUGGESTED, UNVERIFIED (verify with Safaricom before use; they have changed
+# addresses before). Daraja's documented callback IPs all sit inside three /24
+# blocks; allowlisting the blocks, not the dozen single IPs, survives Safaricom
+# rotating an address within range (a stale single-IP list is what 403s real
+# payments):
+#   CADDY_MPESA_IPS="196.201.212.0/24 196.201.213.0/24 196.201.214.0/24"
+# The individual IPs this covers: 196.201.214.200/.206/.207/.208, 196.201.213.114/.44,
+# 196.201.212.127/.138/.129/.136/.74/.69. Some setups also see 196.13.107.0/24 (AS37061).
 
 # Prints the Caddyfile lines that limit /pay/cb/* by source address (CF_CB).
 mpesa_cb_block() {

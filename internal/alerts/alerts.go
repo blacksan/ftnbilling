@@ -235,6 +235,7 @@ type Options struct {
 	Now     func() time.Time
 	Every   time.Duration // default 30s
 	Lang    string
+	Brand   string // display name in alert subjects; default "Odin Connect"
 	// Backup reports a problem with the nightly backup ("" = fine). Optional.
 	Backup func(now time.Time) string
 }
@@ -270,6 +271,9 @@ func New(o Options) *Engine {
 	}
 	if o.Every <= 0 {
 		o.Every = 30 * time.Second
+	}
+	if o.Brand == "" {
+		o.Brand = "Odin Connect"
 	}
 	e := &Engine{o: o, now: o.Now}
 	e.d = fileData{Settings: DefaultSettings()}
@@ -772,7 +776,7 @@ func (e *Engine) compose(status, rule, building, detail, dedupe string, at time.
 	if set.Email {
 		for _, to := range tg.Email {
 			m := base
-			m.Channel, m.To, m.Subject, m.Text, m.DedupeKey = notify.ChanEmail, to, "[Fast Tech Net] "+head, text, dk("email", to)
+			m.Channel, m.To, m.Subject, m.Text, m.DedupeKey = notify.ChanEmail, to, "["+e.o.Brand+"] "+head, text, dk("email", to)
 			out = append(out, m)
 		}
 	}
