@@ -2,6 +2,7 @@ package sites
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -63,14 +64,14 @@ func TestSetupScriptHasNoLegacyNameOutsideTheLegacyBlock(t *testing.T) {
 			if strings.HasPrefix(strings.TrimSpace(l), "#") {
 				continue
 			}
-			if strings.Contains(l, objname.LegacyTag) {
+			if strings.Contains(strings.ToLower(l), objname.LegacyTag) {
 				t.Errorf("%s line %d: %s", name, i+1, l)
 			}
 		}
 	}
 	for _, s := range []string{ResetStubScript, BootstrapCommand("https://billing.example.co.ke", "tok", true)} {
 		s = strings.ReplaceAll(strings.ReplaceAll(s, LegacySetupFile, ""), LegacyResetFile, "")
-		if strings.Contains(s, objname.LegacyTag) {
+		if strings.Contains(strings.ToLower(s), objname.LegacyTag) {
 			t.Errorf("legacy name in %q", s)
 		}
 	}
@@ -235,7 +236,7 @@ func TestLegacyRouterNeedsSetupRerun(t *testing.T) {
 // The script's header and refusal text name the install (cfg.BrandName), made safe for a script line.
 func TestBootstrapNamesTheBrand(t *testing.T) {
 	in := benchInput(benchSite())
-	in.Brand = "Odin Connect\n\"$[x]"
+	in.Brand = "Odin Connect\n\"$[x]é"
 	out, err := RenderBootstrap(in)
 	if err != nil {
 		t.Fatal(err)
@@ -243,5 +244,29 @@ func TestBootstrapNamesTheBrand(t *testing.T) {
 	s := string(out)
 	if !strings.HasPrefix(s, "# Odin Connectx: bootstrap script for") || !strings.Contains(s, "set up by the Odin Connectx set-up script") {
 		t.Fatalf("%.200s", s)
+	}
+}
+
+// OLT management on a router not yet set up again: its "ftn: oltm" rows are not taken for someone else's
+// address; the server refuses with ErrLegacyNames and writes nothing.
+func TestEnsureOLTMgmtOnALegacyRouterWritesNothing(t *testing.T) {
+	f, s, m := portsRig(t)
+	setOLTPort(t, f, s.ID, "ether5")
+	m.SeedRow("/ip/address", R{"address": "192.168.8.1/24", "interface": "ether5", "comment": objname.LegacyComment + "oltm address"})
+	m.ResetWrites()
+	if err := f.m.EnsureOLTMgmt(context.Background(), s.ID, "system"); !errors.Is(err, objname.ErrLegacyNames) {
+		t.Fatalf("err %v", err)
+	}
+	if m.Writes() != 0 {
+		t.Fatalf("%d writes", m.Writes())
+	}
+}
+
+// Every line of the legacy block is short (RouterOS /import line lengths are not documented).
+func TestLegacyBlockLinesAreShort(t *testing.T) {
+	for _, l := range strings.Split(legacyBlock(t, goldenScripts(t)["dhcp"]), "\n") {
+		if len(l) > 500 {
+			t.Errorf("%d characters: %.80s...", len(l), l)
+		}
 	}
 }

@@ -62,11 +62,14 @@
 # Routers set up before the rename to Odin names: what that generation made and a reset keeps (the API user,
 # the script files), or anything else of it, is removed by exact name or comment. Nothing else is touched.
 :do {
-  :foreach c in={{arr .LegacyComments}} do={
-{{- range .LegacyMenus}}
+{{- $menus := .LegacyMenus}}
+{{- range chunks .LegacyComments 8}}
+  :foreach c in={{arr .}} do={
+{{- range $menus}}
     :do { {{.}} remove [find where comment=$c] } on-error={}
 {{- end}}
   }
+{{- end}}
   :foreach n in={{arr .Legacy.AddressLists}} do={ :do { /ip/firewall/address-list remove [find where list=$n] } on-error={} }
   :foreach n in={{arr .Legacy.DHCPServers}} do={ :do { /ip/dhcp-server remove [find where name=$n] } on-error={} }
   :foreach n in={{arr .Legacy.DHCPOptions}} do={ :do { /ip/dhcp-server/option remove [find where name=$n] } on-error={} }

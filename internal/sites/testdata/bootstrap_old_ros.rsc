@@ -62,7 +62,260 @@
 # Routers set up before the rename to Odin names: what that generation made and a reset keeps (the API user,
 # the script files), or anything else of it, is removed by exact name or comment. Nothing else is touched.
 :do {
-  :foreach c in={"ftn: IPoE DHCP";"ftn: LAN DHCP";"ftn: LAN DHCP network";"ftn: LAN gateway";"ftn: LAN list";"ftn: LAN member";"ftn: LAN pool";"ftn: LAN port";"ftn: WAN address";"ftn: WAN default route";"ftn: WAN dhcp";"ftn: WAN list";"ftn: WAN member";"ftn: WAN pppoe";"ftn: acs to onu";"ftn: admin LAN bridge";"ftn: admin allow billing site";"ftn: admin net no internet";"ftn: admin no internet";"ftn: billing API";"ftn: billing server";"ftn: customer DHCP network";"ftn: customer VLAN";"ftn: customer bridge";"ftn: customer dhcp";"ftn: customer dns";"ftn: customer gateway";"ftn: customer icmp";"ftn: customer masquerade";"ftn: customer port";"ftn: customers to wan";"ftn: forward drop invalid";"ftn: forward drop rest";"ftn: forward est/rel";"ftn: hold";"ftn: input drop invalid";"ftn: input drop rest";"ftn: input est/rel";"ftn: ipoe block rest";"ftn: ipoe customer est/rel in (above FastTrack, so queues apply)";"ftn: ipoe customer est/rel out (above FastTrack, so queues apply)";"ftn: ipoe isolate flats";"ftn: ipoe walled dhcp ftn-suspended";"ftn: ipoe walled dhcp ftn-unreg";"ftn: ipoe walled dns redirect tcp ftn-suspended";"ftn: ipoe walled dns redirect tcp ftn-unreg";"ftn: ipoe walled dns redirect udp ftn-suspended";"ftn: ipoe walled dns redirect udp ftn-unreg";"ftn: ipoe walled http to the payment page ftn-suspended";"ftn: ipoe walled http to the payment page ftn-unreg";"ftn: ipoe walled icmp ftn-suspended";"ftn: ipoe walled icmp ftn-unreg";"ftn: ipoe walled input drop ftn-suspended";"ftn: ipoe walled input drop ftn-unreg";"ftn: ipoe walled payment page ftn-suspended";"ftn: ipoe walled payment page ftn-unreg";"ftn: ipoe walled reject ftn-suspended";"ftn: ipoe walled reject ftn-unreg";"ftn: ipoe walled reject tcp ftn-suspended";"ftn: ipoe walled reject tcp ftn-unreg";"ftn: ipv6 drop";"ftn: ipv6 input drop non-LAN";"ftn: ipv6 input est/rel";"ftn: ipv6 input icmpv6";"ftn: lan input";"ftn: lan masquerade";"ftn: lan to customers";"ftn: mgmt icmp";"ftn: mgmt route";"ftn: mgmt winbox";"ftn: no WAN DNS";"ftn: onu dhcp";"ftn: onu mgmt DHCP";"ftn: onu mgmt DHCP network";"ftn: onu mgmt VLAN";"ftn: onu mgmt drop in";"ftn: onu mgmt drop out";"ftn: onu mgmt gateway";"ftn: onu mgmt option 43";"ftn: onu mgmt pool";"ftn: onu ntp";"ftn: onu to acs";"ftn: tunnel address";"ftn: tunnel to the billing server";"ftn: unregistered pool";"ftn: unregistered range";"ftn: wg drop other input";"ftn: wg icmp";"ftn: wg no forward in";"ftn: wg no forward out";"ftn: wg rest"} do={
+  :foreach c in={"ftn: IPoE DHCP";"ftn: LAN DHCP";"ftn: LAN DHCP network";"ftn: LAN gateway";"ftn: LAN list";"ftn: LAN member";"ftn: LAN pool";"ftn: LAN port"} do={
+    :do { /interface/bridge/port remove [find where comment=$c] } on-error={}
+    :do { /interface/list/member remove [find where comment=$c] } on-error={}
+    :do { /interface/list remove [find where comment=$c] } on-error={}
+    :do { /interface/pppoe-client remove [find where comment=$c] } on-error={}
+    :do { /interface/vlan remove [find where comment=$c] } on-error={}
+    :do { /interface/wireguard/peers remove [find where comment=$c] } on-error={}
+    :do { /interface/wireguard remove [find where comment=$c] } on-error={}
+    :do { /interface/bridge remove [find where comment=$c] } on-error={}
+    :do { /ip/address remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-client remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server/network remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server/option remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/address-list remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/filter remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/nat remove [find where comment=$c] } on-error={}
+    :do { /ip/pool remove [find where comment=$c] } on-error={}
+    :do { /ip/route remove [find where comment=$c] } on-error={}
+    :do { /ipv6/firewall/filter remove [find where comment=$c] } on-error={}
+    :do { /user/group remove [find where comment=$c] } on-error={}
+    :do { /user remove [find where comment=$c] } on-error={}
+  }
+  :foreach c in={"ftn: WAN address";"ftn: WAN default route";"ftn: WAN dhcp";"ftn: WAN list";"ftn: WAN member";"ftn: WAN pppoe";"ftn: acs to onu";"ftn: admin LAN bridge"} do={
+    :do { /interface/bridge/port remove [find where comment=$c] } on-error={}
+    :do { /interface/list/member remove [find where comment=$c] } on-error={}
+    :do { /interface/list remove [find where comment=$c] } on-error={}
+    :do { /interface/pppoe-client remove [find where comment=$c] } on-error={}
+    :do { /interface/vlan remove [find where comment=$c] } on-error={}
+    :do { /interface/wireguard/peers remove [find where comment=$c] } on-error={}
+    :do { /interface/wireguard remove [find where comment=$c] } on-error={}
+    :do { /interface/bridge remove [find where comment=$c] } on-error={}
+    :do { /ip/address remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-client remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server/network remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server/option remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/address-list remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/filter remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/nat remove [find where comment=$c] } on-error={}
+    :do { /ip/pool remove [find where comment=$c] } on-error={}
+    :do { /ip/route remove [find where comment=$c] } on-error={}
+    :do { /ipv6/firewall/filter remove [find where comment=$c] } on-error={}
+    :do { /user/group remove [find where comment=$c] } on-error={}
+    :do { /user remove [find where comment=$c] } on-error={}
+  }
+  :foreach c in={"ftn: admin allow billing site";"ftn: admin net no internet";"ftn: admin no internet";"ftn: billing API";"ftn: billing server";"ftn: customer DHCP network";"ftn: customer VLAN";"ftn: customer bridge"} do={
+    :do { /interface/bridge/port remove [find where comment=$c] } on-error={}
+    :do { /interface/list/member remove [find where comment=$c] } on-error={}
+    :do { /interface/list remove [find where comment=$c] } on-error={}
+    :do { /interface/pppoe-client remove [find where comment=$c] } on-error={}
+    :do { /interface/vlan remove [find where comment=$c] } on-error={}
+    :do { /interface/wireguard/peers remove [find where comment=$c] } on-error={}
+    :do { /interface/wireguard remove [find where comment=$c] } on-error={}
+    :do { /interface/bridge remove [find where comment=$c] } on-error={}
+    :do { /ip/address remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-client remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server/network remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server/option remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/address-list remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/filter remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/nat remove [find where comment=$c] } on-error={}
+    :do { /ip/pool remove [find where comment=$c] } on-error={}
+    :do { /ip/route remove [find where comment=$c] } on-error={}
+    :do { /ipv6/firewall/filter remove [find where comment=$c] } on-error={}
+    :do { /user/group remove [find where comment=$c] } on-error={}
+    :do { /user remove [find where comment=$c] } on-error={}
+  }
+  :foreach c in={"ftn: customer dhcp";"ftn: customer dns";"ftn: customer gateway";"ftn: customer icmp";"ftn: customer masquerade";"ftn: customer port";"ftn: customers to wan";"ftn: forward drop invalid"} do={
+    :do { /interface/bridge/port remove [find where comment=$c] } on-error={}
+    :do { /interface/list/member remove [find where comment=$c] } on-error={}
+    :do { /interface/list remove [find where comment=$c] } on-error={}
+    :do { /interface/pppoe-client remove [find where comment=$c] } on-error={}
+    :do { /interface/vlan remove [find where comment=$c] } on-error={}
+    :do { /interface/wireguard/peers remove [find where comment=$c] } on-error={}
+    :do { /interface/wireguard remove [find where comment=$c] } on-error={}
+    :do { /interface/bridge remove [find where comment=$c] } on-error={}
+    :do { /ip/address remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-client remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server/network remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server/option remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/address-list remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/filter remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/nat remove [find where comment=$c] } on-error={}
+    :do { /ip/pool remove [find where comment=$c] } on-error={}
+    :do { /ip/route remove [find where comment=$c] } on-error={}
+    :do { /ipv6/firewall/filter remove [find where comment=$c] } on-error={}
+    :do { /user/group remove [find where comment=$c] } on-error={}
+    :do { /user remove [find where comment=$c] } on-error={}
+  }
+  :foreach c in={"ftn: forward drop rest";"ftn: forward est/rel";"ftn: hold";"ftn: input drop invalid";"ftn: input drop rest";"ftn: input est/rel";"ftn: ipoe block rest";"ftn: ipoe customer est/rel in (above FastTrack, so queues apply)"} do={
+    :do { /interface/bridge/port remove [find where comment=$c] } on-error={}
+    :do { /interface/list/member remove [find where comment=$c] } on-error={}
+    :do { /interface/list remove [find where comment=$c] } on-error={}
+    :do { /interface/pppoe-client remove [find where comment=$c] } on-error={}
+    :do { /interface/vlan remove [find where comment=$c] } on-error={}
+    :do { /interface/wireguard/peers remove [find where comment=$c] } on-error={}
+    :do { /interface/wireguard remove [find where comment=$c] } on-error={}
+    :do { /interface/bridge remove [find where comment=$c] } on-error={}
+    :do { /ip/address remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-client remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server/network remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server/option remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/address-list remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/filter remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/nat remove [find where comment=$c] } on-error={}
+    :do { /ip/pool remove [find where comment=$c] } on-error={}
+    :do { /ip/route remove [find where comment=$c] } on-error={}
+    :do { /ipv6/firewall/filter remove [find where comment=$c] } on-error={}
+    :do { /user/group remove [find where comment=$c] } on-error={}
+    :do { /user remove [find where comment=$c] } on-error={}
+  }
+  :foreach c in={"ftn: ipoe customer est/rel out (above FastTrack, so queues apply)";"ftn: ipoe isolate flats";"ftn: ipoe walled dhcp ftn-suspended";"ftn: ipoe walled dhcp ftn-unreg";"ftn: ipoe walled dns redirect tcp ftn-suspended";"ftn: ipoe walled dns redirect tcp ftn-unreg";"ftn: ipoe walled dns redirect udp ftn-suspended";"ftn: ipoe walled dns redirect udp ftn-unreg"} do={
+    :do { /interface/bridge/port remove [find where comment=$c] } on-error={}
+    :do { /interface/list/member remove [find where comment=$c] } on-error={}
+    :do { /interface/list remove [find where comment=$c] } on-error={}
+    :do { /interface/pppoe-client remove [find where comment=$c] } on-error={}
+    :do { /interface/vlan remove [find where comment=$c] } on-error={}
+    :do { /interface/wireguard/peers remove [find where comment=$c] } on-error={}
+    :do { /interface/wireguard remove [find where comment=$c] } on-error={}
+    :do { /interface/bridge remove [find where comment=$c] } on-error={}
+    :do { /ip/address remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-client remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server/network remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server/option remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/address-list remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/filter remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/nat remove [find where comment=$c] } on-error={}
+    :do { /ip/pool remove [find where comment=$c] } on-error={}
+    :do { /ip/route remove [find where comment=$c] } on-error={}
+    :do { /ipv6/firewall/filter remove [find where comment=$c] } on-error={}
+    :do { /user/group remove [find where comment=$c] } on-error={}
+    :do { /user remove [find where comment=$c] } on-error={}
+  }
+  :foreach c in={"ftn: ipoe walled http to the payment page ftn-suspended";"ftn: ipoe walled http to the payment page ftn-unreg";"ftn: ipoe walled icmp ftn-suspended";"ftn: ipoe walled icmp ftn-unreg";"ftn: ipoe walled input drop ftn-suspended";"ftn: ipoe walled input drop ftn-unreg";"ftn: ipoe walled payment page ftn-suspended";"ftn: ipoe walled payment page ftn-unreg"} do={
+    :do { /interface/bridge/port remove [find where comment=$c] } on-error={}
+    :do { /interface/list/member remove [find where comment=$c] } on-error={}
+    :do { /interface/list remove [find where comment=$c] } on-error={}
+    :do { /interface/pppoe-client remove [find where comment=$c] } on-error={}
+    :do { /interface/vlan remove [find where comment=$c] } on-error={}
+    :do { /interface/wireguard/peers remove [find where comment=$c] } on-error={}
+    :do { /interface/wireguard remove [find where comment=$c] } on-error={}
+    :do { /interface/bridge remove [find where comment=$c] } on-error={}
+    :do { /ip/address remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-client remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server/network remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server/option remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/address-list remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/filter remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/nat remove [find where comment=$c] } on-error={}
+    :do { /ip/pool remove [find where comment=$c] } on-error={}
+    :do { /ip/route remove [find where comment=$c] } on-error={}
+    :do { /ipv6/firewall/filter remove [find where comment=$c] } on-error={}
+    :do { /user/group remove [find where comment=$c] } on-error={}
+    :do { /user remove [find where comment=$c] } on-error={}
+  }
+  :foreach c in={"ftn: ipoe walled reject ftn-suspended";"ftn: ipoe walled reject ftn-unreg";"ftn: ipoe walled reject tcp ftn-suspended";"ftn: ipoe walled reject tcp ftn-unreg";"ftn: ipv6 drop";"ftn: ipv6 input drop non-LAN";"ftn: ipv6 input est/rel";"ftn: ipv6 input icmpv6"} do={
+    :do { /interface/bridge/port remove [find where comment=$c] } on-error={}
+    :do { /interface/list/member remove [find where comment=$c] } on-error={}
+    :do { /interface/list remove [find where comment=$c] } on-error={}
+    :do { /interface/pppoe-client remove [find where comment=$c] } on-error={}
+    :do { /interface/vlan remove [find where comment=$c] } on-error={}
+    :do { /interface/wireguard/peers remove [find where comment=$c] } on-error={}
+    :do { /interface/wireguard remove [find where comment=$c] } on-error={}
+    :do { /interface/bridge remove [find where comment=$c] } on-error={}
+    :do { /ip/address remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-client remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server/network remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server/option remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/address-list remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/filter remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/nat remove [find where comment=$c] } on-error={}
+    :do { /ip/pool remove [find where comment=$c] } on-error={}
+    :do { /ip/route remove [find where comment=$c] } on-error={}
+    :do { /ipv6/firewall/filter remove [find where comment=$c] } on-error={}
+    :do { /user/group remove [find where comment=$c] } on-error={}
+    :do { /user remove [find where comment=$c] } on-error={}
+  }
+  :foreach c in={"ftn: lan input";"ftn: lan masquerade";"ftn: lan to customers";"ftn: mgmt icmp";"ftn: mgmt route";"ftn: mgmt winbox";"ftn: no WAN DNS";"ftn: onu dhcp"} do={
+    :do { /interface/bridge/port remove [find where comment=$c] } on-error={}
+    :do { /interface/list/member remove [find where comment=$c] } on-error={}
+    :do { /interface/list remove [find where comment=$c] } on-error={}
+    :do { /interface/pppoe-client remove [find where comment=$c] } on-error={}
+    :do { /interface/vlan remove [find where comment=$c] } on-error={}
+    :do { /interface/wireguard/peers remove [find where comment=$c] } on-error={}
+    :do { /interface/wireguard remove [find where comment=$c] } on-error={}
+    :do { /interface/bridge remove [find where comment=$c] } on-error={}
+    :do { /ip/address remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-client remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server/network remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server/option remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/address-list remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/filter remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/nat remove [find where comment=$c] } on-error={}
+    :do { /ip/pool remove [find where comment=$c] } on-error={}
+    :do { /ip/route remove [find where comment=$c] } on-error={}
+    :do { /ipv6/firewall/filter remove [find where comment=$c] } on-error={}
+    :do { /user/group remove [find where comment=$c] } on-error={}
+    :do { /user remove [find where comment=$c] } on-error={}
+  }
+  :foreach c in={"ftn: onu mgmt DHCP";"ftn: onu mgmt DHCP network";"ftn: onu mgmt VLAN";"ftn: onu mgmt drop in";"ftn: onu mgmt drop out";"ftn: onu mgmt gateway";"ftn: onu mgmt option 43";"ftn: onu mgmt pool"} do={
+    :do { /interface/bridge/port remove [find where comment=$c] } on-error={}
+    :do { /interface/list/member remove [find where comment=$c] } on-error={}
+    :do { /interface/list remove [find where comment=$c] } on-error={}
+    :do { /interface/pppoe-client remove [find where comment=$c] } on-error={}
+    :do { /interface/vlan remove [find where comment=$c] } on-error={}
+    :do { /interface/wireguard/peers remove [find where comment=$c] } on-error={}
+    :do { /interface/wireguard remove [find where comment=$c] } on-error={}
+    :do { /interface/bridge remove [find where comment=$c] } on-error={}
+    :do { /ip/address remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-client remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server/network remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server/option remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/address-list remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/filter remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/nat remove [find where comment=$c] } on-error={}
+    :do { /ip/pool remove [find where comment=$c] } on-error={}
+    :do { /ip/route remove [find where comment=$c] } on-error={}
+    :do { /ipv6/firewall/filter remove [find where comment=$c] } on-error={}
+    :do { /user/group remove [find where comment=$c] } on-error={}
+    :do { /user remove [find where comment=$c] } on-error={}
+  }
+  :foreach c in={"ftn: onu ntp";"ftn: onu to acs";"ftn: tunnel address";"ftn: tunnel to the billing server";"ftn: unregistered pool";"ftn: unregistered range";"ftn: wg drop other input";"ftn: wg icmp"} do={
+    :do { /interface/bridge/port remove [find where comment=$c] } on-error={}
+    :do { /interface/list/member remove [find where comment=$c] } on-error={}
+    :do { /interface/list remove [find where comment=$c] } on-error={}
+    :do { /interface/pppoe-client remove [find where comment=$c] } on-error={}
+    :do { /interface/vlan remove [find where comment=$c] } on-error={}
+    :do { /interface/wireguard/peers remove [find where comment=$c] } on-error={}
+    :do { /interface/wireguard remove [find where comment=$c] } on-error={}
+    :do { /interface/bridge remove [find where comment=$c] } on-error={}
+    :do { /ip/address remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-client remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server/network remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server/option remove [find where comment=$c] } on-error={}
+    :do { /ip/dhcp-server remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/address-list remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/filter remove [find where comment=$c] } on-error={}
+    :do { /ip/firewall/nat remove [find where comment=$c] } on-error={}
+    :do { /ip/pool remove [find where comment=$c] } on-error={}
+    :do { /ip/route remove [find where comment=$c] } on-error={}
+    :do { /ipv6/firewall/filter remove [find where comment=$c] } on-error={}
+    :do { /user/group remove [find where comment=$c] } on-error={}
+    :do { /user remove [find where comment=$c] } on-error={}
+  }
+  :foreach c in={"ftn: wg no forward in";"ftn: wg no forward out";"ftn: wg rest"} do={
     :do { /interface/bridge/port remove [find where comment=$c] } on-error={}
     :do { /interface/list/member remove [find where comment=$c] } on-error={}
     :do { /interface/list remove [find where comment=$c] } on-error={}
@@ -96,7 +349,7 @@
 
 :put "odin 1/12: name, clock, trust anchors"
 :do {
-  /system/identity set name="FTN-Block-A"
+  /system/identity set name="ODIN-Block-A"
   /system/clock set time-zone-name=Africa/Nairobi
   /system/ntp/client set enabled=yes servers=162.159.200.1,162.159.200.123
   # Upstream DNS now, not in section 7: the failure report must be able to find the server whatever stops.

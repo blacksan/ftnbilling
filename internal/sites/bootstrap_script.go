@@ -249,7 +249,7 @@ func identityOf(name string) string {
 	if id == "" {
 		id = "router"
 	}
-	return "FTN-" + id
+	return strings.ToUpper(objname.Tag) + "-" + id
 }
 
 // RenderBootstrap renders the one script that builds a blank router. It is
@@ -393,7 +393,7 @@ func splitEndpoint(ep string) (string, int, error) {
 // parseScript parses a script template; the section wrappers are placeholders
 // here and replaced per render, see execScript.
 func parseScript(name, src string) *template.Template {
-	return template.Must(template.New(name).Funcs(template.FuncMap{"rq": rq, "tag": func() string { return objname.Tag }, "oursRE": func() string { return objname.OursRE }, "arr": rosArray}).Funcs(sectionFuncs("")).Option("missingkey=error").Parse(src))
+	return template.Must(template.New(name).Funcs(template.FuncMap{"rq": rq, "tag": func() string { return objname.Tag }, "oursRE": func() string { return objname.OursRE }, "arr": rosArray, "chunks": chunks}).Funcs(sectionFuncs("")).Option("missingkey=error").Parse(src))
 }
 
 // execScript renders t with the section wrappers for the router's RouterOS version.
@@ -481,11 +481,12 @@ func rosArray(xs []string) string {
 	return b.String()
 }
 
-// brandText is the install's name for a script comment or message: one line, no control characters or quotes;
+// brandText is the install's name for a script comment or message: one line of printable ASCII (RouterOS
+// scripts are ASCII), no quotes or RouterOS-special characters;
 // "ISP billing" when there is none.
 func brandText(b string) string {
 	b = strings.Map(func(r rune) rune {
-		if r < 0x20 || r == 0x7f || r == '"' || r == '\\' || r == '$' || r == '[' || r == ']' || r == '{' || r == '}' {
+		if r < 0x20 || r >= 0x7f || r == '"' || r == '\\' || r == '$' || r == '[' || r == ']' || r == '{' || r == '}' {
 			return -1
 		}
 		return r
@@ -494,4 +495,17 @@ func brandText(b string) string {
 		return "ISP billing"
 	}
 	return b
+}
+
+// chunks splits xs into slices of at most n (short script lines: RouterOS /import line lengths are not documented).
+func chunks(xs []string, n int) [][]string {
+	var out [][]string
+	for len(xs) > n {
+		out = append(out, xs[:n])
+		xs = xs[n:]
+	}
+	if len(xs) > 0 {
+		out = append(out, xs)
+	}
+	return out
 }

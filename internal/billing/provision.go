@@ -290,7 +290,7 @@ func HasV5Layout(bridges []routeros.Row) bool {
 }
 
 // HasLegacyLayout reports whether the router was built by the set-up script of before the rename to Odin
-// names (its customer bridge carries the "odin: customer bridge" comment). The server writes nothing to such a
+// names (its customer bridge carries the "ftn: customer bridge" comment of that generation). The server writes nothing to such a
 // router (it has no v5 layout under the current names) until its setup is run again.
 func HasLegacyLayout(bridges []routeros.Row) bool {
 	for _, r := range bridges {

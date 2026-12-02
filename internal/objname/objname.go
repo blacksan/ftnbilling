@@ -7,6 +7,8 @@
 // Only the legacy clean-up (the setup script's removal block, the "re-run setup" check) uses those.
 package objname
 
+import "errors"
+
 const (
 	// Tag starts every name and comment the server writes on a device.
 	Tag = "odin"
@@ -33,3 +35,7 @@ const (
 	// OursRE matches a comment of either generation (the setup script's "already set up" guard).
 	OursRE = "^(" + Tag + "|" + LegacyTag + "):"
 )
+
+// ErrLegacyNames means the router still carries the names of before the rename: nothing is written to it
+// until its setup is run again ("Rename to Odin names: re-run setup").
+var ErrLegacyNames = errors.New("the router still has the names of before the rename to Odin names: re-run its setup")

@@ -329,6 +329,11 @@ func (m *Manager) ensureOLTMgmtLocked(ctx context.Context, eff store.Site, oltIP
 	if err != nil {
 		return err
 	}
+	if hasLegacyRows(rows) {
+		// Set up before the rename: its old "ftn: oltm" rows are not recognised and nothing is written until the
+		// setup is run again (which removes them).
+		return fmt.Errorf("%w (%s)", objname.ErrLegacyNames, RenameLabel)
+	}
 	if eff.OLTMgmtPort == "" {
 		return m.removeOLTMgmtRows(ctx, rt, rows, nil, eff, by)
 	}
@@ -692,4 +697,17 @@ func (m *Manager) SetOLTMgmtNet(ctx context.Context, siteID, cidr, by string) er
 	m.st.View(func(d *store.Data) { site = d.Sites[siteID] })
 	eff := m.Effective(site)
 	return m.ensureOLTMgmtLocked(ctx, eff, m.adoptOLTIP(eff), by)
+}
+
+// hasLegacyRows reports whether the router's addresses or firewall rows carry the comment tag of before the
+// rename to Odin names.
+func hasLegacyRows(r oltmRows) bool {
+	for _, l := range [][]routeros.Row{r.addr, r.filter, r.nat} {
+		for _, x := range l {
+			if strings.HasPrefix(x["comment"], objname.LegacyComment) {
+				return true
+			}
+		}
+	}
+	return false
 }
