@@ -22,7 +22,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -59,7 +58,7 @@ fun ApartmentField(
     val fieldDesc = stringResource(R.string.apartment_field_desc, selected?.name ?: stringResource(R.string.none))
     val openLabel = stringResource(R.string.choose_an_apartment)
     Box(modifier.fillMaxWidth()) {
-        OutlinedTextField(
+        OdinTextField(
             value = selected?.name.orEmpty(),
             onValueChange = {},
             readOnly = true,
@@ -94,12 +93,11 @@ fun ApartmentPickerSheet(
 ) {
     var query by remember { mutableStateOf("") }
     val shown = apartments.matching(query)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        // ModalBottomSheet already pads for the navigation bar and keyboard; no extra inset here.
-        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.choose_an_apartment), style = MaterialTheme.typography.titleLarge)
+    // The list scrolls itself (a lazy list), so the sheet does not.
+    OdinSheet(onDismiss = onDismiss, title = stringResource(R.string.choose_an_apartment), scroll = false) {
+        run {
             if (apartments.size > APARTMENT_SEARCH_FROM) {
-                OutlinedTextField(
+                OdinTextField(
                     value = query,
                     onValueChange = { query = it },
                     singleLine = true,

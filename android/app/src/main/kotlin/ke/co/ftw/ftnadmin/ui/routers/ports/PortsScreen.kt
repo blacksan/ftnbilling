@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Alignment
@@ -30,7 +31,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import ke.co.ftw.ftnadmin.ui.common.OdinTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -52,6 +53,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ke.co.ftw.ftnadmin.R
+import ke.co.ftw.ftnadmin.ui.common.EmptyState
 import ke.co.ftw.ftnadmin.data.routers.PortRole
 import ke.co.ftw.ftnadmin.ui.common.MonoText
 import ke.co.ftw.ftnadmin.ui.common.portApplyLabel
@@ -130,7 +132,7 @@ fun PortsScreen(routerId: String, routerName: String, onBack: () -> Unit) {
                     ke.co.ftw.ftnadmin.domain.customerPortLine(p.value.customerPort)?.let { line ->
                         item { Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
-                    if (p.value.items.isEmpty()) item { Text(stringResource(R.string.no_ports), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    if (p.value.items.isEmpty()) item { EmptyState(stringResource(R.string.no_ports), icon = OdinIcons.Network) }
                     items(p.value.items, key = { it.name }) { row ->
                         PortCard(
                             row,
@@ -153,7 +155,7 @@ fun PortsScreen(routerId: String, routerName: String, onBack: () -> Unit) {
                     Text(pending.confirm.warning)
                     if (pending.confirm.needsName) {
                         Text(stringResource(R.string.type_router_name, routerName), style = MaterialTheme.typography.bodyMedium)
-                        OutlinedTextField(
+                        OdinTextField(
                             value = pending.typed,
                             onValueChange = vm::setTyped,
                             label = { Text(stringResource(R.string.router_name)) },
@@ -234,7 +236,7 @@ private fun PortCard(p: PortRow, busy: Boolean, onToggle: () -> Unit, onRole: (S
                         ) { Text(stringResource(if (p.disabled) R.string.port_enable else R.string.port_disable)) }
                     }
                     Box {
-                        OutlinedButton(onClick = { menu = true }, enabled = !busy) { Text(stringResource(R.string.port_role)) }
+                        FilledTonalButton(onClick = { menu = true }, enabled = !busy) { Text(stringResource(R.string.port_role)) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             PortsViewModel.roleChoices(p).forEach { r ->
                                 DropdownMenuItem(

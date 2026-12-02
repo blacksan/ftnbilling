@@ -1,5 +1,7 @@
 package ke.co.ftw.ftnadmin.ui.common
 
+import ke.co.ftw.ftnadmin.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas

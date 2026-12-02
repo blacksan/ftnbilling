@@ -1,15 +1,18 @@
 package ke.co.ftw.ftnadmin.ui.routers.setup
 
+import ke.co.ftw.ftnadmin.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import ke.co.ftw.ftnadmin.ui.common.OdinTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,12 +35,12 @@ import ke.co.ftw.ftnadmin.ui.common.Tone
 /** The four setup steps (script fetched, tunnel up, server login, checks green) and what to do next. */
 @Composable
 fun SetupStepsCard(ui: RouterSetupUiState, onRetry: () -> Unit, onChecks: () -> Unit) {
-    SectionCard("Setup") {
+    SectionCard(stringResource(R.string.ui_setup)) {
         when (val c = ui.setup) {
             Loadable.Loading -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { LoadingSpinner() }
             is Loadable.Failed -> {
                 Text(c.message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                OutlinedButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("Try again") }
+                FilledTonalButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_try_again)) }
             }
             is Loadable.Ready -> {
                 val s = c.value
@@ -50,7 +53,7 @@ fun SetupStepsCard(ui: RouterSetupUiState, onRetry: () -> Unit, onChecks: () -> 
                             else -> Tone.Neutral
                         },
                     )
-                    if (ui.stale) StatusChip("Reconnecting", Tone.Warn)
+                    if (ui.stale) StatusChip(stringResource(R.string.ui_reconnecting), Tone.Warn)
                     if (s.checks.fail > 0) StatusChip("${s.checks.fail} failed", Tone.Bad)
                 }
                 if (s.steps.isNotEmpty()) StepList(s.steps)
@@ -61,18 +64,18 @@ fun SetupStepsCard(ui: RouterSetupUiState, onRetry: () -> Unit, onChecks: () -> 
                     Text(s.lastError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
                 s.join.report?.takeIf { !it.ok && it.lines.isNotEmpty() }?.let { r ->
-                    Text("The router reported a problem", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.ui_the_router_reported_a_problem), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
                     CommandBox(r.lines.joinToString("\n"))
                 }
                 if (!s.allGreen) {
                     Text(
-                        "Pull down to refresh. This page also checks every few seconds.",
+                        stringResource(R.string.ui_pull_down_to_refresh_this_page),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 if (s.nextAction.kind == "fix" || s.blockers.isNotEmpty() || s.allGreen) {
-                    OutlinedButton(onClick = onChecks, modifier = Modifier.fillMaxWidth()) { Text("Open checks") }
+                    FilledTonalButton(onClick = onChecks, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_open_checks)) }
                 }
             }
         }
@@ -122,32 +125,32 @@ fun BootstrapLineCard(
     wanInterface: String = "",
     lanPorts: String = "",
 ) {
-    SectionCard("Bootstrap line") {
+    SectionCard(stringResource(R.string.ui_bootstrap_line)) {
         val line = ui.line
         val cmd = line.command
         when {
             !isOwner -> Text(
-                "Only an owner can get the bootstrap line.",
+                stringResource(R.string.ui_only_an_owner_can_get_the),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             cmd == null -> {
                 Text(
-                    "Paste one line in the terminal of a blank router. It erases itself and the server builds the rest. " +
-                        "Getting a new line cancels the previous one. It is shown here only, never saved on this phone.",
+                    stringResource(R.string.ui_paste_one_line_in_the_terminal) +
+                        stringResource(R.string.ui_getting_a_new_line_cancels_the),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 PortsOffNotice(wanInterface, lanPorts)
                 line.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 Button(onClick = onGet, enabled = !line.busy, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (line.busy) "Getting line..." else "Get bootstrap line", maxLines = 1)
+                    Text(if (line.busy) stringResource(R.string.ui_getting_line) else stringResource(R.string.ui_get_bootstrap_line), maxLines = 1)
                 }
             }
             else -> {
                 PortsOffNotice(wanInterface, lanPorts)
                 BootstrapCommandBlock(cmd)
-                TextButton(onClick = onHide) { Text("Hide line") }
+                TextButton(onClick = onHide) { Text(stringResource(R.string.ui_hide_line)) }
             }
         }
     }
@@ -167,11 +170,11 @@ fun BootstrapCommandBlock(cmd: JoinCommand) {
         CopyButton("Copy", cmd.command)
         if (cmd.commandNocheck.isNotBlank()) {
             TextButton(onClick = { showNoCheck = !showNoCheck }) {
-                Text(if (showNoCheck) "Hide certificate options" else "Certificate error?", maxLines = 1)
+                Text(if (showNoCheck) stringResource(R.string.ui_hide_certificate_options) else stringResource(R.string.ui_certificate_error), maxLines = 1)
             }
             if (showNoCheck) {
                 Text(
-                    "Use this only if the router reports a certificate or clock error.",
+                    stringResource(R.string.ui_use_this_only_if_the_router),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -185,10 +188,10 @@ fun BootstrapCommandBlock(cmd: JoinCommand) {
 /** Owner-only danger card: wipes the router's join state on the server; the router is erased when a new line is pasted. */
 @Composable
 fun ResetRouterCard(onReset: () -> Unit) {
-    SectionCard("Reset router") {
+    SectionCard(stringResource(R.string.ui_reset_router)) {
         Text(
-            "Forgets this router's keys and login on the server and gives a new bootstrap line. Customers and the tunnel address are kept. " +
-                "The router itself is erased only when you paste the new line.",
+            stringResource(R.string.ui_forgets_this_router_s_keys_and) +
+                stringResource(R.string.ui_the_router_itself_is_erased_only),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -196,7 +199,7 @@ fun ResetRouterCard(onReset: () -> Unit) {
             onClick = onReset,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
-        ) { Text("Reset router", maxLines = 1) }
+        ) { Text(stringResource(R.string.ui_reset_router), maxLines = 1) }
     }
 }
 
@@ -207,16 +210,16 @@ fun ResetRouterDialog(ui: RouterSetupUiState, canReset: Boolean, onTyped: (Strin
         title = { Text("Reset ${ui.routerName.ifBlank { "router" }}?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("The server forgets this router and the current setup line stops working. Type the router name to continue.")
-                OutlinedTextField(
-                    ui.typedName, onTyped, label = { Text(ui.routerName.ifBlank { "Router name" }) }, singleLine = true,
+                Text(stringResource(R.string.ui_the_server_forgets_this_router_and))
+                OdinTextField(
+                    ui.typedName, onTyped, label = { Text(ui.routerName.ifBlank { stringResource(R.string.router_name) }) }, singleLine = true,
                     isError = ui.resetError != null,
                     supportingText = ui.resetError?.let { e -> { Text(e) } },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onConfirm, enabled = canReset) { Text(if (ui.resetBusy) "Resetting..." else "Reset", maxLines = 1) } },
-        dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = onConfirm, enabled = canReset) { Text(if (ui.resetBusy) stringResource(R.string.ui_resetting) else stringResource(R.string.ui_reset), maxLines = 1) } },
+        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.action_cancel)) } },
     )
 }

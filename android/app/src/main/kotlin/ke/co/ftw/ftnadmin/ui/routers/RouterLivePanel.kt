@@ -1,5 +1,7 @@
 package ke.co.ftw.ftnadmin.ui.routers
 
+import ke.co.ftw.ftnadmin.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -39,7 +41,7 @@ import ke.co.ftw.ftnadmin.ui.common.StatCard
 import ke.co.ftw.ftnadmin.ui.common.StatusChip
 import ke.co.ftw.ftnadmin.ui.common.ThroughputChart
 import ke.co.ftw.ftnadmin.ui.common.Tone
-import ke.co.ftw.ftnadmin.ui.common.formatAge
+import ke.co.ftw.ftnadmin.ui.common.ageText
 import ke.co.ftw.ftnadmin.ui.common.formatKes
 import ke.co.ftw.ftnadmin.ui.common.formatPct
 import ke.co.ftw.ftnadmin.ui.common.formatUptime
@@ -71,7 +73,7 @@ fun RouterLivePanel(routerId: String, modifier: Modifier = Modifier, onAlerts: (
         onPauseOrDispose { vm.stopPolling() }
     }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        OverlineLabel("Live", Modifier.padding(start = 4.dp))
+        OverlineLabel(stringResource(R.string.ui_live), Modifier.padding(start = 4.dp))
         when (val l = ui.live) {
             Loadable.Loading -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { LoadingSpinner() }
             is Loadable.Failed -> Text(l.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -84,13 +86,13 @@ fun RouterLivePanel(routerId: String, modifier: Modifier = Modifier, onAlerts: (
 private fun LiveCards(l: RouterLive, ui: RouterLiveUiState, onAlerts: (() -> Unit)?) {
     val stacked = LocalDensity.current.fontScale >= LARGE_FONT_SCALE
     ChipRow(horizontalPadding = 0.dp) {
-        StatusChip(if (l.reachable) "Router online" else "Router unreachable", if (l.reachable) Tone.Good else Tone.Bad)
-        StatusChip(if (l.provision.inSync) "In sync" else "${l.provision.drift} drifted", if (l.provision.inSync) Tone.Good else Tone.Warn)
+        StatusChip(if (l.reachable) stringResource(R.string.ui_router_online) else stringResource(R.string.ui_router_unreachable), if (l.reachable) Tone.Good else Tone.Bad)
+        StatusChip(if (l.provision.inSync) stringResource(R.string.in_sync) else "${l.provision.drift} drifted", if (l.provision.inSync) Tone.Good else Tone.Warn)
         if (l.provision.pendingOps > 0) StatusChip("${l.provision.pendingOps} queued", Tone.Neutral)
     }
     if (!l.reachable) {
         Text(
-            "Showing the last numbers the server had. They update when the router is back.",
+            stringResource(R.string.ui_showing_the_last_numbers_the_server),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
         )
@@ -119,25 +121,25 @@ private fun LiveCards(l: RouterLive, ui: RouterLiveUiState, onAlerts: (() -> Uni
         },
         { m ->
             StatCard(
-                "Online houses", l.flats.online.toString(), m, unit = "of ${l.flats.total}",
+                stringResource(R.string.ui_online_houses), l.flats.online.toString(), m, unit = "of ${l.flats.total}",
                 sub = "${l.flats.active} active, ${l.flats.expired} expired", tone = CardTone.Teal, spark = ui.onlineHistory,
             )
         },
         { m ->
             StatCard(
-                "Revenue today", formatKes(l.revenue.todayKes).removePrefix("KES "), m, unit = "KES",
+                stringResource(R.string.ui_revenue_today), formatKes(l.revenue.todayKes).removePrefix("KES "), m, unit = "KES",
                 sub = "Month ${formatKes(l.revenue.monthKes)}", tone = CardTone.Feature,
             )
         },
         { m ->
             StatCard(
-                "Expiring soon", l.flats.expiring7d.toString(), m, unit = "in 7 days",
+                stringResource(R.string.ui_expiring_soon), l.flats.expiring7d.toString(), m, unit = "in 7 days",
                 sub = "${l.flats.suspended} suspended", tone = if (l.flats.expiring7d > 0) CardTone.Warn else CardTone.Neutral,
             )
         },
         { m ->
             StatCard(
-                "Tunnel", l.tunnel.rttMs?.let { formatPct(it) } ?: "-", m,
+                stringResource(R.string.ui_tunnel), l.tunnel.rttMs?.let { formatPct(it) } ?: "-", m,
                 unit = if (l.tunnel.rttMs != null) "ms" else "",
                 sub = listOfNotNull(
                     l.tunnel.handshakeAgeS?.let { "handshake $it s ago" },
@@ -148,20 +150,20 @@ private fun LiveCards(l: RouterLive, ui: RouterLiveUiState, onAlerts: (() -> Uni
         },
         { m ->
             StatCard(
-                "Uptime", formatUptime(l.system.uptimeS), m,
+                stringResource(R.string.ui_uptime), formatUptime(l.system.uptimeS), m,
                 sub = l.system.tempC?.let { String.format(Locale.US, "%.0f \u00B0C", it) }.orEmpty(),
             )
         },
         { m ->
             StatCard(
-                "RouterOS", l.system.version.ifBlank { "-" }, m,
+                stringResource(R.string.ui_routeros), l.system.version.ifBlank { "-" }, m,
                 sub = listOf(l.system.board, l.system.model).filter { it.isNotBlank() }.distinct().joinToString(" "),
             )
         },
-        { m -> StatCard("ONTs", l.equipment.ont.toString(), m, unit = "on ${l.equipment.olt} OLT", sub = "${l.ontsBound} bound", tone = CardTone.Teal) },
+        { m -> StatCard(stringResource(R.string.ui_onts), l.equipment.ont.toString(), m, unit = "on ${l.equipment.olt} OLT", sub = "${l.ontsBound} bound", tone = CardTone.Teal) },
         { m ->
             StatCard(
-                "Alerts", l.openAlerts.toString(), m, unit = "open",
+                stringResource(R.string.alerts), l.openAlerts.toString(), m, unit = "open",
                 sub = if (l.unregisteredOnline > 0) "${l.unregisteredOnline} new devices online" else "",
                 tone = if (l.openAlerts > 0) CardTone.Bad else CardTone.Neutral,
                 onClick = onAlerts,
@@ -175,7 +177,7 @@ private fun LiveCards(l: RouterLive, ui: RouterLiveUiState, onAlerts: (() -> Uni
             if (row.size == 1 && !stacked) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
         }
     }
-    Text("Updated ${formatAge(l.generatedAt)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text("Updated ${ageText(l.generatedAt)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /**
@@ -194,10 +196,10 @@ private fun ThroughputHero(l: RouterLive) {
         if (l.wan.capMbps > 0) append(" of ").append(l.wan.capMbps).append(" Mbps")
     }
     val desc = "Throughput, down ${down.first} ${down.second}, up ${up.first} ${up.second}, $wanText, $wanLine"
-    Card(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = desc }, colors = tileColors()) {
+    Card(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = desc }) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 14.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                OverlineLabel("Throughput", Modifier.weight(1f))
+                OverlineLabel(stringResource(R.string.ui_throughput), Modifier.weight(1f))
                 StatusChip(wanText, if (l.wan.running) Tone.Good else Tone.Bad)
             }
             FlowRow(

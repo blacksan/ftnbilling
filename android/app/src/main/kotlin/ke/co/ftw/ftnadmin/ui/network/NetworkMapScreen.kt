@@ -1,5 +1,8 @@
 package ke.co.ftw.ftnadmin.ui.network
 
+import ke.co.ftw.ftnadmin.R
+import androidx.compose.ui.res.stringResource
+import ke.co.ftw.ftnadmin.ui.common.ListGap
 import androidx.compose.foundation.layout.Arrangement
 import ke.co.ftw.ftnadmin.ui.common.OdinIcons
 import androidx.compose.foundation.layout.Box
@@ -71,6 +74,7 @@ import ke.co.ftw.ftnadmin.ui.common.EmptyState
 import ke.co.ftw.ftnadmin.ui.common.ErrorState
 import ke.co.ftw.ftnadmin.ui.common.Loadable
 import ke.co.ftw.ftnadmin.ui.common.StatusChip
+import ke.co.ftw.ftnadmin.ui.common.OdinSheet
 
 /** Where a tap on the sheet's rows goes: the existing screens. */
 data class NetworkLinks(
@@ -91,7 +95,7 @@ fun NetworkMapPane(ui: NetworkMapUiState, vm: NetworkMapViewModel, canWrite: Boo
         Loadable.Loading -> CenteredLoading()
         is Loadable.Failed -> ErrorState(d.message, vm::retry)
         is Loadable.Ready -> when {
-            d.value.apartments.isEmpty() -> EmptyState("No apartments yet. Add an apartment with its GPS point and it appears here.")
+            d.value.apartments.isEmpty() -> EmptyState(stringResource(R.string.map_no_apartments), Modifier.fillMaxSize(), icon = OdinIcons.Map)
             // The map is not inside pull-to-refresh: dragging the map down must pan it, not reload.
             ui.mode == NetworkMode.MapView && ui.located.isNotEmpty() ->
                 Column(Modifier.fillMaxSize()) {
@@ -279,12 +283,12 @@ private fun ApartmentList(ui: NetworkMapUiState, vm: NetworkMapViewModel, canWri
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(ListGap),
     ) {
         if (showNoGpsNote) {
             item(key = "note") {
                 Text(
-                    "No apartment has a GPS point yet, so there is nothing to put on the map.",
+                    stringResource(R.string.ui_no_apartment_has_a_gps_point),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -309,7 +313,6 @@ fun LazyListScope.apartmentItems(ui: NetworkMapUiState, vm: NetworkMapViewModel,
         Card(
             onClick = { vm.select(a.id) },
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -323,11 +326,11 @@ fun LazyListScope.apartmentItems(ui: NetworkMapUiState, vm: NetworkMapViewModel,
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val point = a.point
                     if (point != null) {
-                        OutlinedButton(onClick = { openMap(context, a.name, point) }) { Text("Open in Google Maps", maxLines = 1) }
+                        FilledTonalButton(onClick = { openMap(context, a.name, point) }) { Text(stringResource(R.string.ui_open_in_google_maps), maxLines = 1) }
                     } else if (canWrite) {
-                        OutlinedButton(onClick = { links.onAddGps(a.id) }) { Text("Add GPS", maxLines = 1) }
+                        FilledTonalButton(onClick = { links.onAddGps(a.id) }) { Text(stringResource(R.string.ui_add_gps), maxLines = 1) }
                     } else {
-                        Text("No location yet", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.ui_no_location_yet), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -339,11 +342,11 @@ fun LazyListScope.apartmentItems(ui: NetworkMapUiState, vm: NetworkMapViewModel,
 @Composable
 private fun NoLocationPanel(unlocated: List<NetApartment>, canWrite: Boolean, links: NetworkLinks, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
-    Card(modifier.padding(horizontal = 8.dp, vertical = 4.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+    Card(modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("No location yet (${unlocated.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                TextButton(onClick = { open = !open }) { Text(if (open) "Hide" else "Show") }
+                TextButton(onClick = { open = !open }) { Text(if (open) stringResource(R.string.ui_hide) else stringResource(R.string.ui_show)) }
             }
             if (open) {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -352,7 +355,7 @@ private fun NoLocationPanel(unlocated: List<NetApartment>, canWrite: Boolean, li
                             TextButton(onClick = { links.onApartment(a.id) }, modifier = Modifier.weight(1f)) {
                                 Text(a.name, maxLines = 1, modifier = Modifier.fillMaxWidth())
                             }
-                            if (canWrite) TextButton(onClick = { links.onAddGps(a.id) }) { Text("Add GPS", maxLines = 1) }
+                            if (canWrite) TextButton(onClick = { links.onAddGps(a.id) }) { Text(stringResource(R.string.ui_add_gps), maxLines = 1) }
                         }
                     }
                 }
@@ -366,11 +369,9 @@ private fun NoLocationPanel(unlocated: List<NetApartment>, canWrite: Boolean, li
 @Composable
 internal fun ApartmentSheet(a: NetApartment, canWrite: Boolean, links: NetworkLinks, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState()) {
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+    // An information sheet over the map: it may open half way, so the map stays in view.
+    OdinSheet(onDismiss = onDismiss, skipPartiallyExpanded = false) {
+        run {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(a.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                 StatusChip(a.marker.label, a.marker.tone)
@@ -384,26 +385,26 @@ internal fun ApartmentSheet(a: NetApartment, canWrite: Boolean, links: NetworkLi
                 }
             }
 
-            SheetSection("Routers serving it", empty = "No router serves this apartment yet.", isEmpty = a.routers.isEmpty()) {
+            SheetSection(stringResource(R.string.ui_routers_serving_it), empty = stringResource(R.string.ui_no_router_serves_this_apartment_yet), isEmpty = a.routers.isEmpty()) {
                 a.routers.forEach { r -> LinkRow("${r.name} (${r.state})") { links.onRouter(r.id) } }
             }
-            SheetSection("OLT and PON ports", empty = "No OLT serves this apartment yet.", isEmpty = a.olts.isEmpty()) {
+            SheetSection(stringResource(R.string.ui_olt_and_pon_ports), empty = stringResource(R.string.ui_no_olt_serves_this_apartment_yet), isEmpty = a.olts.isEmpty()) {
                 a.olts.forEach { o -> LinkRow("${o.name}${ponText(o.pons)}, ONUs ${onusText(o.onusOnline, o.onusTotal)}") { links.onOlt(o.id) } }
             }
-            SheetSection("ONUs (${onusText(a.onusOnline, a.onusTotal)})", empty = "No ONU is installed in a house here yet.", isEmpty = a.onus.isEmpty()) {
+            SheetSection("ONUs (${onusText(a.onusOnline, a.onusTotal)})", empty = stringResource(R.string.ui_no_onu_is_installed_in_a), isEmpty = a.onus.isEmpty()) {
                 a.onus.forEach { n ->
                     val where = listOf(
                         n.house.takeIf { it.isNotBlank() }?.let { "house $it" },
                         n.customer.takeIf { it.isNotBlank() },
                         n.olt.takeIf { it.isNotBlank() }?.let { it + if (n.pon > 0) " PON ${n.pon}" else "" },
                     ).filterNotNull().joinToString(", ")
-                    LinkRow("ONU ${n.serial.ifBlank { n.id }}${if (where.isNotEmpty()) ", $where" else ""}, ${n.status.ifBlank { if (n.online) "online" else "offline" }}") {
+                    LinkRow("ONU ${n.serial.ifBlank { n.id }}${if (where.isNotEmpty()) ", $where" else ""}, ${n.status.ifBlank { stringResource(if (n.online) R.string.state_online else R.string.state_offline) }}") {
                         links.onOnu(n.accountId)
                     }
                 }
             }
             if (a.other.isNotEmpty()) {
-                SheetSection("Other equipment", empty = "", isEmpty = false) {
+                SheetSection(stringResource(R.string.ui_other_equipment), empty = "", isEmpty = false) {
                     a.other.forEach { o ->
                         LinkRow("${o.label}, ${o.kind}${if (o.house.isNotBlank()) ", house ${o.house}" else ""}, ${o.status}") { links.onOther() }
                     }
@@ -411,15 +412,15 @@ internal fun ApartmentSheet(a: NetApartment, canWrite: Boolean, links: NetworkLi
             }
 
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                FilledTonalButton(onClick = { links.onApartment(a.id) }) { Text("Open apartment", maxLines = 1) }
+                FilledTonalButton(onClick = { links.onApartment(a.id) }) { Text(stringResource(R.string.ui_open_apartment), maxLines = 1) }
                 val point = a.point
                 if (point != null) {
-                    OutlinedButton(onClick = { openMap(context, a.name, point) }) {
+                    FilledTonalButton(onClick = { openMap(context, a.name, point) }) {
                         Icon(OdinIcons.Pin, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text("Open in Google Maps", maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+                        Text(stringResource(R.string.ui_open_in_google_maps), maxLines = 1, modifier = Modifier.padding(start = 6.dp))
                     }
                 } else if (canWrite) {
-                    OutlinedButton(onClick = { links.onAddGps(a.id) }) { Text("Add GPS", maxLines = 1) }
+                    FilledTonalButton(onClick = { links.onAddGps(a.id) }) { Text(stringResource(R.string.ui_add_gps), maxLines = 1) }
                 }
             }
         }

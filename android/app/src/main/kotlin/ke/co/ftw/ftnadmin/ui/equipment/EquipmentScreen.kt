@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import ke.co.ftw.ftnadmin.R
+import ke.co.ftw.ftnadmin.ui.common.FormSheet
 import ke.co.ftw.ftnadmin.ui.common.MonoText
 import ke.co.ftw.ftnadmin.ui.common.houseText
 import ke.co.ftw.ftnadmin.ui.common.onlineStateRes
@@ -22,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import ke.co.ftw.ftnadmin.ui.common.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -29,7 +31,7 @@ import ke.co.ftw.ftnadmin.ui.common.PillChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import ke.co.ftw.ftnadmin.ui.common.OdinTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -178,7 +180,7 @@ fun EquipmentScreen(
 
 @Composable
 private fun Node(title: String, subtitle: String, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -189,12 +191,12 @@ private fun Node(title: String, subtitle: String, onClick: () -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun OltNode(o: TreeOlt, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(o.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             MonoText(o.mac, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                StatusChip("OLT", Tone.Neutral)
+                StatusChip(stringResource(R.string.ui_olt), Tone.Neutral)
                 StatusChip(o.summary, if (o.warningCount > 0) Tone.Warn else Tone.Good)
             }
         }
@@ -203,19 +205,19 @@ internal fun OltNode(o: TreeOlt, onClick: () -> Unit) {
 
 @Composable
 private fun OltDetail(o: TreeOlt, canWrite: Boolean, onEdit: () -> Unit) {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+    Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             LabeledValue(stringResource(R.string.mac_address), o.mac, mono = true)
             LabeledValue(stringResource(R.string.model), o.model)
             LabeledValue(stringResource(R.string.serial), o.serial, mono = true)
-            LabeledValue("Firmware", o.firmware)
+            LabeledValue(stringResource(R.string.ui_firmware), o.firmware)
             LabeledValue(stringResource(R.string.router_port), o.routerPort, mono = true)
-            LabeledValue("PON ports", if (o.ponPorts > 0) o.ponPorts.toString() else "")
+            LabeledValue(stringResource(R.string.pon_ports), if (o.ponPorts > 0) o.ponPorts.toString() else "")
             LabeledValue(stringResource(R.string.management), listOf(o.mgmtIp, o.mgmtUser).filter { it.isNotBlank() }.joinToString("  |  "), mono = true)
             // Only whether a password is stored: the value is never sent to the app.
             LabeledValue(stringResource(R.string.password), stringResource(if (o.hasMgmtPass) R.string.stored else R.string.not_stored))
             LabeledValue(stringResource(R.string.onus), o.summary)
-            if (canWrite) OutlinedButton(onClick = onEdit, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.edit_olt)) }
+            if (canWrite) FilledTonalButton(onClick = onEdit, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.edit_olt)) }
         }
     }
 }
@@ -228,7 +230,7 @@ private fun PonNode(p: TreePon, onClick: () -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun OnuNode(onu: TreeOnu, canWrite: Boolean, onMove: (TreeOnu) -> Unit, onOpenAccount: (String) -> Unit, placement: String = "") {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+    Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(onu.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             if (onu.model.isNotBlank()) Text(onu.model, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -260,28 +262,24 @@ internal fun OnuNode(onu: TreeOnu, canWrite: Boolean, onMove: (TreeOnu) -> Unit,
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MoveSheetContent(m: MoveSheet, olts: List<TreeOlt>, vm: EquipmentViewModel) {
-    ModalBottomSheet(onDismissRequest = vm::cancelMove, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(
-            Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(stringResource(R.string.place_title, m.onu.title), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-            Text("OLT", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    FormSheet(
+        title = stringResource(R.string.place_title, m.onu.title),
+        onDismiss = vm::cancelMove,
+        confirmLabel = stringResource(if (m.busy) R.string.saving else if (m.oltId.isBlank()) R.string.take_out_of_olt else R.string.action_save),
+        onConfirm = vm::applyMove,
+        confirmEnabled = !m.busy,
+    ) {
+            Text(stringResource(R.string.ui_olt), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 olts.forEach { o -> PillChip(m.oltId == o.id, { vm.setMoveOlt(o.id) }, label = { Text(o.name) }) }
             }
             if (m.oltId.isNotBlank()) {
-                OutlinedTextField(
+                OdinTextField(
                     m.port, vm::setMovePort, label = { Text(stringResource(R.string.pon_port)) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
                 )
             }
             m.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-            Button(onClick = vm::applyMove, enabled = !m.busy, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(if (m.busy) R.string.saving else if (m.oltId.isBlank()) R.string.take_out_of_olt else R.string.action_save))
-            }
-            TextButton(onClick = vm::cancelMove, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_cancel)) }
-        }
     }
 }
 

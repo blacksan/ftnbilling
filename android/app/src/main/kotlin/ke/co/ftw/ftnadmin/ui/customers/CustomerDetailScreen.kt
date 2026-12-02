@@ -20,7 +20,7 @@ import androidx.compose.material3.OutlinedButton
 import ke.co.ftw.ftnadmin.ui.common.PillChip
 import ke.co.ftw.ftnadmin.ui.common.LoadingSpinner
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.OutlinedTextField
+import ke.co.ftw.ftnadmin.ui.common.OdinTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ke.co.ftw.ftnadmin.R
+import ke.co.ftw.ftnadmin.ui.common.CardPadding
 import ke.co.ftw.ftnadmin.core.network.MacOwner
 import ke.co.ftw.ftnadmin.core.network.UserInfo
 import ke.co.ftw.ftnadmin.domain.Account
@@ -70,10 +71,10 @@ import ke.co.ftw.ftnadmin.ui.common.PackagePicker
 import ke.co.ftw.ftnadmin.ui.common.SectionCard
 import ke.co.ftw.ftnadmin.ui.common.StatusChip
 import ke.co.ftw.ftnadmin.ui.common.Tone
-import ke.co.ftw.ftnadmin.ui.common.formatAge
+import ke.co.ftw.ftnadmin.ui.common.ageText
 import ke.co.ftw.ftnadmin.ui.common.formatBytes
 import ke.co.ftw.ftnadmin.ui.common.formatDateTime
-import ke.co.ftw.ftnadmin.ui.common.formatExpiry
+import ke.co.ftw.ftnadmin.ui.common.expiryText
 import ke.co.ftw.ftnadmin.ui.common.formatKes
 import ke.co.ftw.ftnadmin.ui.common.vmFactory
 import ke.co.ftw.ftnadmin.ui.onu.WifiCard
@@ -146,7 +147,7 @@ fun CustomerDetailScreen(id: String, user: UserInfo, onBack: () -> Unit, onOpenO
                             ) {
                                 Text(stringResource(if (acc.suspended) R.string.action_unsuspend else R.string.action_suspend))
                             }
-                            OutlinedButton(onClick = vm::requestReconcile, enabled = !ui.busy) { Text(stringResource(R.string.resync_router)) }
+                            FilledTonalButton(onClick = vm::requestReconcile, enabled = !ui.busy) { Text(stringResource(R.string.resync_router)) }
                         }
                     }
                 }
@@ -226,7 +227,7 @@ private fun SummaryCard(a: Account) {
         LabeledValue(stringResource(R.string.label_whatsapp), if (a.waSamePhone) stringResource(R.string.same_as_phone) else formatPhone(a.whatsapp), mono = !a.waSamePhone)
         LabeledValue(stringResource(R.string.label_account_code), a.code, mono = true)
         LabeledValue(stringResource(R.string.label_plan), a.pkg?.let { "${it.name} (${it.speedMbps} Mbps)" }.orEmpty())
-        LabeledValue(stringResource(R.string.label_expires), formatExpiry(a.expiresAt))
+        LabeledValue(stringResource(R.string.label_expires), expiryText(a.expiresAt))
         if (a.notes.isNotBlank()) LabeledValue(stringResource(R.string.label_notes), a.notes)
     }
 }
@@ -239,13 +240,13 @@ private fun DeviceCard(a: Account) {
         LabeledValue(stringResource(R.string.label_vendor), (a.device?.vendor ?: a.macVendor).ifBlank { stringResource(R.string.state_unknown) })
         a.device?.let { d ->
             LabeledValue(stringResource(R.string.label_state), stringResource(onlineStateRes(d.online)))
-            LabeledValue(stringResource(R.string.label_last_seen), formatAge(d.lastSeen))
+            LabeledValue(stringResource(R.string.label_last_seen), ageText(d.lastSeen))
             LabeledValue(stringResource(R.string.label_port), d.port.ifBlank { stringResource(R.string.state_unknown) })
         }
         LabeledValue(stringResource(R.string.label_ip), a.ip, mono = true)
         a.router?.let { r ->
             LabeledValue(stringResource(R.string.label_lease), leaseLabel(r.leaseStatus))
-            if (a.device == null) LabeledValue(stringResource(R.string.label_last_seen), formatAge(r.lastSeen))
+            if (a.device == null) LabeledValue(stringResource(R.string.label_last_seen), ageText(r.lastSeen))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 StatusChip(stringResource(if (r.inSync) R.string.in_sync else R.string.out_of_sync), if (r.inSync) Tone.Good else Tone.Warn)
                 if (r.pendingTask) StatusChip(stringResource(R.string.update_queued), Tone.Neutral)
@@ -357,7 +358,7 @@ private fun PackageSheet(
         PackagePicker(ui.packages, selected, { selected = it })
         if (showKeepTime) CheckRow(keep, { keep = it }, stringResource(R.string.keep_remaining_time))
         if (showNote) {
-            OutlinedTextField(note, { note = it }, label = { Text(stringResource(R.string.note_optional)) }, modifier = Modifier.fillMaxWidth())
+            OdinTextField(note, { note = it }, label = { Text(stringResource(R.string.note_optional)) }, modifier = Modifier.fillMaxWidth())
         }
         ui.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
     }
@@ -383,8 +384,8 @@ private fun DetailsSheet(account: Account, ui: DetailUiState, vm: CustomerDetail
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        OutlinedTextField(tenant, { tenant = it }, label = { Text(stringResource(R.string.label_tenant)) }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
-        OutlinedTextField(
+        OdinTextField(tenant, { tenant = it }, label = { Text(stringResource(R.string.label_tenant)) }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
+        OdinTextField(
             phone, { phone = it },
             label = { Text(stringResource(R.string.label_phone)) },
             modifier = Modifier.fillMaxWidth(),
@@ -393,7 +394,7 @@ private fun DetailsSheet(account: Account, ui: DetailUiState, vm: CustomerDetail
         )
         SwitchRow(same, { same = it }, stringResource(R.string.whatsapp_same_as_phone))
         if (!same) {
-            OutlinedTextField(
+            OdinTextField(
                 whatsapp, { whatsapp = it },
                 label = { Text(stringResource(R.string.label_whatsapp)) },
                 modifier = Modifier.fillMaxWidth(),
@@ -401,7 +402,7 @@ private fun DetailsSheet(account: Account, ui: DetailUiState, vm: CustomerDetail
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
             )
         }
-        OutlinedTextField(notes, { notes = it }, label = { Text(stringResource(R.string.label_notes)) }, minLines = 2, modifier = Modifier.fillMaxWidth())
+        OdinTextField(notes, { notes = it }, label = { Text(stringResource(R.string.label_notes)) }, minLines = 2, modifier = Modifier.fillMaxWidth())
         ui.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
     }
 }
@@ -420,7 +421,7 @@ private fun MacSheet(account: Account, ui: DetailUiState, vm: CustomerDetailView
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        OutlinedTextField(
+        OdinTextField(
             value = ui.macInput,
             onValueChange = vm::onMacInput,
             label = { Text(stringResource(R.string.mac_address)) },
@@ -441,7 +442,7 @@ private fun MacSheet(account: Account, ui: DetailUiState, vm: CustomerDetailView
 @Composable
 fun MacConflictNotice(owner: MacOwner, onOpen: ((String) -> Unit)? = null) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(CardPadding), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.mac_in_use), style = MaterialTheme.typography.titleSmall)
             Text(macConflictText(owner), style = MaterialTheme.typography.bodyMedium)
             if (onOpen != null && owner.accountId.isNotBlank()) {
@@ -504,7 +505,7 @@ private fun MoveSheet(account: Account, ui: DetailUiState, vm: CustomerDetailVie
                 }
             }
         }
-        OutlinedTextField(unit, { unit = it }, label = { Text(stringResource(R.string.house_number)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OdinTextField(unit, { unit = it }, label = { Text(stringResource(R.string.house_number)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         if (needsRouter) {
             Text(stringResource(R.string.label_router), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

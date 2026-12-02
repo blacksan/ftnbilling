@@ -47,13 +47,14 @@ fun Modifier.cardEdges(shape: Shape): Modifier {
 /**
  * The app's card: Material 3 [androidx.compose.material3.Card] with the Odin edges (1 dp outline in both themes, a tinted soft
  * shadow, and the top highlight in dark). Screens import this instead of the Material one, so the edges are set in one place.
- * A [border] passed by the caller (for example a selected state) replaces the edge.
+ * A [border] passed by the caller (for example a selected state) replaces the edge. The default colours are the card tone
+ * ([tileColors]); pass colours only for a card that means something else (an error or a selected choice).
  */
 @Composable
 fun Card(
     modifier: Modifier = Modifier,
     shape: Shape = CardDefaults.shape,
-    colors: CardColors = CardDefaults.cardColors(),
+    colors: CardColors = tileColors(),
     border: BorderStroke? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -75,7 +76,7 @@ fun Card(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     shape: Shape = CardDefaults.shape,
-    colors: CardColors = CardDefaults.cardColors(),
+    colors: CardColors = tileColors(),
     border: BorderStroke? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {

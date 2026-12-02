@@ -1,5 +1,7 @@
 package ke.co.ftw.ftnadmin.ui.common
 
+import ke.co.ftw.ftnadmin.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -219,8 +221,8 @@ fun ThroughputChart(
     }
     AxisLineChart(
         lines = listOfNotNull(
-            ChartLine(down, s.primary, label = "Download", fill = true),
-            up.takeIf { it.isNotEmpty() }?.let { ChartLine(it, s.secondary, label = "Upload", dotted = true) },
+            ChartLine(down, s.primary, label = stringResource(R.string.ui_download), fill = true),
+            up.takeIf { it.isNotEmpty() }?.let { ChartLine(it, s.secondary, label = stringResource(R.string.ui_upload), dotted = true) },
         ),
         unit = "Mbps",
         summary = summary,

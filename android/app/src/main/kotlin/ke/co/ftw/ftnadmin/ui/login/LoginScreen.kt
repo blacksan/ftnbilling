@@ -1,5 +1,6 @@
 package ke.co.ftw.ftnadmin.ui.login
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -45,6 +46,7 @@ import ke.co.ftw.ftnadmin.BuildConfig
 import ke.co.ftw.ftnadmin.R
 import ke.co.ftw.ftnadmin.ui.common.LocalContainer
 import ke.co.ftw.ftnadmin.ui.common.OdinLiveMark
+import ke.co.ftw.ftnadmin.ui.common.OdinTextField
 import ke.co.ftw.ftnadmin.ui.common.SecureScreen
 import ke.co.ftw.ftnadmin.ui.common.vmFactory
 import ke.co.ftw.ftnadmin.ui.theme.FieldShape
@@ -73,23 +75,6 @@ fun LoginScreen() {
 /** Host part of the server address for the sign-in header ("odin.co.ke"); the address itself when it does not parse. */
 internal fun serverHost(base: String): String = runCatching { URI(base).host }.getOrNull()?.takeIf { it.isNotBlank() } ?: base
 
-/** Filled field of the sign-in form: card colour, no underline, 18 dp corners. */
-@Composable
-private fun fieldColors(): TextFieldColors {
-    val s = MaterialTheme.colorScheme
-    return TextFieldDefaults.colors(
-        focusedContainerColor = s.surfaceContainerLow,
-        unfocusedContainerColor = s.surfaceContainerLow,
-        disabledContainerColor = s.surfaceContainerLow,
-        errorContainerColor = s.surfaceContainerLow,
-        // A primary underline shows focus and a red one shows an error; at rest the field has none.
-        focusedIndicatorColor = s.primary,
-        unfocusedIndicatorColor = Color.Transparent,
-        disabledIndicatorColor = Color.Transparent,
-        errorIndicatorColor = s.error,
-    )
-}
-
 /** Brand block: the globe-and-bolt mark over "odin" and a letter-spaced "CONNECT", read by TalkBack as one heading. */
 @Composable
 private fun BrandLockup() {
@@ -102,9 +87,9 @@ private fun BrandLockup() {
     ) {
         // The living mark at the static mark's proportions (ring 311 of 400 units), with every city light.
         OdinLiveMark(size = 150.dp, ringDiameter = 150.dp * (311f / 400f), allLights = true)
-        Text("odin", style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.onSurface)
+        Text(stringResource(R.string.ui_odin), style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.onSurface)
         Text(
-            "CONNECT",
+            stringResource(R.string.ui_connect),
             style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 6.sp),
             color = MaterialTheme.colorScheme.primary,
         )
@@ -135,7 +120,7 @@ fun LoginContent(
             Spacer(Modifier.height(4.dp))
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    "Admin sign-in",
+                    stringResource(R.string.ui_admin_sign_in),
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.semantics { heading() },
@@ -146,74 +131,69 @@ fun LoginContent(
             }
             Spacer(Modifier.height(4.dp))
 
-            TextField(
+            OdinTextField(
                 value = state.username,
                 onValueChange = onUsername,
-                label = { Text("Username") },
+                label = { Text(stringResource(R.string.username)) },
                 singleLine = true,
                 enabled = !state.busy,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Next),
-                shape = FieldShape,
-                colors = fieldColors(),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier.fillMaxWidth(),
             )
-            TextField(
+            OdinTextField(
                 value = state.password,
                 onValueChange = onPassword,
-                label = { Text("Password") },
+                label = { Text(stringResource(R.string.password)) },
                 singleLine = true,
                 enabled = !state.busy,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
-                shape = FieldShape,
-                colors = fieldColors(),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier.fillMaxWidth(),
             )
             if (state.mode == FactorMode.Totp) {
-                TextField(
+                OdinTextField(
                     value = state.totp,
                     onValueChange = onTotp,
-                    label = { Text("Authenticator code") },
-                    supportingText = { Text("6 digits from your authenticator app") },
+                    label = { Text(stringResource(R.string.ui_authenticator_code)) },
+                    supportingText = { Text(stringResource(R.string.ui_6_digits_from_your_authenticator_app)) },
                     singleLine = true,
                     enabled = !state.busy,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { onSubmit() }),
-                    shape = FieldShape,
-                    colors = fieldColors(),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.fillMaxWidth(),
                 )
             } else {
-                TextField(
+                OdinTextField(
                     value = state.recoveryCode,
                     onValueChange = onRecovery,
-                    label = { Text("Recovery code") },
-                    supportingText = { Text("One of your saved single-use codes") },
+                    label = { Text(stringResource(R.string.ui_recovery_code)) },
+                    supportingText = { Text(stringResource(R.string.ui_one_of_your_saved_single_use)) },
                     singleLine = true,
                     enabled = !state.busy,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { onSubmit() }),
-                    shape = FieldShape,
-                    colors = fieldColors(),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
             TextButton(onClick = onToggleMode, enabled = !state.busy) {
-                Text(if (state.mode == FactorMode.Totp) "Use a recovery code instead" else "Use the authenticator code instead")
+                Text(if (state.mode == FactorMode.Totp) stringResource(R.string.ui_use_a_recovery_code_instead) else stringResource(R.string.ui_use_the_authenticator_code_instead))
             }
             if (state.showSetupCode) {
-                TextField(
+                OdinTextField(
                     value = state.setupCode,
                     onValueChange = onSetupCode,
-                    label = { Text("Setup code (first sign-in only)") },
+                    label = { Text(stringResource(R.string.ui_setup_code_first_sign_in_only)) },
                     singleLine = true,
                     enabled = !state.busy,
-                    shape = FieldShape,
-                    colors = fieldColors(),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.fillMaxWidth(),
                 )
             } else {
-                TextButton(onClick = onToggleSetup, enabled = !state.busy) { Text("I have a setup code") }
+                TextButton(onClick = onToggleSetup, enabled = !state.busy) { Text(stringResource(R.string.ui_i_have_a_setup_code)) }
             }
 
             state.error?.let {
@@ -226,7 +206,7 @@ fun LoginContent(
                 shape = FieldShape,
                 modifier = Modifier.fillMaxWidth().height(56.dp),
             ) {
-                Text(if (state.busy) "Signing in..." else "Sign in")
+                Text(if (state.busy) stringResource(R.string.ui_signing_in) else stringResource(R.string.ui_sign_in))
             }
         }
     }

@@ -17,7 +17,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
 import ke.co.ftw.ftnadmin.ui.common.PillChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import ke.co.ftw.ftnadmin.ui.common.OdinTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -114,7 +114,7 @@ fun OltFormScreen(oltId: String?, initialSiteId: String?, onBack: () -> Unit, on
             SectionCard(stringResource(R.string.management)) {
                 Field(f.mgmtIp, vm::onMgmtIp, stringResource(R.string.management_address), f.errors["mgmt_ip"], mono = true)
                 Field(f.mgmtUser, vm::onMgmtUser, stringResource(R.string.username), null)
-                OutlinedTextField(
+                OdinTextField(
                     f.mgmtPass, vm::onMgmtPass,
                     label = { Text(stringResource(if (ui.hadPass) R.string.new_password else R.string.password)) },
                     singleLine = true,
@@ -145,7 +145,7 @@ private fun Field(
     caps: Boolean = false,
 ) {
     val support = error ?: hint
-    OutlinedTextField(
+    OdinTextField(
         value, onChange, label = { Text(label) }, singleLine = true,
         textStyle = if (mono) LocalTextStyle.current.copy(fontFamily = GeistMono) else LocalTextStyle.current,
         keyboardOptions = KeyboardOptions(

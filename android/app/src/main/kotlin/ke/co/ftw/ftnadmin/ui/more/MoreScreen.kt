@@ -1,5 +1,7 @@
 package ke.co.ftw.ftnadmin.ui.more
 
+import ke.co.ftw.ftnadmin.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,7 +18,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import ke.co.ftw.ftnadmin.ui.common.OdinTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -81,18 +83,18 @@ fun MoreScreen(
     val id = ui.routerId
     val s = MaterialTheme.colorScheme
 
-    TabScaffold(title = "More", onAlerts = onAlerts, snackbarHost = { SnackbarHost(snack) }) { inner ->
+    TabScaffold(title = stringResource(R.string.tab_more), onAlerts = onAlerts, snackbarHost = { SnackbarHost(snack) }) { inner ->
         Column(
             Modifier.padding(inner).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             OverlineLabel(
-                if (ui.routerName.isNotBlank()) "Router actions \u00B7 ${ui.routerName}" else "Router actions",
+                if (ui.routerName.isNotBlank()) "Router actions \u00B7 ${ui.routerName}" else stringResource(R.string.ui_router_actions),
                 Modifier.padding(start = 4.dp, top = 8.dp),
             )
             if (id == null) {
                 Text(
-                    "Pick a router to use these actions, here or in the top bar.",
+                    stringResource(R.string.ui_pick_a_router_to_use_these),
                     style = MaterialTheme.typography.bodyMedium,
                     color = s.onSurfaceVariant,
                 )
@@ -108,18 +110,18 @@ fun MoreScreen(
                 }
             } else {
                 val rows = buildList<@Composable () -> Unit> {
-                    add { IconRow(OdinIcons.Wrench, "Setup and checks", "Router checks and fixes", onClick = { onSetupChecks(id) }) }
-                    add { IconRow(OdinIcons.Info, "Router page", "Status, setup steps, bootstrap line and reset", onClick = { onRouterSetup(id) }) }
+                    add { IconRow(OdinIcons.Wrench, stringResource(R.string.ui_setup_and_checks), stringResource(R.string.ui_router_checks_and_fixes), onClick = { onSetupChecks(id) }) }
+                    add { IconRow(OdinIcons.Info, stringResource(R.string.ui_router_page), stringResource(R.string.ui_status_setup_steps_bootstrap_line_and), onClick = { onRouterSetup(id) }) }
                     if (user.canWrite) {
                         add {
                             IconRow(
-                                OdinIcons.Check, if (ui.busy == "recheck") "Recheck..." else "Recheck", "Read every check from the router again",
+                                OdinIcons.Check, if (ui.busy == "recheck") stringResource(R.string.ui_recheck_2) else stringResource(R.string.ui_recheck), stringResource(R.string.ui_read_every_check_from_the_router),
                                 onClick = { vm.recheck() }, enabled = ui.busy != "recheck",
                             )
                         }
                         add {
                             IconRow(
-                                OdinIcons.Sync, if (ui.busy == "resync") "Resync..." else "Resync", "Re-apply every customer to the router",
+                                OdinIcons.Sync, if (ui.busy == "resync") stringResource(R.string.ui_resync_2) else stringResource(R.string.ui_resync), stringResource(R.string.ui_re_apply_every_customer_to_the),
                                 onClick = { vm.resync() }, enabled = ui.busy != "resync",
                             )
                         }
@@ -127,7 +129,7 @@ fun MoreScreen(
                     if (user.isOwner) {
                         add {
                             IconRow(
-                                OdinIcons.Power, if (ui.busy == "reboot") "Reboot..." else "Reboot", "Restarts the router. Type its name to confirm.",
+                                OdinIcons.Power, if (ui.busy == "reboot") stringResource(R.string.ui_reboot_2) else stringResource(R.string.ui_reboot), stringResource(R.string.ui_restarts_the_router_type_its_name),
                                 onClick = { vm.openReboot() }, tone = RowTone.Error, enabled = ui.busy != "reboot",
                             )
                         }
@@ -135,17 +137,17 @@ fun MoreScreen(
                 }
                 RowGroup(rows = rows)
                 if (!user.isOwner) {
-                    Text("Reboot is for owners.", style = MaterialTheme.typography.bodySmall, color = s.onSurfaceVariant)
+                    Text(stringResource(R.string.ui_reboot_is_for_owners), style = MaterialTheme.typography.bodySmall, color = s.onSurfaceVariant)
                 }
             }
 
-            OverlineLabel("Manage", Modifier.padding(start = 4.dp, top = 8.dp))
+            OverlineLabel(stringResource(R.string.ui_manage), Modifier.padding(start = 4.dp, top = 8.dp))
             RowGroup(
                 rows = listOf<@Composable () -> Unit>(
-                    { IconRow(OdinIcons.Router, "Equipment", "Routers, OLTs, ONUs and other equipment", onClick = onEquipment) },
-                    { IconRow(OdinIcons.Building, "Apartments", "Apartments, their routers, houses, caretaker and landlord", onClick = onApartments) },
-                    { IconRow(OdinIcons.Bell, "Alerts", "Open alerts and muted routers", onClick = onAlertList, tone = RowTone.Warning) },
-                    { IconRow(OdinIcons.Sliders, "App settings", "Theme, app lock, updates, devices and sign out", onClick = onSettings) },
+                    { IconRow(OdinIcons.Router, stringResource(R.string.equipment), stringResource(R.string.ui_routers_olts_onus_and_other_equipment), onClick = onEquipment) },
+                    { IconRow(OdinIcons.Building, stringResource(R.string.apartments), stringResource(R.string.ui_apartments_their_routers_houses_caretaker_and), onClick = onApartments) },
+                    { IconRow(OdinIcons.Bell, stringResource(R.string.alerts), stringResource(R.string.ui_open_alerts_and_muted_routers), onClick = onAlertList, tone = RowTone.Warning) },
+                    { IconRow(OdinIcons.Sliders, stringResource(R.string.ui_app_settings), stringResource(R.string.ui_theme_app_lock_updates_devices_and), onClick = onSettings) },
                 ),
             )
         }
@@ -157,15 +159,15 @@ fun MoreScreen(
             title = { Text("Reboot ${ui.routerName}?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Customers on this router lose internet for about a minute. Type the router name to continue.")
-                    OutlinedTextField(
-                        ui.typedName, vm::setTypedName, label = { Text(ui.routerName.ifBlank { "Router name" }) }, singleLine = true,
+                    Text(stringResource(R.string.ui_customers_on_this_router_lose_internet))
+                    OdinTextField(
+                        ui.typedName, vm::setTypedName, label = { Text(ui.routerName.ifBlank { stringResource(R.string.router_name) }) }, singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
             },
-            confirmButton = { TextButton(onClick = vm::reboot, enabled = vm.canReboot()) { Text("Reboot", maxLines = 1) } },
-            dismissButton = { TextButton(onClick = vm::closeReboot) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = vm::reboot, enabled = vm.canReboot()) { Text(stringResource(R.string.ui_reboot), maxLines = 1) } },
+            dismissButton = { TextButton(onClick = vm::closeReboot) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }

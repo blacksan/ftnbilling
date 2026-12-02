@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Button
 import ke.co.ftw.ftnadmin.ui.common.Card
 import androidx.compose.material3.CardDefaults
@@ -29,7 +30,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import ke.co.ftw.ftnadmin.ui.common.OdinTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -71,6 +72,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import ke.co.ftw.ftnadmin.R
+import ke.co.ftw.ftnadmin.ui.common.ListGap
+import ke.co.ftw.ftnadmin.ui.common.CardPadding
+import ke.co.ftw.ftnadmin.ui.common.OdinSheet
+import ke.co.ftw.ftnadmin.ui.common.ChipRow
+import ke.co.ftw.ftnadmin.ui.common.ChipLabel
 import ke.co.ftw.ftnadmin.ui.common.ApartmentField
 import ke.co.ftw.ftnadmin.ui.common.ApartmentPickerSheet
 import ke.co.ftw.ftnadmin.ui.common.FormSheet
@@ -88,7 +94,7 @@ import ke.co.ftw.ftnadmin.ui.common.ErrorState
 import ke.co.ftw.ftnadmin.ui.common.Loadable
 import ke.co.ftw.ftnadmin.ui.common.LocalContainer
 import ke.co.ftw.ftnadmin.ui.common.PackagePicker
-import ke.co.ftw.ftnadmin.ui.common.formatAge
+import ke.co.ftw.ftnadmin.ui.common.ageText
 import ke.co.ftw.ftnadmin.ui.common.vmFactory
 import ke.co.ftw.ftnadmin.ui.customers.MacConflictNotice
 
@@ -121,13 +127,13 @@ fun NewDevicesScreen(siteId: String?, user: UserInfo, onBack: () -> Unit, onOpen
                 if (d.value.isEmpty() && ui.registrations.isEmpty()) {
                     // Scrollable so pull-to-refresh still works on an empty list.
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                        EmptyState(stringResource(R.string.no_new_devices), body = stringResource(R.string.pull_to_recheck))
+                        EmptyState(stringResource(R.string.no_new_devices), body = stringResource(R.string.pull_to_recheck), icon = OdinIcons.Device)
                     }
                 } else {
                     LazyColumn(
                         Modifier.fillMaxSize(),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(ListGap),
                     ) {
                         if (ui.registrations.isNotEmpty()) {
                             item(key = "regs-title") {
@@ -141,7 +147,7 @@ fun NewDevicesScreen(siteId: String?, user: UserInfo, onBack: () -> Unit, onOpen
                                 item(key = "regs-rejectall") {
                                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         rejectAllTargets(ui.registrations).forEach { t ->
-                                            OutlinedButton(onClick = { vm.askRejectAll(t) }) { Text(stringResource(R.string.reject_all_for, t.count, t.label)) }
+                                            FilledTonalButton(onClick = { vm.askRejectAll(t) }) { Text(stringResource(R.string.reject_all_for, t.count, t.label)) }
                                         }
                                     }
                                 }
@@ -170,18 +176,18 @@ fun NewDevicesScreen(siteId: String?, user: UserInfo, onBack: () -> Unit, onOpen
         AlertDialog(
             onDismissRequest = vm::cancelRejectAll,
             title = { Text("Reject all ${t.count} for ${t.label}?") },
-            text = { Text("Every waiting registration there is declined and the people's details are erased. Their devices stay offline. They can register again.") },
-            confirmButton = { TextButton(onClick = vm::rejectAll, enabled = !ui.decideBusy) { Text("Reject all") } },
-            dismissButton = { TextButton(onClick = vm::cancelRejectAll) { Text("Cancel") } },
+            text = { Text(stringResource(R.string.ui_every_waiting_registration_there_is_declined)) },
+            confirmButton = { TextButton(onClick = vm::rejectAll, enabled = !ui.decideBusy) { Text(stringResource(R.string.ui_reject_all)) } },
+            dismissButton = { TextButton(onClick = vm::cancelRejectAll) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
     ui.rejecting?.let { r ->
         AlertDialog(
             onDismissRequest = vm::cancelReject,
             title = { Text("Reject ${r.name}?") },
-            text = { Text("Their details are erased. The device stays offline. They can register again.") },
-            confirmButton = { TextButton(onClick = vm::reject, enabled = !ui.decideBusy) { Text("Reject") } },
-            dismissButton = { TextButton(onClick = vm::cancelReject) { Text("Cancel") } },
+            text = { Text(stringResource(R.string.ui_their_details_are_erased_the_device)) },
+            confirmButton = { TextButton(onClick = vm::reject, enabled = !ui.decideBusy) { Text(stringResource(R.string.reject)) } },
+            dismissButton = { TextButton(onClick = vm::cancelReject) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }
@@ -191,10 +197,10 @@ fun NewDevicesScreen(siteId: String?, user: UserInfo, onBack: () -> Unit, onOpen
 @Composable
 private fun RegistrationRow(r: PendingRegistration, canDecide: Boolean, onApprove: () -> Unit, onReject: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.padding(CardPadding), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(r.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
             Text(
-                if (r.unassigned) listOf(r.building, houseText(r.unit), "no router yet").filter { it.isNotBlank() }.joinToString("  |  ")
+                if (r.unassigned) listOf(r.building, houseText(r.unit), stringResource(R.string.ui_no_router_yet)).filter { it.isNotBlank() }.joinToString("  |  ")
                 else listOf(r.apartmentName, houseText(r.unit), r.siteName).filter { it.isNotBlank() }.joinToString("  |  "),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -209,7 +215,7 @@ private fun RegistrationRow(r: PendingRegistration, canDecide: Boolean, onApprov
             }
             if (r.unassigned) {
                 Text(
-                    "Their address matches more than one router. Assign a router and apartment on the web admin (New devices) before approving.",
+                    stringResource(R.string.ui_their_address_matches_more_than_one),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                 )
@@ -217,7 +223,7 @@ private fun RegistrationRow(r: PendingRegistration, canDecide: Boolean, onApprov
             if (canDecide) {
                 FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Button(onClick = onApprove, enabled = !r.unassigned) { Text(stringResource(R.string.approve)) }
-                    OutlinedButton(onClick = onReject) { Text(stringResource(R.string.reject)) }
+                    FilledTonalButton(onClick = onReject) { Text(stringResource(R.string.reject)) }
                 }
             }
         }
@@ -256,14 +262,14 @@ private fun ApproveDialog(r: PendingRegistration, mac: String, busy: Boolean, vm
                     RadioRow(selected = picked, onSelect = { vm.setApproveMac(c.mac) }) {
                         Column(Modifier.weight(1f)) {
                             Text(
-                                listOf(c.hostName.ifBlank { "no host name" }, c.vendor.ifBlank { "unknown vendor" }, c.port.takeIf { it.isNotBlank() }?.let { "port $it" }).filterNotNull().joinToString("  |  "),
+                                listOf(c.hostName.ifBlank { stringResource(R.string.ui_no_host_name) }, c.vendor.ifBlank { stringResource(R.string.ui_unknown_vendor_2) }, c.port.takeIf { it.isNotBlank() }?.let { "port $it" }).filterNotNull().joinToString("  |  "),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = if (c.nameMatch) FontWeight.SemiBold else FontWeight.Normal,
                                 color = if (c.nameMatch) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                             )
                             MonoText(c.mac, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
-                                listOf("first seen ${formatAge(c.firstSeen)}", "last seen ${formatAge(c.lastSeen)}", if (c.online) "online" else null).filterNotNull().joinToString("  |  "),
+                                listOf("first seen ${ageText(c.firstSeen)}", "last seen ${ageText(c.lastSeen)}", if (c.online) stringResource(R.string.state_online) else null).filterNotNull().joinToString("  |  "),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -276,7 +282,7 @@ private fun ApproveDialog(r: PendingRegistration, mac: String, busy: Boolean, vm
                 }
             }
         }
-        OutlinedTextField(
+        OdinTextField(
             mac, vm::setApproveMac, label = { Text(stringResource(R.string.device_mac)) }, singleLine = true,
             textStyle = LocalTextStyle.current.copy(fontFamily = GeistMono),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, capitalization = KeyboardCapitalization.Characters),
@@ -288,19 +294,19 @@ private fun ApproveDialog(r: PendingRegistration, mac: String, busy: Boolean, vm
 @Composable
 private fun DeviceRow(d: NewDevice, onClick: () -> Unit) {
     val clipboard = LocalClipboardManager.current
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(CardPadding), verticalAlignment = Alignment.CenterVertically) {
             // The same dot as everywhere else (green online); the line below says "online" or when it was last seen.
             StatusDot(if (d.online) true else null, describe = false)
             Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 MonoText(d.mac, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                 Text(
-                    listOf(d.vendor.ifBlank { "Unknown vendor" }, d.hostName, d.ip.ifBlank { d.addressNote }).filter { it.isNotBlank() }.joinToString("  |  "),
+                    listOf(d.vendor.ifBlank { stringResource(R.string.ui_unknown_vendor) }, d.hostName, d.ip.ifBlank { d.addressNote }).filter { it.isNotBlank() }.joinToString("  |  "),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    listOf(d.routerLabel, if (d.online) "online" else "seen ${formatAge(d.lastSeen)}", d.suggestedAccount?.let { "looks like ${houseText(it.flat).lowercase()}" }).filterNotNull().filter { it.isNotBlank() }.joinToString("  |  "),
+                    listOf(d.routerLabel, if (d.online) stringResource(R.string.state_online) else "seen ${ageText(d.lastSeen)}", d.suggestedAccount?.let { "looks like ${houseText(it.flat).lowercase()}" }).filterNotNull().filter { it.isNotBlank() }.joinToString("  |  "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -330,11 +336,8 @@ private fun DeviceSheetContent(
     onOpenAccount: (String) -> Unit,
 ) {
     val d = sheet.device
-    ModalBottomSheet(onDismissRequest = vm::closeSheet, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(
-            Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+    OdinSheet(onDismiss = vm::closeSheet) {
+        run {
             MonoText(d.mac, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
             Text(
                 listOf(d.vendor, d.hostName, d.ip.ifBlank { d.addressNote }, d.routerLabel).filter { it.isNotBlank() }.joinToString("  |  "),
@@ -348,9 +351,9 @@ private fun DeviceSheetContent(
             if (d.deviceClass.isOlt || d.deviceClass.isOnuMgmt) {
                 Text(
                     if (d.deviceClass.isOnuMgmt) {
-                        "This is an ONU's TR-069 management address, not a customer. It can only be dismissed from this list."
+                        stringResource(R.string.ui_this_is_an_onu_s_tr)
                     } else {
-                        "This is an OLT of the equipment register, not a customer. It can only be dismissed from this list."
+                        stringResource(R.string.ui_this_is_an_olt_of_the)
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -358,17 +361,9 @@ private fun DeviceSheetContent(
             } else if (belongs != null) {
                 BelongsToSection(sheet, belongs, vm)
             } else {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                SegmentedButton(
-                    selected = sheet.tab == SheetTab.Attach,
-                    onClick = { vm.setTab(SheetTab.Attach) },
-                    shape = SegmentedButtonDefaults.itemShape(0, 2),
-                ) { Text(stringResource(R.string.attach_to_account), maxLines = 2, overflow = TextOverflow.Ellipsis) }
-                SegmentedButton(
-                    selected = sheet.tab == SheetTab.Create,
-                    onClick = { vm.setTab(SheetTab.Create) },
-                    shape = SegmentedButtonDefaults.itemShape(1, 2),
-                ) { Text(stringResource(R.string.create_account), maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            ChipRow(horizontalPadding = 0.dp) {
+                PillChip(selected = sheet.tab == SheetTab.Attach, onClick = { vm.setTab(SheetTab.Attach) }, label = { ChipLabel(stringResource(R.string.attach_to_account)) })
+                PillChip(selected = sheet.tab == SheetTab.Create, onClick = { vm.setTab(SheetTab.Create) }, label = { ChipLabel(stringResource(R.string.create_account)) })
             }
             when (sheet.tab) {
                 SheetTab.Attach -> {
@@ -402,9 +397,9 @@ private fun DeviceSheetContent(
                             )
                         }
                     }
-                    OutlinedTextField(sheet.flat, vm::setFlat, label = { Text(stringResource(R.string.house_number)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(sheet.tenant, vm::setTenant, label = { Text(stringResource(R.string.tenant_optional)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(
+                    OdinTextField(sheet.flat, vm::setFlat, label = { Text(stringResource(R.string.house_number)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OdinTextField(sheet.tenant, vm::setTenant, label = { Text(stringResource(R.string.tenant_optional)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OdinTextField(
                         sheet.phone, vm::setPhone, label = { Text(stringResource(R.string.phone_optional)) }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), modifier = Modifier.fillMaxWidth(),
                     )
@@ -425,7 +420,7 @@ private fun DeviceSheetContent(
             }
             sheet.macOwner?.let { MacConflictNotice(it, onOpen = { id -> vm.closeSheet(); onOpenAccount(id) }) }
             sheet.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-            OutlinedButton(onClick = vm::askDismiss, enabled = !sheet.busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.dismiss_device)) }
+            FilledTonalButton(onClick = vm::askDismiss, enabled = !sheet.busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.dismiss_device)) }
         }
     }
     if (sheet.confirmMove) {
@@ -436,34 +431,34 @@ private fun DeviceSheetContent(
             text = {
                 Text(
                     "Their lease and queue are removed from ${b?.siteName.orEmpty()} and written on ${d.routerLabel}. " +
-                        "Their apartment becomes the one you picked. This is kept in their history.",
+                        stringResource(R.string.ui_their_apartment_becomes_the_one_you),
                 )
             },
-            confirmButton = { TextButton(onClick = vm::moveHere) { Text("Move") } },
-            dismissButton = { TextButton(onClick = vm::cancelMove) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = vm::moveHere) { Text(stringResource(R.string.action_move)) } },
+            dismissButton = { TextButton(onClick = vm::cancelMove) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
     if (sheet.confirmNoAddress) {
         AlertDialog(
             onDismissRequest = vm::cancelConfirmNoAddress,
-            title = { Text("No address yet") },
+            title = { Text(stringResource(R.string.ui_no_address_yet)) },
             text = {
                 Text(
                     "${d.mac} was only seen at layer 2 and has not asked the router for an address. " +
-                        "It may be a bridge-only ONU or an OLT. Create the customer anyway?",
+                        stringResource(R.string.ui_it_may_be_a_bridge_only),
                 )
             },
-            confirmButton = { TextButton(onClick = vm::confirmCreateWithoutAddress) { Text("Create anyway") } },
-            dismissButton = { TextButton(onClick = vm::cancelConfirmNoAddress) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = vm::confirmCreateWithoutAddress) { Text(stringResource(R.string.ui_create_anyway)) } },
+            dismissButton = { TextButton(onClick = vm::cancelConfirmNoAddress) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
     if (sheet.confirmDismiss) {
         AlertDialog(
             onDismissRequest = vm::cancelDismiss,
             title = { Text("Dismiss ${d.mac}?") },
-            text = { Text("It is hidden from this list, for example a neighbour's router or a test device. It is not given any access.") },
-            confirmButton = { TextButton(onClick = vm::dismissDevice) { Text("Dismiss") } },
-            dismissButton = { TextButton(onClick = vm::cancelDismiss) { Text("Cancel") } },
+            text = { Text(stringResource(R.string.ui_it_is_hidden_from_this_list)) },
+            confirmButton = { TextButton(onClick = vm::dismissDevice) { Text(stringResource(R.string.ui_dismiss)) } },
+            dismissButton = { TextButton(onClick = vm::cancelDismiss) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }
@@ -476,16 +471,16 @@ private fun DeviceSheetContent(
 @Composable
 private fun BelongsToSection(sheet: DeviceSheet, b: ke.co.ftw.ftnadmin.domain.BelongsTo, vm: NewDevicesViewModel) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(CardPadding), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(b.text, style = MaterialTheme.typography.titleSmall)
             Text(
-                "It stays unregistered on this router. A MAC of one apartment is never set up in another. Attach and Create are not offered.",
+                stringResource(R.string.ui_it_stays_unregistered_on_this_router),
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
     }
     if (!b.sameApartment && b.moveToChoices.size > 1) {
-        Text("Move into apartment", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.ui_move_into_apartment), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             b.moveToChoices.forEach { c ->
                 PillChip(sheet.moveApartmentId == c.id, { vm.setMoveApartment(c.id) }, label = { Text(c.name) })
@@ -494,11 +489,11 @@ private fun BelongsToSection(sheet: DeviceSheet, b: ke.co.ftw.ftnadmin.domain.Be
     }
     val needsChoice = !b.sameApartment && b.moveToChoices.size > 1 && sheet.moveApartmentId == null
     Button(onClick = vm::askMove, enabled = !sheet.busy && !needsChoice && (b.sameApartment || b.moveToChoices.isNotEmpty()), modifier = Modifier.fillMaxWidth()) {
-        Text(if (sheet.busy) "Moving..." else "Move customer here")
+        Text(if (sheet.busy) stringResource(R.string.moving) else stringResource(R.string.ui_move_customer_here))
     }
     if (!b.sameApartment && b.moveToChoices.isEmpty()) {
         Text(
-            "This router serves no apartment. Link it to the customer's apartment, or to another one, on the Apartments page first.",
+            stringResource(R.string.ui_this_router_serves_no_apartment_link),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

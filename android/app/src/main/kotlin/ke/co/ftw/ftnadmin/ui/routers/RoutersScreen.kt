@@ -47,6 +47,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ke.co.ftw.ftnadmin.R
+import ke.co.ftw.ftnadmin.ui.common.SectionHeader
+import ke.co.ftw.ftnadmin.ui.common.OdinIcons
+import ke.co.ftw.ftnadmin.ui.common.ListGap
+import ke.co.ftw.ftnadmin.ui.common.CardPadding
 import ke.co.ftw.ftnadmin.data.sites.SetupState
 import ke.co.ftw.ftnadmin.ui.common.MonoText
 import ke.co.ftw.ftnadmin.ui.common.houseText
@@ -89,7 +93,7 @@ import ke.co.ftw.ftnadmin.ui.common.toSeries
 import ke.co.ftw.ftnadmin.core.network.UserInfo
 import ke.co.ftw.ftnadmin.ui.common.StatusChip
 import ke.co.ftw.ftnadmin.ui.common.Tone
-import ke.co.ftw.ftnadmin.ui.common.formatAge
+import ke.co.ftw.ftnadmin.ui.common.ageText
 import ke.co.ftw.ftnadmin.ui.common.formatBps
 import ke.co.ftw.ftnadmin.ui.common.vmFactory
 import java.util.Locale
@@ -107,12 +111,12 @@ fun RoutersTab(vm: RoutersViewModel, onOpen: (String) -> Unit, modifier: Modifie
         is Loadable.Failed -> ErrorState(s.message, vm::retry, modifier)
         is Loadable.Ready -> PullToRefreshBox(ui.refreshing, vm::refresh, modifier.fillMaxSize()) {
             if (s.value.isEmpty()) {
-                EmptyState(stringResource(R.string.no_routers_linked))
+                EmptyState(stringResource(R.string.no_routers_linked), Modifier.fillMaxSize(), icon = OdinIcons.Router)
             } else {
                 LazyColumn(
                     Modifier.fillMaxSize(),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(ListGap),
                 ) {
                     items(s.value, key = { it.key }) { site -> RouterRow(site) { onOpen(site.key) } }
                 }
@@ -123,8 +127,8 @@ fun RoutersTab(vm: RoutersViewModel, onOpen: (String) -> Unit, modifier: Modifie
 
 @Composable
 private fun RouterRow(s: Site, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(CardPadding), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 // The chip says Online or Offline in words, so there is no separate status dot here.
                 Text(s.label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -224,7 +228,7 @@ fun RouterDetailScreen(
                     // Where to go from here: list rows with a chevron, not a stack of filled buttons. The one entry to the
                     // checks is "Open checks" inside the Setup card above.
                     item {
-                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                        Card {
                             Column {
                                 NavRow(stringResource(R.string.new_devices_on_router), stringResource(R.string.new_devices_on_router_sub)) { onNewDevices(id) }
                                 NavRow(stringResource(R.string.ports), stringResource(R.string.ports_sub)) { onPorts(id, s.value.label) }
@@ -235,12 +239,12 @@ fun RouterDetailScreen(
                     }
                     item { QoeSection(ui.qoe, ui.period, vm::setPeriod) }
                     item { RouterUptimeSection(uptimeVm) }
-                    item { Text(stringResource(R.string.onus), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground) }
+                    item { SectionHeader(stringResource(R.string.onus)) }
                     when (val o = ui.onts) {
                         Loadable.Loading -> item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { LoadingSpinner() } }
                         is Loadable.Failed -> item { Text(o.message, color = MaterialTheme.colorScheme.error) }
                         is Loadable.Ready -> if (o.value.isEmpty()) {
-                            item { Text(stringResource(R.string.no_onus_configured), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            item { EmptyState(stringResource(R.string.no_onus_configured), icon = OdinIcons.Router) }
                         } else {
                             items(o.value, key = { it.accountId + it.mac }) { ont -> OntRow(ont) { onOpenAccount(ont.accountId) } }
                         }
@@ -280,9 +284,9 @@ internal fun webfigLaunchUrl(webfigUrl: String, isOwner: Boolean): String? =
 private fun OpenWebFigCard(url: String) {
     val context = LocalContext.current
     var failed by remember { mutableStateOf(false) }
-    SectionCard("WebFig") {
+    SectionCard(stringResource(R.string.ui_webfig)) {
         Text(
-            "Opens the router's own web page through the server, in your browser. The browser asks for your password and authenticator code again.",
+            stringResource(R.string.ui_opens_the_router_s_own_web),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -297,8 +301,8 @@ private fun OpenWebFigCard(url: String) {
                 }
             },
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("Open WebFig") }
-        if (failed) Text("No browser app was found on this phone.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        ) { Text(stringResource(R.string.ui_open_webfig)) }
+        if (failed) Text(stringResource(R.string.ui_no_browser_app_was_found_on), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -320,16 +324,16 @@ private fun SiteSummary(s: Site) {
         StatusChip(stringResource(onlineStateRes(s.online)), if (s.online) Tone.Good else Tone.Bad)
         if (!s.online && s.cause.isNotBlank()) Text(s.cause, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         LabeledValue(stringResource(R.string.houses), stringResource(R.string.houses_breakdown, s.accounts.total, s.accounts.active, s.accounts.expired, s.accounts.suspended))
-        s.tunnel.handshakeAgeS?.let { LabeledValue("Tunnel handshake", "$it s ago") }
+        s.tunnel.handshakeAgeS?.let { LabeledValue(stringResource(R.string.ui_tunnel_handshake), "$it s ago") }
         RemoteWinbox(s)
-        s.uptime30dPct?.let { LabeledValue("Uptime, 30 days", String.format(Locale.US, "%.2f%%", it)) }
-        LabeledValue("Open alerts", s.openAlerts.toString())
+        s.uptime30dPct?.let { LabeledValue(stringResource(R.string.ui_uptime_30_days), String.format(Locale.US, "%.2f%%", it)) }
+        LabeledValue(stringResource(R.string.ui_open_alerts), s.openAlerts.toString())
         s.provision?.let { p ->
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                StatusChip(if (p.inSync) "Router in sync" else "${p.drift} drifted", if (p.inSync) Tone.Good else Tone.Warn)
+                StatusChip(if (p.inSync) stringResource(R.string.ui_router_in_sync) else "${p.drift} drifted", if (p.inSync) Tone.Good else Tone.Warn)
                 if (p.pendingOps > 0) StatusChip("${p.pendingOps} pending", Tone.Neutral)
             }
-            LabeledValue("Last provisioning run", formatAge(p.lastRunAt))
+            LabeledValue(stringResource(R.string.ui_last_provisioning_run), ageText(p.lastRunAt))
             if (p.lastError.isNotBlank()) Text(p.lastError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             p.foreignConflicts.forEach { Text("Router has a foreign entry: $it", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         }
@@ -338,7 +342,7 @@ private fun SiteSummary(s: Site) {
 
 @Composable
 private fun QoeSection(qoe: Loadable<Qoe>, period: String, onPeriod: (String) -> Unit) {
-    SectionCard("Quality of experience") {
+    SectionCard(stringResource(R.string.ui_quality_of_experience)) {
         ChipRow(horizontalPadding = 0.dp) {
             QOE_PERIODS.forEach { p -> PillChip(selected = period == p, onClick = { onPeriod(p) }, label = { ChipLabel(qoePeriodLabel(p)) }) }
         }
@@ -347,16 +351,16 @@ private fun QoeSection(qoe: Loadable<Qoe>, period: String, onPeriod: (String) ->
             is Loadable.Failed -> Text(qoe.message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             is Loadable.Ready -> {
                 val q = qoe.value
-                LabeledValue("Latency", q.latencyMs?.let { String.format(Locale.US, "%.1f ms", it) } ?: "-")
-                LabeledValue("Packet loss", String.format(Locale.US, "%.2f%%", q.lossPct))
-                LabeledValue("Download / upload now", "${q.wan.downBps?.let(::formatBps) ?: "-"} / ${q.wan.upBps?.let(::formatBps) ?: "-"}")
+                LabeledValue(stringResource(R.string.ui_latency), q.latencyMs?.let { String.format(Locale.US, "%.1f ms", it) } ?: "-")
+                LabeledValue(stringResource(R.string.ui_packet_loss), String.format(Locale.US, "%.2f%%", q.lossPct))
+                LabeledValue(stringResource(R.string.ui_download_upload_now), "${q.wan.downBps?.let(::formatBps) ?: "-"} / ${q.wan.upBps?.let(::formatBps) ?: "-"}")
                 if (q.wan.capMbps > 0) {
-                    LabeledValue("Uplink capacity", "${q.wan.capMbps} Mbps (peak ${String.format(Locale.US, "%.0f", q.wan.peakUtilPct)}%)")
+                    LabeledValue(stringResource(R.string.ui_uplink_capacity), "${q.wan.capMbps} Mbps (peak ${String.format(Locale.US, "%.0f", q.wan.peakUtilPct)}%)")
                 }
                 // Buckets without a sample (null from the server) are left out; times are the server's own timestamps.
                 val agg = aggregate(listOf(q.toSeries()))
                 if (agg.throughput.size > 1) {
-                    Text("Throughput", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.ui_throughput), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     ThroughputChart(
                         downBps = agg.throughput.map { it.downBps },
                         upBps = agg.throughput.map { it.upBps },
@@ -366,7 +370,7 @@ private fun QoeSection(qoe: Loadable<Qoe>, period: String, onPeriod: (String) ->
                     )
                 }
                 if (agg.latency.size > 1) {
-                    Text("Latency", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.ui_latency), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     LatencyChart(agg.latency)
                 }
                 q.flags.forEach { f ->
@@ -380,8 +384,8 @@ private fun QoeSection(qoe: Loadable<Qoe>, period: String, onPeriod: (String) ->
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OntRow(o: Ont, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(CardPadding), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                 Text(
                     houseText(o.unitLabel).ifBlank { o.code },
@@ -407,7 +411,7 @@ private fun OntRow(o: Ont, onClick: () -> Unit) {
             if (o.ip.isNotBlank()) MonoText(o.ip, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (o.hostName.isNotBlank()) Text(o.hostName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
-                stringResource(R.string.ont_traffic, formatAge(o.lastSeen), formatBps(o.downBps), formatBps(o.upBps)),
+                stringResource(R.string.ont_traffic, ageText(o.lastSeen), formatBps(o.downBps), formatBps(o.upBps)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

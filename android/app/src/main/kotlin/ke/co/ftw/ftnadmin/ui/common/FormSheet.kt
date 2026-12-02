@@ -24,11 +24,38 @@ import androidx.compose.ui.unit.dp
 import ke.co.ftw.ftnadmin.R
 
 /**
+ * The app's bottom sheet (every sheet goes through here): an optional [title], then [content]. With [scroll] the content
+ * scrolls and moves up with the keyboard; pass false when the content has its own lazy list. [skipPartiallyExpanded]: forms
+ * open fully; an information sheet over a map may open half way.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun OdinSheet(
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    scroll: Boolean = true,
+    skipPartiallyExpanded: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = skipPartiallyExpanded)) {
+        val scrolling = if (scroll) Modifier.imePadding().verticalScroll(rememberScrollState()) else Modifier
+        Column(
+            modifier.fillMaxWidth().then(scrolling).padding(horizontal = 16.dp).padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(ListGap),
+        ) {
+            if (title != null) Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+            content()
+        }
+    }
+}
+
+/**
  * Bottom sheet for forms that were tall dialogs: the content scrolls, the sheet moves up with the keyboard (the sheet takes the
  * IME and navigation-bar insets; [imePadding] on the column covers the open-keyboard case), and Cancel and the confirm button sit
  * under the fields, wrapping onto two lines at large font sizes instead of leaving the screen.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FormSheet(
     title: String,
@@ -39,17 +66,11 @@ fun FormSheet(
     confirmEnabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(
-            modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-            content()
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, androidx.compose.ui.Alignment.End), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
-                Button(onClick = onConfirm, enabled = confirmEnabled) { Text(confirmLabel) }
-            }
+    OdinSheet(onDismiss = onDismiss, modifier = modifier, title = title) {
+        content()
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, androidx.compose.ui.Alignment.End), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            Button(onClick = onConfirm, enabled = confirmEnabled) { Text(confirmLabel) }
         }
     }
 }

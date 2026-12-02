@@ -1,5 +1,8 @@
 package ke.co.ftw.ftnadmin.ui.more
 
+import ke.co.ftw.ftnadmin.R
+import androidx.compose.ui.res.stringResource
+import ke.co.ftw.ftnadmin.ui.common.CardPadding
 import ke.co.ftw.ftnadmin.domain.customerPortLine
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,7 +17,7 @@ import ke.co.ftw.ftnadmin.ui.common.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import ke.co.ftw.ftnadmin.ui.common.OdinTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,7 +46,7 @@ fun AddRouterScreen(onBack: () -> Unit, onOpenRouter: (String) -> Unit) {
     val ui by vm.state.collectAsStateWithLifecycle()
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { AppTopBar("Add router", onBack = onBack) },
+        topBar = { AppTopBar(stringResource(R.string.add_router), onBack = onBack) },
     ) { inner ->
         Column(
             Modifier.padding(inner).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -52,18 +55,18 @@ fun AddRouterScreen(onBack: () -> Unit, onOpenRouter: (String) -> Unit) {
             val created = ui.created
             if (created != null) {
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer)) {
-                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Router added", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+                    Column(Modifier.padding(CardPadding), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(stringResource(R.string.ui_router_added), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
                         Text(created.router.label.ifBlank { ui.form.name }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(
-                            "Paste the line below in the terminal of a blank router. The router erases itself and the server does the rest.",
+                            stringResource(R.string.ui_paste_the_line_below_in_the),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
                 }
-                SectionCard("Bootstrap line") {
+                SectionCard(stringResource(R.string.ui_bootstrap_line)) {
                     Text(
-                        "Shown once. It is never saved on this phone.",
+                        stringResource(R.string.ui_shown_once_it_is_never_saved),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -72,24 +75,24 @@ fun AddRouterScreen(onBack: () -> Unit, onOpenRouter: (String) -> Unit) {
                 }
                 val id = created.router.key
                 if (id.isNotBlank()) {
-                    Button(onClick = { onOpenRouter(id) }, modifier = Modifier.fillMaxWidth()) { Text("Watch setup progress", maxLines = 1) }
+                    Button(onClick = { onOpenRouter(id) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_watch_setup_progress), maxLines = 1) }
                 }
-                OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Done", maxLines = 1) }
+                OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.olt_adopt_ok), maxLines = 1) }
             } else {
-                SectionCard("New router") {
-                    OutlinedTextField(
+                SectionCard(stringResource(R.string.ui_new_router)) {
+                    OdinTextField(
                         ui.form.name, { v -> vm.edit(RouterField.NAME) { it.copy(name = v) } },
-                        label = { Text("Router name") }, singleLine = true,
+                        label = { Text(stringResource(R.string.router_name)) }, singleLine = true,
                         isError = ui.fieldErrors[RouterField.NAME] != null,
                         supportingText = ui.fieldErrors[RouterField.NAME]?.let { t -> { Text(t) } },
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    TextButton(onClick = vm::toggleAdvanced) { Text(if (ui.advanced) "Hide settings" else "Network settings", maxLines = 1) }
+                    TextButton(onClick = vm::toggleAdvanced) { Text(if (ui.advanced) stringResource(R.string.ui_hide_settings) else stringResource(R.string.ui_network_settings), maxLines = 1) }
                 }
                 if (ui.advanced) RouterFormFields(ui.form, ui.fieldErrors, vm::edit, includeName = false)
                 ui.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
                 Button(onClick = vm::submit, enabled = ui.canSubmit, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (ui.busy) "Adding..." else "Add router", maxLines = 1)
+                    Text(if (ui.busy) stringResource(R.string.ui_adding) else stringResource(R.string.add_router), maxLines = 1)
                 }
             }
         }
@@ -109,7 +112,7 @@ fun EditRouterScreen(routerId: String, onBack: () -> Unit, onOpenPorts: ((router
     androidx.compose.runtime.LaunchedEffect(ui.saved) { if (ui.saved) onBack() }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { AppTopBar("Router settings", onBack = onBack) },
+        topBar = { AppTopBar(stringResource(R.string.router_settings), onBack = onBack) },
     ) { inner ->
         val form = ui.form
         when {
@@ -129,18 +132,18 @@ fun EditRouterScreen(routerId: String, onBack: () -> Unit, onOpenPorts: ((router
                 )
                 ui.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
                 Button(onClick = vm::save, enabled = ui.canSave, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (ui.busy) "Saving..." else "Save", maxLines = 1)
+                    Text(if (ui.busy) stringResource(R.string.saving) else stringResource(R.string.action_save), maxLines = 1)
                 }
                 ui.fieldErrors[RouterField.CONFIRM_NAME]?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
                 if (ui.confirmLan) {
                     androidx.compose.material3.AlertDialog(
                         onDismissRequest = vm::cancelConfirm,
-                        title = { Text("Change the admin LAN ports?") },
+                        title = { Text(stringResource(R.string.ui_change_the_admin_lan_ports)) },
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(RouterFormCopy.LAN_CONFIRM + if (ui.autoFixesPaused) " " + RouterFormCopy.PAUSED_NOTE else "")
                                 Text("Type the router name (${ui.original?.name.orEmpty()}) to confirm.", style = MaterialTheme.typography.bodySmall)
-                                androidx.compose.material3.OutlinedTextField(
+                                androidx.compose.material3.OdinTextField(
                                     value = ui.typedName,
                                     onValueChange = vm::setTypedName,
                                     singleLine = true,
@@ -148,17 +151,17 @@ fun EditRouterScreen(routerId: String, onBack: () -> Unit, onOpenPorts: ((router
                                 )
                             }
                         },
-                        confirmButton = { TextButton(onClick = vm::confirmLanSave, enabled = vm.canConfirmLan()) { Text("Change it") } },
-                        dismissButton = { TextButton(onClick = vm::cancelConfirm) { Text("Cancel") } },
+                        confirmButton = { TextButton(onClick = vm::confirmLanSave, enabled = vm.canConfirmLan()) { Text(stringResource(R.string.ui_change_it)) } },
+                        dismissButton = { TextButton(onClick = vm::cancelConfirm) { Text(stringResource(R.string.action_cancel)) } },
                     )
                 }
                 if (ui.confirmOlt) {
                     androidx.compose.material3.AlertDialog(
                         onDismissRequest = vm::cancelConfirm,
-                        title = { Text("Change the OLT setting?") },
-                        text = { Text(RouterFormCopy.OLT_CONFIRM + " The server moves the port and the VLAN on the router by itself as soon as you confirm." + if (ui.autoFixesPaused) " " + RouterFormCopy.PAUSED_NOTE else "") },
-                        confirmButton = { TextButton(onClick = vm::confirmSave) { Text("Change it") } },
-                        dismissButton = { TextButton(onClick = vm::cancelConfirm) { Text("Cancel") } },
+                        title = { Text(stringResource(R.string.ui_change_the_olt_setting)) },
+                        text = { Text(RouterFormCopy.OLT_CONFIRM + stringResource(R.string.ui_the_server_moves_the_port_and) + if (ui.autoFixesPaused) " " + RouterFormCopy.PAUSED_NOTE else "") },
+                        confirmButton = { TextButton(onClick = vm::confirmSave) { Text(stringResource(R.string.ui_change_it)) } },
+                        dismissButton = { TextButton(onClick = vm::cancelConfirm) { Text(stringResource(R.string.action_cancel)) } },
                     )
                 }
             }

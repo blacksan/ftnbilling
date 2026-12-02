@@ -20,7 +20,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import ke.co.ftw.ftnadmin.ui.common.PillChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import ke.co.ftw.ftnadmin.ui.common.OdinTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -40,6 +40,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.res.pluralStringResource
 import ke.co.ftw.ftnadmin.R
+import ke.co.ftw.ftnadmin.ui.common.ListGap
+import ke.co.ftw.ftnadmin.ui.common.ChipRow
 import ke.co.ftw.ftnadmin.core.network.UserInfo
 import ke.co.ftw.ftnadmin.ui.common.MonoText
 import ke.co.ftw.ftnadmin.data.onu.RegisterItem
@@ -108,15 +110,8 @@ fun EquipmentTabsScreen(
         topBar = {
             Column {
                 AppTopBar(stringResource(R.string.equipment), onBack = onBack, actions = { TextButton(onClick = onTree) { Text(stringResource(R.string.tree)) } })
-                PrimaryTabRow(selectedTabIndex = ui.tab.ordinal) {
-                    EquipmentTab.entries.forEach { t ->
-                        Tab(
-                            selected = ui.tab == t,
-                            onClick = { tabsVm.selectTab(t) },
-                            text = { Text(tabTitle(t, counts), maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                        )
-                    }
-                }
+                // The same pill chips as the other screens' sub-tabs (Network: Routers, Live, Map).
+                EquipmentTabChips(ui.tab, counts, tabsVm::selectTab)
             }
         },
         floatingActionButton = {
@@ -144,9 +139,9 @@ fun EquipmentTabsScreen(
             EquipmentTab.Olt -> TreeBacked(treeUi.tree, treeVm::load, body) { t ->
                 val rows = t.oltRows()
                 if (rows.isEmpty()) {
-                    EmptyState(stringResource(R.string.no_olts_yet))
+                    EmptyState(stringResource(R.string.no_olts_yet), Modifier.fillMaxSize(), icon = OdinIcons.Router)
                 } else {
-                    LazyColumn(Modifier.fillMaxSize(), contentPadding = LIST_PADDING, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LazyColumn(Modifier.fillMaxSize(), contentPadding = LIST_PADDING, verticalArrangement = Arrangement.spacedBy(ListGap)) {
                         items(rows, key = { it.olt.id }) { r -> OltTabRow(r) { onEditOlt(r.olt.id) } }
                     }
                 }
@@ -154,9 +149,9 @@ fun EquipmentTabsScreen(
             EquipmentTab.Onu -> TreeBacked(treeUi.tree, treeVm::load, body) { t ->
                 val all = t.onuRows()
                 val rows = filterOnuRows(all, ui.onuQuery, ui.onuStatus, ui.onuOltId)
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = LIST_PADDING, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = LIST_PADDING, verticalArrangement = Arrangement.spacedBy(ListGap)) {
                     item {
-                        OutlinedTextField(
+                        OdinTextField(
                             ui.onuQuery, tabsVm::setOnuQuery, label = { Text(stringResource(R.string.search_onus)) }, supportingText = { Text(stringResource(R.string.search_onus_hint)) }, singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -173,7 +168,7 @@ fun EquipmentTabsScreen(
                             }
                         }
                     }
-                    if (rows.isEmpty()) item { Text(stringResource(if (all.isEmpty()) R.string.no_onus_yet else R.string.no_onu_matches), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    if (rows.isEmpty()) item { EmptyState(stringResource(if (all.isEmpty()) R.string.no_onus_yet else R.string.no_onu_matches), icon = OdinIcons.Router) }
                     items(rows, key = { it.onu.id }) { r ->
                         OnuNode(r.onu, user.canWrite, treeVm::startMove, onOpenAccount, placement = onuPlacement(r))
                     }
@@ -184,15 +179,15 @@ fun EquipmentTabsScreen(
                 is Loadable.Failed -> ErrorState(o.message, tabsVm::loadRegister, body)
                 is Loadable.Ready -> {
                     val rows = filterOther(o.value, ui.otherQuery)
-                    LazyColumn(Modifier.padding(inner).fillMaxSize(), contentPadding = LIST_PADDING, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LazyColumn(Modifier.padding(inner).fillMaxSize(), contentPadding = LIST_PADDING, verticalArrangement = Arrangement.spacedBy(ListGap)) {
                         item {
-                            OutlinedTextField(
+                            OdinTextField(
                                 ui.otherQuery, tabsVm::setOtherQuery, label = { Text(stringResource(R.string.search_other)) }, singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
                         if (rows.isEmpty()) {
-                            item { Text(stringResource(if (o.value.isEmpty()) R.string.no_other_equipment else R.string.nothing_matches), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            item { EmptyState(stringResource(if (o.value.isEmpty()) R.string.no_other_equipment else R.string.nothing_matches), icon = OdinIcons.Device) }
                         }
                         items(rows, key = { it.id }) { OtherRow(it) }
                     }
@@ -229,7 +224,7 @@ private fun TreeBacked(
 @Composable
 private fun OltTabRow(r: OltRow, onClick: () -> Unit) {
     val o = r.olt
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(o.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             if (o.model.isNotBlank()) Text(o.model, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -250,7 +245,7 @@ private fun OltTabRow(r: OltRow, onClick: () -> Unit) {
 
 @Composable
 private fun OtherRow(i: RegisterItem) {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+    Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             MonoText(i.serial.ifBlank { i.mac.ifBlank { stringResource(R.string.no_serial) } }, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             Text(
@@ -260,6 +255,16 @@ private fun OtherRow(i: RegisterItem) {
             )
             if (i.mac.isNotBlank() && i.serial.isNotBlank()) MonoText(i.mac, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (i.status.isNotBlank()) StatusChip(onuStatusLabel(i.status), Tone.Neutral)
+        }
+    }
+}
+
+/** The Equipment sub-tabs as a row of pill chips, with their counts. */
+@Composable
+internal fun EquipmentTabChips(selected: EquipmentTab, counts: EquipmentTabCounts, onSelect: (EquipmentTab) -> Unit) {
+    ChipRow(Modifier.padding(bottom = 4.dp)) {
+        EquipmentTab.entries.forEach { t ->
+            PillChip(selected = selected == t, onClick = { onSelect(t) }, label = { ChipLabel(tabTitle(t, counts)) })
         }
     }
 }

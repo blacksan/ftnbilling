@@ -18,7 +18,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import ke.co.ftw.ftnadmin.ui.common.OdinTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -31,6 +31,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.imePadding
 import ke.co.ftw.ftnadmin.R
+import ke.co.ftw.ftnadmin.ui.common.FormSheet
 import ke.co.ftw.ftnadmin.ui.common.CheckRow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -49,18 +50,18 @@ import ke.co.ftw.ftnadmin.ui.common.Tone
 @Composable
 fun WifiCard(vm: WifiViewModel, canWrite: Boolean, modifier: Modifier = Modifier) {
     val ui by vm.state.collectAsStateWithLifecycle()
-    SectionCard("Wi-Fi and ONU", modifier) {
+    SectionCard(stringResource(R.string.ui_wi_fi_and_onu), modifier) {
         when (val o = ui.onu) {
-            Loadable.Loading -> Text("Loading...", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Loadable.Loading -> Text(stringResource(R.string.ui_loading), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             is Loadable.Failed -> {
                 Text(o.message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = vm::load) { Text("Try again") }
+                TextButton(onClick = vm::load) { Text(stringResource(R.string.action_try_again)) }
             }
             is Loadable.Ready -> {
                 val onu = o.value.onu
                 if (onu == null) {
                     Text(
-                        "No ONU is linked to this house yet. It links by itself when its serial is in the register for this house, or open the router's ONUs to link one.",
+                        stringResource(R.string.ui_no_onu_is_linked_to_this),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -75,10 +76,10 @@ fun WifiCard(vm: WifiViewModel, canWrite: Boolean, modifier: Modifier = Modifier
     if (ui.confirmReboot) {
         AlertDialog(
             onDismissRequest = vm::cancelReboot,
-            title = { Text("Reboot the ONU?") },
-            text = { Text("The house loses internet for a minute or two.") },
-            confirmButton = { TextButton(onClick = vm::reboot, enabled = !ui.busy) { Text("Reboot") } },
-            dismissButton = { TextButton(onClick = vm::cancelReboot) { Text("Cancel") } },
+            title = { Text(stringResource(R.string.ui_reboot_the_onu)) },
+            text = { Text(stringResource(R.string.ui_the_house_loses_internet_for_a)) },
+            confirmButton = { TextButton(onClick = vm::reboot, enabled = !ui.busy) { Text(stringResource(R.string.ui_reboot)) } },
+            dismissButton = { TextButton(onClick = vm::cancelReboot) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }
@@ -87,16 +88,16 @@ fun WifiCard(vm: WifiViewModel, canWrite: Boolean, modifier: Modifier = Modifier
 @Composable
 private fun OnuBody(onu: Onu, task: OnuTask?, error: String?, canWrite: Boolean, busy: Boolean, vm: WifiViewModel) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        StatusChip(if (onu.online) "ONU online" else "ONU silent", if (onu.online) Tone.Good else Tone.Warn)
-        if (onu.desired.changedOnDevice) StatusChip("Changed on the device", Tone.Warn)
-        if (onu.isQuarantined) StatusChip("Held back: unexpected place", Tone.Bad)
-        if (onu.isWaitingForMac) StatusChip("Waiting for MAC", Tone.Bad)
-        if (onu.sharedLoginOnly) StatusChip("Shared login only", Tone.Neutral)
-        if (onu.returned) StatusChip("Returned: reset on next check-in", Tone.Neutral)
+        StatusChip(if (onu.online) stringResource(R.string.ui_onu_online) else stringResource(R.string.ui_onu_silent), if (onu.online) Tone.Good else Tone.Warn)
+        if (onu.desired.changedOnDevice) StatusChip(stringResource(R.string.ui_changed_on_the_device), Tone.Warn)
+        if (onu.isQuarantined) StatusChip(stringResource(R.string.ui_held_back_unexpected_place), Tone.Bad)
+        if (onu.isWaitingForMac) StatusChip(stringResource(R.string.ui_waiting_for_mac), Tone.Bad)
+        if (onu.sharedLoginOnly) StatusChip(stringResource(R.string.ui_shared_login_only), Tone.Neutral)
+        if (onu.returned) StatusChip(stringResource(R.string.ui_returned_reset_on_next_check_in), Tone.Neutral)
     }
     if (onu.isQuarantined) {
         Text(
-            "This ONU checked in from an unexpected place and gets nothing until the owner approves or blocks it in the router's ONUs.",
+            stringResource(R.string.ui_this_onu_checked_in_from_an),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
         )
@@ -108,19 +109,19 @@ private fun OnuBody(onu: Onu, task: OnuTask?, error: String?, canWrite: Boolean,
             color = MaterialTheme.colorScheme.error,
         )
     }
-    LabeledValue("ONU", onu.title)
+    LabeledValue(stringResource(R.string.ui_onu_2), onu.title)
     LabeledValue(stringResource(R.string.serial), onu.serial, mono = true)
     onu.warnings.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
     if (onu.wifi.isEmpty()) {
-        Text("The ONU has not reported its Wi-Fi yet.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.ui_the_onu_has_not_reported_its), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     onu.wifi.forEach { w -> LabeledValue("${w.band} GHz", if (w.enabled) w.ssid else "${w.ssid} (off)") }
     if (!onu.has5ghz && onu.wifi.isNotEmpty()) {
-        Text("One 2.4 GHz radio. One name and password.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.ui_one_2_4_ghz_radio_one), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (onu.desired.changedOnDevice) {
         Text(
-            "The Wi-Fi name on the box is not the one saved here. The tenant may have changed it. Saving again overwrites it.",
+            stringResource(R.string.ui_the_wi_fi_name_on_the),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -132,7 +133,7 @@ private fun OnuBody(onu: Onu, task: OnuTask?, error: String?, canWrite: Boolean,
         }
         if (it.isAccepted) {
             Text(
-                "Accepted only means the box said yes. Check the Wi-Fi on a phone.",
+                stringResource(R.string.ui_accepted_only_means_the_box_said),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -140,18 +141,18 @@ private fun OnuBody(onu: Onu, task: OnuTask?, error: String?, canWrite: Boolean,
     }
     error?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = vm::refresh, enabled = !busy) { Text("Refresh") }
+        FilledTonalButton(onClick = vm::refresh, enabled = !busy) { Text(stringResource(R.string.ui_refresh)) }
         if (canWrite && task != null && task.canConfirm) {
-            Button(onClick = vm::confirm, enabled = !busy) { Text("It works") }
-            OutlinedButton(onClick = vm::reject, enabled = !busy) { Text("It didn't work") }
+            Button(onClick = vm::confirm, enabled = !busy) { Text(stringResource(R.string.ui_it_works)) }
+            FilledTonalButton(onClick = vm::reject, enabled = !busy) { Text(stringResource(R.string.ui_it_didn_t_work)) }
         }
         if (canWrite && task != null && task.canCancel) {
-            OutlinedButton(onClick = { vm.cancelTask(task.id) }, enabled = !busy) { Text("Cancel request") }
+            OutlinedButton(onClick = { vm.cancelTask(task.id) }, enabled = !busy) { Text(stringResource(R.string.ui_cancel_request)) }
         }
         if (canWrite) {
-            OutlinedButton(onClick = vm::showPassword, enabled = !busy) { Text("Show Wi-Fi password") }
-            Button(onClick = vm::openSheet, enabled = !busy) { Text("Change Wi-Fi") }
-            FilledTonalButton(onClick = vm::askReboot, enabled = !busy) { Text("Reboot ONU") }
+            FilledTonalButton(onClick = vm::showPassword, enabled = !busy) { Text(stringResource(R.string.ui_show_wi_fi_password)) }
+            Button(onClick = vm::openSheet, enabled = !busy) { Text(stringResource(R.string.ui_change_wi_fi)) }
+            FilledTonalButton(onClick = vm::askReboot, enabled = !busy) { Text(stringResource(R.string.ui_reboot_onu)) }
         }
     }
 }
@@ -161,36 +162,37 @@ private fun OnuBody(onu: Onu, task: OnuTask?, error: String?, canWrite: Boolean,
 @Composable
 private fun ChangeWifiSheet(form: WifiForm, has5ghz: Boolean, busy: Boolean, error: String?, vm: WifiViewModel) {
     val both = form.same || !has5ghz
-    ModalBottomSheet(onDismissRequest = vm::closeSheet, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(
-            Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text("Change Wi-Fi", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+    FormSheet(
+        title = stringResource(R.string.ui_change_wi_fi),
+        onDismiss = vm::closeSheet,
+        confirmLabel = if (busy) "Sending..." else "Save and apply",
+        onConfirm = vm::submit,
+        confirmEnabled = !busy,
+    ) {
             Text(
-                "Saved encrypted. It is put back if the ONU is reset.",
+                stringResource(R.string.ui_saved_encrypted_it_is_put_back),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedTextField(
-                form.ssid, vm::onSsid, label = { Text(if (both) "Wi-Fi name" else "2.4 GHz name") }, singleLine = true,
+            OdinTextField(
+                form.ssid, vm::onSsid, label = { Text(if (both) stringResource(R.string.ui_wi_fi_name) else stringResource(R.string.ui_2_4_ghz_name)) }, singleLine = true,
                 isError = form.errors["ssid"] != null, supportingText = { form.errors["ssid"]?.let { Text(it) } }, modifier = Modifier.fillMaxWidth(),
             )
-            OutlinedTextField(
-                form.password, vm::onPassword, label = { Text(if (both) "New password" else "2.4 GHz password") }, singleLine = true,
+            OdinTextField(
+                form.password, vm::onPassword, label = { Text(if (both) stringResource(R.string.new_password) else stringResource(R.string.ui_2_4_ghz_password)) }, singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-                isError = form.errors["password"] != null, supportingText = { form.errors["password"]?.let { Text(it) } ?: Text("8 to 63 characters") },
+                isError = form.errors["password"] != null, supportingText = { form.errors["password"]?.let { Text(it) } ?: Text(stringResource(R.string.ui_8_to_63_characters)) },
                 modifier = Modifier.fillMaxWidth(),
             )
             if (has5ghz) {
                 CheckRow(form.same, vm::onSame, stringResource(R.string.same_wifi_both_bands))
                 if (!form.same) {
-                    OutlinedTextField(
-                        form.ssid5, vm::onSsid5, label = { Text("5 GHz name") }, singleLine = true,
+                    OdinTextField(
+                        form.ssid5, vm::onSsid5, label = { Text(stringResource(R.string.ui_5_ghz_name)) }, singleLine = true,
                         isError = form.errors["ssid5"] != null, supportingText = { form.errors["ssid5"]?.let { Text(it) } }, modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedTextField(
-                        form.password5, vm::onPassword5, label = { Text("5 GHz password") }, singleLine = true,
+                    OdinTextField(
+                        form.password5, vm::onPassword5, label = { Text(stringResource(R.string.ui_5_ghz_password)) }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                         isError = form.errors["password5"] != null, supportingText = { form.errors["password5"]?.let { Text(it) } },
                         modifier = Modifier.fillMaxWidth(),
@@ -198,9 +200,6 @@ private fun ChangeWifiSheet(form: WifiForm, has5ghz: Boolean, busy: Boolean, err
                 }
             }
             error?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
-            Button(onClick = vm::submit, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Sending..." else "Save and apply") }
-            TextButton(onClick = vm::closeSheet, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
-        }
     }
 }
 
@@ -209,7 +208,7 @@ private fun ChangeWifiSheet(form: WifiForm, has5ghz: Boolean, busy: Boolean, err
 private fun RevealDialog(reveal: WifiReveal, onClose: () -> Unit) {
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Wi-Fi password") },
+        title = { Text(stringResource(R.string.ui_wi_fi_password)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 reveal.networks.forEach { k ->
@@ -221,7 +220,7 @@ private fun RevealDialog(reveal: WifiReveal, onClose: () -> Unit) {
                     Text(if (k.ssid.isBlank()) band else "$band: ${k.ssid}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     SelectionContainer {
                         Text(
-                            k.password.ifBlank { "No password known" },
+                            k.password.ifBlank { stringResource(R.string.ui_no_password_known) },
                             style = MaterialTheme.typography.titleMedium,
                             fontFamily = FontFamily.Monospace,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -229,8 +228,8 @@ private fun RevealDialog(reveal: WifiReveal, onClose: () -> Unit) {
                     }
                     Text(
                         when (k.source) {
-                            "onu" -> "Read from the ONU."
-                            "saved" -> "Saved here."
+                            "onu" -> stringResource(R.string.ui_read_from_the_onu)
+                            "saved" -> stringResource(R.string.ui_saved_here)
                             else -> ""
                         },
                         style = MaterialTheme.typography.bodySmall,
@@ -242,6 +241,6 @@ private fun RevealDialog(reveal: WifiReveal, onClose: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.settings_close)) } },
     )
 }

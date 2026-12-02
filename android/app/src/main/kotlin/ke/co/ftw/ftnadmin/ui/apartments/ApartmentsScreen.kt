@@ -39,7 +39,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import ke.co.ftw.ftnadmin.ui.common.OdinTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -70,6 +70,8 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.Surface
 import ke.co.ftw.ftnadmin.R
+import ke.co.ftw.ftnadmin.ui.common.ListGap
+import ke.co.ftw.ftnadmin.ui.common.CardPadding
 import ke.co.ftw.ftnadmin.ui.common.CheckRow
 import ke.co.ftw.ftnadmin.ui.common.LoadingSpinner
 import androidx.compose.ui.text.input.KeyboardType
@@ -129,11 +131,11 @@ fun ApartmentsScreen(user: UserInfo, onBack: () -> Unit, onOpen: (String) -> Uni
         PullToRefreshBox(isRefreshing = ui.refreshing, onRefresh = vm::refresh, modifier = Modifier.padding(inner).fillMaxSize()) {
             LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = ListGap, bottom = 96.dp),
+                verticalArrangement = Arrangement.spacedBy(ListGap),
             ) {
                 item {
-                    OutlinedTextField(
+                    OdinTextField(
                         value = ui.query,
                         onValueChange = vm::onQuery,
                         placeholder = { Text(stringResource(R.string.search_apartments), maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -158,11 +160,9 @@ fun ApartmentsScreen(user: UserInfo, onBack: () -> Unit, onOpen: (String) -> Uni
                     }
                     is Loadable.Ready -> if (items.value.isEmpty()) {
                         item {
-                            Text(
+                            EmptyState(
                                 stringResource(if (ui.query.isBlank()) R.string.no_apartments_hint else R.string.no_apartment_matches),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                icon = OdinIcons.Building,
                             )
                         }
                     } else {
@@ -176,8 +176,8 @@ fun ApartmentsScreen(user: UserInfo, onBack: () -> Unit, onOpen: (String) -> Uni
 
 @Composable
 private fun ApartmentRow(a: Apartment, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(CardPadding), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(a.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 8.dp))
                 if (a.routers.isEmpty()) StatusChip(stringResource(R.string.no_router), Tone.Warn, Modifier.weight(1f, fill = false)) else StatusChip(stringResource(R.string.n_online, a.onlineNow), if (a.onlineNow > 0) Tone.Good else Tone.Neutral, Modifier.weight(1f, fill = false))
@@ -225,9 +225,9 @@ fun ApartmentDetailScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             AppTopBar(
-                (ui.apartment as? Loadable.Ready)?.value?.name ?: "Apartment",
+                (ui.apartment as? Loadable.Ready)?.value?.name ?: stringResource(R.string.apartment),
                 onBack = onBack,
-                actions = { if (user.canWrite) TextButton(onClick = { onEdit(id) }) { Text("Edit") } },
+                actions = { if (user.canWrite) TextButton(onClick = { onEdit(id) }) { Text(stringResource(R.string.ui_edit)) } },
             )
         },
         snackbarHost = { SnackbarHost(snack) },
@@ -240,23 +240,23 @@ fun ApartmentDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 val apt = a.value
-                SectionCard("Overview") {
-                    if (apt.address.isNotBlank()) LabeledValue("Address", apt.address)
-                    LabeledValue("Houses", "${apt.accountsActive} active of ${apt.accountsTotal}")
-                    LabeledValue("Online now", apt.onlineNow.toString())
-                    if (apt.notes.isNotBlank()) LabeledValue("Notes", apt.notes)
+                SectionCard(stringResource(R.string.ui_overview)) {
+                    if (apt.address.isNotBlank()) LabeledValue(stringResource(R.string.ui_address), apt.address)
+                    LabeledValue(stringResource(R.string.filter_houses), "${apt.accountsActive} active of ${apt.accountsTotal}")
+                    LabeledValue(stringResource(R.string.ui_online_now), apt.onlineNow.toString())
+                    if (apt.notes.isNotBlank()) LabeledValue(stringResource(R.string.label_notes), apt.notes)
                     val point = apt.gps
                     if (point != null) {
-                        LabeledValue("GPS", point.text)
+                        LabeledValue(stringResource(R.string.ui_gps_2), point.text)
                         ViewOnMapChip(apt.name, point)
                     } else {
-                        LabeledValue("GPS", "Not recorded")
+                        LabeledValue(stringResource(R.string.ui_gps_2), "Not recorded")
                     }
                 }
-                SectionCard("Routers") {
+                SectionCard(stringResource(R.string.ui_routers)) {
                     if (apt.routers.isEmpty()) {
                         Text(
-                            "No router serves this apartment, so none of its houses can be set up on a router.",
+                            stringResource(R.string.ui_no_router_serves_this_apartment_so),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.error,
                         )
@@ -287,7 +287,7 @@ fun ApartmentDetailScreen(
                         }
                     }
                 }
-                SectionCard("People") {
+                SectionCard(stringResource(R.string.ui_people)) {
                     ContactBlock("Caretaker", apt.caretaker)
                     ContactBlock("Landlord / agent", apt.landlord)
                 }
@@ -313,18 +313,18 @@ fun ApartmentDetailScreen(
         AlertDialog(
             onDismissRequest = { vm.askUnlink(null) },
             title = { Text("Unlink $name?") },
-            text = { Text("The router stops serving this apartment. It is refused while houses of this apartment are still on it: move them first.") },
+            text = { Text(stringResource(R.string.ui_the_router_stops_serving_this_apartment)) },
             confirmButton = { TextButton(onClick = vm::unlink, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.unlink)) } },
-            dismissButton = { TextButton(onClick = { vm.askUnlink(null) }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { vm.askUnlink(null) }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
     if (ui.confirmDelete) {
         AlertDialog(
             onDismissRequest = { vm.askDelete(false) },
-            title = { Text("Remove this apartment?") },
-            text = { Text("Only possible when no customer, open or closed, belongs to it.") },
+            title = { Text(stringResource(R.string.ui_remove_this_apartment)) },
+            text = { Text(stringResource(R.string.ui_only_possible_when_no_customer_open)) },
             confirmButton = { TextButton(onClick = vm::delete, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.remove)) } },
-            dismissButton = { TextButton(onClick = { vm.askDelete(false) }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { vm.askDelete(false) }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }
@@ -374,14 +374,14 @@ fun ContactBlock(title: String, c: ApartmentContact) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (c.isEmpty) {
-            Text("Not recorded", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.ui_not_recorded), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             return@Column
         }
         if (c.name.isNotBlank()) Text(c.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             c.telUri?.let { FilledTonalButton(onClick = { open(it) }) { Text("Call ${c.phone}", maxLines = 1) } }
-            if (c.whatsappUrl.isNotBlank()) OutlinedButton(onClick = { open(c.whatsappUrl) }) { Text("WhatsApp", maxLines = 1) }
-            if (c.phone2.isNotBlank()) OutlinedButton(onClick = { open("tel:${c.phone2}") }) { Text("Call ${c.phone2}", maxLines = 1) }
+            if (c.whatsappUrl.isNotBlank()) FilledTonalButton(onClick = { open(c.whatsappUrl) }) { Text(stringResource(R.string.label_whatsapp), maxLines = 1) }
+            if (c.phone2.isNotBlank()) FilledTonalButton(onClick = { open("tel:${c.phone2}") }) { Text("Call ${c.phone2}", maxLines = 1) }
         }
         if (c.email.isNotBlank()) Text(c.email, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
         if (c.notes.isNotBlank()) Text(c.notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -421,28 +421,28 @@ fun ApartmentFormScreen(id: String?, onBack: () -> Unit, onSaved: (String) -> Un
                 Modifier.padding(inner).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                OutlinedTextField(
+                OdinTextField(
                     ui.form.name, vm::onName, label = { Text(stringResource(R.string.apartment_name)) }, singleLine = true,
                     isError = ui.fieldErrors.containsKey("name"), supportingText = { ui.fieldErrors["name"]?.let { Text(it) } },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(ui.form.address, vm::onAddress, label = { Text("Address or area") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(ui.form.notes, vm::onNotes, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(
-                    ui.gpsText, vm::onGps, label = { Text("GPS location (optional)") }, singleLine = true,
+                OdinTextField(ui.form.address, vm::onAddress, label = { Text(stringResource(R.string.ui_address_or_area)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OdinTextField(ui.form.notes, vm::onNotes, label = { Text(stringResource(R.string.label_notes)) }, modifier = Modifier.fillMaxWidth())
+                OdinTextField(
+                    ui.gpsText, vm::onGps, label = { Text(stringResource(R.string.ui_gps_location_optional)) }, singleLine = true,
                     placeholder = { Text("-1.2921, 36.8219") },
                     isError = ui.fieldErrors.containsKey("gps") || ui.fieldErrors.containsKey("lat") || ui.fieldErrors.containsKey("lng"),
                     supportingText = {
                         Text(
                             ui.fieldErrors["gps"] ?: ui.fieldErrors["lat"] ?: ui.fieldErrors["lng"]
-                                ?: "Paste the coordinates or a Google Maps link from the map app. Leave empty if unknown.",
+                                ?: stringResource(R.string.ui_paste_the_coordinates_or_a_google),
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (ui.isNew) {
-                    SectionCard("Routers that serve it") {
-                        if (ui.allRouters.isEmpty()) Text("No routers yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    SectionCard(stringResource(R.string.ui_routers_that_serve_it)) {
+                        if (ui.allRouters.isEmpty()) Text(stringResource(R.string.no_routers_yet), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         ui.allRouters.forEach { r ->
                             CheckRow(r.key in ui.routerIds, { vm.toggleRouter(r.key) }, r.label)
                         }
@@ -465,25 +465,25 @@ private fun ContactFields(
     onChange: (ApartmentContact) -> Unit,
 ) {
     SectionCard(title) {
-        OutlinedTextField(c.name, { onChange(c.copy(name = it)) }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(
-            c.phone, { onChange(c.copy(phone = it)) }, label = { Text("Phone") }, singleLine = true,
+        OdinTextField(c.name, { onChange(c.copy(name = it)) }, label = { Text(stringResource(R.string.label_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OdinTextField(
+            c.phone, { onChange(c.copy(phone = it)) }, label = { Text(stringResource(R.string.label_phone)) }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-            isError = errors.containsKey("$key.phone"), supportingText = { Text(errors["$key.phone"] ?: "07.. or +254..; saved as +254...") },
+            isError = errors.containsKey("$key.phone"), supportingText = { Text(errors["$key.phone"] ?: stringResource(R.string.ui_07_or_254_saved_as_254)) },
             modifier = Modifier.fillMaxWidth(),
         )
-        OutlinedTextField(
-            c.phone2, { onChange(c.copy(phone2 = it)) }, label = { Text("Alternative phone") }, singleLine = true,
+        OdinTextField(
+            c.phone2, { onChange(c.copy(phone2 = it)) }, label = { Text(stringResource(R.string.ui_alternative_phone)) }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
             isError = errors.containsKey("$key.phone2"), supportingText = { errors["$key.phone2"]?.let { Text(it) } },
             modifier = Modifier.fillMaxWidth(),
         )
-        OutlinedTextField(
-            c.email, { onChange(c.copy(email = it)) }, label = { Text("Email (optional)") }, singleLine = true,
+        OdinTextField(
+            c.email, { onChange(c.copy(email = it)) }, label = { Text(stringResource(R.string.ui_email_optional)) }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             isError = errors.containsKey("$key.email"), supportingText = { errors["$key.email"]?.let { Text(it) } },
             modifier = Modifier.fillMaxWidth(),
         )
-        OutlinedTextField(c.notes, { onChange(c.copy(notes = it)) }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth())
+        OdinTextField(c.notes, { onChange(c.copy(notes = it)) }, label = { Text(stringResource(R.string.label_notes)) }, modifier = Modifier.fillMaxWidth())
     }
 }

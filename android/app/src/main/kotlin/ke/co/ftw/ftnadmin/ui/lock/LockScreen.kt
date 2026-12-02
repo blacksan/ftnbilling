@@ -1,5 +1,7 @@
 package ke.co.ftw.ftnadmin.ui.lock
 
+import ke.co.ftw.ftnadmin.R
+import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.LocalActivity
 import ke.co.ftw.ftnadmin.ui.common.OdinIcons
 import androidx.compose.foundation.layout.Arrangement
@@ -72,35 +74,35 @@ fun LockScreen() {
     ) {
         Icon(OdinIcons.Lock, contentDescription = null, modifier = Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(16.dp))
-        Text("Odin Connect is locked", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.ui_odin_connect_is_locked), style = MaterialTheme.typography.headlineSmall)
         message?.let {
             Spacer(Modifier.height(8.dp))
             Text(it, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.error)
         }
         Spacer(Modifier.height(24.dp))
-        Button(onClick = ::prompt) { Text("Unlock") }
+        Button(onClick = ::prompt) { Text(stringResource(R.string.ui_unlock)) }
         if (failures >= FAILURES_BEFORE_WIPE_OFFER) {
-            TextButton(onClick = { confirmWipe = true }) { Text("Wipe app data") }
+            TextButton(onClick = { confirmWipe = true }) { Text(stringResource(R.string.ui_wipe_app_data_2)) }
         }
     }
 
     if (confirmWipe) {
         AlertDialog(
             onDismissRequest = { confirmWipe = false },
-            title = { Text("Wipe app data?") },
+            title = { Text(stringResource(R.string.ui_wipe_app_data)) },
             text = {
                 Text(
-                    "This signs you out and removes the saved session and settings from this device. " +
-                        "Revoke this device in Settings on another phone, or ask the owner to, so its tokens stop working.",
+                    stringResource(R.string.ui_this_signs_you_out_and_removes) +
+                        stringResource(R.string.ui_revoke_this_device_in_settings_on),
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
                     confirmWipe = false
                     scope.launch { container.wipe() }
-                }) { Text("Wipe") }
+                }) { Text(stringResource(R.string.ui_wipe)) }
             },
-            dismissButton = { TextButton(onClick = { confirmWipe = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmWipe = false }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }

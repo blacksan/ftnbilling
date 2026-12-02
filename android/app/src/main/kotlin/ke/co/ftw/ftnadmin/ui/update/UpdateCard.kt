@@ -1,5 +1,7 @@
 package ke.co.ftw.ftnadmin.ui.update
 
+import ke.co.ftw.ftnadmin.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import ke.co.ftw.ftnadmin.ui.common.OdinIcons
 import androidx.compose.foundation.layout.Column
@@ -11,6 +13,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import ke.co.ftw.ftnadmin.ui.common.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -71,7 +74,7 @@ fun UpdateCard(state: UpdateState, manager: UpdateManager, modifier: Modifier = 
                     LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
                     Text(
                         if (download.done >= download.total) {
-                            "Checking the download..."
+                            stringResource(R.string.ui_checking_the_download)
                         } else {
                             "Downloading ${(fraction * 100).toInt()}% (${megabytes(download.done)} of ${megabytes(download.total)})"
                         },
@@ -80,11 +83,11 @@ fun UpdateCard(state: UpdateState, manager: UpdateManager, modifier: Modifier = 
                 }
                 state.permissionNeeded -> {
                     Text(
-                        "To install updates Android needs your permission for this app to install apps. " +
-                            "Tap Open settings, turn on \"Allow from this source\", then come back: the update continues by itself.",
+                        stringResource(R.string.ui_to_install_updates_android_needs_your) +
+                            stringResource(R.string.ui_tap_open_settings_turn_on_allow),
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    Button(onClick = manager::openInstallPermissionSettings) { Text("Open settings") }
+                    Button(onClick = manager::openInstallPermissionSettings) { Text(stringResource(R.string.ui_open_settings)) }
                 }
                 else -> {
                     state.error?.let {
@@ -93,9 +96,9 @@ fun UpdateCard(state: UpdateState, manager: UpdateManager, modifier: Modifier = 
                         }
                     }
                     state.manualUrl?.let { link ->
-                        OutlinedButton(onClick = { uriHandler.openUri(link) }) { Text("Open release page") }
+                        FilledTonalButton(onClick = { uriHandler.openUri(link) }) { Text(stringResource(R.string.ui_open_release_page)) }
                     }
-                    Button(onClick = manager::startUpdate) { Text(if (state.error != null) "Try again" else "Update") }
+                    Button(onClick = manager::startUpdate) { Text(if (state.error != null) stringResource(R.string.action_try_again) else stringResource(R.string.ui_update)) }
                 }
             }
         }

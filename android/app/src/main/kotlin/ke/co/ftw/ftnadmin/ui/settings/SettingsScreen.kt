@@ -65,13 +65,39 @@ import ke.co.ftw.ftnadmin.ui.common.Loadable
 import ke.co.ftw.ftnadmin.ui.common.LocalContainer
 import ke.co.ftw.ftnadmin.ui.common.StatusChip
 import ke.co.ftw.ftnadmin.ui.common.Tone
-import ke.co.ftw.ftnadmin.ui.common.formatAge
+import ke.co.ftw.ftnadmin.ui.common.ageText
 import ke.co.ftw.ftnadmin.ui.common.formatDateTime
 import ke.co.ftw.ftnadmin.ui.common.vmFactory
 import ke.co.ftw.ftnadmin.ui.theme.supportsDynamicTheming
 import ke.co.ftw.ftnadmin.ui.update.UpdateCard
 import kotlinx.coroutines.launch
 
+import ke.co.ftw.ftnadmin.ui.common.IconRow
+import ke.co.ftw.ftnadmin.ui.common.ListGap
+import ke.co.ftw.ftnadmin.ui.common.OdinIcons
+import ke.co.ftw.ftnadmin.ui.common.RowGroup
+import ke.co.ftw.ftnadmin.ui.common.RowTone
+import ke.co.ftw.ftnadmin.ui.common.SectionHeader
+import ke.co.ftw.ftnadmin.ui.common.SwitchRow
+import ke.co.ftw.ftnadmin.ui.common.TintedIcon
+import ke.co.ftw.ftnadmin.ui.theme.AppTheme
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.ui.tooling.preview.Preview
+/** The label of a theme choice, from strings.xml. */
+@Composable
+private fun themeLabel(m: ThemeMode): String = stringResource(
+    when (m) {
+        ThemeMode.System -> R.string.theme_system
+        ThemeMode.Light -> R.string.theme_light
+        ThemeMode.Dark -> R.string.theme_dark
+    },
+)
+
+/**
+ * Settings: grouped cards of icon rows (the More screen's look) for Account, Signed-in devices, Security, Appearance and
+ * Updates. Switches are the shared [SwitchRow]; the theme stays a segmented control (three exclusive choices read best
+ * side by side, like a radio group).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(onBack: () -> Unit) {
@@ -86,6 +112,8 @@ fun SettingsScreen(onBack: () -> Unit) {
     var confirmRevoke by remember { mutableStateOf<DeviceSession?>(null) }
     var confirmLogout by remember { mutableStateOf(false) }
     var lockDialog by remember { mutableStateOf(false) }
+    val lockPrompt = stringResource(R.string.settings_app_lock_prompt)
+    val noLock = stringResource(R.string.settings_no_lock)
 
     fun update(t: (AppSettings) -> AppSettings) {
         scope.launch { container.settings.update(t) }
@@ -96,73 +124,98 @@ fun SettingsScreen(onBack: () -> Unit) {
         topBar = { AppTopBar(stringResource(R.string.action_settings), onBack = onBack) },
     ) { inner ->
         val s = settings
-        Column(Modifier.fillMaxSize().padding(inner).verticalScroll(rememberScrollState())) {
-            Header("Account")
-            (auth as? AuthState.SignedIn)?.let {
-                Row2("Signed in as", "${it.user.username} (${userRoleLabel(it.user.role)})")
+        Column(
+            Modifier.fillMaxSize().padding(inner).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(ListGap),
+        ) {
+            SectionHeader(stringResource(R.string.settings_account))
+            val signedIn = (auth as? AuthState.SignedIn)?.user
+            val roleText = signedIn?.let { "${it.username} (${userRoleLabel(it.role)})" }
+            val accountRows = mutableListOf<@Composable () -> Unit>()
+            if (roleText != null) accountRows += { IconRow(OdinIcons.Person, stringResource(R.string.settings_signed_in_as), roleText, onClick = null) }
+            accountRows += { IconRow(OdinIcons.Server, stringResource(R.string.settings_server), BuildConfig.API_BASE, onClick = null) }
+            accountRows += {
+                IconRow(
+                    OdinIcons.SignOut, stringResource(R.string.settings_sign_out), stringResource(R.string.settings_sign_out_sub),
+                    onClick = { confirmLogout = true }, tone = RowTone.Error,
+                )
             }
-            Row2("Server", BuildConfig.API_BASE)
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                OutlinedButton(onClick = { confirmLogout = true }) { Text("Sign out") }
-            }
+            RowGroup(rows = accountRows)
 
-            Header("Signed-in devices")
+            SectionHeader(stringResource(R.string.settings_devices))
             when (val d = ui.devices) {
-                Loadable.Loading -> Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) { LoadingSpinner() }
-                is Loadable.Failed -> Column(Modifier.height2()) { ErrorState(d.message, vm::loadDevices) }
-                is Loadable.Ready -> d.value.forEach { dev -> DeviceRow(dev, revoking = ui.revoking == dev.id) { confirmRevoke = dev } }
+                Loadable.Loading -> Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.Center) { LoadingSpinner() }
+                is Loadable.Failed -> ErrorState(d.message, vm::loadDevices, Modifier.fillMaxWidth())
+                is Loadable.Ready -> {
+                    val deviceRows = mutableListOf<@Composable () -> Unit>()
+                    d.value.forEach { dev -> deviceRows += { DeviceRow(dev, revoking = ui.revoking == dev.id) { confirmRevoke = dev } } }
+                    RowGroup(rows = deviceRows)
+                }
             }
             (ui.message ?: message)?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             }
-            HorizontalDivider()
 
             if (s != null) {
-                Header("Security")
-                SwitchRow("App lock", "Fingerprint, face or screen lock", s.biometricEnabled) { enable ->
-                    message = null
-                    if (!enable) {
-                        update { it.copy(biometricEnabled = false) }
-                    } else if (activity != null && container.appLock.canAuthenticate(activity)) {
-                        container.appLock.prompt(activity, "Turn on app lock") { r ->
-                            when (r) {
-                                AuthResult.Success -> update { it.copy(biometricEnabled = true) }
-                                is AuthResult.Failure -> if (!r.canceled) message = r.message
+                SectionHeader(stringResource(R.string.settings_security))
+                val securityRows = mutableListOf<@Composable () -> Unit>()
+                securityRows += {
+                    SwitchRow(
+                        checked = s.biometricEnabled,
+                        onChange = { enable ->
+                            message = null
+                            if (!enable) {
+                                update { it.copy(biometricEnabled = false) }
+                            } else if (activity != null && container.appLock.canAuthenticate(activity)) {
+                                container.appLock.prompt(activity, lockPrompt) { r ->
+                                    when (r) {
+                                        AuthResult.Success -> update { it.copy(biometricEnabled = true) }
+                                        is AuthResult.Failure -> if (!r.canceled) message = r.message
+                                    }
+                                }
+                            } else {
+                                message = noLock
                             }
-                        }
-                    } else {
-                        message = "This phone has no screen lock or biometric set up."
-                    }
+                        },
+                        label = stringResource(R.string.settings_app_lock),
+                        subtitle = stringResource(R.string.settings_app_lock_sub),
+                        icon = OdinIcons.Lock,
+                    )
                 }
                 if (s.biometricEnabled) {
-                    ActionRow("Lock after", "${s.lockTimeoutMin} min in background") { lockDialog = true }
-                }
-                SwitchRow("Hide content from screenshots", "Blocks screenshots and the recents preview", s.flagSecure) { on ->
-                    update { it.copy(flagSecure = on) }
-                }
-                Header("Appearance")
-                Text("Theme", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    ThemeMode.entries.forEachIndexed { index, m ->
-                        SegmentedButton(
-                            selected = s.themeMode == m,
-                            onClick = { update { it.copy(themeMode = m) } },
-                            shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
-                            label = { Text(m.label, maxLines = 1, softWrap = false) },
+                    securityRows += {
+                        IconRow(
+                            OdinIcons.Timer, stringResource(R.string.settings_lock_after),
+                            stringResource(R.string.settings_lock_after_value, s.lockTimeoutMin), onClick = { lockDialog = true },
                         )
                     }
                 }
-                Text(
-                    "System follows the phone's light or dark setting.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
+                securityRows += {
+                    SwitchRow(
+                        checked = s.flagSecure,
+                        onChange = { on -> update { it.copy(flagSecure = on) } },
+                        label = stringResource(R.string.settings_hide_screens),
+                        subtitle = stringResource(R.string.settings_hide_screens_sub),
+                        icon = OdinIcons.EyeOff,
+                    )
+                }
+                RowGroup(rows = securityRows)
+
+                SectionHeader(stringResource(R.string.settings_appearance))
+                val looksRows = mutableListOf<@Composable () -> Unit>()
+                looksRows += { ThemeRow(s.themeMode) { m -> update { it.copy(themeMode = m) } } }
                 if (supportsDynamicTheming()) {
-                    SwitchRow("Use wallpaper colours", "Match the system palette instead of the brand colours (Android 12+)", s.dynamicColor) { on ->
-                        update { it.copy(dynamicColor = on) }
+                    looksRows += {
+                        SwitchRow(
+                            checked = s.dynamicColor,
+                            onChange = { on -> update { it.copy(dynamicColor = on) } },
+                            label = stringResource(R.string.settings_wallpaper),
+                            subtitle = stringResource(R.string.settings_wallpaper_sub),
+                            icon = OdinIcons.Wallpaper,
+                        )
                     }
                 }
+                RowGroup(rows = looksRows)
             }
             // The version is shown once, under Updates ("Installed version", with the build number).
             UpdatesSection(s)
@@ -172,7 +225,7 @@ fun SettingsScreen(onBack: () -> Unit) {
     if (lockDialog) {
         AlertDialog(
             onDismissRequest = { lockDialog = false },
-            title = { Text("Lock after") },
+            title = { Text(stringResource(R.string.settings_lock_after)) },
             text = {
                 Column(Modifier.selectableGroup()) {
                     listOf(1, 2, 5, 15).forEach { m ->
@@ -183,86 +236,114 @@ fun SettingsScreen(onBack: () -> Unit) {
                                 lockDialog = false
                             },
                         ) {
-                            Text("$m min", color = MaterialTheme.colorScheme.onSurface)
+                            Text(stringResource(R.string.settings_minutes, m), color = MaterialTheme.colorScheme.onSurface)
                         }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { lockDialog = false }) { Text("Close") } },
+            confirmButton = { TextButton(onClick = { lockDialog = false }) { Text(stringResource(R.string.settings_close)) } },
         )
     }
     confirmRevoke?.let { dev ->
         AlertDialog(
             onDismissRequest = { confirmRevoke = null },
-            title = { Text(if (dev.current) "Sign out this phone?" else "Revoke ${dev.name}?") },
-            text = { Text("That device's tokens stop working immediately and it must sign in again.") },
+            title = { Text(if (dev.current) stringResource(R.string.settings_sign_out_phone_title) else stringResource(R.string.settings_revoke_title, dev.name)) },
+            text = { Text(stringResource(R.string.settings_revoke_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmRevoke = null
                     if (dev.current) container.logout() else vm.revoke(dev.id)
-                }) { Text(if (dev.current) "Sign out" else "Revoke") }
+                }) { Text(stringResource(if (dev.current) R.string.settings_sign_out else R.string.settings_revoke)) }
             },
-            dismissButton = { TextButton(onClick = { confirmRevoke = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmRevoke = null }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
     if (confirmLogout) {
         AlertDialog(
             onDismissRequest = { confirmLogout = false },
-            title = { Text("Sign out?") },
-            text = { Text("This phone is revoked on the server and the saved session is deleted.") },
+            title = { Text(stringResource(R.string.settings_sign_out_title)) },
+            text = { Text(stringResource(R.string.settings_sign_out_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmLogout = false
                     container.logout()
-                }) { Text("Sign out") }
+                }) { Text(stringResource(R.string.settings_sign_out)) }
             },
-            dismissButton = { TextButton(onClick = { confirmLogout = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmLogout = false }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }
 
-/** Update check: toggle, "Check for updates", last result and the update card. */
+/** Theme: icon, title and note, then the three choices as a segmented control (one exclusive choice, side by side). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ThemeRow(mode: ThemeMode, onPick: (ThemeMode) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            TintedIcon(OdinIcons.Palette, MaterialTheme.colorScheme.primary)
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                Text(stringResource(R.string.settings_theme_sub), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            ThemeMode.entries.forEachIndexed { index, m ->
+                SegmentedButton(
+                    selected = mode == m,
+                    onClick = { onPick(m) },
+                    shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
+                    label = { Text(themeLabel(m), maxLines = 1, softWrap = false) },
+                )
+            }
+        }
+    }
+}
+
+/** Update check: version, the automatic-check switch, last check, "Check for updates" and the update card. */
 @Composable
 private fun UpdatesSection(s: AppSettings?) {
     val container = LocalContainer.current
     val updates = container.updates
     val state by updates.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    Header("Updates")
-    Row2("Installed version", "${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})")
-    if (!state.enabled) {
-        Text(
-            "Update checks are switched off in debug builds. This is the separate .debug app: install the signed release build to get updates.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-        )
-        return
-    }
-    if (s != null) {
-        SwitchRow("Check for updates automatically", "When the app starts, at most every 6 hours", s.updateCheckEnabled) { on ->
-            scope.launch { container.settings.update { it.copy(updateCheckEnabled = on) } }
+    SectionHeader(stringResource(R.string.settings_updates))
+    val version = stringResource(R.string.settings_version_value, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
+    val rows = mutableListOf<@Composable () -> Unit>({ IconRow(OdinIcons.Info, stringResource(R.string.settings_version), version, onClick = null) })
+    if (state.enabled && s != null) {
+        rows += {
+            SwitchRow(
+                checked = s.updateCheckEnabled,
+                onChange = { on -> scope.launch { container.settings.update { it.copy(updateCheckEnabled = on) } } },
+                label = stringResource(R.string.settings_auto_check),
+                subtitle = stringResource(R.string.settings_auto_check_sub),
+                icon = OdinIcons.Sync,
+            )
         }
-        Row2("Last check", if (s.updateLastCheckAt > 0) formatCheckTime(s.updateLastCheckAt) else "Never")
-        if (s.updateLastResult.isNotBlank()) {
-            Text(
-                s.updateLastResult,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+        val last = if (s.updateLastCheckAt > 0) formatCheckTime(s.updateLastCheckAt) else stringResource(R.string.settings_never)
+        rows += {
+            IconRow(
+                OdinIcons.Update, stringResource(R.string.settings_last_check),
+                listOf(last, s.updateLastResult).filter { it.isNotBlank() }.joinToString("\n"), onClick = null,
             )
         }
     }
-    if (state.available == null) {
-        state.error?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-        }
+    RowGroup(rows = rows)
+    if (!state.enabled) {
+        Text(
+            stringResource(R.string.settings_updates_off),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        return
     }
-    Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Button(onClick = updates::checkNow, enabled = !state.busy) { Text(stringResource(R.string.check_for_updates)) }
+    if (state.available == null) {
+        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        FilledTonalButton(onClick = updates::checkNow, enabled = !state.busy) { Text(stringResource(R.string.check_for_updates)) }
         if (state.checking) LoadingSpinner(Modifier.padding(start = 12.dp))
     }
-    if (state.available != null) UpdateCard(state, updates, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+    if (state.available != null) UpdateCard(state, updates)
 }
 
 private fun formatCheckTime(epochMillis: Long): String =
@@ -272,83 +353,94 @@ private fun formatCheckTime(epochMillis: Long): String =
         android.text.format.DateUtils.MINUTE_IN_MILLIS,
     ).toString()
 
-private fun Modifier.height2(): Modifier = this.fillMaxWidth().padding(vertical = 8.dp)
-
+/** A signed-in device in the group: phone icon, name with This phone / Revoked pills, when it was seen, and Revoke. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DeviceRow(d: DeviceSession, revoking: Boolean, onRevoke: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 66.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        TintedIcon(OdinIcons.Device, if (d.revokedAt != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                d.name.ifBlank { d.model.ifBlank { "Unknown device" } },
-                style = MaterialTheme.typography.titleSmall,
+                d.name.ifBlank { d.model.ifBlank { stringResource(R.string.settings_unknown_device) } },
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (d.current || d.revokedAt != null) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (d.current) StatusChip("This phone", Tone.Good)
-                    if (d.revokedAt != null) StatusChip("Revoked", Tone.Bad)
+                    if (d.current) StatusChip(stringResource(R.string.settings_this_phone), Tone.Good)
+                    if (d.revokedAt != null) StatusChip(stringResource(R.string.settings_revoked), Tone.Bad)
                 }
             }
+            val seen = ageText(d.lastSeenAt)
             Text(
-                "Last seen ${formatAge(d.lastSeenAt)}${if (d.lastIp.isNotBlank()) " from ${d.lastIp}" else ""}",
+                if (d.lastIp.isNotBlank()) stringResource(R.string.settings_last_seen_from, seen, d.lastIp) else stringResource(R.string.settings_last_seen, seen),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                "First signed in ${formatDateTime(d.createdAt)}${if (d.appVersion.isNotBlank()) ", app ${d.appVersion}" else ""}",
+                if (d.appVersion.isNotBlank()) {
+                    stringResource(R.string.settings_first_signed_in_app, formatDateTime(d.createdAt), d.appVersion)
+                } else {
+                    stringResource(R.string.settings_first_signed_in, formatDateTime(d.createdAt))
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        // The current phone is signed out with the Account "Sign out" button.
+        // The current phone is signed out with the Account "Sign out" row.
         if (d.revokedAt == null && !d.current) {
-            if (revoking) LoadingSpinner(Modifier.padding(8.dp)) else TextButton(onClick = onRevoke) { Text("Revoke", maxLines = 1, softWrap = false) }
+            if (revoking) {
+                LoadingSpinner(Modifier.padding(8.dp))
+            } else {
+                OutlinedButton(onClick = onRevoke) { Text(stringResource(R.string.settings_revoke), maxLines = 1, softWrap = false) }
+            }
         }
     }
 }
 
-@Composable
-private fun Header(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp),
-    )
-}
+// ---- 360 dp previews (the parts that need no app container) ----
 
 @Composable
-private fun Row2(label: String, value: String) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(0.4f, fill = false))
-        Text(value, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(0.6f).padding(start = 16.dp))
-    }
-}
-
-@Composable
-private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    // One focus stop: the row toggles, the switch only shows the state.
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun SettingsPreviewBody() {
+    Column(
+        Modifier.fillMaxWidth().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(ListGap),
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Switch(checked = checked, onCheckedChange = null)
+        SectionHeader(stringResource(R.string.settings_account))
+        RowGroup(
+            rows = listOf<@Composable () -> Unit>(
+                { IconRow(OdinIcons.Person, stringResource(R.string.settings_signed_in_as), stringResource(R.string.ui_admin_owner), onClick = null) },
+                { IconRow(OdinIcons.Server, stringResource(R.string.settings_server), stringResource(R.string.ui_https_odin_co_ke), onClick = null) },
+                { IconRow(OdinIcons.SignOut, stringResource(R.string.settings_sign_out), stringResource(R.string.ui_sign_this_phone_out_and_delete), onClick = {}, tone = RowTone.Error) },
+            ),
+        )
+        SectionHeader(stringResource(R.string.settings_security))
+        RowGroup(
+            rows = listOf<@Composable () -> Unit>(
+                { SwitchRow(true, {}, "App lock", subtitle = stringResource(R.string.settings_app_lock_sub), icon = OdinIcons.Lock) },
+                { IconRow(OdinIcons.Timer, stringResource(R.string.settings_lock_after), stringResource(R.string.ui_1_min_in_background), onClick = {}) },
+                { SwitchRow(true, {}, "Hide content from screenshots", subtitle = stringResource(R.string.settings_hide_screens_sub), icon = OdinIcons.EyeOff) },
+            ),
+        )
+        SectionHeader(stringResource(R.string.settings_appearance))
+        RowGroup(rows = listOf<@Composable () -> Unit>({ ThemeRow(ThemeMode.System) {} }))
     }
 }
 
+@Preview(name = "Settings, 360 dp, dark", widthDp = 360, heightDp = 760)
 @Composable
-private fun ActionRow(title: String, subtitle: String, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp)) {
-        Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+private fun SettingsDarkPreview() {
+    AppTheme(darkTheme = true) { androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.background) { SettingsPreviewBody() } }
+}
+
+@Preview(name = "Settings, 360 dp, light", widthDp = 360, heightDp = 760)
+@Composable
+private fun SettingsLightPreview() {
+    AppTheme(darkTheme = false) { androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.background) { SettingsPreviewBody() } }
 }

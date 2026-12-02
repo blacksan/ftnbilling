@@ -30,6 +30,9 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -85,10 +88,21 @@ fun ErrorState(message: String, onRetry: (() -> Unit)?, modifier: Modifier = Mod
     }
 }
 
+/** Padding inside every card (A4 of the UI audit): one value app-wide. */
+val CardPadding = 16.dp
+
+/** Gap between cards and rows in every list. */
+val ListGap = 12.dp
+
+/**
+ * Empty state of a list or screen: a soft tinted duotone [icon] over the [message] (and an optional [body]). Inside a lazy
+ * list it takes its natural height; as a whole screen it centres in the space it is given.
+ */
 @Composable
-fun EmptyState(message: String, modifier: Modifier = Modifier, body: String? = null) {
-    Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+fun EmptyState(message: String, modifier: Modifier = Modifier, body: String? = null, icon: ImageVector = OdinIcons.Inbox) {
+    Box(modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            TintedIcon(icon, MaterialTheme.colorScheme.primary, size = 56.dp, iconSize = 28.dp)
             Text(
                 message,
                 style = if (body != null) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
@@ -102,14 +116,18 @@ fun EmptyState(message: String, modifier: Modifier = Modifier, body: String? = n
     }
 }
 
+/** A loose section header between cards (the overline style of the mock-ups), read as a heading by TalkBack. */
+@Composable
+fun SectionHeader(text: String, modifier: Modifier = Modifier) {
+    OverlineLabel(text, modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() })
+}
+
+/** A card with an overline title and its content, [CardPadding] inside. */
 @Composable
 fun SectionCard(title: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+    Card(modifier = modifier.fillMaxWidth()) {
+        Column(Modifier.padding(CardPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OverlineLabel(title, Modifier.semantics { heading() }, maxLines = 2)
             content()
         }
     }

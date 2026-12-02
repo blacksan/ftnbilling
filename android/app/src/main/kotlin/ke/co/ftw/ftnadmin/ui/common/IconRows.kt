@@ -57,17 +57,20 @@ fun IconRow(
     icon: ImageVector,
     title: String,
     subtitle: String,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     tone: RowTone = RowTone.Primary,
     enabled: Boolean = true,
+    /** Replaces the chevron (a value, a spinner, a button); rows without [onClick] show no chevron. */
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val c = tone.color()
+    val click = if (onClick != null) Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick) else Modifier
     Row(
         modifier
             .fillMaxWidth()
             .heightIn(min = 66.dp)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .then(click)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -85,7 +88,10 @@ fun IconRow(
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        when {
+            trailing != null -> trailing()
+            onClick != null -> Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

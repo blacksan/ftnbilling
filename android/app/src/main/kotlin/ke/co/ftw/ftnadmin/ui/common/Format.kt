@@ -42,20 +42,68 @@ fun parseInstant(s: String?): Instant? = if (s.isNullOrBlank()) null else try {
     }
 }
 
-private val DATE_TIME = DateTimeFormatter.ofPattern("d MMM yyyy HH:mm", Locale.ENGLISH).withZone(ZoneId.of("Africa/Nairobi"))
+/** The web's date-time: "2 Dec 2026, 07:54", 24-hour, Nairobi time. */
+private val DATE_TIME = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", Locale.ENGLISH).withZone(ZoneId.of("Africa/Nairobi"))
 
 /** Nairobi local time, or "-" when absent. */
 fun formatDateTime(s: String?): String = parseInstant(s)?.let(DATE_TIME::format) ?: "-"
 
-/** "12 s ago", "3 min ago", "2 h ago", "4 d ago", or "never". */
-fun formatAge(s: String?, now: Instant = Instant.now()): String {
-    val t = parseInstant(s) ?: return "never"
+/** How long ago, in one unit: seconds under a minute, minutes under an hour, hours under a day, then days. */
+enum class AgeUnit { Never, Seconds, Minutes, Hours, Days }
+
+/** The unit and count of an age (pure; [ageText] turns it into words from strings.xml). */
+fun ageOf(s: String?, now: Instant = Instant.now()): Pair<AgeUnit, Long> {
+    val t = parseInstant(s) ?: return AgeUnit.Never to 0L
     val secs = Duration.between(t, now).seconds.coerceAtLeast(0)
     return when {
-        secs < 60 -> "$secs s ago"
-        secs < 3600 -> "${secs / 60} min ago"
-        secs < 86_400 -> "${secs / 3600} h ago"
-        else -> "${secs / 86_400} d ago"
+        secs < 60 -> AgeUnit.Seconds to secs
+        secs < 3600 -> AgeUnit.Minutes to secs / 60
+        secs < 86_400 -> AgeUnit.Hours to secs / 3600
+        else -> AgeUnit.Days to secs / 86_400
+    }
+}
+
+/** "12 s ago", "3 min ago", "2 h ago", "4 d ago", or "never" (English, for non-UI use; screens use [ageText]). */
+fun formatAge(s: String?, now: Instant = Instant.now()): String {
+    val (u, n) = ageOf(s, now)
+    return when (u) {
+        AgeUnit.Never -> "never"
+        AgeUnit.Seconds -> "$n s ago"
+        AgeUnit.Minutes -> "$n min ago"
+        AgeUnit.Hours -> "$n h ago"
+        AgeUnit.Days -> "$n d ago"
+    }
+}
+
+/** [formatAge] from strings.xml. */
+@androidx.compose.runtime.Composable
+fun ageText(s: String?): String {
+    val (u, n) = ageOf(s)
+    val i = n.toInt()
+    return when (u) {
+        AgeUnit.Never -> androidx.compose.ui.res.stringResource(ke.co.ftw.ftnadmin.R.string.age_never)
+        AgeUnit.Seconds -> androidx.compose.ui.res.stringResource(ke.co.ftw.ftnadmin.R.string.age_seconds, i)
+        AgeUnit.Minutes -> androidx.compose.ui.res.stringResource(ke.co.ftw.ftnadmin.R.string.age_minutes, i)
+        AgeUnit.Hours -> androidx.compose.ui.res.stringResource(ke.co.ftw.ftnadmin.R.string.age_hours, i)
+        AgeUnit.Days -> androidx.compose.ui.res.stringResource(ke.co.ftw.ftnadmin.R.string.age_days, i)
+    }
+}
+
+/** [formatExpiry] from strings.xml. */
+@androidx.compose.runtime.Composable
+fun expiryText(s: String?): String {
+    val now = Instant.now()
+    val t = parseInstant(s) ?: return androidx.compose.ui.res.stringResource(ke.co.ftw.ftnadmin.R.string.expiry_none)
+    return if (t.isAfter(now)) {
+        val secs = Duration.between(now, t).seconds
+        val rel = when {
+            secs < 3600 -> androidx.compose.ui.res.stringResource(ke.co.ftw.ftnadmin.R.string.dur_minutes, (secs / 60).toInt())
+            secs < 86_400 -> androidx.compose.ui.res.stringResource(ke.co.ftw.ftnadmin.R.string.dur_hours, (secs / 3600).toInt())
+            else -> androidx.compose.ui.res.stringResource(ke.co.ftw.ftnadmin.R.string.dur_days, (secs / 86_400).toInt())
+        }
+        androidx.compose.ui.res.stringResource(ke.co.ftw.ftnadmin.R.string.expiry_in, formatDateTime(s), rel)
+    } else {
+        androidx.compose.ui.res.stringResource(ke.co.ftw.ftnadmin.R.string.expiry_past, formatDateTime(s), ageText(s))
     }
 }
 
