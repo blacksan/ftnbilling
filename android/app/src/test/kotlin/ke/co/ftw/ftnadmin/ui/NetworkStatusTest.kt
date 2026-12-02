@@ -1,6 +1,6 @@
 package ke.co.ftw.ftnadmin.ui
 
-import ke.co.ftw.ftnadmin.ui.common.Tone
+import ke.co.ftw.ftnadmin.ui.designsystem.component.Tone
 import ke.co.ftw.ftnadmin.ui.home.networkStatus
 import org.junit.Assert.assertEquals
 import org.junit.Test

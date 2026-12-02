@@ -9,9 +9,9 @@ import ke.co.ftw.ftnadmin.data.equipment.TreeOlt
 import ke.co.ftw.ftnadmin.data.equipment.TreeOnu
 import ke.co.ftw.ftnadmin.data.equipment.TreePon
 import ke.co.ftw.ftnadmin.data.equipment.TreeRouter
-import ke.co.ftw.ftnadmin.ui.common.Loadable
-import ke.co.ftw.ftnadmin.ui.common.apiResult
-import ke.co.ftw.ftnadmin.ui.common.userMessage
+import ke.co.ftw.ftnadmin.core.result.Loadable
+import ke.co.ftw.ftnadmin.core.result.apiResult
+import ke.co.ftw.ftnadmin.core.result.userMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

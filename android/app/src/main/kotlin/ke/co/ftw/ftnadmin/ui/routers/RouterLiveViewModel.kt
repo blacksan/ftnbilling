@@ -5,9 +5,9 @@ import androidx.lifecycle.viewModelScope
 import ke.co.ftw.ftnadmin.data.routers.Overview
 import ke.co.ftw.ftnadmin.data.routers.RouterLive
 import ke.co.ftw.ftnadmin.data.routers.RouterLiveRepository
-import ke.co.ftw.ftnadmin.ui.common.Loadable
-import ke.co.ftw.ftnadmin.ui.common.apiResult
-import ke.co.ftw.ftnadmin.ui.common.userMessage
+import ke.co.ftw.ftnadmin.core.result.Loadable
+import ke.co.ftw.ftnadmin.core.result.apiResult
+import ke.co.ftw.ftnadmin.core.result.userMessage
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay

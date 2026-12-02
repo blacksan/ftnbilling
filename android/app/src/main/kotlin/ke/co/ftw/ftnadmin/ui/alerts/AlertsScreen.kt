@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import ke.co.ftw.ftnadmin.ui.common.Card
+import ke.co.ftw.ftnadmin.ui.designsystem.component.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -26,13 +26,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import ke.co.ftw.ftnadmin.R
-import ke.co.ftw.ftnadmin.ui.common.CardPadding
-import ke.co.ftw.ftnadmin.ui.common.EmptyState
-import ke.co.ftw.ftnadmin.ui.common.FormSheet
-import ke.co.ftw.ftnadmin.ui.common.ListGap
-import ke.co.ftw.ftnadmin.ui.common.OdinIcons
-import ke.co.ftw.ftnadmin.ui.common.RadioRow
-import ke.co.ftw.ftnadmin.ui.common.SectionHeader
+import ke.co.ftw.ftnadmin.ui.designsystem.component.CardPadding
+import ke.co.ftw.ftnadmin.ui.designsystem.component.EmptyState
+import ke.co.ftw.ftnadmin.ui.designsystem.component.FormSheet
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ListGap
+import ke.co.ftw.ftnadmin.ui.designsystem.icon.OdinIcons
+import ke.co.ftw.ftnadmin.ui.designsystem.component.RadioRow
+import ke.co.ftw.ftnadmin.ui.designsystem.component.SectionHeader
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -43,16 +43,16 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ke.co.ftw.ftnadmin.core.network.UserInfo
 import ke.co.ftw.ftnadmin.domain.Alert
 import ke.co.ftw.ftnadmin.domain.AlertMute
-import ke.co.ftw.ftnadmin.ui.common.AppTopBar
-import ke.co.ftw.ftnadmin.ui.common.CenteredLoading
-import ke.co.ftw.ftnadmin.ui.common.ErrorState
-import ke.co.ftw.ftnadmin.ui.common.Loadable
-import ke.co.ftw.ftnadmin.ui.common.LocalContainer
-import ke.co.ftw.ftnadmin.ui.common.StatusChip
-import ke.co.ftw.ftnadmin.ui.common.Tone
+import ke.co.ftw.ftnadmin.ui.designsystem.component.AppTopBar
+import ke.co.ftw.ftnadmin.ui.designsystem.component.CenteredLoading
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ErrorState
+import ke.co.ftw.ftnadmin.core.result.Loadable
+import ke.co.ftw.ftnadmin.ui.designsystem.component.LocalContainer
+import ke.co.ftw.ftnadmin.ui.designsystem.component.StatusChip
+import ke.co.ftw.ftnadmin.ui.designsystem.component.Tone
 import ke.co.ftw.ftnadmin.ui.common.ageText
 import ke.co.ftw.ftnadmin.ui.common.formatDateTime
-import ke.co.ftw.ftnadmin.ui.common.vmFactory
+import ke.co.ftw.ftnadmin.core.result.vmFactory
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

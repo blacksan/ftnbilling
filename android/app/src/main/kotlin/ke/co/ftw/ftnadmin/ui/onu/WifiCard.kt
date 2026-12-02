@@ -1,6 +1,6 @@
 package ke.co.ftw.ftnadmin.ui.onu
 
-import ke.co.ftw.ftnadmin.ui.common.DangerButton
+import ke.co.ftw.ftnadmin.ui.designsystem.component.DangerButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -19,7 +19,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import ke.co.ftw.ftnadmin.ui.common.OdinTextField
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -32,19 +32,19 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.imePadding
 import ke.co.ftw.ftnadmin.R
-import ke.co.ftw.ftnadmin.ui.common.FormSheet
-import ke.co.ftw.ftnadmin.ui.common.CheckRow
+import ke.co.ftw.ftnadmin.ui.designsystem.component.FormSheet
+import ke.co.ftw.ftnadmin.ui.designsystem.component.CheckRow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ke.co.ftw.ftnadmin.data.onu.Onu
 import ke.co.ftw.ftnadmin.data.onu.OnuTask
 import ke.co.ftw.ftnadmin.data.onu.WifiReveal
-import ke.co.ftw.ftnadmin.ui.common.LabeledValue
-import ke.co.ftw.ftnadmin.ui.common.Loadable
-import ke.co.ftw.ftnadmin.ui.common.SectionCard
-import ke.co.ftw.ftnadmin.ui.common.StatusChip
-import ke.co.ftw.ftnadmin.ui.common.Tone
+import ke.co.ftw.ftnadmin.ui.designsystem.component.LabeledValue
+import ke.co.ftw.ftnadmin.core.result.Loadable
+import ke.co.ftw.ftnadmin.ui.designsystem.component.SectionCard
+import ke.co.ftw.ftnadmin.ui.designsystem.component.StatusChip
+import ke.co.ftw.ftnadmin.ui.designsystem.component.Tone
 
 /** The "Wi-Fi" card of a house: the names the ONU reports, the state of the last request, Change Wi-Fi and Reboot ONU. */
 @OptIn(ExperimentalLayoutApi::class)

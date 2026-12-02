@@ -15,9 +15,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
-import ke.co.ftw.ftnadmin.ui.common.PillChip
+import ke.co.ftw.ftnadmin.ui.designsystem.component.PillChip
 import androidx.compose.material3.MaterialTheme
-import ke.co.ftw.ftnadmin.ui.common.OdinTextField
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,14 +31,14 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import ke.co.ftw.ftnadmin.ui.common.AppTopBar
-import ke.co.ftw.ftnadmin.ui.common.CenteredLoading
+import ke.co.ftw.ftnadmin.ui.designsystem.component.AppTopBar
+import ke.co.ftw.ftnadmin.ui.designsystem.component.CenteredLoading
 import ke.co.ftw.ftnadmin.R
-import ke.co.ftw.ftnadmin.ui.common.CheckRow
-import ke.co.ftw.ftnadmin.ui.theme.GeistMono
-import ke.co.ftw.ftnadmin.ui.common.LocalContainer
-import ke.co.ftw.ftnadmin.ui.common.SectionCard
-import ke.co.ftw.ftnadmin.ui.common.vmFactory
+import ke.co.ftw.ftnadmin.ui.designsystem.component.CheckRow
+import ke.co.ftw.ftnadmin.ui.designsystem.theme.GeistMono
+import ke.co.ftw.ftnadmin.ui.designsystem.component.LocalContainer
+import ke.co.ftw.ftnadmin.ui.designsystem.component.SectionCard
+import ke.co.ftw.ftnadmin.core.result.vmFactory
 
 /** Add or edit an OLT. The password field is write-only: blank keeps the stored one, and it is never filled in. */
 @OptIn(ExperimentalLayoutApi::class)

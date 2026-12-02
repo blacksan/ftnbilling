@@ -12,7 +12,7 @@ import ke.co.ftw.ftnadmin.ui.routers.setup.RouterSetupViewModel
 import ke.co.ftw.ftnadmin.ui.routers.setup.SetupViewModel
 import ke.co.ftw.ftnadmin.ui.routers.setup.canRunFix
 import ke.co.ftw.ftnadmin.data.sites.CheckFix
-import ke.co.ftw.ftnadmin.ui.common.Loadable
+import ke.co.ftw.ftnadmin.core.result.Loadable
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.TestScope

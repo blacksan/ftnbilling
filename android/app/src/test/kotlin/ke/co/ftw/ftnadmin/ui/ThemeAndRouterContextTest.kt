@@ -14,8 +14,8 @@ import ke.co.ftw.ftnadmin.core.prefs.Settings
 import ke.co.ftw.ftnadmin.core.prefs.ThemeMode
 import ke.co.ftw.ftnadmin.data.routers.RouterContext
 import ke.co.ftw.ftnadmin.data.sites.SitesRepository
-import ke.co.ftw.ftnadmin.ui.common.Loadable
-import ke.co.ftw.ftnadmin.ui.theme.OdinConnectBrand
+import ke.co.ftw.ftnadmin.core.result.Loadable
+import ke.co.ftw.ftnadmin.ui.designsystem.theme.OdinConnectBrand
 import java.io.File
 import kotlin.math.pow
 import kotlinx.coroutines.CoroutineScope

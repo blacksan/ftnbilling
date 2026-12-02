@@ -15,10 +15,10 @@ import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import ke.co.ftw.ftnadmin.core.prefs.ThemeMode
-import ke.co.ftw.ftnadmin.ui.common.LocalContainer
+import ke.co.ftw.ftnadmin.ui.designsystem.component.LocalContainer
 import ke.co.ftw.ftnadmin.ui.nav.AppNav
-import ke.co.ftw.ftnadmin.ui.theme.AppTheme
-import ke.co.ftw.ftnadmin.ui.theme.supportsDynamicTheming
+import ke.co.ftw.ftnadmin.ui.designsystem.theme.AppTheme
+import ke.co.ftw.ftnadmin.ui.designsystem.theme.supportsDynamicTheming
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch

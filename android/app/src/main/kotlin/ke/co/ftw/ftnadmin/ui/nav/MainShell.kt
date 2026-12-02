@@ -60,7 +60,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.foundation.text.TextAutoSize
-import ke.co.ftw.ftnadmin.ui.theme.AppTheme
+import ke.co.ftw.ftnadmin.ui.designsystem.theme.AppTheme
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -78,12 +78,12 @@ import ke.co.ftw.ftnadmin.ui.alerts.AlertsScreen
 import ke.co.ftw.ftnadmin.ui.apartments.ApartmentDetailScreen
 import ke.co.ftw.ftnadmin.ui.apartments.ApartmentFormScreen
 import ke.co.ftw.ftnadmin.ui.apartments.ApartmentsScreen
-import ke.co.ftw.ftnadmin.ui.common.FloatingPill
-import ke.co.ftw.ftnadmin.ui.common.LocalContainer
-import ke.co.ftw.ftnadmin.ui.common.LocalFloatingBarInsets
-import ke.co.ftw.ftnadmin.ui.common.OdinEmphasizedEasing
-import ke.co.ftw.ftnadmin.ui.common.OdinIcons
-import ke.co.ftw.ftnadmin.ui.common.isDark
+import ke.co.ftw.ftnadmin.ui.designsystem.component.FloatingPill
+import ke.co.ftw.ftnadmin.ui.designsystem.component.LocalContainer
+import ke.co.ftw.ftnadmin.ui.designsystem.component.LocalFloatingBarInsets
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinEmphasizedEasing
+import ke.co.ftw.ftnadmin.ui.designsystem.icon.OdinIcons
+import ke.co.ftw.ftnadmin.ui.designsystem.component.isDark
 import ke.co.ftw.ftnadmin.ui.customers.CustomerDetailScreen
 import ke.co.ftw.ftnadmin.ui.customers.CustomersScreen
 import ke.co.ftw.ftnadmin.ui.customers.add.AddCustomerScreen

@@ -12,8 +12,8 @@ import ke.co.ftw.ftnadmin.data.networkmap.NetOlt
 import ke.co.ftw.ftnadmin.data.networkmap.NetRouter
 import ke.co.ftw.ftnadmin.data.networkmap.NetworkMap
 import ke.co.ftw.ftnadmin.data.networkmap.NetworkMapRepository
-import ke.co.ftw.ftnadmin.ui.common.Loadable
-import ke.co.ftw.ftnadmin.ui.common.Tone
+import ke.co.ftw.ftnadmin.core.result.Loadable
+import ke.co.ftw.ftnadmin.ui.designsystem.component.Tone
 import ke.co.ftw.ftnadmin.ui.network.MarkerState
 import ke.co.ftw.ftnadmin.ui.network.NetworkMapViewModel
 import ke.co.ftw.ftnadmin.ui.network.NetworkMode

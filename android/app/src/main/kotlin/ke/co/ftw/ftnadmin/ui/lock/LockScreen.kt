@@ -3,7 +3,7 @@ package ke.co.ftw.ftnadmin.ui.lock
 import ke.co.ftw.ftnadmin.R
 import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.LocalActivity
-import ke.co.ftw.ftnadmin.ui.common.OdinIcons
+import ke.co.ftw.ftnadmin.ui.designsystem.icon.OdinIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -34,8 +34,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import ke.co.ftw.ftnadmin.auth.AuthResult
-import ke.co.ftw.ftnadmin.ui.common.LocalContainer
-import ke.co.ftw.ftnadmin.ui.common.SecureScreen
+import ke.co.ftw.ftnadmin.ui.designsystem.component.LocalContainer
+import ke.co.ftw.ftnadmin.ui.designsystem.component.SecureScreen
 import kotlinx.coroutines.launch
 
 private const val FAILURES_BEFORE_WIPE_OFFER = 3

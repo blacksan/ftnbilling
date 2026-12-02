@@ -1,6 +1,6 @@
 package ke.co.ftw.ftnadmin.ui.settings
 
-import ke.co.ftw.ftnadmin.ui.common.DangerButton
+import ke.co.ftw.ftnadmin.ui.designsystem.component.DangerButton
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -39,8 +39,8 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import ke.co.ftw.ftnadmin.R
-import ke.co.ftw.ftnadmin.ui.common.AppTopBar
-import ke.co.ftw.ftnadmin.ui.common.RadioRow
+import ke.co.ftw.ftnadmin.ui.designsystem.component.AppTopBar
+import ke.co.ftw.ftnadmin.ui.designsystem.component.RadioRow
 import ke.co.ftw.ftnadmin.ui.common.userRoleLabel
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,28 +59,28 @@ import ke.co.ftw.ftnadmin.core.network.AuthState
 import ke.co.ftw.ftnadmin.core.prefs.AppSettings
 import ke.co.ftw.ftnadmin.core.prefs.ThemeMode
 import ke.co.ftw.ftnadmin.domain.DeviceSession
-import ke.co.ftw.ftnadmin.ui.common.ErrorState
-import ke.co.ftw.ftnadmin.ui.common.LoadingSpinner
-import ke.co.ftw.ftnadmin.ui.common.Loadable
-import ke.co.ftw.ftnadmin.ui.common.LocalContainer
-import ke.co.ftw.ftnadmin.ui.common.StatusChip
-import ke.co.ftw.ftnadmin.ui.common.Tone
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ErrorState
+import ke.co.ftw.ftnadmin.ui.designsystem.component.LoadingSpinner
+import ke.co.ftw.ftnadmin.core.result.Loadable
+import ke.co.ftw.ftnadmin.ui.designsystem.component.LocalContainer
+import ke.co.ftw.ftnadmin.ui.designsystem.component.StatusChip
+import ke.co.ftw.ftnadmin.ui.designsystem.component.Tone
 import ke.co.ftw.ftnadmin.ui.common.ageText
 import ke.co.ftw.ftnadmin.ui.common.formatDateTime
-import ke.co.ftw.ftnadmin.ui.common.vmFactory
-import ke.co.ftw.ftnadmin.ui.theme.supportsDynamicTheming
+import ke.co.ftw.ftnadmin.core.result.vmFactory
+import ke.co.ftw.ftnadmin.ui.designsystem.theme.supportsDynamicTheming
 import ke.co.ftw.ftnadmin.ui.update.UpdateCard
 import kotlinx.coroutines.launch
 
-import ke.co.ftw.ftnadmin.ui.common.IconRow
-import ke.co.ftw.ftnadmin.ui.common.ListGap
-import ke.co.ftw.ftnadmin.ui.common.OdinIcons
-import ke.co.ftw.ftnadmin.ui.common.RowGroup
-import ke.co.ftw.ftnadmin.ui.common.RowTone
-import ke.co.ftw.ftnadmin.ui.common.SectionHeader
-import ke.co.ftw.ftnadmin.ui.common.SwitchRow
-import ke.co.ftw.ftnadmin.ui.common.TintedIcon
-import ke.co.ftw.ftnadmin.ui.theme.AppTheme
+import ke.co.ftw.ftnadmin.ui.designsystem.component.IconRow
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ListGap
+import ke.co.ftw.ftnadmin.ui.designsystem.icon.OdinIcons
+import ke.co.ftw.ftnadmin.ui.designsystem.component.RowGroup
+import ke.co.ftw.ftnadmin.ui.designsystem.component.RowTone
+import ke.co.ftw.ftnadmin.ui.designsystem.component.SectionHeader
+import ke.co.ftw.ftnadmin.ui.designsystem.component.SwitchRow
+import ke.co.ftw.ftnadmin.ui.designsystem.component.TintedIcon
+import ke.co.ftw.ftnadmin.ui.designsystem.theme.AppTheme
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.ui.tooling.preview.Preview
 /** The label of a theme choice, from strings.xml. */

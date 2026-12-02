@@ -10,7 +10,7 @@ import ke.co.ftw.ftnadmin.data.equipment.EquipmentRepository
 import ke.co.ftw.ftnadmin.data.equipment.EquipmentTree
 import ke.co.ftw.ftnadmin.data.onu.RegisterItem
 import ke.co.ftw.ftnadmin.domain.ItemList
-import ke.co.ftw.ftnadmin.ui.common.Loadable
+import ke.co.ftw.ftnadmin.core.result.Loadable
 import ke.co.ftw.ftnadmin.ui.equipment.EquipmentTab
 import ke.co.ftw.ftnadmin.ui.equipment.EquipmentTabCounts
 import ke.co.ftw.ftnadmin.ui.equipment.EquipmentTabsViewModel

@@ -8,7 +8,7 @@ import ke.co.ftw.ftnadmin.core.network.UserInfo
 import ke.co.ftw.ftnadmin.data.accounts.AccountsRepository
 import ke.co.ftw.ftnadmin.data.onu.OnuRepository
 import ke.co.ftw.ftnadmin.domain.WifiRules
-import ke.co.ftw.ftnadmin.ui.common.Loadable
+import ke.co.ftw.ftnadmin.core.result.Loadable
 import ke.co.ftw.ftnadmin.ui.onu.OnusViewModel
 import ke.co.ftw.ftnadmin.ui.onu.RegisterViewModel
 import ke.co.ftw.ftnadmin.ui.onu.WifiViewModel

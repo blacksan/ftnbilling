@@ -15,7 +15,7 @@ import ke.co.ftw.ftnadmin.data.onu.OnuRepository
 import ke.co.ftw.ftnadmin.data.sites.NewDevicesRepository
 import ke.co.ftw.ftnadmin.data.sites.SitesRepository
 import ke.co.ftw.ftnadmin.domain.NewDevice
-import ke.co.ftw.ftnadmin.ui.common.Loadable
+import ke.co.ftw.ftnadmin.core.result.Loadable
 import ke.co.ftw.ftnadmin.ui.equipment.EquipmentLevel
 import ke.co.ftw.ftnadmin.ui.equipment.EquipmentViewModel
 import ke.co.ftw.ftnadmin.ui.equipment.OltFormViewModel

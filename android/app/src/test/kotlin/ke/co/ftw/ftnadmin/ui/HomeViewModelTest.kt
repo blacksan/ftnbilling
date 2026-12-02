@@ -11,8 +11,8 @@ import ke.co.ftw.ftnadmin.domain.Qoe
 import ke.co.ftw.ftnadmin.domain.QoeSeries
 import ke.co.ftw.ftnadmin.domain.Site
 import ke.co.ftw.ftnadmin.domain.WanStats
-import ke.co.ftw.ftnadmin.ui.common.Inclusion
-import ke.co.ftw.ftnadmin.ui.common.Loadable
+import ke.co.ftw.ftnadmin.domain.network.Inclusion
+import ke.co.ftw.ftnadmin.core.result.Loadable
 import ke.co.ftw.ftnadmin.ui.home.HomeSource
 import ke.co.ftw.ftnadmin.ui.home.HomeViewModel
 import java.io.File
@@ -100,7 +100,7 @@ class HomeViewModelTest {
 
         override suspend fun availabilityToday(routerId: String?): Availability {
             availabilityCalls += routerId
-            return availability ?: throw ApiError(404, ErrorCode.NOT_FOUND, ke.co.ftw.ftnadmin.ui.common.NO_SUCH_CALL)
+            return availability ?: throw ApiError(404, ErrorCode.NOT_FOUND, ke.co.ftw.ftnadmin.domain.network.NO_SUCH_CALL)
         }
     }
 

@@ -8,9 +8,9 @@ import ke.co.ftw.ftnadmin.data.routers.PortRow
 import ke.co.ftw.ftnadmin.data.routers.PortRules
 import ke.co.ftw.ftnadmin.data.routers.PortsResponse
 import ke.co.ftw.ftnadmin.data.routers.RouterLiveRepository
-import ke.co.ftw.ftnadmin.ui.common.Loadable
-import ke.co.ftw.ftnadmin.ui.common.apiResult
-import ke.co.ftw.ftnadmin.ui.common.userMessage
+import ke.co.ftw.ftnadmin.core.result.Loadable
+import ke.co.ftw.ftnadmin.core.result.apiResult
+import ke.co.ftw.ftnadmin.core.result.userMessage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow

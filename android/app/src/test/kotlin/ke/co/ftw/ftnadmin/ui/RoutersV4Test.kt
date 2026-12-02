@@ -13,7 +13,7 @@ import ke.co.ftw.ftnadmin.data.sites.SiteSetupRepository
 import ke.co.ftw.ftnadmin.data.sites.SitesRepository
 import ke.co.ftw.ftnadmin.domain.Account
 import ke.co.ftw.ftnadmin.domain.Site
-import ke.co.ftw.ftnadmin.ui.common.Loadable
+import ke.co.ftw.ftnadmin.core.result.Loadable
 import ke.co.ftw.ftnadmin.ui.customers.add.AddCustomerViewModel
 import ke.co.ftw.ftnadmin.ui.customers.add.ProvisionStatus
 import ke.co.ftw.ftnadmin.ui.customers.add.provisionStatus

@@ -19,7 +19,7 @@ import ke.co.ftw.ftnadmin.domain.NewDevice
 import ke.co.ftw.ftnadmin.ui.apartments.ApartmentDetailViewModel
 import ke.co.ftw.ftnadmin.ui.apartments.ApartmentFormViewModel
 import ke.co.ftw.ftnadmin.ui.apartments.ApartmentsViewModel
-import ke.co.ftw.ftnadmin.ui.common.Loadable
+import ke.co.ftw.ftnadmin.core.result.Loadable
 import ke.co.ftw.ftnadmin.ui.customers.CustomerDetailViewModel
 import ke.co.ftw.ftnadmin.ui.customers.add.AddCustomerViewModel
 import ke.co.ftw.ftnadmin.ui.newdevices.NewDevicesViewModel

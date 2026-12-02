@@ -10,7 +10,7 @@ import ke.co.ftw.ftnadmin.data.payments.PaymentsRepository
 import ke.co.ftw.ftnadmin.data.sites.NewDevicesRepository
 import ke.co.ftw.ftnadmin.data.sites.SitesRepository
 import ke.co.ftw.ftnadmin.domain.NewDevice
-import ke.co.ftw.ftnadmin.ui.common.Loadable
+import ke.co.ftw.ftnadmin.core.result.Loadable
 import ke.co.ftw.ftnadmin.ui.customers.CustomerDetailViewModel
 import ke.co.ftw.ftnadmin.ui.customers.DetailDialog
 import ke.co.ftw.ftnadmin.ui.customers.macConflictText

@@ -4,7 +4,7 @@ import ke.co.ftw.ftnadmin.data.networkmap.NetApartment
 import ke.co.ftw.ftnadmin.data.networkmap.NetHouses
 import ke.co.ftw.ftnadmin.data.networkmap.NetOlt
 import ke.co.ftw.ftnadmin.data.networkmap.NetRouter
-import ke.co.ftw.ftnadmin.ui.common.Tone
+import ke.co.ftw.ftnadmin.ui.designsystem.component.Tone
 
 /**
  * How an apartment's marker looks. The same rules and words as the web Network page (netMarkerState in Go):
