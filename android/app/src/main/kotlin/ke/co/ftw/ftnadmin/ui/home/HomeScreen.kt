@@ -56,6 +56,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ke.co.ftw.ftnadmin.R
+import ke.co.ftw.ftnadmin.ui.common.ListGap
 import ke.co.ftw.ftnadmin.core.network.UserInfo
 import ke.co.ftw.ftnadmin.data.routers.NextItem
 import ke.co.ftw.ftnadmin.data.routers.Overview
@@ -136,7 +137,7 @@ fun HomeScreen(
         vm.startPolling()
         onPauseOrDispose { vm.stopPolling() }
     }
-    TabScaffold(title = "Home", onAlerts = onAlerts) { inner ->
+    TabScaffold(title = stringResource(R.string.tab_home), onAlerts = onAlerts) { inner ->
         PullToRefreshBox(
             ui.refreshing,
             onRefresh = vm::refresh,
@@ -174,7 +175,7 @@ fun HomeContent(
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(ListGap),
     ) {
         if (top != null) item(key = "update") { top() }
         ui.staleError?.let { e ->
@@ -190,7 +191,7 @@ fun HomeContent(
         }
 
         item(key = "revenue-h") {
-            SectionHeader("Revenue", revenueSummary(overview?.revenue?.todayKes), ui.revenueOpen) { onRevenueOpen(!ui.revenueOpen) }
+            SectionHeader(stringResource(R.string.ui_revenue), revenueSummary(overview?.revenue?.todayKes), ui.revenueOpen) { onRevenueOpen(!ui.revenueOpen) }
         }
         item(key = "revenue") {
             Section(ui.revenueOpen) {
@@ -199,7 +200,7 @@ fun HomeContent(
         }
 
         item(key = "net-h") {
-            SectionHeader("Network performance", networkSummary(perf?.nowDownBps, perf?.nowLatencyMs), ui.networkOpen) {
+            SectionHeader(stringResource(R.string.ui_network_performance), networkSummary(perf?.nowDownBps, perf?.nowLatencyMs), ui.networkOpen) {
                 onNetworkOpen(!ui.networkOpen)
             }
         }
@@ -299,11 +300,11 @@ private fun RevenueCards(r: OverviewRevenue) {
 private fun RevenueCard(label: String, kes: Long, sub: String?, modifier: Modifier) {
     val amount = formatKes(kes).removePrefix("KES ")
     val desc = listOfNotNull(label, "KES $amount", sub).joinToString(", ")
-    Card(modifier.heightIn(min = 112.dp).semantics(mergeDescendants = true) { contentDescription = desc }, colors = tileColors()) {
+    Card(modifier.heightIn(min = 112.dp).semantics(mergeDescendants = true) { contentDescription = desc }) {
         Column(Modifier.padding(16.dp)) {
             OverlineLabel(label)
             Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.Bottom) {
-                Text("KES", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 4.dp, bottom = 4.dp))
+                Text(stringResource(R.string.ui_kes), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 4.dp, bottom = 4.dp))
                 Text(amount, style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (sub != null) {
@@ -316,7 +317,7 @@ private fun RevenueCard(label: String, kes: Long, sub: String?, modifier: Modifi
 /** A Network performance card: label row (with an optional pill), the inclusion note, then [content]. */
 @Composable
 private fun PerfCard(label: String, inclusion: Inclusion?, pill: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
-    Card(Modifier.fillMaxWidth(), colors = tileColors()) {
+    Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 OverlineLabel(label, Modifier.weight(1f))
@@ -416,7 +417,7 @@ private fun UptimeCard(p: NetworkPerf, all: Boolean) {
         } else {
             BigFigure(String.format(Locale.US, "%.0f", p.upPercent), "% up now")
             // No history from the server (older server without GET /availability, or the monitor off): the figure now only.
-            Text("History not available yet", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.ui_history_not_available_yet), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -441,14 +442,14 @@ private fun AttentionHeader(count: Int) {
         Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp).semantics(mergeDescendants = true) { heading() },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Needs attention", style = sectionTitleStyle(), color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+        Text(stringResource(R.string.olt_adopt_fail), style = sectionTitleStyle(), color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
         Text(count.toString(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
 private fun AttentionList(next: List<NextItem>, actions: HomeActions) {
-    Card(Modifier.fillMaxWidth(), colors = tileColors()) {
+    Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
             next.forEachIndexed { i, n ->
                 val action: (() -> Unit)? = when {

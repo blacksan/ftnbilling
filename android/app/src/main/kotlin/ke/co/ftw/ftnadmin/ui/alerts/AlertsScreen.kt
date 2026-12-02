@@ -26,6 +26,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import ke.co.ftw.ftnadmin.R
+import ke.co.ftw.ftnadmin.ui.common.CardPadding
+import ke.co.ftw.ftnadmin.ui.common.EmptyState
+import ke.co.ftw.ftnadmin.ui.common.FormSheet
+import ke.co.ftw.ftnadmin.ui.common.ListGap
+import ke.co.ftw.ftnadmin.ui.common.OdinIcons
+import ke.co.ftw.ftnadmin.ui.common.RadioRow
+import ke.co.ftw.ftnadmin.ui.common.SectionHeader
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import ke.co.ftw.ftnadmin.ui.common.alertStateLabel
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,7 +50,7 @@ import ke.co.ftw.ftnadmin.ui.common.Loadable
 import ke.co.ftw.ftnadmin.ui.common.LocalContainer
 import ke.co.ftw.ftnadmin.ui.common.StatusChip
 import ke.co.ftw.ftnadmin.ui.common.Tone
-import ke.co.ftw.ftnadmin.ui.common.formatAge
+import ke.co.ftw.ftnadmin.ui.common.ageText
 import ke.co.ftw.ftnadmin.ui.common.formatDateTime
 import ke.co.ftw.ftnadmin.ui.common.vmFactory
 
@@ -59,7 +69,7 @@ fun AlertsScreen(user: UserInfo, onBack: () -> Unit) {
     }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { AppTopBar("Alerts", onBack = onBack) },
+        topBar = { AppTopBar(stringResource(R.string.alerts), onBack = onBack) },
         snackbarHost = { SnackbarHost(snack) },
     ) { inner ->
         when (val a = ui.alerts) {
@@ -69,24 +79,24 @@ fun AlertsScreen(user: UserInfo, onBack: () -> Unit) {
                 LazyColumn(
                     Modifier.fillMaxSize(),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(ListGap),
                 ) {
-                    item { Text(stringResource(R.string.active), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground) }
+                    item { SectionHeader(stringResource(R.string.active)) }
                     if (a.value.active.isEmpty()) {
-                        item { Text(stringResource(R.string.nothing_wrong), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        item { EmptyState(stringResource(R.string.nothing_wrong), icon = OdinIcons.Check) }
                     }
                     items(a.value.active, key = { "a-" + it.key }) { al ->
                         AlertCard(al, muted = a.value.mutes.any { it.routerKey == al.routerKey }, canMute = user.canWrite) { vm.openMute(al.routerKey, al.routerLabel) }
                     }
                     if (a.value.mutes.isNotEmpty()) {
-                        item { Text(stringResource(R.string.muted_routers), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground) }
+                        item { SectionHeader(stringResource(R.string.muted_routers)) }
                         val names = (a.value.active + a.value.history).associate { it.routerKey to it.routerLabel }
                         items(a.value.mutes, key = { "m-" + it.routerKey }) { m ->
                             MuteRow(m, names[m.routerKey]?.ifBlank { null } ?: m.routerKey, user.canWrite) { vm.mute(m.routerKey, 0) }
                         }
                     }
                     if (a.value.history.isNotEmpty()) {
-                        item { Text(stringResource(R.string.recent_history), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground) }
+                        item { SectionHeader(stringResource(R.string.recent_history)) }
                         items(a.value.history, key = { "h-" + it.key + it.since }) { al -> AlertCard(al, muted = false, canMute = false) {} }
                     }
                 }
@@ -95,33 +105,37 @@ fun AlertsScreen(user: UserInfo, onBack: () -> Unit) {
     }
 
     ui.muteSite?.let { (siteId, name) ->
-        AlertDialog(
-            onDismissRequest = vm::dismissMute,
-            title = { Text(stringResource(R.string.mute_alerts_for, name.ifBlank { stringResource(R.string.this_router) })) },
-            text = {
-                Column {
-                    MUTE_CHOICES.forEach { (min, label) ->
-                        TextButton(onClick = { vm.mute(siteId, min) }, enabled = !ui.busy) { Text(label) }
+        // How long to mute: a choice, then Mute (the sheet every form uses).
+        var minutes by remember(siteId) { mutableStateOf(MUTE_CHOICES.first().first) }
+        FormSheet(
+            title = stringResource(R.string.mute_alerts_for, name.ifBlank { stringResource(R.string.this_router) }),
+            onDismiss = vm::dismissMute,
+            confirmLabel = stringResource(R.string.mute),
+            onConfirm = { vm.mute(siteId, minutes) },
+            confirmEnabled = !ui.busy,
+        ) {
+            Column(Modifier.selectableGroup()) {
+                MUTE_CHOICES.forEach { (min, label) ->
+                    RadioRow(selected = minutes == min, onSelect = { minutes = min }) {
+                        Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                     }
                 }
-            },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = vm::dismissMute) { Text(stringResource(R.string.action_cancel)) } },
-        )
+            }
+        }
     }
 }
 
 @Composable
 private fun AlertCard(a: Alert, muted: Boolean, canMute: Boolean, onMute: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(CardPadding), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.Top) {
                 Text(a.label.ifBlank { a.rule }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
                 if (muted) StatusChip(stringResource(R.string.muted), Tone.Neutral, Modifier.weight(1f, fill = false)) else StatusChip(alertStateLabel(a.state.ifBlank { "open" }), Tone.Warn, Modifier.weight(1f, fill = false))
             }
             if (a.routerLabel.isNotBlank()) Text(a.routerLabel, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
             if (a.detail.isNotBlank()) Text(a.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(stringResource(R.string.since_age, formatDateTime(a.since), formatAge(a.since)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.since_age, formatDateTime(a.since), ageText(a.since)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (canMute && a.routerKey.isNotBlank() && !muted) TextButton(onClick = onMute) { Text(stringResource(R.string.mute_this_router)) }
         }
     }

@@ -51,6 +51,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ke.co.ftw.ftnadmin.R
+import ke.co.ftw.ftnadmin.ui.common.EmptyState
+import ke.co.ftw.ftnadmin.ui.common.ListGap
+import ke.co.ftw.ftnadmin.ui.common.CardPadding
 import ke.co.ftw.ftnadmin.domain.Account
 import ke.co.ftw.ftnadmin.ui.common.MonoText
 import ke.co.ftw.ftnadmin.ui.common.formatPhone
@@ -62,7 +65,7 @@ import ke.co.ftw.ftnadmin.ui.common.LoadingSpinner
 import ke.co.ftw.ftnadmin.ui.common.LocalContainer
 import ke.co.ftw.ftnadmin.ui.common.StatusChip
 import ke.co.ftw.ftnadmin.ui.common.Tone
-import ke.co.ftw.ftnadmin.ui.common.formatExpiry
+import ke.co.ftw.ftnadmin.ui.common.expiryText
 import ke.co.ftw.ftnadmin.ui.common.vmFactory
 
 fun accountTone(a: Account): Tone = when {
@@ -115,8 +118,8 @@ fun CustomersScreen(user: UserInfo, onAlerts: () -> Unit, onOpen: (String) -> Un
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = ListGap, bottom = 96.dp),
+                verticalArrangement = Arrangement.spacedBy(ListGap),
             ) {
                 item {
                     OutlinedTextField(
@@ -162,12 +165,9 @@ fun CustomersScreen(user: UserInfo, onAlerts: () -> Unit, onOpen: (String) -> Un
                         }
                     }
                     ui.items.isEmpty() -> item {
-                        Text(
+                        EmptyState(
                             stringResource(if (ui.query.isBlank() && ui.stateFilter == null) R.string.no_customers_yet else R.string.no_customers_match),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(24.dp),
+                            icon = OdinIcons.Customers,
                         )
                     }
                     else -> {
@@ -188,9 +188,8 @@ fun AccountRow(a: Account, onClick: () -> Unit) {
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(CardPadding), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                 Text(a.headline, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 StatusChip(accountStateLabel(a), accountTone(a), Modifier.weight(1f, fill = false))
@@ -198,7 +197,7 @@ fun AccountRow(a: Account, onClick: () -> Unit) {
             if (a.placeLine.isNotBlank()) Text(a.placeLine, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (a.phone.isNotBlank()) MonoText(formatPhone(a.phone), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
-                listOfNotNull(a.routerLabel.takeIf { it.isNotBlank() }, a.pkg?.name, if (a.expiresAt != null) formatExpiry(a.expiresAt) else null).joinToString("  |  "),
+                listOfNotNull(a.routerLabel.takeIf { it.isNotBlank() }, a.pkg?.name, if (a.expiresAt != null) expiryText(a.expiresAt) else null).joinToString("  |  "),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

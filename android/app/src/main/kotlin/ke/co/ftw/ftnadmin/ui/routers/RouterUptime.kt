@@ -1,5 +1,6 @@
 package ke.co.ftw.ftnadmin.ui.routers
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -108,9 +109,9 @@ fun routerUptimeViewModel(routerId: String): RouterUptimeViewModel {
 @Composable
 fun RouterUptimeSection(vm: RouterUptimeViewModel, modifier: Modifier = Modifier) {
     val ui by vm.state.collectAsStateWithLifecycle()
-    SectionCard("Uptime", modifier) {
-        ChipRow(horizontalPadding = 0.dp) {
-            UPTIME_PERIODS.forEach { (p, label) -> PillChip(selected = ui.period == p, onClick = { vm.setPeriod(p) }, label = { ChipLabel(label) }) }
+    SectionCard(stringResource(R.string.ui_uptime), modifier) {
+        ChipRow(horizontalPadding = 0.dp, exclusive = true) {
+            UPTIME_PERIODS.forEach { (p, label) -> PillChip(selected = ui.period == p, onClick = { vm.setPeriod(p) }, label = { ChipLabel(label) }, role = Role.RadioButton) }
         }
         when (val h = ui.history) {
             Loadable.Loading -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { LoadingSpinner() }
@@ -121,10 +122,10 @@ fun RouterUptimeSection(vm: RouterUptimeViewModel, modifier: Modifier = Modifier
             is Loadable.Ready -> {
                 val v = h.value
                 if (v == null) {
-                    Text("History not available yet", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.ui_history_not_available_yet), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
-                    LabeledValue("Up for the period", v.overallPct?.let { String.format(Locale.US, "%.2f %%", it) } ?: "-")
-                    if (v.pct.size > 1) UptimeChart(v) else Text("No samples yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    LabeledValue(stringResource(R.string.ui_up_for_the_period), v.overallPct?.let { String.format(Locale.US, "%.2f %%", it) } ?: "-")
+                    if (v.pct.size > 1) UptimeChart(v) else Text(stringResource(R.string.ui_no_samples_yet), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

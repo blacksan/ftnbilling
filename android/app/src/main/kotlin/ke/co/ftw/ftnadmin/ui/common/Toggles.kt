@@ -36,16 +36,40 @@ fun CheckRow(checked: Boolean, onChange: (Boolean) -> Unit, label: String, modif
     }
 }
 
-/** A switch whose whole row toggles; the label wraps and the switch stays at the end. */
+/**
+ * A switch whose whole row toggles (one focus stop); the label wraps and the switch stays at the end. With [icon] it is an
+ * [IconRow]-style row (tinted circle, title, [subtitle]) for grouped cards such as Settings.
+ */
 @Composable
-fun SwitchRow(checked: Boolean, onChange: (Boolean) -> Unit, label: String, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun SwitchRow(
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    subtitle: String? = null,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+) {
     Row(
-        modifier.fillMaxWidth().heightIn(min = 48.dp)
+        modifier.fillMaxWidth().heightIn(min = if (icon != null) 66.dp else 48.dp)
             .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
-            .padding(horizontal = 4.dp),
+            .padding(horizontal = if (icon != null) 16.dp else 4.dp, vertical = if (icon != null) 10.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+        if (icon != null) {
+            TintedIcon(icon, MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(14.dp))
+        }
+        androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+            Text(
+                label,
+                style = if (icon != null) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         Spacer(Modifier.width(12.dp))
         Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }

@@ -9,7 +9,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.TextButton
 import ke.co.ftw.ftnadmin.ui.common.PillChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import ke.co.ftw.ftnadmin.ui.common.OdinTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
@@ -196,7 +196,7 @@ fun RouterFormFields(
         update: RouterForm.(String) -> RouterForm,
     ) {
         val err = errors[key]
-        OutlinedTextField(
+        OdinTextField(
             value = value,
             onValueChange = { v -> onEdit(key) { it.update(v) } },
             label = { Text(label) },
@@ -208,14 +208,14 @@ fun RouterFormFields(
         )
     }
 
-    SectionCard("Router") {
+    SectionCard(stringResource(R.string.label_router)) {
         if (includeName) field(RouterField.NAME, "Router name", form.name) { copy(name = it) }
         field(RouterField.SUPPORT_PHONE, "Support phone", form.supportPhone, KeyboardType.Phone, hint = "Shown on the payment page") { copy(supportPhone = it) }
     }
 
-    SectionCard("Internet (WAN)") {
+    SectionCard(stringResource(R.string.ui_internet_wan)) {
         field(RouterField.WAN_INTERFACE, "WAN port", form.wanInterface, hint = "Default ether1") { copy(wanInterface = it) }
-        Text("How the router gets internet", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.ui_how_the_router_gets_internet), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             WanMode.all.forEach { m ->
                 PillChip(
@@ -237,19 +237,19 @@ fun RouterFormFields(
                 PppoePasswordField(form, errors[RouterField.PPPOE_PASS], onEdit)
             }
             else -> Text(
-                "The router asks the provider for an address (DHCP).",
+                stringResource(R.string.ui_the_router_asks_the_provider_for),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
 
-    SectionCard("Admin LAN") {
+    SectionCard(stringResource(R.string.ui_admin_lan)) {
         field(RouterField.LAN_PORTS, "LAN ports", form.lanPorts, hint = "For WinBox or a laptop. Comma separated, default ether2") { copy(lanPorts = it) }
         field(RouterField.LAN_SUBNET, "LAN subnet", form.lanSubnet, hint = "Default 192.168.88.0/24") { copy(lanSubnet = it) }
     }
 
-    SectionCard("Customers") {
+    SectionCard(stringResource(R.string.tab_customers)) {
         if (portsReadOnly) {
             // One owner for port roles: the Ports screen (it confirms before it changes anything). Here they are only shown.
             LabeledValue(RouterFormCopy.OLT_LABEL, form.oltInterface.ifBlank { RouterFormCopy.DEFAULT_OLT }, mono = true)
@@ -296,12 +296,12 @@ private fun PortPicker(ports: List<String>, selected: List<String>, onPick: (Str
 private fun PppoePasswordField(form: RouterForm, error: String?, onEdit: (String, (RouterForm) -> RouterForm) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (form.pppoePassSet && !form.pppoePassClear) {
-            Text("Password set", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+            Text(stringResource(R.string.ui_password_set), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
         }
-        OutlinedTextField(
+        OdinTextField(
             value = form.pppoePass,
             onValueChange = { v -> onEdit(RouterField.PPPOE_PASS) { it.copy(pppoePass = v, pppoePassClear = false) } },
-            label = { Text(if (form.pppoePassSet) "New PPPoE password" else "PPPoE password") },
+            label = { Text(if (form.pppoePassSet) stringResource(R.string.ui_new_pppoe_password) else stringResource(R.string.ui_pppoe_password)) },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -313,7 +313,7 @@ private fun PppoePasswordField(form: RouterForm, error: String?, onEdit: (String
             CheckRow(
                 checked = form.pppoePassClear,
                 onChange = { c -> onEdit(RouterField.PPPOE_PASS) { it.copy(pppoePassClear = c, pppoePass = if (c) "" else it.pppoePass) } },
-                label = "Remove the saved password",
+                label = stringResource(R.string.ui_remove_the_saved_password),
             )
         }
     }

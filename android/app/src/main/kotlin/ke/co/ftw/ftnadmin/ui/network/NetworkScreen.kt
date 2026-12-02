@@ -1,5 +1,6 @@
 package ke.co.ftw.ftnadmin.ui.network
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,6 +40,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ke.co.ftw.ftnadmin.R
+import ke.co.ftw.ftnadmin.ui.common.OdinIcons
+import ke.co.ftw.ftnadmin.ui.common.EmptyState
+import ke.co.ftw.ftnadmin.ui.common.SectionHeader
+import ke.co.ftw.ftnadmin.ui.common.ListGap
 import ke.co.ftw.ftnadmin.core.network.UserInfo
 import ke.co.ftw.ftnadmin.ui.common.ChipLabel
 import ke.co.ftw.ftnadmin.ui.common.ChipRow
@@ -98,9 +103,9 @@ fun NetworkScreen(
 
     TabScaffold(title = stringResource(R.string.tab_network), onAlerts = onAlerts, snackbarHost = { SnackbarHost(snack) }) { inner ->
         Column(Modifier.padding(inner).fillMaxSize()) {
-            ChipRow(Modifier.padding(bottom = 4.dp)) {
+            ChipRow(Modifier.padding(bottom = 4.dp), exclusive = true) {
                 NetworkMode.entries.forEach { m ->
-                    PillChip(selected = mapUi.mode == m, onClick = { mapVm.setMode(m) }, label = { ChipLabel(m.label) })
+                    PillChip(selected = mapUi.mode == m, onClick = { mapVm.setMode(m) }, label = { ChipLabel(m.label) }, role = Role.Tab)
                 }
             }
             when (mapUi.mode) {
@@ -145,14 +150,14 @@ private fun RoutersPane(cardsVm: RouterCardsViewModel, mapUi: NetworkMapUiState,
                     }
                 }
                 is Loadable.Ready -> if (r.value.isEmpty()) {
-                    item(key = "r-empty") { PaneMessage { Text("No routers yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+                    item(key = "r-empty") { EmptyState(stringResource(R.string.no_routers_yet), icon = OdinIcons.Router) }
                 } else {
                     items(r.value, key = { "router-" + it.key }) { site -> RouterCard(site, live[site.key]) { links.onRouter(site.key) } }
                 }
             }
             val apartments = (mapUi.data as? Loadable.Ready)?.value?.apartments.orEmpty()
             if (apartments.isNotEmpty()) {
-                item(key = "apt-h") { OverlineLabel("Apartments", Modifier.padding(start = 4.dp, top = 8.dp)) }
+                item(key = "apt-h") { SectionHeader(stringResource(R.string.apartments)) }
                 apartmentItems(mapUi, mapVm, canWrite, links)
             }
         }
@@ -187,9 +192,9 @@ private fun LivePane(
 
 @Composable
 private fun TabChips(ui: NetworkUiState, vm: NetworkViewModel) {
-    ChipRow(Modifier.padding(bottom = 4.dp), horizontalPadding = 0.dp) {
+    ChipRow(Modifier.padding(bottom = 4.dp), horizontalPadding = 0.dp, exclusive = true) {
         NetworkTab.entries.forEach { t ->
-            PillChip(selected = ui.tab == t, onClick = { vm.setTab(t) }, label = { ChipLabel(stringResource(t.labelRes)) })
+            PillChip(selected = ui.tab == t, onClick = { vm.setTab(t) }, label = { ChipLabel(stringResource(t.labelRes)) }, role = Role.Tab)
         }
     }
 }
@@ -225,7 +230,6 @@ private fun PickRouter(modifier: Modifier) {
             Card(
                 onClick = { ctx.select(r.key) },
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
             ) {
                 Row(Modifier.padding(16.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     StatusDot(r.online, size = 12.dp, describe = false)
@@ -253,7 +257,7 @@ private fun ClientsPane(
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(ListGap),
         ) {
             item { TabChips(ui, vm) }
             item {
@@ -336,7 +340,7 @@ private fun InterfacesPane(ui: NetworkUiState, vm: NetworkViewModel) {
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(ListGap),
         ) {
             item { TabChips(ui, vm) }
             when (val l = ui.interfaces) {

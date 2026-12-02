@@ -1,5 +1,6 @@
 package ke.co.ftw.ftnadmin.ui.common
 
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -57,17 +58,23 @@ fun IconRow(
     icon: ImageVector,
     title: String,
     subtitle: String,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     tone: RowTone = RowTone.Primary,
     enabled: Boolean = true,
+    /** Replaces the chevron (a value, a spinner, a button); rows without [onClick] show no chevron. */
+    trailing: (@Composable () -> Unit)? = null,
+    /** Lines of [subtitle] before it is cut; pass [Int.MAX_VALUE] for text that must be read whole (an error). */
+    subtitleMaxLines: Int = 2,
 ) {
     val c = tone.color()
+    // A row without a click is still read as one item (title, subtitle and value together).
+    val click = if (onClick != null) Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick) else Modifier.semantics(mergeDescendants = true) {}
     Row(
         modifier
             .fillMaxWidth()
             .heightIn(min = 66.dp)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .then(click)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -82,10 +89,13 @@ fun IconRow(
                 overflow = TextOverflow.Ellipsis,
             )
             if (subtitle.isNotBlank()) {
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = subtitleMaxLines, overflow = TextOverflow.Ellipsis)
             }
         }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        when {
+            trailing != null -> trailing()
+            onClick != null -> Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

@@ -20,7 +20,7 @@ import ke.co.ftw.ftnadmin.ui.common.ChipRow
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
+import ke.co.ftw.ftnadmin.ui.common.OdinTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -38,6 +38,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import ke.co.ftw.ftnadmin.R
+import ke.co.ftw.ftnadmin.ui.common.FormSheet
 import ke.co.ftw.ftnadmin.ui.theme.GeistMono
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -85,7 +86,7 @@ fun RegisterScreen(user: UserInfo, onBack: () -> Unit) {
               ) {
                 if (user.canWrite) item { Button(onClick = vm::openAdd, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.add_an_onu)) } }
                 if (list.value.isEmpty()) {
-                    item { Text("The register has no ONUs yet.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
+                    item { Text(stringResource(R.string.ui_the_register_has_no_onus_yet), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
                 }
                 items(list.value, key = { it.id }) { RegisterCard(it) }
               }
@@ -93,43 +94,44 @@ fun RegisterScreen(user: UserInfo, onBack: () -> Unit) {
         }
     }
     if (ui.adding) {
-        ModalBottomSheet(onDismissRequest = vm::closeAdd, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-            Column(
-                Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text("Add an ONU", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+        FormSheet(
+            title = stringResource(R.string.add_an_onu),
+            onDismiss = vm::closeAdd,
+            confirmLabel = stringResource(if (ui.busy) R.string.saving else R.string.action_save),
+            onConfirm = vm::save,
+            confirmEnabled = !ui.busy,
+        ) {
                 Text(
-                    "Use the WAN MAC the router sees. The MAC on the label is often the LAN MAC: confirm it on the bench first.",
+                    stringResource(R.string.ui_use_the_wan_mac_the_router),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 val f = ui.form
-                OutlinedTextField(
+                OdinTextField(
                     f.serial, vm::onSerial, label = { Text(stringResource(R.string.serial_number)) }, singleLine = true,
                     textStyle = LocalTextStyle.current.copy(fontFamily = GeistMono),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, capitalization = KeyboardCapitalization.Characters),
                     isError = f.errors["serial"] != null, supportingText = { f.errors["serial"]?.let { Text(it) } }, modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(f.gponSerial, vm::onGpon, label = { Text(stringResource(R.string.gpon_serial)) }, supportingText = { Text(stringResource(R.string.gpon_serial_hint)) }, singleLine = true,
+                OdinTextField(f.gponSerial, vm::onGpon, label = { Text(stringResource(R.string.gpon_serial)) }, supportingText = { Text(stringResource(R.string.gpon_serial_hint)) }, singleLine = true,
                     textStyle = LocalTextStyle.current.copy(fontFamily = GeistMono),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, capitalization = KeyboardCapitalization.Characters),
                     modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(
+                OdinTextField(
                     f.mac, vm::onMac, label = { Text(stringResource(R.string.wan_mac)) }, singleLine = true,
                     textStyle = LocalTextStyle.current.copy(fontFamily = GeistMono),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, capitalization = KeyboardCapitalization.Characters),
                     isError = f.errors["mac"] != null, supportingText = { f.errors["mac"]?.let { Text(it) } }, modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(f.model, vm::onModel, label = { Text("Model") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OdinTextField(f.model, vm::onModel, label = { Text(stringResource(R.string.model)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 if (ui.olts.isNotEmpty()) {
-                    Text("OLT (optional)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.ui_olt_optional), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ui.olts.forEach { o -> PillChip(f.oltId == o.id, { vm.onOlt(o.id) }, label = { Text(o.name.ifBlank { o.mac }) }) }
                     }
                     if (f.oltId.isNotBlank()) {
-                        OutlinedTextField(
-                            f.ponPort, vm::onPonPort, label = { Text("PON port") }, singleLine = true,
+                        OdinTextField(
+                            f.ponPort, vm::onPonPort, label = { Text(stringResource(R.string.pon_port)) }, singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             isError = f.errors["pon_port"] != null, supportingText = { f.errors["pon_port"]?.let { Text(it) } },
                             modifier = Modifier.fillMaxWidth(),
@@ -137,9 +139,6 @@ fun RegisterScreen(user: UserInfo, onBack: () -> Unit) {
                     }
                 }
                 ui.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-                Button(onClick = vm::save, enabled = !ui.busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(if (ui.busy) R.string.saving else R.string.action_save)) }
-                TextButton(onClick = vm::closeAdd, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
-            }
         }
     }
 }
@@ -147,14 +146,14 @@ fun RegisterScreen(user: UserInfo, onBack: () -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RegisterCard(e: RegisterItem) {
-    SectionCard(e.serial.ifBlank { stringResource(R.string.no_serial) }) {
+    SectionCard(e.serial.ifBlank { stringResource(R.string.no_serial) }, overline = false, mono = e.serial.isNotBlank()) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             StatusChip(registerStatusLabel(e.status), registerTone(e.status))
         }
         LabeledValue(stringResource(R.string.wan_mac), e.mac, mono = true)
-        if (e.oltId.isNotBlank()) LabeledValue("OLT", if (e.ponPort > 0) "${e.oltName.ifBlank { e.oltId }}, PON ${e.ponPort}" else e.oltName.ifBlank { e.oltId })
+        if (e.oltId.isNotBlank()) LabeledValue(stringResource(R.string.ui_olt), if (e.ponPort > 0) "${e.oltName.ifBlank { e.oltId }}, PON ${e.ponPort}" else e.oltName.ifBlank { e.oltId })
         if (e.gponSerial.isNotBlank()) LabeledValue(stringResource(R.string.gpon_serial_short), e.gponSerial, mono = true)
-        LabeledValue("Model", e.model)
+        LabeledValue(stringResource(R.string.model), e.model)
     }
 }
 

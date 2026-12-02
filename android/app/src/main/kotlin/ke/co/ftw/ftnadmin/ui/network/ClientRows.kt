@@ -1,5 +1,6 @@
 package ke.co.ftw.ftnadmin.ui.network
 
+import ke.co.ftw.ftnadmin.ui.common.DangerButton
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import ke.co.ftw.ftnadmin.ui.common.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -26,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ke.co.ftw.ftnadmin.R
+import ke.co.ftw.ftnadmin.ui.common.CardPadding
 import ke.co.ftw.ftnadmin.data.routers.Client
 import ke.co.ftw.ftnadmin.data.routers.NetInterface
 import ke.co.ftw.ftnadmin.ui.common.ChipRow
@@ -34,7 +37,7 @@ import ke.co.ftw.ftnadmin.ui.common.MonoText
 import ke.co.ftw.ftnadmin.ui.common.StatusChip
 import ke.co.ftw.ftnadmin.ui.common.StatusDot
 import ke.co.ftw.ftnadmin.ui.common.Tone
-import ke.co.ftw.ftnadmin.ui.common.formatAge
+import ke.co.ftw.ftnadmin.ui.common.ageText
 import ke.co.ftw.ftnadmin.ui.common.formatBps
 import ke.co.ftw.ftnadmin.ui.common.formatBytes
 
@@ -57,9 +60,8 @@ internal fun ClientRow(
     Card(
         onClick = onToggle,
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(CardPadding), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 // the dot says Online to TalkBack; offline is said (and shown) by the Offline chip below
                 StatusDot(c.online, size = 12.dp, describe = c.online)
@@ -74,42 +76,42 @@ internal fun ClientRow(
                 Icon(if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, contentDescription = stringResource(if (expanded) R.string.collapse else R.string.expand))
             }
             ChipRow(horizontalPadding = 0.dp) {
-                if (!c.isFlat) StatusChip("Unregistered", Tone.Warn)
-                if (!c.online) StatusChip("Offline", Tone.Neutral)
+                if (!c.isFlat) StatusChip(stringResource(R.string.filter_unregistered), Tone.Warn)
+                if (!c.online) StatusChip(stringResource(R.string.state_offline), Tone.Neutral)
                 if (c.equipment.isNotBlank()) StatusChip(c.equipment, Tone.Neutral)
                 if (c.vendor.isNotBlank()) StatusChip(c.vendor, Tone.Neutral)
-                if (c.suspendedOnRouter) StatusChip("Walled", Tone.Bad)
-                if (c.isFlat && !c.inSync) StatusChip("Out of sync", Tone.Warn)
+                if (c.suspendedOnRouter) StatusChip(stringResource(R.string.walled), Tone.Bad)
+                if (c.isFlat && !c.inSync) StatusChip(stringResource(R.string.out_of_sync), Tone.Warn)
             }
             AnimatedVisibility(expanded) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    LabeledValue("Lease", c.leaseStatus.replaceFirstChar { it.uppercase() })
-                    if (c.queueLimit.isNotBlank()) LabeledValue("Speed limit", c.queueLimit)
-                    LabeledValue("Now", "down ${formatBps(c.downBps)}, up ${formatBps(c.upBps)}")
+                    LabeledValue(stringResource(R.string.label_lease), c.leaseStatus.replaceFirstChar { it.uppercase() })
+                    if (c.queueLimit.isNotBlank()) LabeledValue(stringResource(R.string.ui_speed_limit), c.queueLimit)
+                    LabeledValue(stringResource(R.string.ui_now), "down ${formatBps(c.downBps)}, up ${formatBps(c.upBps)}")
                     if (c.isFlat) {
-                        LabeledValue("Usage today", formatBytes(c.usageTodayBytes))
-                        LabeledValue("Usage this month", formatBytes(c.usageMonthBytes))
+                        LabeledValue(stringResource(R.string.ui_usage_today), formatBytes(c.usageTodayBytes))
+                        LabeledValue(stringResource(R.string.ui_usage_this_month), formatBytes(c.usageMonthBytes))
                     }
-                    if (c.port.isNotBlank()) LabeledValue("Port", c.port)
-                    if (c.hostName.isNotBlank()) LabeledValue("Host name", c.hostName)
-                    LabeledValue("Last seen", formatAge(c.lastSeen))
+                    if (c.port.isNotBlank()) LabeledValue(stringResource(R.string.label_port), c.port)
+                    if (c.hostName.isNotBlank()) LabeledValue(stringResource(R.string.ui_host_name), c.hostName)
+                    LabeledValue(stringResource(R.string.label_last_seen), ageText(c.lastSeen))
                     if (canWrite) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             if (c.isFlat && c.accountId.isNotBlank()) {
-                                Button(onClick = onOpen) { Text("Open customer", maxLines = 1, softWrap = false) }
-                                OutlinedButton(onClick = onSuspend, enabled = !busy) {
-                                    Text(if (c.suspendedOnRouter) "Unsuspend" else "Suspend", maxLines = 1, softWrap = false)
+                                Button(onClick = onOpen) { Text(stringResource(R.string.ui_open_customer), maxLines = 1, softWrap = false) }
+                                DangerButton(onClick = onSuspend, enabled = !busy) {
+                                    Text(if (c.suspendedOnRouter) stringResource(R.string.action_unsuspend) else stringResource(R.string.action_suspend), maxLines = 1, softWrap = false)
                                 }
-                                OutlinedButton(onClick = onResync, enabled = !busy) { Text("Resync", maxLines = 1, softWrap = false) }
+                                FilledTonalButton(onClick = onResync, enabled = !busy) { Text(stringResource(R.string.ui_resync), maxLines = 1, softWrap = false) }
                                 TextButton(onClick = onChangeMac) { Text(stringResource(R.string.change_mac), maxLines = 2) }
                             } else if (!c.isFlat) {
                                 // an ONU of the register that is not in stock is attached on the web, like New devices
-                                Button(onClick = onCreate, enabled = !c.notCreatable) { Text("Create customer", maxLines = 1, softWrap = false) }
-                                OutlinedButton(onClick = onDismiss, enabled = !busy) { Text("Dismiss", maxLines = 1, softWrap = false) }
+                                Button(onClick = onCreate, enabled = !c.notCreatable) { Text(stringResource(R.string.ui_create_customer), maxLines = 1, softWrap = false) }
+                                DangerButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.ui_dismiss), maxLines = 1, softWrap = false) }
                             }
                         }
                     } else if (c.isFlat && c.accountId.isNotBlank()) {
-                        TextButton(onClick = onOpen) { Text("Open customer", maxLines = 1, softWrap = false) }
+                        TextButton(onClick = onOpen) { Text(stringResource(R.string.ui_open_customer), maxLines = 1, softWrap = false) }
                     }
                 }
             }
@@ -122,15 +124,14 @@ internal fun InterfaceRow(i: NetInterface, expanded: Boolean, onToggle: () -> Un
     Card(
         onClick = onToggle,
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(CardPadding), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StatusDot(if (i.disabled) null else i.running, size = 12.dp)
                 Column(Modifier.weight(1f)) {
                     Text(i.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(
-                        if (i.rxBps != null || i.txBps != null) "down ${formatBps(i.rxBps ?: 0)}, up ${formatBps(i.txBps ?: 0)}" else "Rates appear after the next refresh",
+                        if (i.rxBps != null || i.txBps != null) "down ${formatBps(i.rxBps ?: 0)}, up ${formatBps(i.txBps ?: 0)}" else stringResource(R.string.ui_rates_appear_after_the_next_refresh),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -141,18 +142,18 @@ internal fun InterfaceRow(i: NetInterface, expanded: Boolean, onToggle: () -> Un
             }
             ChipRow(horizontalPadding = 0.dp) {
                 StatusChip(roleLabel(i.role), roleTone(i.role))
-                StatusChip(if (i.disabled) "Disabled" else if (i.running) "Running" else "Down", if (i.disabled) Tone.Neutral else if (i.running) Tone.Good else Tone.Bad)
+                StatusChip(if (i.disabled) stringResource(R.string.port_disabled) else if (i.running) stringResource(R.string.ui_running) else stringResource(R.string.ui_down), if (i.disabled) Tone.Neutral else if (i.running) Tone.Good else Tone.Bad)
                 if (i.type.isNotBlank()) StatusChip(i.type, Tone.Neutral)
             }
             AnimatedVisibility(expanded) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (i.comment.isNotBlank()) LabeledValue("Comment", i.comment)
-                    if (i.mac.isNotBlank()) LabeledValue("MAC", i.mac, mono = true)
-                    if (i.mtu > 0) LabeledValue("MTU", i.mtu.toString())
-                    if (i.addresses.isNotEmpty()) LabeledValue("Addresses", i.addresses.joinToString("\n"))
-                    LabeledValue("Received", formatBytes(i.rxBytes))
-                    LabeledValue("Sent", formatBytes(i.txBytes))
-                    i.lastLinkUp?.let { LabeledValue("Last link up", formatAge(it)) }
+                    if (i.comment.isNotBlank()) LabeledValue(stringResource(R.string.ui_comment), i.comment)
+                    if (i.mac.isNotBlank()) LabeledValue(stringResource(R.string.ui_mac), i.mac, mono = true)
+                    if (i.mtu > 0) LabeledValue(stringResource(R.string.ui_mtu), i.mtu.toString())
+                    if (i.addresses.isNotEmpty()) LabeledValue(stringResource(R.string.ui_addresses), i.addresses.joinToString("\n"))
+                    LabeledValue(stringResource(R.string.ui_received), formatBytes(i.rxBytes))
+                    LabeledValue(stringResource(R.string.ui_sent), formatBytes(i.txBytes))
+                    i.lastLinkUp?.let { LabeledValue(stringResource(R.string.ui_last_link_up), ageText(it)) }
                 }
             }
         }

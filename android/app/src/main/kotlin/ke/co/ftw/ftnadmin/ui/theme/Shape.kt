@@ -16,5 +16,5 @@ val AppShapes = Shapes(
     extraLarge = RoundedCornerShape(32.dp),
 )
 
-/** Corner radius of the text fields (the Sign-in fields and every OutlinedTextField through extraSmall). */
+/** Corner radius of the text fields (OdinTextField), also the extraSmall shape. */
 val FieldShape = RoundedCornerShape(18.dp)

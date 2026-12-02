@@ -1,5 +1,9 @@
 package ke.co.ftw.ftnadmin.ui.customers.add
 
+import androidx.compose.ui.semantics.Role
+import ke.co.ftw.ftnadmin.R
+import androidx.compose.ui.res.stringResource
+import ke.co.ftw.ftnadmin.ui.common.CardPadding
 import ke.co.ftw.ftnadmin.ui.theme.GeistMono
 import ke.co.ftw.ftnadmin.ui.common.OdinIcons
 import androidx.compose.foundation.BorderStroke
@@ -19,6 +23,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Button
 import ke.co.ftw.ftnadmin.ui.common.Card
 import androidx.compose.material3.CardDefaults
@@ -27,7 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import ke.co.ftw.ftnadmin.ui.common.OdinTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -85,7 +90,7 @@ fun AddCustomerScreen(routerId: String?, mac: String?, onBack: () -> Unit, onOpe
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { AppTopBar("Add customer", onBack = onBack) },
+        topBar = { AppTopBar(stringResource(R.string.add_customer), onBack = onBack) },
         bottomBar = {
             if (ui.added == null) {
                 Surface(color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 3.dp) {
@@ -94,7 +99,7 @@ fun AddCustomerScreen(routerId: String?, mac: String?, onBack: () -> Unit, onOpe
                         enabled = ui.canSubmit,
                         modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
                     ) {
-                        Text(if (ui.submitting) "Creating..." else if (ui.activate) "Create and activate" else "Create customer", fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                        Text(if (ui.submitting) stringResource(R.string.creating) else if (ui.activate) stringResource(R.string.ui_create_and_activate) else stringResource(R.string.ui_create_customer), fontWeight = FontWeight.ExtraBold, maxLines = 1)
                     }
                 }
             }
@@ -103,10 +108,10 @@ fun AddCustomerScreen(routerId: String?, mac: String?, onBack: () -> Unit, onOpe
         if (ui.confirmNoAddress) {
             AlertDialog(
                 onDismissRequest = vm::cancelConfirmNoAddress,
-                title = { Text("No address yet") },
-                text = { Text("This device has never asked for an address. Is it really a customer's ONU?") },
-                confirmButton = { TextButton(onClick = vm::confirmCreateWithoutAddress) { Text("Create anyway") } },
-                dismissButton = { TextButton(onClick = vm::cancelConfirmNoAddress) { Text("Cancel") } },
+                title = { Text(stringResource(R.string.ui_no_address_yet)) },
+                text = { Text(stringResource(R.string.ui_this_device_has_never_asked_for)) },
+                confirmButton = { TextButton(onClick = vm::confirmCreateWithoutAddress) { Text(stringResource(R.string.ui_create_anyway)) } },
+                dismissButton = { TextButton(onClick = vm::cancelConfirmNoAddress) { Text(stringResource(R.string.action_cancel)) } },
             )
         }
         Column(
@@ -127,7 +132,6 @@ fun AddCustomerScreen(routerId: String?, mac: String?, onBack: () -> Unit, onOpe
 private fun StepCard(number: Int, title: String, content: @Composable () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -145,9 +149,9 @@ private fun StepCard(number: Int, title: String, content: @Composable () -> Unit
 private fun Form(ui: AddCustomerUiState, vm: AddCustomerViewModel) {
     var picking by rememberSaveable { mutableStateOf(false) }
     StepCard(1, "Customer") {
-        OutlinedTextField(ui.tenant, vm::onTenant, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(
-            ui.phone, vm::onPhone, label = { Text("Phone") }, singleLine = true,
+        OdinTextField(ui.tenant, vm::onTenant, label = { Text(stringResource(R.string.label_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OdinTextField(
+            ui.phone, vm::onPhone, label = { Text(stringResource(R.string.label_phone)) }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
             modifier = Modifier.fillMaxWidth(),
         )
@@ -157,7 +161,7 @@ private fun Form(ui: AddCustomerUiState, vm: AddCustomerViewModel) {
             Loadable.Loading -> LoadingSpinner()
             is Loadable.Failed -> Text(a.message, color = MaterialTheme.colorScheme.error)
             is Loadable.Ready -> if (a.value.isEmpty()) {
-                Text("No apartments yet. Create one on the Apartments page first.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.ui_no_apartments_yet_create_one_on), color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 ApartmentField(selected = ui.apartment, onClick = { picking = true })
                 if (picking) {
@@ -173,8 +177,8 @@ private fun Form(ui: AddCustomerUiState, vm: AddCustomerViewModel) {
                 }
             }
         }
-        OutlinedTextField(
-            ui.unit, vm::onUnit, label = { Text("House number") }, placeholder = { Text("B4") }, singleLine = true,
+        OdinTextField(
+            ui.unit, vm::onUnit, label = { Text(stringResource(R.string.house_number)) }, placeholder = { Text("B4") }, singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
             modifier = Modifier.fillMaxWidth(),
         )
@@ -182,13 +186,13 @@ private fun Form(ui: AddCustomerUiState, vm: AddCustomerViewModel) {
     StepCard(3, "Plan") {
         when (val p = ui.packages) {
             Loadable.Loading -> if (ui.apartmentId == null) {
-                Text("Choose the apartment first.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.ui_choose_the_apartment_first), color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 LoadingSpinner()
             }
             is Loadable.Failed -> Text(p.message, color = MaterialTheme.colorScheme.error)
             is Loadable.Ready -> if (p.value.isEmpty()) {
-                Text("No plans for this router.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.ui_no_plans_for_this_router), color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 p.value.forEach { pk -> PackageCard(pk, selected = pk.id == ui.packageId, onClick = { vm.onPackage(pk.id) }) }
             }
@@ -199,26 +203,27 @@ private fun Form(ui: AddCustomerUiState, vm: AddCustomerViewModel) {
         StepCard(4, "Router") {
             when {
                 rs.isEmpty() -> Text(
-                    "This apartment has no router yet. Link one on its page first.",
+                    stringResource(R.string.apartment_no_router),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 // One router: chosen automatically.
-                rs.size == 1 -> Text("${rs.first().label} (the only router of this apartment)", style = MaterialTheme.typography.bodyLarge)
-                else -> ChipRow(horizontalPadding = 0.dp) {
+                rs.size == 1 -> Text(stringResource(R.string.ui_only_router_of_apartment, rs.first().label), style = MaterialTheme.typography.bodyLarge)
+                else -> ChipRow(horizontalPadding = 0.dp, exclusive = true) {
                     rs.forEach { r ->
                         PillChip(
                             selected = r.key == ui.routerId,
                             onClick = { vm.setRouter(r.key) },
                             leadingIcon = { StatusDot(r.online, size = 10.dp) },
                             label = { ChipLabel(r.label) },
+                            role = Role.RadioButton,
                         )
                     }
                 }
             }
             if (ui.routers.firstOrNull { it.key == ui.routerId }?.online == false) {
                 Text(
-                    "This router is offline. The customer is saved and set up on the router as soon as it is back.",
+                    stringResource(R.string.ui_this_router_is_offline_the_customer),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -227,17 +232,17 @@ private fun Form(ui: AddCustomerUiState, vm: AddCustomerViewModel) {
     }
     StepCard(5, "Device MAC") {
         val clipboard = LocalClipboardManager.current
-        OutlinedTextField(
-            ui.macInput, vm::onMac, label = { Text("MAC address") }, singleLine = true,
+        OdinTextField(
+            ui.macInput, vm::onMac, label = { Text(stringResource(R.string.mac_address)) }, singleLine = true,
             isError = ui.macError != null || ui.macOwner != null || ui.macOther != null,
             supportingText = {
                 Text(
-                    ui.macError ?: if (ui.macValid) "Valid MAC" else "Paste it, type it, or pick a device below.",
+                    ui.macError ?: if (ui.macValid) stringResource(R.string.ui_valid_mac) else stringResource(R.string.ui_paste_it_type_it_or_pick),
                     maxLines = 2,
                 )
             },
             textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = GeistMono),
-            trailingIcon = { TextButton(onClick = { clipboard.getText()?.text?.let(vm::onMac) }) { Text("Paste", maxLines = 1, softWrap = false) } },
+            trailingIcon = { TextButton(onClick = { clipboard.getText()?.text?.let(vm::onMac) }) { Text(stringResource(R.string.ui_paste), maxLines = 1, softWrap = false) } },
             modifier = Modifier.fillMaxWidth(),
         )
         ui.macOwner?.let { o ->
@@ -251,12 +256,12 @@ private fun Form(ui: AddCustomerUiState, vm: AddCustomerViewModel) {
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Devices on this router now", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.ui_devices_on_this_router_now), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             IconButton(onClick = vm::refreshDevices) { Icon(OdinIcons.Sync, contentDescription = "Refresh devices") }
         }
-        OutlinedTextField(
+        OdinTextField(
             ui.deviceQuery, vm::onDeviceQuery, singleLine = true,
-            placeholder = { Text("Search MAC, vendor, host or IP", maxLines = 1) },
+            placeholder = { Text(stringResource(R.string.ui_search_mac_vendor_host_or_ip), maxLines = 1) },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             modifier = Modifier.fillMaxWidth(),
         )
@@ -267,7 +272,7 @@ private fun Form(ui: AddCustomerUiState, vm: AddCustomerViewModel) {
                 val shown = ui.shownDevices
                 if (shown.isEmpty()) {
                     Text(
-                        if (d.value.isEmpty()) "No unregistered devices are online. Plug the ONT in, or paste its MAC above." else "No device matches.",
+                        if (d.value.isEmpty()) stringResource(R.string.ui_no_unregistered_devices_are_online_plug) else stringResource(R.string.ui_no_device_matches),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -277,12 +282,12 @@ private fun Form(ui: AddCustomerUiState, vm: AddCustomerViewModel) {
             }
         }
     }
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), modifier = Modifier.fillMaxWidth()) {
+    Card(modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                SwitchRow(checked = ui.activate, onChange = vm::onActivate, label = "Activate now")
+                SwitchRow(checked = ui.activate, onChange = vm::onActivate, label = stringResource(R.string.ui_activate_now))
                 Text(
-                    "Starts the plan straight away. Off: the customer lands on the pay page until paid.",
+                    stringResource(R.string.ui_starts_the_plan_straight_away_off),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -304,7 +309,7 @@ private fun PackageCard(p: ServicePackage, selected: Boolean, onClick: () -> Uni
         ),
         border = if (selected) BorderStroke(2.dp, scheme.primary) else null,
     ) {
-        Row(Modifier.padding(14.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.padding(CardPadding).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(p.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text("${p.speedMbps} Mbps  |  ${formatDuration(p.durationMin)}", style = MaterialTheme.typography.bodyMedium)
@@ -327,12 +332,12 @@ private fun DeviceCard(c: Client, selected: Boolean, onClick: () -> Unit) {
         ),
         border = if (selected) BorderStroke(2.dp, scheme.tertiary) else null,
     ) {
-        Row(Modifier.padding(12.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.padding(CardPadding).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StatusDot(c.online, size = 10.dp)
             Column(Modifier.weight(1f)) {
                 Text(c.mac, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = GeistMono), fontWeight = FontWeight.Bold, maxLines = 1)
                 Text(
-                    listOf(c.vendor, c.hostName, c.ip).filter { it.isNotBlank() }.joinToString("  |  ").ifBlank { "Unknown device" },
+                    listOf(c.vendor, c.hostName, c.ip).filter { it.isNotBlank() }.joinToString("  |  ").ifBlank { stringResource(R.string.settings_unknown_device) },
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -352,7 +357,7 @@ private fun ResultCard(a: AddedCustomer, onOpen: () -> Unit, onAnother: () -> Un
         is ProvisionStatus.Failed -> scheme.errorContainer to scheme.onErrorContainer
     }
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = container, contentColor = content)) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(CardPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 when (a.status) {
                     ProvisionStatus.Provisioned -> Icon(OdinIcons.Check, contentDescription = null)
@@ -364,34 +369,34 @@ private fun ResultCard(a: AddedCustomer, onOpen: () -> Unit, onAnother: () -> Un
             if (a.status is ProvisionStatus.Failed) Text(a.status.reason, style = MaterialTheme.typography.bodyMedium)
             if (a.status == ProvisionStatus.Queued) {
                 Text(
-                    "The router is offline or busy. The account is saved and will be set up on the router by itself.",
+                    stringResource(R.string.ui_the_router_is_offline_or_busy),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
         }
     }
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = scheme.surfaceContainerLow)) {
+    Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Customer created", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
-            LabeledValue("Apartment", a.account.apartment?.name.orEmpty())
-            LabeledValue("House number", a.account.unitLabel)
-            if (a.account.tenant.isNotBlank()) LabeledValue("Name", a.account.tenant)
-            LabeledValue("Code", a.account.code)
-            LabeledValue("Router", a.account.routerLabel)
-            LabeledValue("MAC", a.account.mac)
-            a.account.pkg?.let { LabeledValue("Plan", it.name) }
+            Text(stringResource(R.string.ui_customer_created), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+            LabeledValue(stringResource(R.string.apartment), a.account.apartment?.name.orEmpty())
+            LabeledValue(stringResource(R.string.house_number), a.account.unitLabel)
+            if (a.account.tenant.isNotBlank()) LabeledValue(stringResource(R.string.label_name), a.account.tenant)
+            LabeledValue(stringResource(R.string.ui_code), a.account.code)
+            LabeledValue(stringResource(R.string.label_router), a.account.routerLabel)
+            LabeledValue(stringResource(R.string.ui_mac), a.account.mac)
+            a.account.pkg?.let { LabeledValue(stringResource(R.string.label_plan), it.name) }
             a.account.router?.let { r ->
-                LabeledValue("Lease", r.leaseStatus.replaceFirstChar { it.uppercase() })
-                if (r.suspendedOnRouter) StatusChip("Waiting for payment", Tone.Warn)
+                LabeledValue(stringResource(R.string.label_lease), r.leaseStatus.replaceFirstChar { it.uppercase() })
+                if (r.suspendedOnRouter) StatusChip(stringResource(R.string.ui_waiting_for_payment), Tone.Warn)
             }
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = onOpen, modifier = Modifier.fillMaxWidth()) { Text("Open customer", maxLines = 1) }
+        Button(onClick = onOpen, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_open_customer), maxLines = 1) }
         if (a.status == ProvisionStatus.Queued || a.status is ProvisionStatus.Failed) {
-            OutlinedButton(onClick = onRecheck, modifier = Modifier.fillMaxWidth()) { Text("Check again", maxLines = 1) }
+            FilledTonalButton(onClick = onRecheck, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_check_again), maxLines = 1) }
         }
-        OutlinedButton(onClick = onAnother, modifier = Modifier.fillMaxWidth()) { Text("Add another customer", maxLines = 1) }
-        TextButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text("Done", maxLines = 1) }
+        FilledTonalButton(onClick = onAnother, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_add_another_customer), maxLines = 1) }
+        TextButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.olt_adopt_ok), maxLines = 1) }
     }
 }

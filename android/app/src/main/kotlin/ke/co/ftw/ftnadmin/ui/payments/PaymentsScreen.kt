@@ -24,7 +24,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import ke.co.ftw.ftnadmin.ui.common.PillChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import ke.co.ftw.ftnadmin.ui.common.OdinTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -51,6 +51,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ke.co.ftw.ftnadmin.R
+import ke.co.ftw.ftnadmin.ui.common.EmptyState
+import ke.co.ftw.ftnadmin.ui.common.ListGap
+import ke.co.ftw.ftnadmin.ui.common.CardPadding
 import ke.co.ftw.ftnadmin.core.network.UserInfo
 import ke.co.ftw.ftnadmin.ui.common.FormSheet
 import ke.co.ftw.ftnadmin.ui.common.MonoText
@@ -120,7 +123,7 @@ fun PaymentsScreen(user: UserInfo, onAlerts: () -> Unit, initialFilter: PaymentF
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 0.dp, bottom = 96.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(ListGap),
             ) {
                 item { SummaryCards(ui.summary, onUnmatched = { vm.setFilter(PaymentFilter.Unmatched) }) }
                 item {
@@ -149,12 +152,9 @@ fun PaymentsScreen(user: UserInfo, onAlerts: () -> Unit, initialFilter: PaymentF
                         }
                     }
                     ui.items.isEmpty() -> item {
-                        Text(
+                        EmptyState(
                             stringResource(if (ui.filter == PaymentFilter.Unmatched) R.string.no_unmatched_payments else R.string.no_payments_yet),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(24.dp),
+                            icon = OdinIcons.Payments,
                         )
                     }
                     else -> {
@@ -180,7 +180,7 @@ private fun SummaryCards(d: Dashboard?, onUnmatched: () -> Unit) {
     val unmatched = d.unmatchedPayments
     val cards: List<@Composable (Modifier) -> Unit> = listOf(
         { m -> StatCard(stringResource(R.string.today), formatKes(today).removePrefix("KES "), m, unit = "KES", tone = CardTone.Feature) },
-        { m -> StatCard(stringResource(R.string.this_month), formatKes(month).removePrefix("KES "), m, unit = "KES", tone = CardTone.Good) },
+        { m -> StatCard(stringResource(R.string.this_month), formatKes(month).removePrefix("KES "), m, unit = "KES", tone = CardTone.Feature) },
         { m ->
             StatCard(
                 stringResource(R.string.unmatched), unmatched.toString(), m,
@@ -213,8 +213,8 @@ internal fun summaryColumns(widthDp: Float, fontScale: Float): Int {
 
 @Composable
 private fun PaymentRow(p: Payment, canAssign: Boolean, onAssign: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(CardPadding), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                 Text(formatKes(p.amountKes), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, modifier = Modifier.weight(1f))
                 StatusChip(
@@ -263,13 +263,13 @@ private fun PaymentDialogs(ui: PaymentsUiState, vm: PaymentsViewModel) {
                 onSelect = { a -> vm.editForm { it.copy(account = a) } },
                 search = vm::searchAccounts,
             )
-            OutlinedTextField(
+            OdinTextField(
                 ui.form.amount, { v -> vm.editForm { it.copy(amount = v.filter(Char::isDigit)) } },
                 label = { Text(stringResource(R.string.amount_kes)) }, singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth(),
             )
-            OutlinedTextField(
+            OdinTextField(
                 ui.form.transCode, { v -> vm.editForm { it.copy(transCode = v.uppercase()) } },
                 label = { Text(stringResource(R.string.mpesa_code_optional)) }, singleLine = true,
                 textStyle = LocalTextStyle.current.copy(fontFamily = GeistMono),

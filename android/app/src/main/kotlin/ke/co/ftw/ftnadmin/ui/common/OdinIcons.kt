@@ -247,6 +247,66 @@ object OdinIcons {
     }
 
 
+    val Person: ImageVector by lazy {
+        duotone(
+            "Odin.Person",
+            Layer("M8 7.8a4 4 0 1 0 8 0a4 4 0 1 0 -8 0z"),
+            Layer("M4.4 20.2c.6 -3.8 3.5 -6 7.6 -6s7 2.2 7.6 6a.9 .9 0 0 1 -.9 1H5.3a.9 .9 0 0 1 -.9 -1z", secondary = true),
+        )
+    }
+
+    val Server: ImageVector by lazy {
+        duotone(
+            "Odin.Server",
+            Layer("M5.4 3.6L18.6 3.6A2.4 2.4 0 0 1 21 6L21 8.6A2.4 2.4 0 0 1 18.6 11L5.4 11A2.4 2.4 0 0 1 3 8.6L3 6A2.4 2.4 0 0 1 5.4 3.6z", secondary = true),
+            Layer("M5.4 13L18.6 13A2.4 2.4 0 0 1 21 15.4L21 18A2.4 2.4 0 0 1 18.6 20.4L5.4 20.4A2.4 2.4 0 0 1 3 18L3 15.4A2.4 2.4 0 0 1 5.4 13z"),
+        )
+    }
+
+    val Timer: ImageVector by lazy {
+        duotone(
+            "Odin.Timer",
+            Layer("M4 13.2a8 8 0 1 0 16 0a8 8 0 1 0 -16 0z", secondary = true),
+            Layer("M12 9.2v4.4l2.8 1.8", stroke = 2.2f),
+            Layer("M10.5 2.2L13.5 2.2A1.1 1.1 0 0 1 14.6 3.3L14.6 3.3A1.1 1.1 0 0 1 13.5 4.4L10.5 4.4A1.1 1.1 0 0 1 9.4 3.3L9.4 3.3A1.1 1.1 0 0 1 10.5 2.2z"),
+        )
+    }
+
+    val EyeOff: ImageVector by lazy {
+        duotone(
+            "Odin.EyeOff",
+            Layer("M2.5 12s3.5 -6.5 9.5 -6.5 9.5 6.5 9.5 6.5 -3.5 6.5 -9.5 6.5S2.5 12 2.5 12z", secondary = true),
+            Layer("M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z"),
+            Layer("M4.2 4.2l15.6 15.6", stroke = 2.2f),
+        )
+    }
+
+    val Palette: ImageVector by lazy {
+        duotone(
+            "Odin.Palette",
+            Layer("M2.6 12a9.4 9.4 0 1 0 18.8 0a9.4 9.4 0 1 0 -18.8 0z", secondary = true),
+            Layer("M12 2.6a9.4 9.4 0 0 1 0 18.8z"),
+        )
+    }
+
+    val Wallpaper: ImageVector by lazy {
+        duotone(
+            "Odin.Wallpaper",
+            Layer("M7.4 3L16.6 3A4.4 4.4 0 0 1 21 7.4L21 16.6A4.4 4.4 0 0 1 16.6 21L7.4 21A4.4 4.4 0 0 1 3 16.6L3 7.4A4.4 4.4 0 0 1 7.4 3z", secondary = true),
+            Layer("M5.4 18.2l4.4 -5.8 3.4 4.2 2.4 -2.8 3.4 4.4z"),
+            Layer("M13.7 8.4a1.9 1.9 0 1 0 3.8 0a1.9 1.9 0 1 0 -3.8 0z"),
+        )
+    }
+
+    val Inbox: ImageVector by lazy {
+        duotone(
+            "Odin.Inbox",
+            Layer("M6.4 5L17.6 5A3.4 3.4 0 0 1 21 8.4L21 16.6A3.4 3.4 0 0 1 17.6 20L6.4 20A3.4 3.4 0 0 1 3 16.6L3 8.4A3.4 3.4 0 0 1 6.4 5z", secondary = true),
+            Layer("M3 12.6h5.2l1.4 2.4h4.8l1.4 -2.4H21v4a3.4 3.4 0 0 1 -3.4 3.4H6.4A3.4 3.4 0 0 1 3 16.6z"),
+        )
+    }
+
+
     /**
      * One layer of a duotone icon: a filled path, or with [stroke] > 0 a stroked one (round caps and joins, as in the
      * mock-up). [secondary] layers are drawn at [SECONDARY_ALPHA].
