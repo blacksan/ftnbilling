@@ -21,16 +21,13 @@ func (s *Server) availabilityRoutes(h func(pattern, role string, f apiFunc)) {
 
 // availPeriod reads ?period=: today (also "24h" or empty: since midnight EAT), 7d or 30d.
 func availPeriod(w http.ResponseWriter, r *http.Request) (metrics.Period, bool) {
-	switch r.URL.Query().Get("period") {
-	case "", "today", "24h":
-		return metrics.PeriodToday, true
-	case "7d":
-		return metrics.Period7d, true
-	case "30d":
-		return metrics.Period30d, true
+	p, ok := metrics.ParsePeriod(r.URL.Query().Get("period"), metrics.PeriodToday,
+		metrics.SpellToday, metrics.Spell24h, metrics.Spell7d, metrics.Spell30d)
+	if !ok {
+		validationErr(w, map[string]string{"period": "must be today, 7d or 30d"})
+		return "", false
 	}
-	validationErr(w, map[string]string{"period": "must be today, 7d or 30d"})
-	return "", false
+	return p, true
 }
 
 // scopedRouters lists the routers a call may cover: one (site) or every router that is not removed.
@@ -146,6 +143,10 @@ func (s *Server) apiSiteAvailability(w http.ResponseWriter, r *http.Request, c *
 		return
 	}
 	list := s.scopedRouters(id)
+	if len(list) == 0 { // removed since the check above
+		apiErr(w, http.StatusNotFound, codeNotFound, "No such router.", nil)
+		return
+	}
 	rep, mon := s.availReport(list, p)
 	out := availBase(rep, mon)
 	vals := rep.Per[id]

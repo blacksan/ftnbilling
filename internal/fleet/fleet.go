@@ -425,32 +425,30 @@ type DayAvail struct {
 
 // Availability returns the daily availability of the last days days (oldest
 // first, today last) and the overall figure (-1 = no samples). A probe that
-// failed counts as 100% loss, so a day is 100 - the average loss.
+// failed counts as 100% loss, so a day is 100 - the average loss. It is the
+// daily AvailabilityReport of one router (the same helpers), in the shape of
+// the uptime page.
 func (p *Prober) Availability(id string, days int, now time.Time) ([]DayAvail, float64) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	s := p.d.Series[id]
-	out := make([]DayAvail, 0, days)
-	var n int
-	var loss float64
-	today := metrics.BucketStart(metrics.TD, now)
-	for i := days - 1; i >= 0; i-- {
-		k := today - int64(i)*86400
-		da := DayAvail{Day: time.Unix(k, 0), Pct: -1}
-		if s != nil {
-			if c := s.D1[k]; c != nil && c.N > 0 {
-				da.Samples = c.N
-				da.Pct = 100 - c.Loss/float64(c.N)
-				n += c.N
-				loss += c.Loss
-			}
-		}
-		out = append(out, da)
+	if days <= 0 {
+		return []DayAvail{}, -1
 	}
-	if n == 0 {
-		return out, -1
+	cells := p.availCells([]string{id}, metrics.TD)
+	from := time.Unix(metrics.BucketStart(metrics.TD, now)-int64(days-1)*86400, 0)
+	ts, per, _ := buildAvail(cells, []string{id}, metrics.TD, from, now)
+	overall, _ := overallAvail(cells, []string{id}, ts)
+	out := make([]DayAvail, len(ts))
+	for i, t := range ts {
+		out[i] = DayAvail{Day: t, Pct: noSamples(per[id][i]), Samples: max(cells[id][t.Unix()].N, 0)}
 	}
-	return out, 100 - loss/float64(n)
+	return out, noSamples(overall[id])
+}
+
+// noSamples maps the report's NaN (no probe) to the -1 of the older API.
+func noSamples(v float64) float64 {
+	if math.IsNaN(v) {
+		return -1
+	}
+	return v
 }
 
 // RTT returns the tunnel round-trip (TCP connect) series for a chart, NaN

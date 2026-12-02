@@ -28,13 +28,34 @@ const (
 	PeriodMonth Period = "month"
 )
 
-// ParsePeriod defaults to today.
-func ParsePeriod(s string) Period {
-	switch Period(s) {
-	case Period7d, Period30d, PeriodMonth:
-		return Period(s)
+// Period spellings a selector may send. "24h" is an alias of today (the day
+// so far, from midnight EAT), the spelling the QoE API and the Android app use.
+const (
+	SpellToday = "today"
+	Spell24h   = "24h"
+	Spell7d    = "7d"
+	Spell30d   = "30d"
+	SpellMonth = "month"
+)
+
+var periodSpellings = map[string]Period{SpellToday: PeriodToday, Spell24h: PeriodToday, Spell7d: Period7d, Spell30d: Period30d, SpellMonth: PeriodMonth}
+
+// ParsePeriod is the one reader of period selector values (?period=, ?up=).
+// The empty value is def. Otherwise v must be one of the spellings in accept,
+// each caller listing exactly what it takes; anything else gives def and
+// ok=false: an API answers 400 then, a page just shows def.
+func ParsePeriod(v string, def Period, accept ...string) (p Period, ok bool) {
+	if v == "" {
+		return def, true
 	}
-	return PeriodToday
+	for _, a := range accept {
+		if a == v {
+			if p, known := periodSpellings[v]; known {
+				return p, true
+			}
+		}
+	}
+	return def, false
 }
 
 // Label is the human name.

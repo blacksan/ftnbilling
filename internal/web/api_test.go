@@ -821,7 +821,7 @@ func TestAPIReadEndpoints(t *testing.T) {
 	if x := r.call(r.view.Access, "GET", "/sites/nope", nil, nil); x.Status != 404 {
 		t.Errorf("unknown site: %d", x.Status)
 	}
-	for _, p := range []string{"24h", "7d", "30d"} {
+	for _, p := range []string{"", "24h", "7d", "30d"} {
 		q := r.call(r.view.Access, "GET", "/sites/"+r.A.ID+"/qoe?period="+p, nil, nil)
 		if q.Status != 200 {
 			t.Fatalf("qoe %s: %d %s", p, q.Status, q.Raw)
@@ -836,8 +836,10 @@ func TestAPIReadEndpoints(t *testing.T) {
 			t.Errorf("qoe series: %v", s)
 		}
 	}
-	if x := r.call(r.view.Access, "GET", "/sites/"+r.A.ID+"/qoe?period=1y", nil, nil); x.Status != 400 {
-		t.Errorf("bad period: %d", x.Status)
+	for _, p := range []string{"1y", "today", "month"} { // QoE takes 24h, not today (as released)
+		if x := r.call(r.view.Access, "GET", "/sites/"+r.A.ID+"/qoe?period="+p, nil, nil); x.Status != 400 {
+			t.Errorf("bad period %s: %d", p, x.Status)
+		}
 	}
 	onts := r.call(r.view.Access, "GET", "/sites/"+r.A.ID+"/onts", nil, nil).JSON(t)["items"].([]any)
 	if len(onts) != 1 {

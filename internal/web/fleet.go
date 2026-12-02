@@ -66,7 +66,7 @@ func (s *Server) fleetTiles(sc scope) ([]fleetTile, fleetTotals) {
 			}
 		}
 		for _, p := range d.Payments {
-			if !countsAsRevenue(p) {
+			if !billing.CountsAsRevenue(p) {
 				continue
 			}
 			g := per[p.SiteID]

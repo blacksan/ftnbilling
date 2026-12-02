@@ -22,15 +22,10 @@ type availLink struct {
 	On          bool
 }
 
-// availPeriodOf reads the panel's ?up= period; 7 days by default.
+// availPeriodOf reads the panel's ?up= period; 7 days by default and for anything unknown.
 func availPeriodOf(v string) metrics.Period {
-	switch v {
-	case "today":
-		return metrics.PeriodToday
-	case "30d":
-		return metrics.Period30d
-	}
-	return metrics.Period7d
+	p, _ := metrics.ParsePeriod(v, metrics.Period7d, metrics.SpellToday, metrics.Spell7d, metrics.Spell30d)
+	return p
 }
 
 // availPanel builds the panel for one router; base is the page address the period links keep.

@@ -31,7 +31,17 @@ type AvailReport struct {
 // resolution: today since midnight EAT in 5-minute buckets, 7 days hourly, 30 days and the month daily).
 func (p *Prober) AvailabilityReport(ids []string, period metrics.Period, now time.Time) AvailReport {
 	from, to, tier := metrics.Window(period, now)
+	cells := p.availCells(ids, tier)
+	r := AvailReport{Period: period, From: from, To: to, Tier: tier}
+	r.T, r.Per, r.Fleet = buildAvail(cells, ids, tier, from, to)
+	r.Overall, r.FleetOverall = overallAvail(cells, ids, r.T)
+	return r
+}
+
+// availCells copies the probe cells of ids at one resolution (bucket start -> cell).
+func (p *Prober) availCells(ids []string, tier metrics.Tier) map[string]map[int64]metrics.Cell {
 	p.mu.Lock()
+	defer p.mu.Unlock()
 	cells := make(map[string]map[int64]metrics.Cell, len(ids))
 	for _, id := range ids {
 		s := p.d.Series[id]
@@ -46,11 +56,7 @@ func (p *Prober) AvailabilityReport(ids []string, period metrics.Period, now tim
 		}
 		cells[id] = m
 	}
-	p.mu.Unlock()
-	r := AvailReport{Period: period, From: from, To: to, Tier: tier}
-	r.T, r.Per, r.Fleet = buildAvail(cells, ids, tier, from, to)
-	r.Overall, r.FleetOverall = overallAvail(cells, ids, r.T)
-	return r
+	return cells
 }
 
 func tierCells(s *metrics.Series, t metrics.Tier) map[int64]*metrics.Cell {

@@ -207,15 +207,8 @@ func (s *Server) apiQoE(w http.ResponseWriter, r *http.Request, c *apiCtx) {
 	if !ok {
 		return
 	}
-	var p metrics.Period
-	switch v := r.URL.Query().Get("period"); v {
-	case "", "24h":
-		p = metrics.PeriodToday
-	case "7d":
-		p = metrics.Period7d
-	case "30d":
-		p = metrics.Period30d
-	default:
+	p, ok := metrics.ParsePeriod(r.URL.Query().Get("period"), metrics.PeriodToday, metrics.Spell24h, metrics.Spell7d, metrics.Spell30d)
+	if !ok {
 		validationErr(w, map[string]string{"period": "must be 24h, 7d or 30d"})
 		return
 	}
