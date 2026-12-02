@@ -376,12 +376,6 @@ func TestOLTDanglingRefs(t *testing.T) {
 	}
 }
 
-func TestCleanVendorDropsFormatChars(t *testing.T) {
-	if got := cleanVendor([]byte("Hua‮wei​ Tech")); got != "Huawei Tech" {
-		t.Fatalf("%q", got)
-	}
-}
-
 // An account on an OLT's MAC (the 707/D56552 incident) is found whichever came first, is only a warning
 // (store.Validate stays clean, so the JSON to Postgres import is not blocked).
 func TestAccountOnAnOLTMACIsWarnedNotBlocked(t *testing.T) {

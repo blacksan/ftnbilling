@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"ispbill/internal/oui"
 	"ispbill/internal/store"
 )
 
@@ -531,7 +532,7 @@ func (s *Service) NoteDevice(siteID, mac, ip, source string) {
 			dev = store.Device{SiteID: siteID, MAC: mac, FirstSeen: now}
 		}
 		dev.LastSeen, dev.Hits = now, dev.Hits+1
-		dev.Vendor = Vendor(mac)
+		dev.Vendor = oui.Vendor(mac)
 		if ip != "" {
 			dev.IP = ip
 		}

@@ -1,4 +1,4 @@
-package billing
+package oui
 
 import (
 	"strings"
@@ -12,7 +12,7 @@ import (
 // network, under the short names the operator is used to. An address that is
 // not listed has no vendor (blank), never a guess.
 //
-// Behind it sits ieeeOUI (oui_ieee.go): the whole IEEE MA-L registry, generated
+// Behind it sits ieeeOUI (ieee.go): the whole IEEE MA-L registry, generated
 // offline by tools/mkoui from the file the IEEE publishes. Nothing is looked up
 // over the network at run time. The curated names win.
 var ouiVendors = map[string]string{}

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"ispbill/internal/billing"
+	"ispbill/internal/oui"
 	"ispbill/internal/routeros"
 	"ispbill/internal/store"
 )
@@ -844,7 +845,7 @@ func MergeClients(in ClientInput) []Client {
 			macs[mac] = true
 		}
 		c := Client{Kind: "flat", AccountID: a.ID, Code: a.Code, Flat: a.Flat, Tenant: a.Tenant, State: a.State, MAC: mac,
-			Vendor: billing.Vendor(mac), IP: a.IP, LeaseStatus: a.LeaseStatus, SuspendedOnRouter: a.SuspendedOnRouter, InSync: a.InSync,
+			Vendor: oui.Vendor(mac), IP: a.IP, LeaseStatus: a.LeaseStatus, SuspendedOnRouter: a.SuspendedOnRouter, InSync: a.InSync,
 			UsageTodayBytes: a.UsageToday, UsageMonthBytes: a.UsageMonth}
 		if c.LeaseStatus == "" {
 			c.LeaseStatus = "none"
@@ -898,7 +899,7 @@ func MergeClients(in ClientInput) []Client {
 			}
 		}
 		macs[mac] = true
-		c := Client{Kind: "unregistered", MAC: mac, Vendor: firstNonEmpty(d.Vendor, billing.Vendor(mac)), HostName: d.HostName, IP: d.IP,
+		c := Client{Kind: "unregistered", MAC: mac, Vendor: firstNonEmpty(d.Vendor, oui.Vendor(mac)), HostName: d.HostName, IP: d.IP,
 			LeaseStatus: "none", InSync: true}
 		if cl.Class == billing.ClassONU {
 			c.Equipment, c.EquipmentID, c.NotCreatable = cl.Label, cl.EquipmentID, !cl.Creatable

@@ -23,6 +23,7 @@ import (
 	"ispbill/internal/metrics"
 	"ispbill/internal/notify"
 	"ispbill/internal/olt"
+	"ispbill/internal/oui"
 	"ispbill/internal/payments"
 	"ispbill/internal/secretbox"
 	"ispbill/internal/settings"
@@ -155,8 +156,8 @@ func run(log *slog.Logger) error {
 	svc.ResyncAll()
 	if cfg.MACVendorLookup == "online" {
 		// Vendors the bundled table lacks are asked of api.macvendors.com by this one worker, OUI only, never from a request.
-		vl := billing.NewVendorLookup(st, log, billing.VendorOptions{Daily: cfg.MACVendorDaily})
-		billing.SetVendorLookup(vl)
+		vl := oui.NewVendorLookup(st, log, oui.VendorOptions{Daily: cfg.MACVendorDaily})
+		oui.SetVendorLookup(vl)
 		wg.Add(1)
 		go func() { defer wg.Done(); vl.Run(ctx) }()
 	}
@@ -222,7 +223,7 @@ func run(log *slog.Logger) error {
 					return out, err
 				},
 				EnsurePort: mgr.EnsureOLTMgmt,
-				Vendor:     billing.Vendor,
+				Vendor:     oui.Vendor,
 				ACS: func() *olt.ACS {
 					// The ACS address and the shared first-contact login the ONUs are given (a Pri profile on the OLT). Nil when the
 					// ACS is off or has no login yet.

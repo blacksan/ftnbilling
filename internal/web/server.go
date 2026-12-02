@@ -22,6 +22,7 @@ import (
 	"ispbill/internal/billing"
 	"ispbill/internal/config"
 	"ispbill/internal/olt"
+	"ispbill/internal/oui"
 	"ispbill/internal/payments"
 	"ispbill/internal/settings"
 	"ispbill/internal/sites"
@@ -146,7 +147,7 @@ func New(cfg config.Config, st *store.Store, au *authn.Service, svc *billing.Ser
 			return strings.ReplaceAll(v, "_", " ")
 		},
 		"oltLabel":  store.OLTLabel,
-		"vendorTip": billing.VendorFull,
+		"vendorTip": oui.VendorFull,
 		"deref":     func(b *bool) bool { return b != nil && *b },
 		"last4":     lastFour,
 		"maskCode":  maskCode,
