@@ -122,7 +122,7 @@ fun SectionCard(
     mono: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    Card(modifier = modifier.fillMaxWidth()) {
+    OdinCard(modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(CardPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val head = Modifier.semantics { heading() }
             when {

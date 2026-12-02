@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import ke.co.ftw.ftnadmin.ui.designsystem.component.Card
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -127,7 +127,7 @@ fun AlertsScreen(user: UserInfo, onBack: () -> Unit) {
 
 @Composable
 private fun AlertCard(a: Alert, muted: Boolean, canMute: Boolean, onMute: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    OdinCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(CardPadding), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.Top) {
                 Text(a.label.ifBlank { a.rule }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))

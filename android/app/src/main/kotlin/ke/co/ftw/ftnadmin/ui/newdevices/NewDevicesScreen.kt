@@ -23,7 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Button
-import ke.co.ftw.ftnadmin.ui.designsystem.component.Card
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import ke.co.ftw.ftnadmin.ui.designsystem.component.PillChip
@@ -205,7 +205,7 @@ fun NewDevicesScreen(siteId: String?, user: UserInfo, onBack: () -> Unit, onOpen
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RegistrationRow(r: PendingRegistration, canDecide: Boolean, onApprove: () -> Unit, onReject: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+    OdinCard(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Column(Modifier.padding(CardPadding), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(r.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
             Text(
@@ -303,7 +303,7 @@ private fun ApproveDialog(r: PendingRegistration, mac: String, busy: Boolean, vm
 @Composable
 private fun DeviceRow(d: NewDevice, onClick: () -> Unit) {
     val clipboard = LocalClipboardManager.current
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    OdinCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(CardPadding), verticalAlignment = Alignment.CenterVertically) {
             // The same dot as everywhere else (green online); the line below says "online" or when it was last seen.
             StatusDot(if (d.online) true else null, describe = false)
@@ -479,7 +479,7 @@ private fun DeviceSheetContent(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BelongsToSection(sheet: DeviceSheet, b: ke.co.ftw.ftnadmin.domain.BelongsTo, vm: NewDevicesViewModel) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer)) {
+    OdinCard(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer)) {
         Column(Modifier.padding(CardPadding), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(b.text, style = MaterialTheme.typography.titleSmall)
             Text(

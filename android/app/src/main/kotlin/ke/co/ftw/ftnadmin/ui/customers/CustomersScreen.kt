@@ -18,7 +18,7 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import ke.co.ftw.ftnadmin.ui.designsystem.component.Card
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import ke.co.ftw.ftnadmin.ui.designsystem.component.PillChip
@@ -185,7 +185,7 @@ fun CustomersScreen(user: UserInfo, onAlerts: () -> Unit, onOpen: (String) -> Un
 
 @Composable
 fun AccountRow(a: Account, onClick: () -> Unit) {
-    Card(
+    OdinCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
     ) {

@@ -102,7 +102,7 @@ fun IconRow(
 /** A card holding [IconRow]s separated by hairlines. */
 @Composable
 fun RowGroup(modifier: Modifier = Modifier, rows: List<@Composable () -> Unit>) {
-    Card(modifier.fillMaxWidth(), colors = tileColors()) {
+    OdinCard(modifier.fillMaxWidth(), colors = tileColors()) {
         rows.forEachIndexed { i, row ->
             if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
             row()

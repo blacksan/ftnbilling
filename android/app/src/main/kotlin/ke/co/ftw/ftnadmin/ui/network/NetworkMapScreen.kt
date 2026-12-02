@@ -22,7 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Place
-import ke.co.ftw.ftnadmin.ui.designsystem.component.Card
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -310,7 +310,7 @@ fun LazyListScope.apartmentItems(ui: NetworkMapUiState, vm: NetworkMapViewModel,
     }
     items(sortedForList(ui.apartments), key = { it.id }) { a ->
         val context = LocalContext.current
-        Card(
+        OdinCard(
             onClick = { vm.select(a.id) },
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -342,7 +342,7 @@ fun LazyListScope.apartmentItems(ui: NetworkMapUiState, vm: NetworkMapViewModel,
 @Composable
 private fun NoLocationPanel(unlocated: List<NetApartment>, canWrite: Boolean, links: NetworkLinks, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
-    Card(modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+    OdinCard(modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("No location yet (${unlocated.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))

@@ -15,7 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import ke.co.ftw.ftnadmin.ui.designsystem.component.Card
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -225,7 +225,7 @@ private fun TreeBacked(
 @Composable
 private fun OltTabRow(r: OltRow, onClick: () -> Unit) {
     val o = r.olt
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    OdinCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(o.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             if (o.model.isNotBlank()) Text(o.model, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -246,7 +246,7 @@ private fun OltTabRow(r: OltRow, onClick: () -> Unit) {
 
 @Composable
 private fun OtherRow(i: RegisterItem) {
-    Card(Modifier.fillMaxWidth()) {
+    OdinCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             MonoText(i.serial.ifBlank { i.mac.ifBlank { stringResource(R.string.no_serial) } }, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             Text(

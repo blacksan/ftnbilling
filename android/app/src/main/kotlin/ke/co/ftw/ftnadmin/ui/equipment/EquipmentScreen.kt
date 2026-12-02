@@ -24,7 +24,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
-import ke.co.ftw.ftnadmin.ui.designsystem.component.Card
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import ke.co.ftw.ftnadmin.ui.designsystem.component.PillChip
@@ -180,7 +180,7 @@ fun EquipmentScreen(
 
 @Composable
 private fun Node(title: String, subtitle: String, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    OdinCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -191,7 +191,7 @@ private fun Node(title: String, subtitle: String, onClick: () -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun OltNode(o: TreeOlt, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    OdinCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(o.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             MonoText(o.mac, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -205,7 +205,7 @@ internal fun OltNode(o: TreeOlt, onClick: () -> Unit) {
 
 @Composable
 private fun OltDetail(o: TreeOlt, canWrite: Boolean, onEdit: () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
+    OdinCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             LabeledValue(stringResource(R.string.mac_address), o.mac, mono = true)
             LabeledValue(stringResource(R.string.model), o.model)
@@ -230,7 +230,7 @@ private fun PonNode(p: TreePon, onClick: () -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun OnuNode(onu: TreeOnu, canWrite: Boolean, onMove: (TreeOnu) -> Unit, onOpenAccount: (String) -> Unit, placement: String = "") {
-    Card(Modifier.fillMaxWidth()) {
+    OdinCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(onu.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             if (onu.model.isNotBlank()) Text(onu.model, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

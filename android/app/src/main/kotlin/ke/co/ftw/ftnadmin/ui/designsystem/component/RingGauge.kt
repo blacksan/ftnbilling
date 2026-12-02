@@ -69,7 +69,7 @@ fun RingStatCard(
     spark: List<Double> = emptyList(),
 ) {
     val desc = listOf(label, "$value $unit".trim(), sub).filter { it.isNotBlank() }.joinToString(", ")
-    Card(modifier.semantics(mergeDescendants = true) { contentDescription = desc }, colors = tileColors()) {
+    OdinCard(modifier.semantics(mergeDescendants = true) { contentDescription = desc }, colors = tileColors()) {
         Column(Modifier.padding(16.dp).fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 RingGauge(percent, color = color, size = 72.dp)

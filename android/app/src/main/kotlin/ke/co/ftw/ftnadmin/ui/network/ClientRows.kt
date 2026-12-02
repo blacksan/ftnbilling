@@ -14,7 +14,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
-import ke.co.ftw.ftnadmin.ui.designsystem.component.Card
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -57,7 +57,7 @@ internal fun ClientRow(
     onCreate: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Card(
+    OdinCard(
         onClick = onToggle,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -121,7 +121,7 @@ internal fun ClientRow(
 
 @Composable
 internal fun InterfaceRow(i: NetInterface, expanded: Boolean, onToggle: () -> Unit) {
-    Card(
+    OdinCard(
         onClick = onToggle,
         modifier = Modifier.fillMaxWidth(),
     ) {

@@ -25,7 +25,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Button
-import ke.co.ftw.ftnadmin.ui.designsystem.component.Card
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinCard
 import androidx.compose.material3.CardDefaults
 import ke.co.ftw.ftnadmin.ui.designsystem.component.PillChip
 import androidx.compose.material3.Icon
@@ -130,7 +130,7 @@ fun AddCustomerScreen(routerId: String?, mac: String?, onBack: () -> Unit, onOpe
 
 @Composable
 private fun StepCard(number: Int, title: String, content: @Composable () -> Unit) {
-    Card(
+    OdinCard(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -282,7 +282,7 @@ private fun Form(ui: AddCustomerUiState, vm: AddCustomerViewModel) {
             }
         }
     }
-    Card(modifier = Modifier.fillMaxWidth()) {
+    OdinCard(modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 SwitchRow(checked = ui.activate, onChange = vm::onActivate, label = stringResource(R.string.ui_activate_now))
@@ -300,7 +300,7 @@ private fun Form(ui: AddCustomerUiState, vm: AddCustomerViewModel) {
 @Composable
 private fun PackageCard(p: ServicePackage, selected: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Card(
+    OdinCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -323,7 +323,7 @@ private fun PackageCard(p: ServicePackage, selected: Boolean, onClick: () -> Uni
 @Composable
 private fun DeviceCard(c: Client, selected: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Card(
+    OdinCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -356,7 +356,7 @@ private fun ResultCard(a: AddedCustomer, onOpen: () -> Unit, onAnother: () -> Un
         ProvisionStatus.Queued, ProvisionStatus.Working -> ke.co.ftw.ftnadmin.ui.designsystem.theme.AppTheme.extended.let { it.warningContainer to it.onWarningContainer }
         is ProvisionStatus.Failed -> scheme.errorContainer to scheme.onErrorContainer
     }
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = container, contentColor = content)) {
+    OdinCard(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = container, contentColor = content)) {
         Column(Modifier.padding(CardPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 when (a.status) {
@@ -375,7 +375,7 @@ private fun ResultCard(a: AddedCustomer, onOpen: () -> Unit, onAnother: () -> Un
             }
         }
     }
-    Card(Modifier.fillMaxWidth()) {
+    OdinCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(stringResource(R.string.ui_customer_created), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
             LabeledValue(stringResource(R.string.apartment), a.account.apartment?.name.orEmpty())

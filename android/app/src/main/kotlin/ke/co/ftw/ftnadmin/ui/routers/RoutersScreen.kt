@@ -20,7 +20,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
-import ke.co.ftw.ftnadmin.ui.designsystem.component.Card
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import ke.co.ftw.ftnadmin.ui.designsystem.component.PillChip
@@ -128,7 +128,7 @@ fun RoutersTab(vm: RoutersViewModel, onOpen: (String) -> Unit, modifier: Modifie
 
 @Composable
 private fun RouterRow(s: Site, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    OdinCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(CardPadding), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 // The chip says Online or Offline in words, so there is no separate status dot here.
@@ -229,7 +229,7 @@ fun RouterDetailScreen(
                     // Where to go from here: list rows with a chevron, not a stack of filled buttons. The one entry to the
                     // checks is "Open checks" inside the Setup card above.
                     item {
-                        Card {
+                        OdinCard {
                             Column {
                                 NavRow(stringResource(R.string.new_devices_on_router), stringResource(R.string.new_devices_on_router_sub)) { onNewDevices(id) }
                                 NavRow(stringResource(R.string.ports), stringResource(R.string.ports_sub)) { onPorts(id, s.value.label) }
@@ -385,7 +385,7 @@ private fun QoeSection(qoe: Loadable<Qoe>, period: Period, onPeriod: (Period) ->
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OntRow(o: Ont, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    OdinCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(CardPadding), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                 Text(

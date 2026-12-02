@@ -51,7 +51,7 @@ fun Modifier.cardEdges(shape: Shape): Modifier {
  * ([tileColors]); pass colours only for a card that means something else (an error or a selected choice).
  */
 @Composable
-fun Card(
+fun OdinCard(
     modifier: Modifier = Modifier,
     shape: Shape = CardDefaults.shape,
     colors: CardColors = tileColors(),
@@ -69,9 +69,9 @@ fun Card(
     )
 }
 
-/** Clickable variant of [Card]. */
+/** Clickable variant of [OdinCard]. */
 @Composable
-fun Card(
+fun OdinCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,

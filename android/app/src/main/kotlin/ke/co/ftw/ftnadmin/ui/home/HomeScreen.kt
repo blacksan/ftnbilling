@@ -67,7 +67,7 @@ import ke.co.ftw.ftnadmin.domain.Site
 import ke.co.ftw.ftnadmin.domain.WanStats
 import ke.co.ftw.ftnadmin.domain.network.BUCKET_S
 import ke.co.ftw.ftnadmin.ui.designsystem.chart.SERVER_ZONE
-import ke.co.ftw.ftnadmin.ui.designsystem.component.Card
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinCard
 import ke.co.ftw.ftnadmin.domain.network.Inclusion
 import ke.co.ftw.ftnadmin.ui.designsystem.chart.LatencyChart
 import ke.co.ftw.ftnadmin.core.result.Loadable
@@ -300,7 +300,7 @@ private fun RevenueCards(r: OverviewRevenue) {
 private fun RevenueCard(label: String, kes: Long, sub: String?, modifier: Modifier) {
     val amount = formatKes(kes).removePrefix("KES ")
     val desc = listOfNotNull(label, "KES $amount", sub).joinToString(", ")
-    Card(modifier.heightIn(min = 112.dp).semantics(mergeDescendants = true) { contentDescription = desc }) {
+    OdinCard(modifier.heightIn(min = 112.dp).semantics(mergeDescendants = true) { contentDescription = desc }) {
         Column(Modifier.padding(16.dp)) {
             OverlineLabel(label)
             Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.Bottom) {
@@ -317,7 +317,7 @@ private fun RevenueCard(label: String, kes: Long, sub: String?, modifier: Modifi
 /** A Network performance card: label row (with an optional pill), the inclusion note, then [content]. */
 @Composable
 private fun PerfCard(label: String, inclusion: Inclusion?, pill: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
+    OdinCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 OverlineLabel(label, Modifier.weight(1f))
@@ -449,7 +449,7 @@ private fun AttentionHeader(count: Int) {
 
 @Composable
 private fun AttentionList(next: List<NextItem>, actions: HomeActions) {
-    Card(Modifier.fillMaxWidth()) {
+    OdinCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
             next.forEachIndexed { i, n ->
                 val action: (() -> Unit)? = when {

@@ -1,6 +1,6 @@
 package ke.co.ftw.ftnadmin.ui.components
 
-import ke.co.ftw.ftnadmin.ui.designsystem.component.Card
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinCard
 import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinSheet
 import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinTextField
 import ke.co.ftw.ftnadmin.ui.designsystem.component.color
@@ -127,7 +127,7 @@ fun ApartmentPickerSheet(
 @Composable
 private fun ApartmentRow(a: Apartment, selected: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Card(
+    OdinCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(

@@ -128,8 +128,8 @@ fun StatCard(
     }
     val m = modifier.semantics(mergeDescendants = true) { contentDescription = desc }
     if (onClick != null) {
-        Card(onClick = onClick, modifier = m, colors = tileColors()) { body() }
+        OdinCard(onClick = onClick, modifier = m, colors = tileColors()) { body() }
     } else {
-        Card(modifier = m, colors = tileColors()) { body() }
+        OdinCard(modifier = m, colors = tileColors()) { body() }
     }
 }

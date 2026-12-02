@@ -29,7 +29,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ke.co.ftw.ftnadmin.data.routers.RouterLive
-import ke.co.ftw.ftnadmin.ui.designsystem.component.Card
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinCard
 import ke.co.ftw.ftnadmin.ui.designsystem.component.CardTone
 import ke.co.ftw.ftnadmin.ui.designsystem.component.ChipRow
 import ke.co.ftw.ftnadmin.core.result.Loadable
@@ -196,7 +196,7 @@ private fun ThroughputHero(l: RouterLive) {
         if (l.wan.capMbps > 0) append(" of ").append(l.wan.capMbps).append(" Mbps")
     }
     val desc = "Throughput, down ${down.first} ${down.second}, up ${up.first} ${up.second}, $wanText, $wanLine"
-    Card(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = desc }) {
+    OdinCard(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = desc }) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 14.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 OverlineLabel(stringResource(R.string.ui_throughput), Modifier.weight(1f))

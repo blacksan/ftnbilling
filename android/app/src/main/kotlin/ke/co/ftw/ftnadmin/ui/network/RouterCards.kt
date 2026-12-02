@@ -26,7 +26,7 @@ import ke.co.ftw.ftnadmin.data.routers.RouterLive
 import ke.co.ftw.ftnadmin.data.routers.RouterLiveRepository
 import ke.co.ftw.ftnadmin.data.routers.RouterSystem
 import ke.co.ftw.ftnadmin.domain.Site
-import ke.co.ftw.ftnadmin.ui.designsystem.component.Card
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinCard
 import ke.co.ftw.ftnadmin.ui.designsystem.icon.OdinIcons
 import ke.co.ftw.ftnadmin.ui.designsystem.component.StatusChip
 import ke.co.ftw.ftnadmin.ui.designsystem.component.TintedIcon
@@ -77,7 +77,7 @@ fun RouterCard(site: Site, live: RouterLive?, onClick: () -> Unit) {
         site.label, model.ifBlank { null }, state,
         down?.let { "download ${formatMbps(bpsToMbps(it))} Mbps" }, up?.let { "upload ${formatMbps(bpsToMbps(it))} Mbps" }, foot,
     ).joinToString(", ")
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = desc }) {
+    OdinCard(onClick = onClick, modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = desc }) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TintedIcon(OdinIcons.Router, if (site.online) s.primary else s.error)

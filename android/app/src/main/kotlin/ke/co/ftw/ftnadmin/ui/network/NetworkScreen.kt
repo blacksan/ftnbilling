@@ -15,7 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
-import ke.co.ftw.ftnadmin.ui.designsystem.component.Card
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import ke.co.ftw.ftnadmin.ui.designsystem.component.PillChip
@@ -227,7 +227,7 @@ private fun PickRouter(modifier: Modifier) {
             }
         }
         items(list, key = { it.key }) { r ->
-            Card(
+            OdinCard(
                 onClick = { ctx.select(r.key) },
                 modifier = Modifier.fillMaxWidth(),
             ) {
