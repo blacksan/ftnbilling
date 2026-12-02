@@ -131,8 +131,7 @@
 {{else}}<tr><td colspan="5">No history yet.</td></tr>{{end}}</table></div>
 {{template "afoot" .}}{{end}}
 
-{{define "acct_cards"}}{{$A := .Data.A}}{{$d := .}}
-<div class="grid2">
+{{define "acct_cards_top"}}{{$A := .Data.A}}{{$d := .}}
 <div class="card"><b>Customer record</b>
 {{if .Data.Cust.ID}}<p class="u-my2"><a href="/admin/customers/view?id={{.Data.Cust.ID}}"><b>{{.Data.Cust.Name}}</b></a> <span class="muted">{{phone .Data.Cust.Phone}}</span><br><span class="muted">Name, phone and WhatsApp are edited in Details above, or on the customer record.</span></p>
 <form method="post" action="/admin/customers/moveout" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="account" value="{{$A.ID}}"><input type="hidden" name="next" value="{{.Next}}"><input type="date" name="move_out" aria-label="move-out date"><button>Tenant moved out</button></form>
@@ -144,7 +143,8 @@
 <form method="post" action="/admin/accounts/location" class="mt-2 f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$A.ID}}">
 <label class="half">Floor<input name="floor" value="{{$A.Floor}}"></label><label class="half">ODB box<input name="odb" value="{{$A.ODB}}"></label>
 <label class="half">Splitter<select name="splitter"><option value="">none</option>{{range .Data.Splitters}}<option value="{{.ID}}"{{if eq .ID $A.SplitterID}} selected{{end}}>{{if .Serial}}{{.Serial}}{{else}}{{.Model}}{{end}}</option>{{end}}</select></label>
-<label class="half">Port<input name="port" type="number" min="0" max="128" value="{{if $A.SplitterPort}}{{$A.SplitterPort}}{{end}}"></label><button>Save</button></form></div></div>
+<label class="half">Port<input name="port" type="number" min="0" max="128" value="{{if $A.SplitterPort}}{{$A.SplitterPort}}{{end}}"></label><button>Save</button></form></div>{{end}}
+{{define "acct_cards"}}{{$A := .Data.A}}{{$d := .}}
 <div class="card"><b>Devices on this account</b>
 {{with .Data.AcctDev}}<div class="mt-2 tw"><table id="acct-device" class="rs"><thead><tr><th>MAC</th><th>Vendor</th><th>State</th><th>Last seen</th><th>Port</th></tr></thead>
 <tr><td class="who" data-label="MAC"><b class="mono mono">{{.MAC}}</b><span>account MAC</span></td><td data-label="Vendor">{{if .Vendor}}<span{{with vendorTip .MAC}} title="{{.}}"{{end}}>{{.Vendor}}</span>{{else}}<span class="muted">unknown</span>{{end}}</td>
