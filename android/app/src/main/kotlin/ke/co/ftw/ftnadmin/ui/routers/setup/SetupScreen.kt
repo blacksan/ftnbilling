@@ -1,5 +1,6 @@
 package ke.co.ftw.ftnadmin.ui.routers.setup
 
+import androidx.compose.ui.semantics.Role
 import ke.co.ftw.ftnadmin.ui.common.SectionHeader
 import ke.co.ftw.ftnadmin.R
 import androidx.compose.ui.res.stringResource
@@ -351,9 +352,9 @@ private fun BenchCard(ui: BenchUiState, vm: BenchViewModel) {
         )
         if (ui.devices.isNotEmpty()) {
             Text(stringResource(R.string.ui_learned_devices), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            ChipRow(horizontalPadding = 0.dp) {
+            ChipRow(horizontalPadding = 0.dp, exclusive = true) {
                 ui.devices.forEach { d ->
-                    PillChip(selected = ui.mac.equals(d.mac, ignoreCase = true), onClick = { vm.setMac(d.mac) }, label = { ChipLabel(d.mac) })
+                    PillChip(selected = ui.mac.equals(d.mac, ignoreCase = true), onClick = { vm.setMac(d.mac) }, label = { ChipLabel(d.mac) }, role = Role.RadioButton)
                 }
             }
         }

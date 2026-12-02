@@ -1,5 +1,7 @@
 package ke.co.ftw.ftnadmin.ui.newdevices
 
+import androidx.compose.foundation.layout.heightIn
+import ke.co.ftw.ftnadmin.ui.common.DangerButton
 import androidx.compose.foundation.background
 import ke.co.ftw.ftnadmin.ui.common.OdinIcons
 import androidx.compose.foundation.layout.Arrangement
@@ -126,8 +128,17 @@ fun NewDevicesScreen(siteId: String?, user: UserInfo, onBack: () -> Unit, onOpen
             is Loadable.Ready -> PullToRefreshBox(ui.refreshing, vm::refresh, Modifier.padding(inner).fillMaxSize()) {
                 if (d.value.isEmpty() && ui.registrations.isEmpty()) {
                     // Scrollable so pull-to-refresh still works on an empty list.
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                        EmptyState(stringResource(R.string.no_new_devices), body = stringResource(R.string.pull_to_recheck), icon = OdinIcons.Device)
+                    // Centred in the screen: the scroll content is at least as tall as the screen.
+                    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                        val screen = maxHeight
+                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                            EmptyState(
+                                stringResource(R.string.no_new_devices),
+                                Modifier.heightIn(min = screen),
+                                body = stringResource(R.string.pull_to_recheck),
+                                icon = OdinIcons.Device,
+                            )
+                        }
                     }
                 } else {
                     LazyColumn(
@@ -147,7 +158,7 @@ fun NewDevicesScreen(siteId: String?, user: UserInfo, onBack: () -> Unit, onOpen
                                 item(key = "regs-rejectall") {
                                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         rejectAllTargets(ui.registrations).forEach { t ->
-                                            FilledTonalButton(onClick = { vm.askRejectAll(t) }) { Text(stringResource(R.string.reject_all_for, t.count, t.label)) }
+                                            DangerButton(onClick = { vm.askRejectAll(t) }) { Text(stringResource(R.string.reject_all_for, t.count, t.label)) }
                                         }
                                     }
                                 }
@@ -223,7 +234,7 @@ private fun RegistrationRow(r: PendingRegistration, canDecide: Boolean, onApprov
             if (canDecide) {
                 FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Button(onClick = onApprove, enabled = !r.unassigned) { Text(stringResource(R.string.approve)) }
-                    FilledTonalButton(onClick = onReject) { Text(stringResource(R.string.reject)) }
+                    DangerButton(onClick = onReject) { Text(stringResource(R.string.reject)) }
                 }
             }
         }
@@ -269,7 +280,7 @@ private fun ApproveDialog(r: PendingRegistration, mac: String, busy: Boolean, vm
                             )
                             MonoText(c.mac, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
-                                listOf("first seen ${ageText(c.firstSeen)}", "last seen ${ageText(c.lastSeen)}", if (c.online) stringResource(R.string.state_online) else null).filterNotNull().joinToString("  |  "),
+                                listOf(stringResource(R.string.ui_first_seen, ageText(c.firstSeen)), stringResource(R.string.ui_last_seen, ageText(c.lastSeen)), if (c.online) stringResource(R.string.state_online) else null).filterNotNull().joinToString("  |  "),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -306,7 +317,7 @@ private fun DeviceRow(d: NewDevice, onClick: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    listOf(d.routerLabel, if (d.online) stringResource(R.string.state_online) else "seen ${ageText(d.lastSeen)}", d.suggestedAccount?.let { "looks like ${houseText(it.flat).lowercase()}" }).filterNotNull().filter { it.isNotBlank() }.joinToString("  |  "),
+                    listOf(d.routerLabel, if (d.online) stringResource(R.string.state_online) else stringResource(R.string.ui_seen, ageText(d.lastSeen)), d.suggestedAccount?.let { stringResource(R.string.ui_looks_like, houseText(it.flat).lowercase()) }).filterNotNull().filter { it.isNotBlank() }.joinToString("  |  "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -361,9 +372,9 @@ private fun DeviceSheetContent(
             } else if (belongs != null) {
                 BelongsToSection(sheet, belongs, vm)
             } else {
-            ChipRow(horizontalPadding = 0.dp) {
-                PillChip(selected = sheet.tab == SheetTab.Attach, onClick = { vm.setTab(SheetTab.Attach) }, label = { ChipLabel(stringResource(R.string.attach_to_account)) })
-                PillChip(selected = sheet.tab == SheetTab.Create, onClick = { vm.setTab(SheetTab.Create) }, label = { ChipLabel(stringResource(R.string.create_account)) })
+            ChipRow(horizontalPadding = 0.dp, exclusive = true) {
+                PillChip(selected = sheet.tab == SheetTab.Attach, onClick = { vm.setTab(SheetTab.Attach) }, label = { ChipLabel(stringResource(R.string.attach_to_account)) }, role = Role.Tab)
+                PillChip(selected = sheet.tab == SheetTab.Create, onClick = { vm.setTab(SheetTab.Create) }, label = { ChipLabel(stringResource(R.string.create_account)) }, role = Role.Tab)
             }
             when (sheet.tab) {
                 SheetTab.Attach -> {
@@ -420,7 +431,7 @@ private fun DeviceSheetContent(
             }
             sheet.macOwner?.let { MacConflictNotice(it, onOpen = { id -> vm.closeSheet(); onOpenAccount(id) }) }
             sheet.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-            FilledTonalButton(onClick = vm::askDismiss, enabled = !sheet.busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.dismiss_device)) }
+            DangerButton(onClick = vm::askDismiss, enabled = !sheet.busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.dismiss_device)) }
         }
     }
     if (sheet.confirmMove) {

@@ -1,5 +1,6 @@
 package ke.co.ftw.ftnadmin.ui.routers
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -109,8 +110,8 @@ fun routerUptimeViewModel(routerId: String): RouterUptimeViewModel {
 fun RouterUptimeSection(vm: RouterUptimeViewModel, modifier: Modifier = Modifier) {
     val ui by vm.state.collectAsStateWithLifecycle()
     SectionCard(stringResource(R.string.ui_uptime), modifier) {
-        ChipRow(horizontalPadding = 0.dp) {
-            UPTIME_PERIODS.forEach { (p, label) -> PillChip(selected = ui.period == p, onClick = { vm.setPeriod(p) }, label = { ChipLabel(label) }) }
+        ChipRow(horizontalPadding = 0.dp, exclusive = true) {
+            UPTIME_PERIODS.forEach { (p, label) -> PillChip(selected = ui.period == p, onClick = { vm.setPeriod(p) }, label = { ChipLabel(label) }, role = Role.RadioButton) }
         }
         when (val h = ui.history) {
             Loadable.Loading -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { LoadingSpinner() }

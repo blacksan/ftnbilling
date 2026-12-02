@@ -31,7 +31,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -122,12 +126,27 @@ fun SectionHeader(text: String, modifier: Modifier = Modifier) {
     OverlineLabel(text, modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() })
 }
 
-/** A card with an overline title and its content, [CardPadding] inside. */
+/**
+ * A card with a title and its content, [CardPadding] inside. A fixed section name is the overline label; pass
+ * [overline] false when the title is data (a name, a serial) so it keeps its case, and [mono] for identifiers.
+ */
 @Composable
-fun SectionCard(title: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun SectionCard(
+    title: String,
+    modifier: Modifier = Modifier,
+    overline: Boolean = true,
+    mono: Boolean = false,
+    content: @Composable () -> Unit,
+) {
     Card(modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(CardPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OverlineLabel(title, Modifier.semantics { heading() }, maxLines = 2)
+            val head = Modifier.semantics { heading() }
+            when {
+                // Fixed section names read as the overline label; data titles (names, serials) keep their own case.
+                overline -> OverlineLabel(title, head, maxLines = 2)
+                mono -> MonoText(title, head, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                else -> Text(title, head, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            }
             content()
         }
     }
@@ -213,7 +232,8 @@ fun OverlineLabel(text: String, modifier: Modifier = Modifier, maxLines: Int = 1
     val locale = LocalConfiguration.current.locales[0]
     Text(
         text.uppercase(locale),
-        modifier = modifier,
+        // TalkBack reads the original case, so it does not spell out the capitals letter by letter.
+        modifier = modifier.semantics { contentDescription = text },
         style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = maxLines,
@@ -243,9 +263,35 @@ fun PillChip(
     enabled: Boolean = true,
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
+    role: Role? = null,
 ) {
     val s = MaterialTheme.colorScheme
     val (on, onOn) = selectedPillColors()
+    if (role != null) {
+        // One choice of an exclusive set (tabs, a period, one of two modes): selected/unselected with the given role
+        // (Tab or RadioButton) instead of the filter chip's checkbox semantics. Looks the same as the filter chip.
+        androidx.compose.material3.Surface(
+            selected = selected,
+            onClick = onClick,
+            modifier = modifier.heightIn(min = 38.dp).semantics { this.role = role },
+            enabled = enabled,
+            shape = CircleShape,
+            color = if (selected) on else s.surfaceContainerHighest,
+            contentColor = if (selected) onOn else s.onSurface,
+            border = if (selected) null else androidx.compose.foundation.BorderStroke(1.dp, s.outline),
+        ) {
+            Row(
+                Modifier.heightIn(min = 38.dp).padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                leadingIcon?.invoke()
+                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalTextStyle provides MaterialTheme.typography.labelLarge) { label() }
+                trailingIcon?.invoke()
+            }
+        }
+        return
+    }
     FilterChip(
         selected = selected,
         onClick = onClick,
@@ -311,14 +357,33 @@ fun ChipLabel(text: String) {
 fun ChipRow(
     modifier: Modifier = Modifier,
     horizontalPadding: androidx.compose.ui.unit.Dp = 16.dp,
+    exclusive: Boolean = false,
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
     Row(
-        modifier.fillMaxWidth()
+        // An exclusive row (tabs, one period) is a selectable group, so TalkBack reads "n of m".
+        (if (exclusive) modifier.selectableGroup() else modifier).fillMaxWidth()
             .horizontalScroll(androidx.compose.foundation.rememberScrollState())
             .padding(horizontal = horizontalPadding),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+/** A destructive or negative action (suspend, block, reject, unlink, dismiss, remove): outlined, with error-coloured content. */
+@Composable
+fun DangerButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+) {
+    androidx.compose.material3.OutlinedButton(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
         content = content,
     )
 }

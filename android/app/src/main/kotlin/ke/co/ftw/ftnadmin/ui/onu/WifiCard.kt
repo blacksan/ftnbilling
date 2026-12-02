@@ -1,5 +1,6 @@
 package ke.co.ftw.ftnadmin.ui.onu
 
+import ke.co.ftw.ftnadmin.ui.common.DangerButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -144,7 +145,7 @@ private fun OnuBody(onu: Onu, task: OnuTask?, error: String?, canWrite: Boolean,
         FilledTonalButton(onClick = vm::refresh, enabled = !busy) { Text(stringResource(R.string.ui_refresh)) }
         if (canWrite && task != null && task.canConfirm) {
             Button(onClick = vm::confirm, enabled = !busy) { Text(stringResource(R.string.ui_it_works)) }
-            FilledTonalButton(onClick = vm::reject, enabled = !busy) { Text(stringResource(R.string.ui_it_didn_t_work)) }
+            DangerButton(onClick = vm::reject, enabled = !busy) { Text(stringResource(R.string.ui_it_didn_t_work)) }
         }
         if (canWrite && task != null && task.canCancel) {
             OutlinedButton(onClick = { vm.cancelTask(task.id) }, enabled = !busy) { Text(stringResource(R.string.ui_cancel_request)) }
@@ -165,7 +166,7 @@ private fun ChangeWifiSheet(form: WifiForm, has5ghz: Boolean, busy: Boolean, err
     FormSheet(
         title = stringResource(R.string.ui_change_wi_fi),
         onDismiss = vm::closeSheet,
-        confirmLabel = if (busy) "Sending..." else "Save and apply",
+        confirmLabel = stringResource(if (busy) R.string.ui_sending else R.string.ui_save_and_apply),
         onConfirm = vm::submit,
         confirmEnabled = !busy,
     ) {

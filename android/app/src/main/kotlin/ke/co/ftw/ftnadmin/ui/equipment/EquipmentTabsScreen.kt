@@ -1,5 +1,6 @@
 package ke.co.ftw.ftnadmin.ui.equipment
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import ke.co.ftw.ftnadmin.ui.common.OdinIcons
 import androidx.compose.foundation.layout.Column
@@ -262,9 +263,9 @@ private fun OtherRow(i: RegisterItem) {
 /** The Equipment sub-tabs as a row of pill chips, with their counts. */
 @Composable
 internal fun EquipmentTabChips(selected: EquipmentTab, counts: EquipmentTabCounts, onSelect: (EquipmentTab) -> Unit) {
-    ChipRow(Modifier.padding(bottom = 4.dp)) {
+    ChipRow(Modifier.padding(bottom = 4.dp), exclusive = true) {
         EquipmentTab.entries.forEach { t ->
-            PillChip(selected = selected == t, onClick = { onSelect(t) }, label = { ChipLabel(tabTitle(t, counts)) })
+            PillChip(selected = selected == t, onClick = { onSelect(t) }, label = { ChipLabel(tabTitle(t, counts)) }, role = Role.Tab)
         }
     }
 }

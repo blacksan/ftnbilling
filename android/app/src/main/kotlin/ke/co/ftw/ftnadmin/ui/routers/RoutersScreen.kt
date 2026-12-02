@@ -320,7 +320,7 @@ private fun RemoteWinbox(s: Site) {
 
 @Composable
 private fun SiteSummary(s: Site) {
-    SectionCard(s.label) {
+    SectionCard(s.label, overline = false) {
         StatusChip(stringResource(onlineStateRes(s.online)), if (s.online) Tone.Good else Tone.Bad)
         if (!s.online && s.cause.isNotBlank()) Text(s.cause, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         LabeledValue(stringResource(R.string.houses), stringResource(R.string.houses_breakdown, s.accounts.total, s.accounts.active, s.accounts.expired, s.accounts.suspended))
@@ -343,8 +343,8 @@ private fun SiteSummary(s: Site) {
 @Composable
 private fun QoeSection(qoe: Loadable<Qoe>, period: String, onPeriod: (String) -> Unit) {
     SectionCard(stringResource(R.string.ui_quality_of_experience)) {
-        ChipRow(horizontalPadding = 0.dp) {
-            QOE_PERIODS.forEach { p -> PillChip(selected = period == p, onClick = { onPeriod(p) }, label = { ChipLabel(qoePeriodLabel(p)) }) }
+        ChipRow(horizontalPadding = 0.dp, exclusive = true) {
+            QOE_PERIODS.forEach { p -> PillChip(selected = period == p, onClick = { onPeriod(p) }, label = { ChipLabel(qoePeriodLabel(p)) }, role = Role.RadioButton) }
         }
         when (qoe) {
             Loadable.Loading -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { LoadingSpinner() }

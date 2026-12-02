@@ -213,7 +213,7 @@ internal fun customerExtras(a: Account, c: ke.co.ftw.ftnadmin.domain.Customer): 
 @Composable
 private fun SummaryCard(a: Account) {
     // The house number is the headline (top bar shows the tenant, this card the place), so it is not repeated as a row.
-    SectionCard(accountCardTitle(a).ifBlank { stringResource(R.string.customer) }) {
+    SectionCard(accountCardTitle(a).ifBlank { stringResource(R.string.customer) }, overline = false) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             StatusChip(accountStateLabel(a), accountTone(a))
             if (a.macConflict) StatusChip(stringResource(R.string.not_provisioned), Tone.Bad)

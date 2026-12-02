@@ -146,7 +146,7 @@ fun RegisterScreen(user: UserInfo, onBack: () -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RegisterCard(e: RegisterItem) {
-    SectionCard(e.serial.ifBlank { stringResource(R.string.no_serial) }) {
+    SectionCard(e.serial.ifBlank { stringResource(R.string.no_serial) }, overline = false, mono = e.serial.isNotBlank()) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             StatusChip(registerStatusLabel(e.status), registerTone(e.status))
         }

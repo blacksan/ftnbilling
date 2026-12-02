@@ -174,7 +174,7 @@ fun PortsScreen(routerId: String, routerName: String, onBack: () -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PortCard(p: PortRow, busy: Boolean, onToggle: () -> Unit, onRole: (String) -> Unit) {
-    SectionCard(p.name) {
+    SectionCard(p.name, overline = false, mono = true) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 StatusChip(p.roleLabel.ifBlank { PortRole.label(p.role) }, Tone.Neutral)

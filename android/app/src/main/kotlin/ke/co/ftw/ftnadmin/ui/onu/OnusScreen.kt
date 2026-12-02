@@ -1,5 +1,6 @@
 package ke.co.ftw.ftnadmin.ui.onu
 
+import ke.co.ftw.ftnadmin.ui.common.DangerButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -125,7 +126,7 @@ fun OnusScreen(
 @Composable
 private fun OnuCard(onu: Onu, canWrite: Boolean, isOwner: Boolean, busy: Boolean, vm: OnusViewModel, onOpenAccount: (String) -> Unit) {
     var confirmUnlink by remember { mutableStateOf(false) }
-    SectionCard(onu.title) {
+    SectionCard(onu.title, overline = false) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             StatusChip(stringResource(if (onu.online) R.string.state_online else R.string.silent), if (onu.online) Tone.Good else Tone.Warn)
             if (!onu.inInventory) StatusChip(stringResource(R.string.ui_not_in_the_register), Tone.Neutral)
@@ -144,7 +145,7 @@ private fun OnuCard(onu: Onu, canWrite: Boolean, isOwner: Boolean, busy: Boolean
             if (canWrite) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { vm.approve(onu) }, enabled = !busy) { Text(stringResource(R.string.approve)) }
-                    FilledTonalButton(onClick = { vm.block(onu) }, enabled = !busy) { Text(stringResource(R.string.ui_block)) }
+                    DangerButton(onClick = { vm.block(onu) }, enabled = !busy) { Text(stringResource(R.string.ui_block)) }
                 }
             }
         }
@@ -175,7 +176,7 @@ private fun OnuCard(onu: Onu, canWrite: Boolean, isOwner: Boolean, busy: Boolean
             if (onu.isLinked) FilledTonalButton(onClick = { onOpenAccount(onu.accountId) }) { Text(stringResource(R.string.ui_open_house)) }
             if (canWrite) {
                 if (onu.isLinked) {
-                    FilledTonalButton(onClick = { confirmUnlink = true }, enabled = !busy) { Text(stringResource(R.string.unlink)) }
+                    DangerButton(onClick = { confirmUnlink = true }, enabled = !busy) { Text(stringResource(R.string.unlink)) }
                     onu.useMacs.firstOrNull()?.let { mac ->
                         FilledTonalButton(onClick = { vm.useReportedMac(onu, mac) }, enabled = !busy) { Text(stringResource(R.string.ui_use_the_reported_mac)) }
                     }

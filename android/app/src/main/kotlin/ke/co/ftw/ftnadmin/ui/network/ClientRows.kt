@@ -1,5 +1,6 @@
 package ke.co.ftw.ftnadmin.ui.network
 
+import ke.co.ftw.ftnadmin.ui.common.DangerButton
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -98,7 +99,7 @@ internal fun ClientRow(
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             if (c.isFlat && c.accountId.isNotBlank()) {
                                 Button(onClick = onOpen) { Text(stringResource(R.string.ui_open_customer), maxLines = 1, softWrap = false) }
-                                FilledTonalButton(onClick = onSuspend, enabled = !busy) {
+                                DangerButton(onClick = onSuspend, enabled = !busy) {
                                     Text(if (c.suspendedOnRouter) stringResource(R.string.action_unsuspend) else stringResource(R.string.action_suspend), maxLines = 1, softWrap = false)
                                 }
                                 FilledTonalButton(onClick = onResync, enabled = !busy) { Text(stringResource(R.string.ui_resync), maxLines = 1, softWrap = false) }
@@ -106,7 +107,7 @@ internal fun ClientRow(
                             } else if (!c.isFlat) {
                                 // an ONU of the register that is not in stock is attached on the web, like New devices
                                 Button(onClick = onCreate, enabled = !c.notCreatable) { Text(stringResource(R.string.ui_create_customer), maxLines = 1, softWrap = false) }
-                                FilledTonalButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.ui_dismiss), maxLines = 1, softWrap = false) }
+                                DangerButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.ui_dismiss), maxLines = 1, softWrap = false) }
                             }
                         }
                     } else if (c.isFlat && c.accountId.isNotBlank()) {

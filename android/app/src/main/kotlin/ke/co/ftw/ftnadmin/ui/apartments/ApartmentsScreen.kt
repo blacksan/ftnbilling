@@ -448,8 +448,8 @@ fun ApartmentFormScreen(id: String?, onBack: () -> Unit, onSaved: (String) -> Un
                         }
                     }
                 }
-                ContactFields("Caretaker (optional)", "caretaker", ui.form.caretaker, ui.fieldErrors, vm::onCaretaker)
-                ContactFields("Landlord / agent (optional)", "landlord", ui.form.landlord, ui.fieldErrors, vm::onLandlord)
+                ContactFields(stringResource(R.string.ui_caretaker_optional), "caretaker", ui.form.caretaker, ui.fieldErrors, vm::onCaretaker)
+                ContactFields(stringResource(R.string.ui_landlord_optional), "landlord", ui.form.landlord, ui.fieldErrors, vm::onLandlord)
                 ui.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
             }
         }

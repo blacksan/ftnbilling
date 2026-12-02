@@ -1,5 +1,6 @@
 package ke.co.ftw.ftnadmin.ui.customers.add
 
+import androidx.compose.ui.semantics.Role
 import ke.co.ftw.ftnadmin.R
 import androidx.compose.ui.res.stringResource
 import ke.co.ftw.ftnadmin.ui.common.CardPadding
@@ -207,14 +208,15 @@ private fun Form(ui: AddCustomerUiState, vm: AddCustomerViewModel) {
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 // One router: chosen automatically.
-                rs.size == 1 -> Text("${rs.first().label} (the only router of this apartment)", style = MaterialTheme.typography.bodyLarge)
-                else -> ChipRow(horizontalPadding = 0.dp) {
+                rs.size == 1 -> Text(stringResource(R.string.ui_only_router_of_apartment, rs.first().label), style = MaterialTheme.typography.bodyLarge)
+                else -> ChipRow(horizontalPadding = 0.dp, exclusive = true) {
                     rs.forEach { r ->
                         PillChip(
                             selected = r.key == ui.routerId,
                             onClick = { vm.setRouter(r.key) },
                             leadingIcon = { StatusDot(r.online, size = 10.dp) },
                             label = { ChipLabel(r.label) },
+                            role = Role.RadioButton,
                         )
                     }
                 }

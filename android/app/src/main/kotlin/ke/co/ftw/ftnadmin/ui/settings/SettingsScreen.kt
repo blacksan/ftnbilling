@@ -1,5 +1,6 @@
 package ke.co.ftw.ftnadmin.ui.settings
 
+import ke.co.ftw.ftnadmin.ui.common.DangerButton
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,7 +22,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -323,7 +323,7 @@ private fun UpdatesSection(s: AppSettings?) {
         rows += {
             IconRow(
                 OdinIcons.Update, stringResource(R.string.settings_last_check),
-                listOf(last, s.updateLastResult).filter { it.isNotBlank() }.joinToString("\n"), onClick = null,
+                listOf(last, s.updateLastResult).filter { it.isNotBlank() }.joinToString("\n"), onClick = null, subtitleMaxLines = Int.MAX_VALUE,
             )
         }
     }
@@ -398,7 +398,7 @@ private fun DeviceRow(d: DeviceSession, revoking: Boolean, onRevoke: () -> Unit)
             if (revoking) {
                 LoadingSpinner(Modifier.padding(8.dp))
             } else {
-                OutlinedButton(onClick = onRevoke) { Text(stringResource(R.string.settings_revoke), maxLines = 1, softWrap = false) }
+                DangerButton(onClick = onRevoke) { Text(stringResource(R.string.settings_revoke), maxLines = 1, softWrap = false) }
             }
         }
     }
@@ -415,16 +415,16 @@ private fun SettingsPreviewBody() {
         SectionHeader(stringResource(R.string.settings_account))
         RowGroup(
             rows = listOf<@Composable () -> Unit>(
-                { IconRow(OdinIcons.Person, stringResource(R.string.settings_signed_in_as), stringResource(R.string.ui_admin_owner), onClick = null) },
-                { IconRow(OdinIcons.Server, stringResource(R.string.settings_server), stringResource(R.string.ui_https_odin_co_ke), onClick = null) },
-                { IconRow(OdinIcons.SignOut, stringResource(R.string.settings_sign_out), stringResource(R.string.ui_sign_this_phone_out_and_delete), onClick = {}, tone = RowTone.Error) },
+                { IconRow(OdinIcons.Person, stringResource(R.string.settings_signed_in_as), "admin (Owner)", onClick = null) },
+                { IconRow(OdinIcons.Server, stringResource(R.string.settings_server), "https://odin.co.ke", onClick = null) },
+                { IconRow(OdinIcons.SignOut, stringResource(R.string.settings_sign_out), "Sign this phone out and delete its saved session", onClick = {}, tone = RowTone.Error) },
             ),
         )
         SectionHeader(stringResource(R.string.settings_security))
         RowGroup(
             rows = listOf<@Composable () -> Unit>(
                 { SwitchRow(true, {}, "App lock", subtitle = stringResource(R.string.settings_app_lock_sub), icon = OdinIcons.Lock) },
-                { IconRow(OdinIcons.Timer, stringResource(R.string.settings_lock_after), stringResource(R.string.ui_1_min_in_background), onClick = {}) },
+                { IconRow(OdinIcons.Timer, stringResource(R.string.settings_lock_after), "1 min in background", onClick = {}) },
                 { SwitchRow(true, {}, "Hide content from screenshots", subtitle = stringResource(R.string.settings_hide_screens_sub), icon = OdinIcons.EyeOff) },
             ),
         )

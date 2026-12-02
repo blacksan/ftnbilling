@@ -1,5 +1,6 @@
 package ke.co.ftw.ftnadmin.ui.network
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -102,9 +103,9 @@ fun NetworkScreen(
 
     TabScaffold(title = stringResource(R.string.tab_network), onAlerts = onAlerts, snackbarHost = { SnackbarHost(snack) }) { inner ->
         Column(Modifier.padding(inner).fillMaxSize()) {
-            ChipRow(Modifier.padding(bottom = 4.dp)) {
+            ChipRow(Modifier.padding(bottom = 4.dp), exclusive = true) {
                 NetworkMode.entries.forEach { m ->
-                    PillChip(selected = mapUi.mode == m, onClick = { mapVm.setMode(m) }, label = { ChipLabel(m.label) })
+                    PillChip(selected = mapUi.mode == m, onClick = { mapVm.setMode(m) }, label = { ChipLabel(m.label) }, role = Role.Tab)
                 }
             }
             when (mapUi.mode) {
@@ -191,9 +192,9 @@ private fun LivePane(
 
 @Composable
 private fun TabChips(ui: NetworkUiState, vm: NetworkViewModel) {
-    ChipRow(Modifier.padding(bottom = 4.dp), horizontalPadding = 0.dp) {
+    ChipRow(Modifier.padding(bottom = 4.dp), horizontalPadding = 0.dp, exclusive = true) {
         NetworkTab.entries.forEach { t ->
-            PillChip(selected = ui.tab == t, onClick = { vm.setTab(t) }, label = { ChipLabel(stringResource(t.labelRes)) })
+            PillChip(selected = ui.tab == t, onClick = { vm.setTab(t) }, label = { ChipLabel(stringResource(t.labelRes)) }, role = Role.Tab)
         }
     }
 }

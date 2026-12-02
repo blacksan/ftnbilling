@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Odin Connect</string>
+    <string name="app_name" translatable="false">Odin Connect</string>
     <string name="action_try_again">Try again</string>
     <string name="action_back">Back</string>
     <string name="action_settings">Settings</string>
@@ -692,8 +692,8 @@
     <string name="ui_6_digits_from_your_authenticator_app">6 digits from your authenticator app</string>
     <string name="ui_authenticator_code">Authenticator code</string>
     <string name="ui_admin_sign_in">Admin sign-in</string>
-    <string name="ui_connect">CONNECT</string>
-    <string name="ui_odin">odin</string>
+    <string name="ui_connect" translatable="false">CONNECT</string>
+    <string name="ui_odin" translatable="false">odin</string>
     <string name="ui_firmware">Firmware</string>
     <string name="ui_router_checks_and_fixes">Router checks and fixes</string>
     <string name="ui_status_setup_steps_bootstrap_line_and">Status, setup steps, bootstrap line and reset</string>
@@ -704,8 +704,13 @@
     <string name="ui_apartments_their_routers_houses_caretaker_and">Apartments, their routers, houses, caretaker and landlord</string>
     <string name="ui_open_alerts_and_muted_routers">Open alerts and muted routers</string>
     <string name="ui_theme_app_lock_updates_devices_and">Theme, app lock, updates, devices and sign out</string>
-    <string name="ui_admin_owner">admin (Owner)</string>
-    <string name="ui_https_odin_co_ke">https://odin.co.ke</string>
-    <string name="ui_sign_this_phone_out_and_delete">Sign this phone out and delete its saved session</string>
-    <string name="ui_1_min_in_background">1 min in background</string>
+    <string name="ui_caretaker_optional">Caretaker (optional)</string>
+    <string name="ui_landlord_optional">Landlord / agent (optional)</string>
+    <string name="ui_only_router_of_apartment">%1$s (the only router of this apartment)</string>
+    <string name="ui_sending">Sending…</string>
+    <string name="ui_save_and_apply">Save and apply</string>
+    <string name="ui_first_seen">first seen %1$s</string>
+    <string name="ui_last_seen">last seen %1$s</string>
+    <string name="ui_seen">seen %1$s</string>
+    <string name="ui_looks_like">looks like %1$s</string>
 </resources>
