@@ -7,6 +7,7 @@
 <div class="tile {{if eq .Data.Pct "no data yet"}}{{else}}good{{end}}">Availability, last {{$days}} days<b>{{.Data.Pct}}</b><small>share of checks the router answered</small></div>
 <div class="tile">Outages<b>{{len .Data.Outages}}</b><small>{{.Data.DownTotal}} down in total</small></div>
 </div>
+{{with .Data.Avail}}{{template "availpanel" .}}{{end}}
 <h3>Availability by day</h3>
 <div class="card"><div class="ustrip">{{range .Data.Strip}}<i class="{{.Class}}" title="{{.Title}}"></i>{{end}}</div>
 <div class="muted">Oldest on the left, today on the right. Green 99.9% or better, light green 99%, amber 95%, red below that, grey no data.</div></div>
@@ -21,3 +22,8 @@
 {{range .Data.All}}<tr><td><b>{{.S.Name}}</b></td><td class="n">{{.Pct}}</td><td class="n">{{.Outages}}</td><td class="n">{{.Down}}</td><td><a href="/admin/uptime?site={{.S.ID}}&amp;days={{$days}}">details</a></td></tr>{{end}}</table></div>{{end}}
 {{end}}
 {{template "afoot" .}}{{end}}
+
+{{/* availpanel: one router's availability over time (availability_view.go), on the router page and the Uptime page. */}}
+{{define "availpanel"}}<section class="panel" id="avail" aria-labelledby="h-avail"><div class="avail-h"><div class="panel-h"><h2 id="h-avail">Availability</h2>{{if .Pct}}<span class="muted">{{.Pct}} up in this period</span>{{end}}</div>
+<nav class="seg" aria-label="Availability period">{{range .Periods}}<a href="{{.Href}}"{{if .On}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav></div>
+<p class="muted">Share of the monitor's checks the router answered, in each step of the chart. Gaps are times it was not checked.</p>{{.Chart}}</section>{{end}}

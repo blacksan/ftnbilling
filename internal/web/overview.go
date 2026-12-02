@@ -57,6 +57,7 @@ type overview struct {
 	Tasks                           []store.Task
 	RouterNames                     map[string]string
 	AnyRouter, AnyRunnable, Pending bool
+	Money, Network                  []ovChart // overview_charts.go
 }
 
 // adminDashboard draws billing.Overview (the same answer as GET /api/v1/overview)
@@ -158,6 +159,7 @@ func (s *Server) adminDashboard(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	})
+	o.Money, o.Network = s.moneyCharts(sc, now), s.networkCharts(sc, now)
 	p.Data["O"] = &o
 	s.render(w, "admin_dashboard", p)
 }

@@ -1,0 +1,27 @@
+{{/* The public home page (landing.go): only for a visit to the main site's own name; captive visitors get /pay. */}}
+{{define "landing"}}{{template "top" .}}<meta name="description" content="Fibre to your house. Pick a plan, pay by M-Pesa, and you are online in under a minute."></head><body class="landing"><a class="skip" href="#main">Skip to content</a>
+<header class="lbar"><a class="lmark" href="/"><img src="/favicon.svg" alt="" width="40" height="40"><span class="lname">{{.Brand}}</span></a>
+<nav class="lnav" aria-label="Site"><a href="#plans">Plans</a><a href="#how">How to pay</a>{{if or .Contacts.Phone .Contacts.Email .Contacts.WAHref}}<a href="#help">Support</a>{{end}}<a class="btn" href="/pay">Pay for internet</a></nav></header>
+<main id="main" tabindex="-1">
+<section class="lhero" aria-labelledby="l-h1"><div class="lcopy"><p class="eyebrow">Fibre internet</p>
+<h1 id="l-h1">Internet fit for the gods.</h1>
+<p class="lsub">Fibre to your house with the speed of a thunderbolt. Pick a plan, pay by <span class="nb">M-Pesa</span>, and you are online in under a minute.</p>
+<div class="lacts"><a class="btn" href="/pay">Pay for internet</a><a class="btn alt" href="#plans">See the plans</a></div></div>
+<div class="lart">{{template "brandlogo" .Brand}}</div></section>
+
+<section class="lsec" id="plans" aria-labelledby="l-plans"><h2 class="lh" id="l-plans">Plans</h2>
+{{if .Groups}}{{range .Groups}}<h3 class="lgrp">{{.Title}}</h3>
+<ul class="lplans">{{range .Packages}}<li class="lplan"><span class="lbl">{{.Name}}</span>
+<span class="spd"><b>{{.SpeedMbps}}</b> Mbps</span><span class="dur">{{dur .DurationMin}}</span>
+<span class="price">{{kesc .PriceKES}}</span><a class="btn alt" href="/pay">Choose {{.Name}}</a></li>{{end}}</ul>{{end}}
+{{else}}<div class="card lempty"><b>No plans are on sale right now.</b><p class="muted">We are setting them up. Contact us below and we will help you get connected.</p></div>{{end}}</section>
+
+<section class="lsec" id="how" aria-labelledby="l-how"><h2 class="lh" id="l-how">How to pay</h2>
+<ol class="lsteps"><li><span class="n" aria-hidden="true">1</span><b>Pick a plan</b><span>Choose the speed and length that suit your house.</span></li>
+<li><span class="n" aria-hidden="true">2</span><b>Pay by <span class="nb">M-Pesa</span></b><span>Enter your account number on the <a href="/pay">payment page</a> and approve the prompt on your phone.</span></li>
+<li><span class="n" aria-hidden="true">3</span><b>You are online</b><span>Your internet switches on in under a minute.</span></li></ol></section>
+
+{{if or .Contacts.Phone .Contacts.Email .Contacts.WAHref}}<div class="lsec" id="help">{{template "contacts" .Contacts}}</div>{{end}}
+</main>
+<footer class="lfoot"><span class="lname">{{.Brand}}</span><a href="/pay">Pay for internet</a></footer>
+</body></html>{{end}}
