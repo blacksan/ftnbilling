@@ -262,7 +262,7 @@ func (s *Server) adminUptime(w http.ResponseWriter, r *http.Request) {
 	cells, overall := s.ops.Fleet.Availability(cur.ID, days, now)
 	var strip []dayCell
 	for _, c := range cells {
-		t := c.Day.In(billing.EAT).Format("Mon 2 Jan")
+		t := c.Day.In(billing.EAT).Format("2 Jan 2006")
 		title := t + ": no data"
 		if c.Pct >= 0 {
 			title = fmt.Sprintf("%s: %.2f%% available", t, c.Pct)
@@ -288,9 +288,9 @@ func (s *Server) adminUptime(w http.ResponseWriter, r *http.Request) {
 		}
 		d := end.Sub(o.Start)
 		downTotal += d
-		row := outRow{Start: o.Start.In(billing.EAT).Format("Mon 2 Jan, 15:04"), Dur: ago(d), Cause: causeText(o.Cause), Open: o.Open()}
+		row := outRow{Start: whenEAT(o.Start), Dur: ago(d), Cause: causeText(o.Cause), Open: o.Open()}
 		if !o.Open() {
-			row.End = o.End.In(billing.EAT).Format("Mon 2 Jan, 15:04")
+			row.End = whenEAT(o.End)
 		}
 		rows = append(rows, row)
 	}

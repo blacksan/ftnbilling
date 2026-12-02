@@ -4,8 +4,12 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"regexp"
 	"strconv"
+	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"ispbill/internal/billing"
 	"ispbill/internal/metrics"
@@ -22,7 +26,10 @@ type ovStep struct {
 	Done                    bool
 }
 
-type ovFeed struct{ Time, Kind, Text, Href string }
+type ovFeed struct{ Time, Kind, Text, Href, Amt, Rest string }
+
+// feedAmount splits "KES 1,500 from A2" into the amount (drawn in gold) and the rest.
+var feedAmount = regexp.MustCompile(`^(KES [0-9,]+)(.*)$`)
 
 type ovNext struct {
 	Text, Href string
@@ -98,6 +105,9 @@ func (s *Server) adminDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, f := range ov.Today {
 		item := ovFeed{Kind: f.Kind, Text: f.Text}
+		if m := feedAmount.FindStringSubmatch(f.Text); m != nil {
+			item.Amt, item.Rest = m[1], m[2]
+		}
 		if t, err := time.Parse(time.RFC3339, f.Time); err == nil {
 			item.Time = t.In(billing.EAT).Format("15:04")
 		}
@@ -171,7 +181,30 @@ func plural(n int) string {
 	return "s"
 }
 
-func nowEAT(t time.Time) string { return t.In(billing.EAT).Format("Mon 2 Jan, 15:04") }
+func nowEAT(t time.Time) string { return whenEAT(t) }
+
+// whenEAT is the one way the admin and the customer pages write a moment: "2 Dec 2026, 07:54", 24-hour, East
+// Africa Time (app.js when() writes the same in the browser).
+func whenEAT(t time.Time) string { return t.In(billing.EAT).Format("2 Jan 2006, 15:04") }
+
+// monthText writes a "2006-01" month key as "Dec 2026"; anything else comes back unchanged.
+func monthText(k string) string {
+	if t, err := time.Parse("2006-01", k); err == nil {
+		return t.Format("Jan 2006")
+	}
+	return k
+}
+
+// statusLabel writes a status word as a label: underscores and dashes become spaces and the first
+// letter is upper case ("in_stock" -> "In stock", "active" -> "Active"). Every pill uses it.
+func statusLabel(v any) string {
+	s := strings.TrimSpace(strings.NewReplacer("_", " ", "-", " ").Replace(fmt.Sprint(v)))
+	if s == "" {
+		return s
+	}
+	r, n := utf8.DecodeRuneInString(s)
+	return string(unicode.ToUpper(r)) + s[n:]
+}
 
 // fmtBps writes a bit rate the way a person reads it.
 func fmtBps(v float64) string {

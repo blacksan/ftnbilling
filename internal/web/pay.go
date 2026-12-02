@@ -495,7 +495,7 @@ func (s *Server) payChoose(w http.ResponseWriter, r *http.Request, p payPage, a 
 		for _, pk := range g.Packages {
 			if until, bl := s.svc.LowerPlanBlocked(a, pk); bl {
 				p.Blocked[pk.ID] = true
-				p.BlockedUntil = nbsp(until.In(billing.EAT).Format("Mon 2 Jan 2006"))
+				p.BlockedUntil = nbsp(until.In(billing.EAT).Format("2 Jan 2006"))
 				p.BlockedShort = nbsp(until.In(billing.EAT).Format("2 Jan"))
 			}
 		}

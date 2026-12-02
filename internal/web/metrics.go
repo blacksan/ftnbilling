@@ -164,7 +164,7 @@ func (s *Server) adminMetricsFlat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	lay := metrics.XLayout(fr.Tier, period)
-	line := metrics.LineChart(metrics.LineOpts{T: fr.Series.T, XLayout: lay, Unit: "Mbps", CapLine: fr.Row.CapMbps, CapLabel: fmt.Sprintf("package %.0f", fr.Row.CapMbps),
+	line := metrics.LineChart(metrics.LineOpts{T: fr.Series.T, XLayout: lay, Unit: "Mbps", CapLine: fr.Row.CapMbps, CapLabel: fmt.Sprintf("plan %.0f", fr.Row.CapMbps),
 		Series: metrics.SpeedSeries(fr.Series.Vals["down"], fr.Series.Vals["up"]), Ticks: metrics.SpeedTicks,
 		Empty: "No traffic recorded for this house in this period."})
 	pg.Data = map[string]any{"F": fr, "Row": fr.Row, "Period": string(period), "Periods": metrics.Periods,

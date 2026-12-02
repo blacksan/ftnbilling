@@ -103,7 +103,11 @@ func barsV(bars []VBar, w, h int, label, unit string) template.HTML {
 		h = 170
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, `<svg class="bars" viewBox="0 0 %d %d" role="img" aria-label="%s"><title>%s</title>`, w, h, esc(label), esc(label))
+	cls := "bars"
+	if unit == "KES" { // money reads in gold (app.css svg.bars.money)
+		cls += " money"
+	}
+	fmt.Fprintf(&b, `<svg class="%s" viewBox="0 0 %d %d" role="img" aria-label="%s"><title>%s</title>`, cls, w, h, esc(label), esc(label))
 	if len(bars) == 0 {
 		fmt.Fprintf(&b, `<text x="%d" y="%d" text-anchor="middle">Nothing to show yet</text></svg>`, w/2, h/2)
 		return template.HTML(b.String())

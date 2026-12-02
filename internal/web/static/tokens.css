@@ -4,8 +4,8 @@
    checks WCAG contrast, so keep each custom property on the form
    --name:#rrggbb;  */
 
-@font-face{font-family:"FTN Sans";font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/outfit-latin-wght-normal.woff2) format("woff2")}
-@font-face{font-family:"FTN Mono";font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/geist-mono-latin-wght-normal.woff2) format("woff2")}
+@font-face{font-family:"Outfit";font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/outfit-latin-wght-normal.woff2) format("woff2")}
+@font-face{font-family:"Geist Mono";font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/geist-mono-latin-wght-normal.woff2) format("woff2")}
 
 /* ---- tokens: light (default) ------------------------------------------- */
 :root{
@@ -15,7 +15,7 @@
   --ink:#0E2A30;--ink-2:#2D474C;--muted:#4F686D;
   --brand:#1B8380;--on-brand:#FFFFFF;--brand-ink:#166E6B;--brand-soft:#E2F1F0;--brand-hi:#5CC8C2;--focus:#1B8380;
   --side:#FFFFFF;--on-side:#0E2A30;--side-mut:#4F686D;--side-accent:#1B8380;
-  --gold:#8A6300;--gold-soft:#FBF0D6;
+  --gold:#856000;--gold-soft:#FBF0D6;
   --ok:#1B7A4B;--ok-soft:#E4F4EC;
   --warn:#7A5800;--warn-soft:#FFF4D6;--warn-fill:#F5B800;--on-warn-fill:#0E2A30;
   --bad:#B3382A;--bad-soft:#FCEBE8;
@@ -64,10 +64,31 @@
   --teal-50:#EDF7F7;--teal-100:#D2EDEC;--teal-200:#A6DAD8;--teal-300:#6FC0BE;--teal-400:#3FA2A0;--teal-500:#238683;--teal-600:#1A6D6B;--teal-700:#175756;--teal-800:#144645;--teal-900:#0F3433;
 }
 
+/* ---- print: always the light colours, whatever the theme (a dark page wastes ink and reads badly) ---- */
+@media print{
+  :root:root:root{
+    color-scheme:light;
+    --bg:#F2F6F6;--surface:#FFFFFF;--surface-2:#EAF1F1;--surface-3:#E1EAEA;--bar:#FFFFFF;
+    --line:#DCE6E7;--line-strong:#6E868A;--field:#6E868A;
+    --ink:#0E2A30;--ink-2:#2D474C;--muted:#4F686D;
+    --brand:#1B8380;--on-brand:#FFFFFF;--brand-ink:#166E6B;--brand-soft:#E2F1F0;--brand-hi:#5CC8C2;--focus:#1B8380;
+    --side:#FFFFFF;--on-side:#0E2A30;--side-mut:#4F686D;--side-accent:#1B8380;
+    --gold:#856000;--gold-soft:#FBF0D6;
+    --ok:#1B7A4B;--ok-soft:#E4F4EC;
+    --warn:#7A5800;--warn-soft:#FFF4D6;--warn-fill:#F5B800;--on-warn-fill:#0E2A30;
+    --bad:#B3382A;--bad-soft:#FCEBE8;
+    --info:#1F5FBF;--info-soft:#E8F0FD;
+    --chart-1:#1B8380;--chart-2:#8A6300;--chart-3:#B8628F;--chart-4:#6E868A;--chart-5:#1F5FBF;--chart-grid:#D3DFE0;
+    --hover:brightness(.92); /* hover darkens in light, so white text on teal keeps its contrast */
+    --teal-50:#EDF7F7;--teal-100:#D2EDEC;--teal-200:#A6DAD8;--teal-300:#6FC0BE;--teal-400:#3FA2A0;--teal-500:#238683;--teal-600:#1A6D6B;--teal-700:#175756;--teal-800:#144645;--teal-900:#0F3433;
+    --lift:none;--shadow:none;
+  }
+}
+
 /* ---- shared, theme independent: type, space, radius, motion --------------- */
 :root{
-  --f-sans:"FTN Sans",Outfit,system-ui,-apple-system,"Segoe UI",sans-serif;
-  --f-mono:"FTN Mono","Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --f-sans:Outfit,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
   /* one type scale */
   --fs-12:12px;--fs-13:13px;--fs-14:14px;--fs-16:16px;--fs-20:20px;--fs-24:24px;--fs-32:32px;
   /* 4px spacing scale */

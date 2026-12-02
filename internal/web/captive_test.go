@@ -332,7 +332,7 @@ func TestCaptiveExpiredFlatPaysWithMpesaAndComesBack(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("find: %d %s", code, html)
 	}
-	for _, want := range []string{"Flat 4B", "Plan ended", "Your internet is paused", "Choose a package", "Use the number on file", "07•• ••• 678", `Pay with <span class="nb">M-Pesa</span></span></button>`, "Mbps", "Have a voucher?"} {
+	for _, want := range []string{"Flat 4B", "Plan ended", "Your internet is paused", "Choose a plan", "Use the number on file", "07•• ••• 678", `Pay with <span class="nb">M-Pesa</span></span></button>`, "Mbps", "Have a voucher?"} {
 		if !strings.Contains(html, want) {
 			t.Errorf("package step lacks %q", want)
 		}
@@ -349,7 +349,7 @@ func TestCaptiveExpiredFlatPaysWithMpesaAndComesBack(t *testing.T) {
 	}
 	// The flat label alone shows a package list but no state and no phone number: a neighbour could type it.
 	_, byFlat, _ := c.pay(t, "/pay/find", url.Values{"code": {"Flat 4B"}})
-	if !strings.Contains(byFlat, "Choose a package") || strings.Contains(byFlat, `07•• ••• 678`) || strings.Contains(byFlat, "Plan ended") {
+	if !strings.Contains(byFlat, "Choose a plan") || strings.Contains(byFlat, `07•• ••• 678`) || strings.Contains(byFlat, "Plan ended") {
 		t.Errorf("by flat label must show packages only:\n%s", byFlat)
 	}
 	// Pay a day with a different (editable) phone number, typed in local format.

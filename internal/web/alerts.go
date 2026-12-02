@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"ispbill/internal/alerts"
-	"ispbill/internal/billing"
 	"ispbill/internal/notify"
 )
 
@@ -99,7 +98,7 @@ func (s *Server) adminAlerts(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		hist = append(hist, histRow{E: e, Label: alerts.Label(e.Rule), Building: names[e.SiteID],
-			Start: e.Start.In(billing.EAT).Format("Mon 2 Jan, 15:04"), Dur: ago(e.End.Sub(e.Start))})
+			Start: whenEAT(e.Start), Dur: ago(e.End.Sub(e.Start))})
 	}
 	set := s.ops.Alerts.Settings()
 	var rules []ruleRow
@@ -109,7 +108,7 @@ func (s *Server) adminAlerts(w http.ResponseWriter, r *http.Request) {
 	type muteRow struct{ ID, Name, Until string }
 	var mrows []muteRow
 	for id, until := range mutes {
-		mrows = append(mrows, muteRow{id, names[id], until.In(billing.EAT).Format("Mon 2 Jan, 15:04")})
+		mrows = append(mrows, muteRow{id, names[id], whenEAT(until)})
 	}
 	p.Data["Active"], p.Data["History"], p.Data["Rules"], p.Data["Set"] = act, hist, rules, set
 	p.Data["Channels"], p.Data["Mutes"], p.Data["Sites"] = s.channels(), mrows, sc.Sites

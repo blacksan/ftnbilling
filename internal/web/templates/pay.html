@@ -1,4 +1,4 @@
-{{define "voucher"}}<div class="card"><b>Have a voucher?</b>
+{{define "voucher"}}<div class="card voucher"><b>Have a voucher?</b>
 <form method="post" action="/pay/voucher"><input type="hidden" name="_pcsrf" value="{{.CSRF}}"><input type="hidden" name="tok" value="{{.Tok}}">
 <input type="text" name="voucher" placeholder="Voucher code" aria-label="Voucher code" autocapitalize="characters" autocomplete="off" required maxlength="40">
 <button type="submit" class="grey">Redeem voucher</button></form></div>{{end}}
@@ -8,12 +8,12 @@
 {{if .Found}}
 {{if .ByCode}}<div class="card plan"><span class="lbl">Your plan</span><p class="status">{{if eq .State "active"}}<span class="pill active">Active</span><span class="when">until <b class="nb">{{eat .ExpiresAt}}</b></span>
 {{else if eq .State "expired"}}<span class="pill expired">Plan ended · {{eatd .ExpiresAt}}</span>
-{{else}}<span class="pill new">No package yet</span>{{end}}</p>
-<p class="lead">{{if eq .State "active"}}Top up or change package{{else if eq .State "expired"}}Your internet is paused{{else}}Choose a package to switch on{{end}}</p></div>{{end}}
+{{else}}<span class="pill new">No plan yet</span>{{end}}</p>
+<p class="lead">{{if eq .State "active"}}Top up or change plan{{else if eq .State "expired"}}Your internet is paused{{else}}Choose a plan to switch on{{end}}</p></div>{{end}}
 {{if .Error}}<p class="err">{{nb .Error}}</p>{{end}}
 {{if .CanPay}}
 <form method="post" action="/pay/start"><input type="hidden" name="_pcsrf" value="{{.CSRF}}"><input type="hidden" name="tok" value="{{.Tok}}">
-{{$sel := .Selected}}{{if .Blocked}}<p class="note">Your plan runs until <b>{{.BlockedUntil}}</b>. Slower packages can be bought when it ends.</p>{{end}}<h2>Choose a package</h2>
+{{$sel := .Selected}}{{if .Blocked}}<p class="note">Your plan runs until <b>{{.BlockedUntil}}</b>. Slower plans can be bought when it ends.</p>{{end}}<h2>Choose a plan</h2>
 {{range .Groups}}<h2 class="grp">{{.Title}}</h2>
 {{range .Packages}}{{if index $.Blocked .ID}}<label class="pkg off"><input type="radio" name="package" value="{{.ID}}" disabled><b>{{.Name}}</b><small>{{dur .DurationMin}} · {{.SpeedMbps}} Mbps</small><strong class="price">{{kesc .PriceKES}}</strong><small class="why">From {{$.BlockedShort}}</small></label>{{else}}<label class="pkg"><input type="radio" name="package" value="{{.ID}}"{{if eq .ID $sel}} checked{{end}}><b>{{.Name}}</b><small>{{dur .DurationMin}} · {{.SpeedMbps}} Mbps</small><strong class="price">{{kesc .PriceKES}}</strong></label>{{end}}
 {{end}}{{end}}
@@ -30,7 +30,7 @@
 <div class="card"><b>Pay via voucher or contact us</b>
 <p class="muted">Online payment is not available right now. Redeem a voucher below, or call {{.Support}} or use the contacts at the bottom of this page.</p></div>
 {{template "voucher" .}}
-<h2>Our packages</h2>
+<h2>Our plans</h2>
 {{range .Groups}}<h2 class="grp">{{.Title}}</h2>
 {{range .Packages}}<div class="pkg info"><b>{{.Name}}</b><small>{{dur .DurationMin}} · {{.SpeedMbps}} Mbps</small><strong class="price">{{kesc .PriceKES}}</strong></div>
 {{end}}{{end}}

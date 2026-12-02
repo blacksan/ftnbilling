@@ -98,7 +98,7 @@ func TestPaymentsMpesaTabCountShareAndFilter(t *testing.T) {
 	if strings.Contains(html, "CASH000001") {
 		t.Error("the M-Pesa tab lists a cash payment")
 	}
-	if !strings.Contains(html, `?method=mpesa" aria-current="page">M-Pesa<span class="n">3</span>`) {
+	if !strings.Contains(html, `?method=mpesa" aria-current="page">M-Pesa <span class="n">3</span>`) {
 		i := strings.Index(html, `?method=mpesa"`)
 		t.Errorf("M-Pesa tab count should be 3: %s", html[i:i+200])
 	}

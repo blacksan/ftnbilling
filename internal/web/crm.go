@@ -380,6 +380,7 @@ func (s *Server) adminEquipmentView(w http.ResponseWriter, r *http.Request) {
 	p.eqCrumb(eqTabForKind(e.Kind))
 	p.Data["BackTab"] = eqTabForKind(e.Kind)
 	p.Detail = firstNonEmpty(e.Serial, e.MAC, e.Model, "Item")
+	p.Lead = "" // a detail page shows its own description, not the list page's
 	sort.Slice(hist, func(i, j int) bool { return hist[i].Ev.Time.After(hist[j].Ev.Time) })
 	p.Data["E"], p.Data["Acct"], p.Data["Cust"], p.Data["Hist"], p.Data["Accts"] = e, acct, cust, hist, accts
 	p.Data["Kinds"], p.Data["Statuses"] = billing.EquipmentKinds, billing.EquipmentStatuses

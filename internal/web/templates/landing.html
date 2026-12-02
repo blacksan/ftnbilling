@@ -13,7 +13,7 @@
 {{if .Groups}}{{range .Groups}}<h3 class="lgrp">{{.Title}}</h3>
 <ul class="lplans">{{range .Packages}}<li class="lplan"><span class="lbl">{{.Name}}</span>
 <span class="spd"><b>{{.SpeedMbps}}</b> Mbps</span><span class="dur">{{dur .DurationMin}}</span>
-<span class="price">{{kesc .PriceKES}}</span><a class="btn alt" href="/pay">Choose {{.Name}}</a></li>{{end}}</ul>{{end}}
+<span class="price">{{kesc .PriceKES}}</span><a class="btn alt" href="/pay" aria-label="Choose {{.Name}}">Choose</a></li>{{end}}</ul>{{end}}
 {{else}}<div class="card lempty"><b>No plans are on sale right now.</b><p class="muted">We are setting them up. Contact us below and we will help you get connected.</p></div>{{end}}</section>
 
 <section class="lsec" id="how" aria-labelledby="l-how"><h2 class="lh" id="l-how">How to pay</h2>

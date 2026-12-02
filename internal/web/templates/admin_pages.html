@@ -5,17 +5,17 @@
 <div class="stats">
 {{template "stat" (dict "K" "Money in today" "V" (kes $o.Today) "S" (printf "Yesterday %s" (kes $o.Yesterday)) "Icon" "cash" "Feature" true "Spark" $o.Spark "Href" "/admin/payments")}}
 {{template "stat" (dict "K" "Active houses" "V" $o.Active "Of" (printf "of %d" $o.TotalAccts) "S" (printf "%d end within 7 days" $o.Expiring7) "Icon" "accounts" "Tone" "ok" "Href" "/admin/accounts?tab=active")}}
-{{template "stat" (dict "K" "Online now" "V" $o.Online "S" "houses pulling traffic" "Icon" "live" "Href" "/admin/live")}}
+{{template "stat" (dict "K" "Online now" "V" $o.Online "S" "houses pulling traffic" "Icon" "online" "Href" "/admin/live")}}
 {{template "stat" (dict "K" "Routers online" "V" $o.RoutersOnline "Of" (printf "of %d" $o.RoutersTotal) "S" (printf "%d need a look" (sub $o.RoutersTotal $o.RoutersOnline)) "Icon" "sites" "Tone" "info" "Href" "/admin/routers")}}
 {{template "stat" (dict "K" "Unmatched" "V" $o.Unmatched "S" "payments to assign" "Icon" "unmatched" "Tone" (cond (gt $o.Unmatched 0) "warn" "") "Href" "/admin/unmatched")}}
 </div>
 <div class="grid c21">
 <div class="stack-col">
 <section class="panel" aria-labelledby="h-today"><div class="panel-h"><h2 id="h-today">Today</h2><a href="/admin/payments">All payments</a></div>
-{{if $o.Feed}}<ul class="feed">{{range $o.Feed}}<li><time>{{.Time}}</time><span>{{if .Href}}<a href="{{.Href}}">{{.Text}}</a>{{else}}{{.Text}}{{end}}</span></li>{{end}}</ul>
+{{if $o.Feed}}<ul class="feed">{{range $o.Feed}}<li><time>{{.Time}}</time><span>{{if .Href}}<a href="{{.Href}}">{{template "feedtext" .}}</a>{{else}}{{template "feedtext" .}}{{end}}</span></li>{{end}}</ul>
 {{else}}<p class="muted">Quiet so far. Payments and plan changes show here as they happen.</p>{{end}}</section>
 <section class="panel" aria-labelledby="h-renew"><div class="panel-h"><h2 id="h-renew">Renewals in 48 hours</h2><a href="/admin/accounts?tab=active">Subscribers</a></div>
-{{if $o.Renewals}}<div class="tw" style="border:0;margin:0"><table class="rs"><thead><tr><th>House number</th><th>Plan</th><th>Router</th><th>Ends</th><th class="n">Left</th></tr></thead><tbody>
+{{if $o.Renewals}}<div class="tw u-flat"><table class="rs"><thead><tr><th>House number</th><th>Plan</th><th>Router</th><th>Ends</th><th class="n">Left</th></tr></thead><tbody>
 {{range $o.Renewals}}<tr><td class="who" data-label="House number"><b><a href="/admin/accounts/view?code={{.Code}}">{{.Flat}}</a></b><span>{{.Tenant}}</span></td><td data-label="Plan" class="wrap">{{.Package}}</td><td data-label="Router">{{.Router}}</td><td data-label="Ends">{{.Expires}}</td><td class="n" data-label="Left">{{.Left}}</td></tr>{{end}}</tbody></table></div>
 {{else}}<p class="muted nil">Nobody's plan ends in the next two days.</p>{{end}}</section>
 <section class="panel" aria-labelledby="h-exp"><div class="panel-h"><h2 id="h-exp">Plans ending, next 14 days</h2></div>{{$o.Expiries}}</section>
@@ -32,41 +32,44 @@
 {{template "ovgroup" (dict "Key" "money" "Title" "Money" "Charts" $o.Money)}}
 {{template "ovgroup" (dict "Key" "network" "Title" "Network" "Charts" $o.Network)}}
 {{if $o.Tasks}}<section class="panel" aria-labelledby="h-tasks"><div class="panel-h"><h2 id="h-tasks">Pending router actions</h2></div>
-<div class="tw" style="border:0;margin:0"><table class="rs"><thead><tr>{{if .Data.ShowSite}}<th>Router</th>{{end}}<th>Account code</th><th>What</th><th class="n">Tries</th><th>Next try</th><th>Last error</th></tr></thead><tbody>
+<div class="tw u-flat"><table class="rs"><thead><tr>{{if .Data.ShowSite}}<th>Router</th>{{end}}<th>Account code</th><th>What</th><th class="n">Tries</th><th>Next try</th><th>Last error</th></tr></thead><tbody>
 {{$d := .}}{{range $o.Tasks}}<tr>{{if $d.Data.ShowSite}}<td data-label="Router">{{index $d.Data.SiteNames .SiteID}}</td>{{end}}<td data-label="Account code"><code>{{.Code}}</code></td><td data-label="What">{{.Reason}}</td><td class="n" data-label="Tries">{{.Attempts}}</td><td data-label="Next try">{{eat .NextTry}}</td><td class="bad" data-label="Error">{{.LastErr}}</td></tr>{{end}}</tbody></table></div>
-<p class="muted" style="margin:10px 0 0">Retried automatically.</p></section>{{end}}
+<p class="muted u-mt3">Retried automatically.</p></section>{{end}}
 {{template "afoot" .}}{{end}}
 
 {{/* ovgroup: one collapsible group of Overview charts; works without script (details/summary). */}}
+{{/* feedtext: an Overview feed line with its amount in gold */}}
+{{define "feedtext"}}{{if .Amt}}<span class="money">{{.Amt}}</span>{{.Rest}}{{else}}{{.Text}}{{end}}{{end}}
+
 {{define "ovgroup"}}{{if .Charts}}<details class="ovgroup" open data-ov="{{.Key}}"><summary><h2>{{.Title}}</h2></summary>
 <div class="ovcharts">{{range .Charts}}<section class="panel"><div class="panel-h"><h2>{{.Title}}</h2><span class="muted">{{.Sub}}</span></div>{{.Chart}}</section>{{end}}</div></details>{{end}}{{end}}
 
 {{define "admin_accounts"}}{{template "ahead" .}}{{$d := .}}{{$c := .Data.Cnt}}
 <div class="stats">
 {{template "stat" (dict "K" "All subscribers" "V" .Data.Total "S" (printf "%d active" (index $c "active")) "Icon" "accounts" "Feature" true)}}
-{{template "stat" (dict "K" "Online" "V" .Data.Online "S" "connected right now" "Icon" "live" "Href" "/admin/live")}}
+{{template "stat" (dict "K" "Online" "V" .Data.Online "S" "connected right now" "Icon" "online" "Href" "/admin/live")}}
 {{template "stat" (dict "K" "Expiring in 7 days" "V" .Data.Expiring "S" "plans about to end" "Icon" "clock" "Tone" "warn" "Href" "/admin/accounts?tab=active")}}
 {{template "stat" (dict "K" "New this week" "V" .Data.Fresh "S" "accounts added" "Icon" "plus" "Tone" "info")}}
-{{template "stat" (dict "K" "At risk" "V" .Data.AtRisk "S" "active, unseen for 7 days" "Icon" "warn" "Tone" (cond (gt .Data.AtRisk 0) "bad" ""))}}
+{{template "stat" (dict "K" "At risk" "V" .Data.AtRisk "S" "active, unseen for 7 days" "Icon" "risk" "Tone" (cond (gt .Data.AtRisk 0) "bad" ""))}}
 </div>
 <nav class="tabs" aria-label="Filter subscribers">
-{{range $t := (seq "all|All" "active|Active" "expired|Expired" "suspended|Suspended" "new|New" "conflict|MAC conflict")}}{{$k := index (split $t "|") 0}}{{$l := index (split $t "|") 1}}<a class="tab" href="/admin/accounts?tab={{$k}}{{if $d.Data.Q}}&amp;q={{$d.Data.Q}}{{end}}"{{if eq $k $d.Data.Tab}} aria-current="page"{{end}}>{{$l}}<span class="n">{{index $c $k}}</span></a>{{end}}
+{{range $t := (seq "all|All" "active|Active" "expired|Expired" "suspended|Suspended" "new|New" "conflict|MAC conflict")}}{{$k := index (split $t "|") 0}}{{$l := index (split $t "|") 1}}<a class="tab" href="/admin/accounts?tab={{$k}}{{if $d.Data.Q}}&amp;q={{$d.Data.Q}}{{end}}"{{if eq $k $d.Data.Tab}} aria-current="page"{{end}}>{{$l}} <span class="n">{{index $c $k}}</span></a>{{end}}
 </nav>
-<form class="f searchbar" method="get" action="/admin/accounts" role="search"><input type="hidden" name="tab" value="{{.Data.Tab}}"><input name="q" type="search" value="{{.Data.Q}}" placeholder="Search name, house, phone, MAC" aria-label="Search subscribers"><button class="ghost" type="submit">Search</button></form>
+<form class="filter" method="get" action="/admin/accounts" role="search"><input type="hidden" name="tab" value="{{.Data.Tab}}"><input name="q" type="search" value="{{.Data.Q}}" placeholder="Search name, house, phone, MAC" aria-label="Search subscribers"><button class="ghost" type="submit">Search</button></form>
 {{if .Data.Rows}}<div class="tw tall"><table class="rs"><thead><tr><th>Customer</th><th>Contact</th><th>Plan</th><th>Expires</th><th>Last seen</th>{{if .Data.ShowSite}}<th>Router</th>{{end}}<th>On router</th><th>Status</th></tr></thead><tbody>
 {{range .Data.Rows}}<tr><td class="who"><b><a href="/admin/accounts/view?code={{.A.Code}}">{{if .A.Tenant}}{{.A.Tenant}}{{else}}{{house .A.Unit}}{{end}}</a></b><span>{{if .Apartment}}{{.Apartment}} &middot; {{end}}{{if house .A.Unit}}{{house .A.Unit}} &middot; {{end}}<code>{{.A.Code}}</code></span></td>
-<td data-label="Contact" class="mono">{{if .A.Phone}}{{phone .A.Phone}}{{else}}<span class="muted">none</span>{{end}}</td><td data-label="Plan" class="wrap">{{if .Pkg.Name}}{{.Pkg.Name}}{{else}}<span class="muted">no plan</span>{{end}}</td>
+<td data-label="Contact">{{if .A.Phone}}{{phone .A.Phone}}{{else}}<span class="muted">none</span>{{end}}</td><td data-label="Plan" class="wrap">{{if .Pkg.Name}}{{.Pkg.Name}}{{else}}<span class="muted">no plan</span>{{end}}</td>
 <td data-label="Expires">{{if not .A.ExpiresAt.IsZero}}{{eats .A.ExpiresAt}}{{else}}<span class="muted">not started</span>{{end}}</td>
-<td data-label="Last seen">{{if .Online}}<span class="pill online">online now</span>{{else if .Seen}}{{.Seen}}{{else}}<span class="muted">never</span>{{end}}</td>
+<td data-label="Last seen">{{if .Online}}<span class="pill online">Online now</span>{{else if .Seen}}{{.Seen}}{{else}}<span class="muted">never</span>{{end}}</td>
 {{if $d.Data.ShowSite}}<td data-label="Router">{{.Router}}</td>{{end}}
-<td data-label="On router"><span class="pill {{.SyncCls}}">{{.Sync}}</span></td><td data-label="Status"><span class="pill {{.State}}">{{.State}}</span>{{if .A.MACConflict}} <span class="pill failed">MAC conflict</span>{{end}}</td></tr>{{end}}</tbody></table></div>
+<td data-label="On router"><span class="pill {{.SyncCls}}">{{label .Sync}}</span></td><td data-label="Status"><span class="pill {{.State}}">{{label .State}}</span>{{if .A.MACConflict}} <span class="pill failed">MAC conflict</span>{{end}}</td></tr>{{end}}</tbody></table></div>
 {{else if .Data.Q}}{{template "empty" (dict "Title" "No match" "Text" "Nobody matches that search in this view." "Acts" (acts "Clear search|/admin/accounts"))}}
 {{else}}{{template "empty" (dict "Title" "No subscribers here yet" "Text" "Add the first customer: a name, a plan, a router and the ONT's MAC address. The server sets up the rest." "Acts" (acts "Add customer|#modal:addcustomer"))}}{{end}}
 {{if .Data.FormMAC}}<span hidden data-autoopen="addcustomer" data-mac="{{.Data.FormMAC}}" data-flat="{{.Data.FormFlat}}" data-site="{{.Data.FormSite}}"></span>{{end}}
 {{template "afoot" .}}{{end}}
 
 {{define "admin_account"}}{{template "ahead" .}}{{$A := .Data.A}}{{$d := .}}{{$tab := .Data.Tab}}
-<div class="rhead"><span class="pill {{.Data.State}}">{{.Data.State}}</span>{{if $A.MACConflict}}<a class="pill failed" href="#replace-ont" title="Another house uses this MAC. Replace the ONU below.">MAC conflict</a>{{end}}{{if .Multi}}<span class="muted">Router: {{.Data.AcctSite}}</span>{{end}}</div>
+<div class="rhead"><span class="pill {{.Data.State}}">{{label .Data.State}}</span>{{if $A.MACConflict}}<a class="pill failed" href="#replace-ont" title="Another house uses this MAC. Replace the ONU below.">MAC conflict</a>{{end}}{{if .Multi}}<span class="muted">Router: {{.Data.AcctSite}}</span>{{end}}</div>
 <div class="stats">
 {{template "stat" (dict "K" "Plan" "V" (cond (ne .Data.Pkg.Name "") .Data.Pkg.Name "None") "S" (cond (ne .Data.Pkg.Name "") (printf "%d Mbps" .Data.Pkg.SpeedMbps) "no plan yet") "Icon" "packages" "Feature" true)}}
 {{template "stat" (dict "K" "Expires" "V" (cond $A.Suspended "Suspended" (cond $A.ExpiresAt.IsZero "Not started" (left $A.ExpiresAt))) "S" (cond $A.ExpiresAt.IsZero "pays to start" (eat $A.ExpiresAt)) "Icon" "clock" "Tone" (cond $A.Suspended "bad" (cond (and (not $A.ExpiresAt.IsZero) (endsSoon $A.ExpiresAt)) "warn" "")))}}
@@ -82,27 +85,27 @@
 <label class="ck half"><input type="checkbox" name="wa_optout" value="1"{{if $A.WAOptOut}} checked{{end}}> Tenant opted out of WhatsApp messages</label></div>
 <label class="field">Notes<textarea name="notes" rows="2" maxlength="300">{{$A.Notes}}</textarea></label><button>Save details</button></form></section>
 {{template "onu_card" .}}
-<section class="panel{{if .Data.OLTMACWarn}} hl{{end}}" id="replace-ont"><h2>Replace the ONU</h2><p class="muted" style="margin:6px 0 10px">Updates the router to the new ONU's WAN MAC and ends the session on the old one.</p>
+<section class="panel{{if .Data.OLTMACWarn}} hl{{end}}" id="replace-ont"><h2>Replace the ONU</h2><p class="muted u-sub">Updates the router to the new ONU's WAN MAC and ends the session on the old one.</p>
 {{if .Data.ONUStock}}<form method="post" action="/admin/accounts/swaponu" class="f" data-confirm="Swap the ONU of this house? The router switches to the new ONU's WAN MAC. The old ONU is unlinked and factory-reset at its next check-in."><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$A.ID}}"><div class="two"><label class="field">New ONU from the register<select name="equipment">{{range .Data.ONUStock}}<option value="{{.ID}}">{{.Serial}} {{.MAC}}</option>{{end}}</select></label><label class="field">Old ONU becomes<select name="old"><option value="returned">returned</option><option value="faulty">faulty</option><option value="in_stock">in stock (only after it was reset)</option><option value="retired">retired</option></select></label></div><button>Swap ONU</button></form>
 <details class="mt-3"><summary>The new ONU is not in the register: enter its MAC by hand</summary>{{else}}<details open><summary>Enter the new ONU's MAC</summary>{{end}}
 <form method="post" action="/admin/accounts/mac" class="f mt-3"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$A.ID}}">
 <label class="field">New ONU WAN MAC<input name="mac" placeholder="e.g. AA:BB:CC:DD:EE:FF" required class="mono"></label><button>Change MAC</button></form>
-<p class="muted" style="margin:10px 0 0">The New devices page lists what the router sees: <a href="/admin/devices">pick a MAC there</a> and attach it to this house.</p></details></section>
+<p class="muted u-mt3">The New devices page lists what the router sees: <a href="/admin/devices">pick a MAC there</a> and attach it to this house.</p></details></section>
 <section class="panel"><h2>Actions</h2><div class="mt-3 row">
 <form method="post" action="/admin/accounts/suspend" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$A.ID}}"><input type="hidden" name="suspend" value="{{if $A.Suspended}}0{{else}}1{{end}}"><button class="ghost">{{if $A.Suspended}}Unsuspend{{else}}Suspend{{end}}</button></form>
 </div>
 <form method="post" action="/admin/accounts/extend" class="mt-4 f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$A.ID}}">
 <label class="field half">Free grant<select name="package">{{range .Data.Pkgs}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label><label class="field half">Reason<input name="note" placeholder="optional"></label>
 <label class="ck"><input type="checkbox" name="force" value="1"> apply even if lower speed</label><button>Add time</button></form></section>
-<section class="panel"><h2>Change plan</h2><p class="muted" style="margin:6px 0 10px">No payment is recorded. The session restarts at the new speed.</p>
+<section class="panel"><h2>Change plan</h2><p class="muted u-sub">No payment is recorded. The session restarts at the new speed.</p>
 <form method="post" action="/admin/accounts/package" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$A.ID}}">
 <label class="field">New plan<select name="package">{{$cur := $A.PackageID}}{{range .Data.Pkgs}}<option value="{{.ID}}"{{if eq .ID $cur}} selected{{end}}>{{.Name}} ({{.SpeedMbps}} Mbps)</option>{{end}}</select></label>
 <label class="field">Time<select name="mode"><option value="keep">keep current expiry</option><option value="fresh">start fresh from now</option></select></label><button>Change plan</button></form>
 <form class="f mt-3" method="post" action="/admin/accounts/endplan" data-confirm="End the current plan now? The house goes offline."><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$A.ID}}"><button class="ghost">End plan now</button><p class="muted">Expires it at once. Record any refund in Payments.</p></form></section>
 <section class="panel"><h2>Apartment and house number</h2>
-<p style="margin:6px 0 10px">{{if $A.ApartmentID}}<a href="/admin/apartments/view?id={{$A.ApartmentID}}">{{.Data.AptName}}</a> &middot; house number <b>{{$A.Unit}}</b> &middot; router {{.Data.AcctSite}}{{else}}<span class="bad">No apartment yet.</span>{{end}}</p>
+<p class="u-sub">{{if $A.ApartmentID}}<a href="/admin/apartments/view?id={{$A.ApartmentID}}">{{.Data.AptName}}</a> &middot; house number <b>{{$A.Unit}}</b> &middot; router {{.Data.AcctSite}}{{else}}<span class="bad">No apartment yet.</span>{{end}}</p>
 {{if .Data.Problem}}<p class="flash bad" role="status">{{.Data.Problem}}</p>{{end}}
-{{if .CanWrite}}<p class="muted" style="margin:0 0 10px">Change the apartment and house number here. Pick another router to move the house: the lease and queue move to it (the ONU must be on its network).</p>
+{{if .CanWrite}}<p class="muted u-mb3">Change the apartment and house number here. Pick another router to move the house: the lease and queue move to it (the ONU must be on its network).</p>
 <form method="post" action="/admin/accounts/apartment" class="f" data-apt-move data-confirm="Move this customer? The old router loses their lease and queue."><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$A.ID}}">
 <div class="two"><label class="field">Apartment<select name="apartment_id" required data-apt-select>{{$cur := $A.ApartmentID}}{{range .Data.AptOpts}}<option value="{{.ID}}" data-routers="{{range $i, $r := .Routers}}{{if $i}},{{end}}{{$r}}{{end}}" data-address="{{.Address}}" data-subs="{{.Subscribers}}" data-router-names="{{range $i, $r := .RouterNames}}{{if $i}}, {{end}}{{$r}}{{end}}"{{if eq .ID $cur}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
 <label class="field">House number<input name="unit" value="{{$A.Unit}}" required autocomplete="off"></label></div>
@@ -110,11 +113,11 @@
 <button>Save apartment and house number</button></form>{{end}}</section>
 </div>
 {{template "acct_cards" .}}
-<section class="panel danger"><h2 class="bad">Delete account</h2><p class="muted" style="margin:6px 0 10px">Removes the house and its router entries. Payments stay in the ledger. Type the account code <b>{{$A.Code}}</b> to confirm.</p>
-<form method="post" action="/admin/accounts/delete" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$A.ID}}"><input name="confirm" placeholder="type code" required autocomplete="off" style="text-transform:uppercase" aria-label="Account code"><button>Delete account</button></form></section>
+<section class="panel danger"><h2 class="bad">Delete account</h2><p class="muted u-sub">Removes the house and its router entries. Payments stay in the ledger. Type the account code <b>{{$A.Code}}</b> to confirm.</p>
+<form method="post" action="/admin/accounts/delete" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$A.ID}}"><input class="upper" name="confirm" placeholder="type code" required autocomplete="off" aria-label="Account code"><button>Delete account</button></form></section>
 {{else if eq $tab "payments"}}
 {{if .Data.Payments}}<div class="tw"><table class="rs"><thead><tr><th>Paid at</th><th>Receipt</th><th>Method</th><th class="n">Amount</th><th>Plan</th><th>Status</th><th>Note</th></tr></thead><tbody>
-{{range .Data.Payments}}<tr><td data-label="Paid at">{{eats .PaidAt}}</td><td data-label="Receipt" class="mono">{{.Key}}</td><td data-label="Method">{{method .Method}}</td><td class="n" data-label="Amount">{{num .AmountKES}}</td><td data-label="Plan" class="wrap">{{(pkgOf $d.Data.PkgMap .PackageID).Name}}</td><td data-label="Status"><span class="pill {{.Status}}">{{.Status}}</span></td><td data-label="Note" class="pnote">{{.Note}}</td></tr>{{end}}</tbody></table></div>
+{{range .Data.Payments}}<tr><td data-label="Paid at">{{eats .PaidAt}}</td><td data-label="Receipt" class="mono">{{.Key}}</td><td data-label="Method">{{method .Method}}</td><td class="n money" data-label="Amount">{{num .AmountKES}}</td><td data-label="Plan" class="wrap">{{(pkgOf $d.Data.PkgMap .PackageID).Name}}</td><td data-label="Status"><span class="pill {{.Status}}">{{label .Status}}</span></td><td data-label="Note" class="pnote">{{.Note}}</td></tr>{{end}}</tbody></table></div>
 {{else}}{{template "empty" (dict "Title" "No payments yet" "Text" "When this house pays by M-Pesa, voucher or cash, it shows here." "Acts" (acts (printf "Record a payment|/admin/payments/record?account=%s" $A.Code)))}}{{end}}
 <p><a href="/admin/payments/record?account={{$A.Code}}">Record an M-Pesa payment for this house</a></p>
 {{else if eq $tab "usage"}}
@@ -145,40 +148,40 @@
 <td class="who" data-label="Where">{{if $g.Unassigned}}<b>{{$g.Building}}</b><span>{{house $g.Unit}}</span><span>no router yet</span>{{else}}<b>{{$g.ApartmentName}}</b><span>{{house $g.Unit}}</span>{{if $d.Data.ShowSite}}<span>{{$g.SiteName}}</span>{{end}}{{end}}</td>
 <td data-label="When">{{eats $g.CreatedAt}}</td>
 <td class="wrap nb ufm" data-label="Device and decision">{{if $d.CanWrite}}{{if $g.Unassigned}}<form method="post" action="/admin/registrations/assign" id="rf-{{$g.ID}}" class="f"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="id" value="{{$g.ID}}">
-<p class="muted" style="margin:0">The visitor's address matches several routers. Choose the router and apartment.</p>
+<p class="muted u-m0">The visitor's address matches several routers. Choose the router and apartment.</p>
 <label class="field">Router and apartment<select name="target"><option value="">Choose</option>{{range $d.Data.AssignChoices}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select></label>
 </form>
 {{else}}<form method="post" action="/admin/registrations/approve" id="rf-{{$g.ID}}" class="f"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="id" value="{{$g.ID}}">
-<fieldset class="field" style="border:0;padding:0;margin:0"><legend>Device</legend>
-{{range $i, $c := $g.Candidates}}{{if lt $i 5}}{{template "reg_cand" $c}}{{end}}{{else}}<p class="muted" style="margin:0">No device seen yet.</p>{{end}}
+<fieldset class="field u-bare"><legend>Device</legend>
+{{range $i, $c := $g.Candidates}}{{if lt $i 5}}{{template "reg_cand" $c}}{{end}}{{else}}<p class="muted u-m0">No device seen yet.</p>{{end}}
 {{if gt (len $g.Candidates) 5}}<details><summary>Show {{sub (len $g.Candidates) 5}} more devices</summary>{{range $i, $c := $g.Candidates}}{{if ge $i 5}}{{template "reg_cand" $c}}{{end}}{{end}}</details>{{end}}</fieldset>
 <label class="field">or type a MAC<input name="mac_typed" placeholder="AA:BB:CC:DD:EE:FF" class="mono" autocomplete="off"></label>
-{{if $g.GuessMAC}}<p class="muted" style="margin:0">Likely: the only device first seen within 10 minutes of the request. Check before approving.</p>{{end}}
+{{if $g.GuessMAC}}<p class="muted u-m0">Likely: the only device first seen within 10 minutes of the request. Check before approving.</p>{{end}}
 </form>{{end}}
 <div class="btns mt-2"><button form="rf-{{$g.ID}}">{{if $g.Unassigned}}Assign{{else}}Approve{{end}}</button><form method="post" action="/admin/registrations/reject" data-confirm="Reject this registration? The details are erased."><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="id" value="{{$g.ID}}"><button class="ghost">Reject</button></form></div>{{else}}<span class="muted">Only an owner or operator can decide.</span>{{end}}</td></tr>{{end}}</tbody></table></div></section>{{end}}
-<nav class="tabs" aria-label="Which devices"><a class="tab" href="/admin/devices?online=1"{{if .Data.OnlineOnly}} aria-current="page"{{end}}>Online</a><a class="tab" href="/admin/devices"{{if not .Data.OnlineOnly}} aria-current="page"{{end}}>All<span class="n">{{.Data.Count}}</span></a></nav>
+<nav class="tabs" aria-label="Which devices"><a class="tab" href="/admin/devices?online=1"{{if .Data.OnlineOnly}} aria-current="page"{{end}}>Online</a><a class="tab" href="/admin/devices"{{if not .Data.OnlineOnly}} aria-current="page"{{end}}>All <span class="n">{{.Data.Count}}</span></a></nav>
 {{if .Data.Rows}}<div class="tw tall"><table class="rs"><thead><tr><th>MAC</th><th>Vendor and host</th><th>IP</th>{{if .Data.ShowSite}}<th>Router</th>{{end}}<th>Source</th><th>Last seen</th><th>Actions</th></tr></thead><tbody>
 {{range $i, $r := .Data.Rows}}<tr>
-<td class="who"><b class="mono" style="font-family:var(--f-mono);font-size:13px">{{$r.MAC}}</b>{{if not $r.Online}}<span><span class="pill offline">offline</span></span>{{end}}</td>
+<td class="who"><b class="mono mono">{{$r.MAC}}</b>{{if not $r.Online}}<span><span class="pill offline">Offline</span></span>{{end}}</td>
 <td data-label="Vendor"><span class="together">{{if eq $r.Class.Class "olt"}}<span class="klass olt" title="This MAC is an OLT of the equipment register">{{$r.Class.Label}}</span><br>{{else if eq $r.Class.Class "onu_mgmt"}}<span class="klass onu" title="This MAC is an ONU's TR-069 WAN on the ONU management network">{{$r.Class.Label}}</span><br>{{else if eq $r.Class.Class "onu"}}<span class="klass onu" title="This MAC is the WAN MAC of an ONU of the equipment register">{{$r.Class.Label}}</span><br>{{end}}{{if $r.Vendor}}<span{{with vendorTip $r.MAC}} title="{{.}}"{{end}}>{{$r.Vendor}}</span>{{else}}<span class="muted">unknown</span>{{end}}{{if $r.HostName}}<br><span class="muted">{{$r.HostName}}</span>{{end}}</span></td>
 <td data-label="IP"{{if $r.IP}} class="mono"{{end}}>{{if $r.IP}}{{$r.IP}}{{else if $r.AddrNote}}<span class="muted prose">{{$r.AddrNote}}</span>{{end}}</td>{{if $d.Data.ShowSite}}<td data-label="Router">{{$r.SiteName}}</td>{{end}}
 <td data-label="Source"><span class="together">{{$r.Source}} <span class="muted">{{$r.Hits}}x</span></span></td>
 
 <td data-label="Last seen">{{eats $r.LastSeen}}</td>
 <td class="pact act-wrap" data-label="Actions">{{if $r.BelongsTo}}{{$b := $r.BelongsTo}}<p class="belongs"><b>Belongs to {{$b.Customer}} ({{$b.Apartment}}, {{house $b.Unit}})</b></p>
-<div class="row" style="gap:6px"><button type="button" class="sm" disabled title="This MAC belongs to a customer of another apartment">Create customer</button><button type="button" class="ghost sm" disabled title="This MAC belongs to a customer of another apartment">Attach</button>
-{{if $d.CanWrite}}<details style="position:relative"><summary class="btn sm" style="display:inline-flex">Move customer here</summary><div class="card" style="position:absolute;right:0;z-index:5;min-width:300px">
+<div class="row u-gap2"><button type="button" class="sm" disabled title="This MAC belongs to a customer of another apartment">Create customer</button><button type="button" class="ghost sm" disabled title="This MAC belongs to a customer of another apartment">Attach</button>
+{{if $d.CanWrite}}<details class="u-rel"><summary class="btn sm u-inflex">Move customer here</summary><div class="card u-pop300">
 <form method="post" action="/admin/devices/move" class="f"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="site" value="{{$r.SiteID}}"><input type="hidden" name="mac" value="{{$r.MAC}}">
-<p style="margin:0">Move <b>{{$b.Customer}}</b> from {{$b.Apartment}} ({{$b.SiteName}}) to this router{{if $b.SameApartment}}, same apartment{{end}}. Their lease and queue move here from {{$b.SiteName}}; kept in their history.</p>
+<p class="u-m0">Move <b>{{$b.Customer}}</b> from {{$b.Apartment}} ({{$b.SiteName}}) to this router{{if $b.SameApartment}}, same apartment{{end}}. Their lease and queue move here from {{$b.SiteName}}; kept in their history.</p>
 {{if not $b.SameApartment}}<label class="field">Into apartment<select name="apartment_id" required>{{range $b.ApartmentChoices}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>{{end}}
 <label class="ck"><input type="checkbox" name="confirm" value="1" required> Yes, move this customer</label><button>Move customer here</button></form></div></details>{{end}}</div>
-{{else if eq $r.Class.Class "onu_mgmt"}}<p class="muted" style="margin:0 0 6px">This is an ONU's TR-069 management address, not a customer. <a href="/admin/onus">Open ONU management</a></p>
+{{else if eq $r.Class.Class "onu_mgmt"}}<p class="muted u-mb2">This is an ONU's TR-069 management address, not a customer. <a href="/admin/onus">Open ONU management</a></p>
 <form class="i" method="post" action="/admin/devices/dismiss"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="site" value="{{$r.SiteID}}"><input type="hidden" name="mac" value="{{$r.MAC}}"><button class="ghost sm">Dismiss</button></form>
-{{else if eq $r.Class.Class "olt"}}<p class="muted" style="margin:0 0 6px">This is an OLT, not a customer. <a href="/admin/olts/view?id={{$r.Class.EquipmentID}}">Open the OLT</a></p>
+{{else if eq $r.Class.Class "olt"}}<p class="muted u-mb2">This is an OLT, not a customer. <a href="/admin/olts/view?id={{$r.Class.EquipmentID}}">Open the OLT</a></p>
 <form class="i" method="post" action="/admin/devices/dismiss"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="site" value="{{$r.SiteID}}"><input type="hidden" name="mac" value="{{$r.MAC}}"><button class="ghost sm">Dismiss</button></form>
-{{else}}<div class="row" style="gap:6px">{{if $d.CanWrite}}{{if eq $r.Class.Class "onu"}}{{if $r.Class.Creatable}}<button type="button" class="sm" data-open="addcustomer" data-mac="{{$r.MAC}}" data-site="{{$r.SiteID}}" data-equipment="{{$r.Class.EquipmentID}}" data-apts="{{range $i, $a := $r.Class.ApartmentIDs}}{{if $i}},{{end}}{{$a}}{{end}}">Create customer</button>{{else}}<button type="button" class="sm" disabled title="This ONU is not in stock">Create customer</button>{{end}}{{else}}<button type="button" class="sm" data-open="addcustomer" data-mac="{{$r.MAC}}" data-site="{{$r.SiteID}}"{{if $r.Class.NeverAsked}} data-noaddr="1"{{end}}>Create customer</button>{{end}}{{end}}<details style="position:relative"><summary class="btn ghost sm" style="display:inline-flex">Attach</summary><div class="card" style="position:absolute;right:0;z-index:5;min-width:280px">
+{{else}}<div class="row u-gap2">{{if $d.CanWrite}}{{if eq $r.Class.Class "onu"}}{{if $r.Class.Creatable}}<button type="button" class="sm" data-open="addcustomer" data-mac="{{$r.MAC}}" data-site="{{$r.SiteID}}" data-equipment="{{$r.Class.EquipmentID}}" data-apts="{{range $i, $a := $r.Class.ApartmentIDs}}{{if $i}},{{end}}{{$a}}{{end}}">Create customer</button>{{else}}<button type="button" class="sm" disabled title="This ONU is not in stock">Create customer</button>{{end}}{{else}}<button type="button" class="sm" data-open="addcustomer" data-mac="{{$r.MAC}}" data-site="{{$r.SiteID}}"{{if $r.Class.NeverAsked}} data-noaddr="1"{{end}}>Create customer</button>{{end}}{{end}}<details class="u-rel"><summary class="btn ghost sm u-inflex">Attach</summary><div class="card u-pop">
 {{if $r.Suggested}}<form class="mb-2" method="post" action="/admin/devices/attach"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="site" value="{{$r.SiteID}}"><input type="hidden" name="mac" value="{{$r.MAC}}"><input type="hidden" name="acct" value="{{$r.Suggested.Code}}">
-<p class="bad" style="margin:0 0 6px">Possible ONU swap: {{$r.Suggested.Flat}}</p><p class="muted" style="margin:0 0 6px">{{$r.Suggested.Reason}}</p><button class="sm">Replace MAC of {{$r.Suggested.Flat}}</button></form>{{end}}
+<p class="bad u-mb2">Possible ONU swap: {{$r.Suggested.Flat}}</p><p class="muted u-mb2">{{$r.Suggested.Reason}}</p><button class="sm">Replace MAC of {{$r.Suggested.Flat}}</button></form>{{end}}
 <form class="f" method="post" action="/admin/devices/attach"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="site" value="{{$r.SiteID}}"><input type="hidden" name="mac" value="{{$r.MAC}}">
 <input name="acct" list="pk{{$i}}" placeholder="search house number or code" required autocomplete="off" aria-label="House number to attach to"><datalist id="pk{{$i}}">{{range $r.Pick}}<option value="{{.Code}}">{{.Flat}}{{if .Stale}} (MAC not seen lately){{end}}</option>{{end}}</datalist><button>Attach</button></form></div></details>
 <form class="i" method="post" action="/admin/devices/dismiss"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="site" value="{{$r.SiteID}}"><input type="hidden" name="mac" value="{{$r.MAC}}"><button class="ghost sm">Dismiss</button></form></div>{{end}}</td></tr>{{end}}</tbody></table></div>
@@ -195,14 +198,14 @@
 {{template "stat" (dict "K" "Unmatched" "V" (index $c "unmatched") "S" "need a house" "Icon" "unmatched" "Tone" (cond (gt (index $c "unmatched") 0) "warn" "") "Href" "/admin/unmatched")}}
 </div>
 <nav class="tabs" aria-label="Payment filter">
-<a class="tab" href="/admin/payments"{{if eq .Data.PTab "all"}} aria-current="page"{{end}}>All<span class="n">{{index $c "all"}}</span></a>
-<a class="tab" href="/admin/payments?method=mpesa"{{if eq .Data.PTab "mpesa"}} aria-current="page"{{end}}>M-Pesa<span class="n">{{index $c "mpesa"}}</span></a>
-<a class="tab" href="/admin/payments?method=cash"{{if eq .Data.PTab "cash"}} aria-current="page"{{end}}>Cash<span class="n">{{index $c "cash"}}</span></a>
-<a class="tab" href="/admin/payments?method=voucher"{{if eq .Data.PTab "voucher"}} aria-current="page"{{end}}>Voucher<span class="n">{{index $c "voucher"}}</span></a>
-<a class="tab" href="/admin/payments?status=unmatched"{{if eq .Data.PTab "unmatched"}} aria-current="page"{{end}}>Unmatched<span class="n">{{index $c "unmatched"}}</span></a>
-<a class="tab" href="/admin/payments?status=refunded"{{if eq .Data.PTab "refunded"}} aria-current="page"{{end}}>Refunded<span class="n">{{index $c "refunded"}}</span></a></nav>
-{{if or (eq .Data.PTab "voucher") (eq .Data.F.Method "voucher")}}<p class="muted" style="max-width:70ch">Voucher redemptions. The KES shown is the plan's price and is not counted in "Money in" or revenue.</p>{{end}}
-<details class="panel" style="padding:12px 16px"><summary>Filter by date, method or text</summary>
+<a class="tab" href="/admin/payments"{{if eq .Data.PTab "all"}} aria-current="page"{{end}}>All <span class="n">{{index $c "all"}}</span></a>
+<a class="tab" href="/admin/payments?method=mpesa"{{if eq .Data.PTab "mpesa"}} aria-current="page"{{end}}>M-Pesa <span class="n">{{index $c "mpesa"}}</span></a>
+<a class="tab" href="/admin/payments?method=cash"{{if eq .Data.PTab "cash"}} aria-current="page"{{end}}>Cash <span class="n">{{index $c "cash"}}</span></a>
+<a class="tab" href="/admin/payments?method=voucher"{{if eq .Data.PTab "voucher"}} aria-current="page"{{end}}>Voucher <span class="n">{{index $c "voucher"}}</span></a>
+<a class="tab" href="/admin/payments?status=unmatched"{{if eq .Data.PTab "unmatched"}} aria-current="page"{{end}}>Unmatched <span class="n">{{index $c "unmatched"}}</span></a>
+<a class="tab" href="/admin/payments?status=refunded"{{if eq .Data.PTab "refunded"}} aria-current="page"{{end}}>Refunded <span class="n">{{index $c "refunded"}}</span></a></nav>
+{{if or (eq .Data.PTab "voucher") (eq .Data.F.Method "voucher")}}<p class="muted u-measure">Voucher redemptions. The KES shown is the plan's price and is not counted in "Money in" or revenue.</p>{{end}}
+<details class="panel u-pad"><summary>Filter by date, method or text</summary>
 <form method="get" action="/admin/payments" class="mt-3 f">
 <label class="field half">From<input type="date" name="from" value="{{$F.From}}"></label><label class="field half">To<input type="date" name="to" value="{{$F.To}}"></label>
 <label class="field half">Method<select name="method"><option value="">All</option>{{range .Data.Methods}}<option value="{{.}}"{{if eq . $F.Method}} selected{{end}}>{{method .}}</option>{{end}}</select></label>
@@ -211,17 +214,17 @@
 <p class="muted">Showing {{.Data.Tot.Count}} payment{{if ne .Data.Tot.Count 1}}s{{end}}{{if gt .Data.Total .Data.Limit}}, the first {{.Data.Limit}} (the CSV has all){{end}}. Money received in this view: <b>{{kes .Data.Tot.Revenue}}</b>. Vouchers and free grants are not money.{{range .Data.Tot.MethodSeq}} {{method .}} {{kes (index $.Data.Tot.ByMethod .)}}.{{end}}</p>
 {{if .Data.Rows}}<div class="tw tall"><table class="rs"><thead><tr><th>Subscriber</th><th>Receipt</th><th>Method</th><th>Status</th><th class="n">Amount</th><th>Paid at</th>{{if .Data.ShowSite}}<th>Router</th>{{end}}<th>Note</th></tr></thead><tbody>
 {{range .Data.Rows}}<tr><td class="who">{{if .A.Code}}<b><a href="/admin/accounts/view?code={{.A.Code}}">{{if .A.Tenant}}{{.A.Tenant}}{{else}}{{house .A.Unit}}{{end}}</a></b><span>{{acctWhere .A}}</span><span>{{phone .P.Phone}} {{.P.Name}}</span>{{else}}<b>{{.P.BillRef}}</b><span>{{phone .P.Phone}} {{.P.Name}}</span>{{end}}</td>
-<td data-label="Receipt" class="mono">{{.P.Key}}</td><td data-label="Method">{{method .P.Method}}</td><td data-label="Status"><span class="pill {{.P.Status}}">{{.P.Status}}</span></td><td class="n" data-label="Amount">{{num .P.AmountKES}}</td>
+<td data-label="Receipt" class="mono">{{.P.Key}}</td><td data-label="Method">{{method .P.Method}}</td><td data-label="Status"><span class="pill {{.P.Status}}">{{label .P.Status}}</span></td><td class="n money" data-label="Amount">{{num .P.AmountKES}}</td>
 <td data-label="Paid at">{{eats .P.PaidAt}}</td>{{if $d.Data.ShowSite}}<td data-label="Router">{{index $d.Data.SiteNames .P.SiteID}}</td>{{end}}<td data-label="Note" class="nw">{{.P.Note}}</td></tr>{{end}}</tbody></table></div>
 {{else}}{{template "empty" (dict "Title" "No payments here" "Text" "Nothing matches this view yet. When a tenant pays, the receipt lands here." "Acts" (acts "Record a payment|/admin/payments/record"))}}{{end}}
 {{template "afoot" .}}{{end}}
 
 {{define "admin_record"}}{{template "ahead" .}}
 <form method="post" action="/admin/payments/record" class="f panel"><input type="hidden" name="_csrf" value="{{.CSRF}}">
-<p class="muted" style="margin:0">Applies the plan like an automatic payment, adding time from the current expiry. Each code can be recorded once.</p>
+<p class="muted u-m0">Applies the plan like an automatic payment, adding time from the current expiry. Each code can be recorded once.</p>
 <div class="row">
 <label class="field">Subscriber<input name="account" list="rec-accts" value="{{.Data.Code}}" required autocomplete="off" placeholder="Type a name, house or code"><datalist id="rec-accts">{{range .Data.Accounts}}<option value="{{.Code}}">{{acctWhere .}}{{if .Tenant}} &middot; {{.Tenant}}{{end}}</option>{{end}}</datalist><span class="hint">Pick from the list; the code is saved.</span></label>
-<label class="field">M-Pesa transaction code<input name="trans" value="{{.Data.Trans}}" placeholder="e.g. SGL7K2M9XA" pattern="[A-Za-z0-9]{10}" maxlength="10" class="mono" style="text-transform:uppercase" required></label>
+<label class="field">M-Pesa transaction code<input name="trans" value="{{.Data.Trans}}" placeholder="e.g. SGL7K2M9XA" pattern="[A-Za-z0-9]{10}" maxlength="10" class="mono upper" required></label>
 <label class="field half">Amount (KES)<input name="amount" id="amt" data-autopkg="pkg" type="number" min="1" value="{{if .Data.Amount}}{{.Data.Amount}}{{end}}" required></label>
 <label class="field half">Payer phone<input name="phone" value="{{.Data.Phone}}" placeholder="e.g. 0712 345 678"></label>
 <label class="field">Plan<select name="package" id="pkg">{{$s := .Data.Selected}}<option value="">(match by amount)</option>{{range .Data.Pkgs}}<option value="{{.ID}}" data-price="{{.PriceKES}}"{{if eq .ID $s}} selected{{end}}>{{.Name}} - {{kes .PriceKES}}</option>{{end}}</select></label>
@@ -235,7 +238,7 @@
 {{template "stat" (dict "K" "Decided" "V" (len .Data.Done) "S" "refunded or ignored" "Icon" "check")}}
 </div>
 {{if .Data.Open}}<div class="tw"><table class="rs"><thead><tr>{{if .Data.ShowSite}}<th>Router</th>{{end}}<th>Paid</th><th>Receipt</th><th class="n">KES</th><th>Payer</th><th>Typed account</th><th>Why</th><th>Decide</th></tr></thead><tbody>
-{{range .Data.Open}}<tr>{{if $d.Data.ShowSite}}<td data-label="Router">{{index $d.Data.SiteNames .P.SiteID}}</td>{{end}}<td data-label="Paid">{{eat .P.PaidAt}}</td><td data-label="Receipt" class="mono">{{.P.Key}}</td><td class="n" data-label="KES">{{num .P.AmountKES}}</td><td data-label="Payer">{{phone .P.Phone}} {{.P.Name}}</td><td data-label="Typed">{{.P.BillRef}}</td><td data-label="Why" class="nw">{{.P.Note}}</td>
+{{range .Data.Open}}<tr>{{if $d.Data.ShowSite}}<td data-label="Router">{{index $d.Data.SiteNames .P.SiteID}}</td>{{end}}<td data-label="Paid">{{eat .P.PaidAt}}</td><td data-label="Receipt" class="mono">{{.P.Key}}</td><td class="n money" data-label="KES">{{num .P.AmountKES}}</td><td data-label="Payer">{{phone .P.Phone}} {{.P.Name}}</td><td data-label="Typed">{{.P.BillRef}}</td><td data-label="Why" class="nw">{{.P.Note}}</td>
 <td class="ufm"><form class="f" method="post" action="/admin/unmatched/assign"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="key" value="{{.P.Key}}">{{$pa := .P.AccountID}}{{$amt := .P.AmountKES}}
 <select name="account" aria-label="House number">{{range $d.Data.Accounts}}<option value="{{.ID}}"{{if eq .ID $pa}} selected{{end}}>{{acctWhere .}}{{if .Tenant}} &middot; {{.Tenant}}{{end}} ({{.Code}})</option>{{end}}</select>
 <select name="package" aria-label="Plan">{{range $d.Data.Pkgs}}<option value="{{.ID}}"{{if eq .PriceKES $amt}} selected{{end}}>{{.Name}} ({{kes .PriceKES}})</option>{{end}}</select>
@@ -244,11 +247,11 @@
 <button class="ghost" name="status" value="refunded">Mark refunded</button><button class="ghost" name="status" value="ignored">Ignore</button></form></td></tr>{{end}}</tbody></table></div>
 {{else}}{{template "empty" (dict "Title" "Nothing waiting." "Text" "Every payment found its house. Money that cannot be matched lands here for you to decide.")}}{{end}}
 {{if .Data.Done}}<h3>Decided</h3><div class="tw"><table class="rs"><thead><tr><th>Paid</th><th>Receipt</th><th class="n">KES</th><th>Payer</th><th>Status</th><th>Note</th></tr></thead><tbody>
-{{range .Data.Done}}<tr><td data-label="Paid">{{eat .P.PaidAt}}</td><td data-label="Receipt" class="mono">{{.P.Key}}</td><td class="n" data-label="KES">{{num .P.AmountKES}}</td><td data-label="Payer">{{phone .P.Phone}} {{.P.Name}}</td><td data-label="Status"><span class="pill {{.P.Status}}">{{.P.Status}}</span></td><td data-label="Note">{{.P.Note}}</td></tr>{{end}}</tbody></table></div>{{end}}
+{{range .Data.Done}}<tr><td data-label="Paid">{{eat .P.PaidAt}}</td><td data-label="Receipt" class="mono">{{.P.Key}}</td><td class="n money" data-label="KES">{{num .P.AmountKES}}</td><td data-label="Payer">{{phone .P.Phone}} {{.P.Name}}</td><td data-label="Status"><span class="pill {{.P.Status}}">{{label .P.Status}}</span></td><td data-label="Note">{{.P.Note}}</td></tr>{{end}}</tbody></table></div>{{end}}
 {{template "afoot" .}}{{end}}
 
 {{define "admin_assign_lower"}}{{template "ahead" .}}{{$d := .}}
-<div class="card" style="max-width:70ch"><h3>This plan is slower than the house's current one</h3>
+<div class="card u-measure"><h3>This plan is slower than the house's current one</h3>
 <p>{{.Data.Flat}} is active on <b>{{.Data.Cur.Name}}</b> until {{eat .Data.Expires}}. The payment is for <b>{{.Data.Want.Name}}</b> ({{.Data.Want.SpeedMbps}} Mbps against {{.Data.Cur.SpeedMbps}} Mbps). Choose how to apply it:</p>
 <ul><li><b>Add time at the current plan</b>: the house keeps {{.Data.Cur.Name}} and its expiry moves later by {{.Data.Want.Name}}'s duration. Nothing gets slower.</li>
 <li><b>Switch to the slower plan</b>: the house drops to {{.Data.Want.Name}} now, with the remaining time and the new time at that speed.</li></ul>
@@ -257,7 +260,7 @@
 {{template "afoot" .}}{{end}}
 
 {{define "admin_assign_dup"}}{{template "ahead" .}}{{$d := .}}
-<div class="card" style="max-width:70ch"><h3>This may be money you already credited</h3>
+<div class="card u-measure"><h3>This may be money you already credited</h3>
 <p>This house has a payment marked paid by hand (<span class="mono">{{.Data.Manual}}</span>) for the same amount in the last 6 hours. If this payment is the real confirmation of that one, crediting it again would give the house a second period for one payment.</p>
 <form method="post" action="/admin/unmatched/resolve" class="f"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="key" value="{{.Data.Key}}"><input type="hidden" name="status" value="ignored"><input type="hidden" name="note" value="{{.Data.DupNote}} ({{.Data.Manual}}); not credited twice">
 <button>It is the same money: mark it ignored</button></form>
@@ -266,9 +269,9 @@
 {{template "afoot" .}}{{end}}
 
 {{define "admin_orders"}}{{template "ahead" .}}{{$d := .}}
-<p class="muted" style="max-width:70ch">Checkouts started from the payment page. A pending or failed order can be marked paid by hand if you saw the money; it is then recorded as MANUAL-&lt;order&gt;; when the real M-Pesa confirmation of that money arrives it is listed as an ignored duplicate of it and is not credited a second time. Prefer Record payment so the real code is kept. Pending orders expire after 15 minutes; a late payment still completes them.</p>
+<p class="muted u-measure">Checkouts started from the payment page. A pending or failed order can be marked paid by hand if you saw the money; it is then recorded as MANUAL-&lt;order&gt;; when the real M-Pesa confirmation of that money arrives it is listed as an ignored duplicate of it and is not credited a second time. Prefer Record payment so the real code is kept. Pending orders expire after 15 minutes; a late payment still completes them.</p>
 {{if .Data.Orders}}<div class="tw tall"><table class="rs"><thead><tr>{{if .Data.ShowSite}}<th>Router</th>{{end}}<th>Time</th><th>Order</th><th>House number</th><th>Payer</th><th>Plan</th><th class="n">KES</th><th>Method</th><th>Status</th><th>Receipt</th><th></th></tr></thead><tbody>
-{{range .Data.Orders}}<tr>{{if $d.Data.ShowSite}}<td data-label="Router">{{index $d.Data.SiteNames .SiteID}}</td>{{end}}<td data-label="Time">{{eat .CreatedAt}}</td><td data-label="Order" class="mono">{{.ID}}</td><td data-label="House number" class="wrap">{{acctWhere (acctOf $d.Data.AcctMap .AccountID)}}</td><td data-label="Payer">{{phone .Phone}}</td><td data-label="Plan" class="wrap">{{(pkgOf $d.Data.PkgMap .PackageID).Name}}</td><td class="n" data-label="KES">{{num .AmountKES}}</td><td data-label="Method">{{method .Method}}</td><td data-label="Status"><span class="pill {{.Status}}">{{.Status}}</span>{{if .Reason}} <span class="muted">{{.Reason}}</span>{{end}}</td><td data-label="Receipt" class="mono">{{.Receipt}}</td>
+{{range .Data.Orders}}<tr>{{if $d.Data.ShowSite}}<td data-label="Router">{{index $d.Data.SiteNames .SiteID}}</td>{{end}}<td data-label="Time">{{eat .CreatedAt}}</td><td data-label="Order" class="mono">{{.ID}}</td><td data-label="House number" class="wrap">{{acctWhere (acctOf $d.Data.AcctMap .AccountID)}}</td><td data-label="Payer">{{phone .Phone}}</td><td data-label="Plan" class="wrap">{{(pkgOf $d.Data.PkgMap .PackageID).Name}}</td><td class="n money" data-label="KES">{{num .AmountKES}}</td><td data-label="Method">{{method .Method}}</td><td data-label="Status"><span class="pill {{.Status}}">{{label .Status}}</span>{{if .Reason}} <span class="muted">{{.Reason}}</span>{{end}}</td><td data-label="Receipt" class="mono">{{.Receipt}}</td>
 <td>{{if ne .Status "paid"}}<form class="i" method="post" action="/admin/orders/markpaid"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button class="ghost sm">Mark paid</button></form>{{end}}</td></tr>{{end}}</tbody></table></div>
 {{else}}{{template "empty" (dict "Title" "No orders yet" "Text" "When a tenant starts a checkout on the portal, it shows here with its status.")}}{{end}}
 {{template "afoot" .}}{{end}}
@@ -277,18 +280,18 @@
 <div class="stats">
 {{template "stat" (dict "K" "Plans" "V" $n "S" "in the catalogue" "Icon" "packages" "Feature" true)}}
 {{template "stat" (dict "K" "Active" "V" .Data.PActive "S" "visible on the payment page" "Icon" "check" "Tone" "ok")}}
-{{template "stat" (dict "K" "Disabled" "V" .Data.PDisabled "S" "hidden from tenants" "Icon" "warn" "Tone" (cond (gt .Data.PDisabled 0) "warn" ""))}}
+{{template "stat" (dict "K" "Disabled" "V" .Data.PDisabled "S" "hidden from tenants" "Icon" "disabled" "Tone" (cond (gt .Data.PDisabled 0) "warn" ""))}}
 {{template "stat" (dict "K" "Subscribers" "V" .Data.PSubs "S" "on a plan now" "Icon" "accounts" "Tone" "info")}}
 </div>
-<nav class="tabs" aria-label="Plan filter">{{range $t := (seq "all|All" "quick|Quick passes" "monthly|Monthly" "disabled|Disabled")}}{{$k := index (split $t "|") 0}}{{$l := index (split $t "|") 1}}<a class="tab" href="/admin/packages?tab={{$k}}"{{if eq $k $d.Data.Tab}} aria-current="page"{{end}}>{{$l}}<span class="n">{{index $d.Data.Cnt $k}}</span></a>{{end}}</nav>
-<p class="muted" style="max-width:76ch">Disabled plans are hidden from the payment page; houses on one keep it. Delete only when no house has time left and no unused voucher exists.</p>
+<nav class="tabs" aria-label="Plan filter">{{range $t := (seq "all|All" "quick|Quick passes" "monthly|Monthly" "disabled|Disabled")}}{{$k := index (split $t "|") 0}}{{$l := index (split $t "|") 1}}<a class="tab" href="/admin/packages?tab={{$k}}"{{if eq $k $d.Data.Tab}} aria-current="page"{{end}}>{{$l}} <span class="n">{{index $d.Data.Cnt $k}}</span></a>{{end}}</nav>
+<p class="muted u-measure76">Disabled plans are hidden from the payment page; houses on one keep it. Delete only when no house has time left and no unused voucher exists.</p>
 <div class="tw"><table class="rs"><thead><tr><th>Name</th><th>Minutes</th><th>Mbps</th><th>Price KES</th><th class="n">Subscribers</th><th>Disabled</th><th></th></tr></thead><tbody>
 {{range .Data.Pkgs}}{{$f := printf "f%s" .ID}}<tr>
-<td data-label="Name"><input form="{{$f}}" name="name" value="{{.Name}}" aria-label="Name" style="width:100%;min-width:240px" title="{{.Name}}"></td><td data-label="Minutes"><input form="{{$f}}" name="duration" type="number" min="1" value="{{.DurationMin}}" class="num" aria-label="Minutes"></td>
+<td data-label="Name"><input class="u-full240" form="{{$f}}" name="name" value="{{.Name}}" aria-label="Name" title="{{.Name}}"></td><td data-label="Minutes"><input form="{{$f}}" name="duration" type="number" min="1" value="{{.DurationMin}}" class="num" aria-label="Minutes"></td>
 <td data-label="Mbps"><input form="{{$f}}" name="speed" type="number" min="1" value="{{.SpeedMbps}}" class="num" aria-label="Mbps"></td><td data-label="Price KES"><input form="{{$f}}" name="price" type="number" min="0" value="{{.PriceKES}}" class="num" aria-label="Price"></td>
 <td class="n" data-label="Subscribers">{{index $d.Data.PSubMap .ID}}</td><td data-label="Disabled"><input form="{{$f}}" type="checkbox" name="disabled" value="1"{{if .Disabled}} checked{{end}} aria-label="Disabled"></td>
-<td class="ufm" data-label="Actions"><div class="btns"><form id="{{$f}}" method="post" action="/admin/packages/save"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button>Save</button></form>
-<form method="post" action="/admin/packages/delete" data-confirm="Delete {{.Name}}?"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button class="ghost">Delete</button></form></div></td></tr>
+<td class="ufm" data-label="Actions"><div class="btns"><form id="{{$f}}" method="post" action="/admin/packages/save"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button class="ghost sm">Save</button></form>
+<form method="post" action="/admin/packages/delete" data-confirm="Delete {{.Name}}?"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button class="ghost sm danger-text">Delete</button></form></div></td></tr>
 {{else}}<tr><td colspan="8" class="empty-row">{{template "empty" (dict "Title" "No plans here" "Text" "Add a plan below: a name, how long it lasts, its speed and its price.")}}</td></tr>{{end}}</tbody></table></div>
 <section class="panel" id="new"><h2>New plan</h2><form method="post" action="/admin/packages/save" class="mt-3 f"><input type="hidden" name="_csrf" value="{{.CSRF}}">
 <label class="field">Name<input name="name" placeholder="e.g. Monthly 10 Mbps" required></label><label class="field half">Minutes<input name="duration" type="number" min="1" placeholder="e.g. 43200" required></label>
@@ -300,12 +303,12 @@
 <label class="field">Plan<select name="package">{{range .Data.Pkgs}}<option value="{{.ID}}">{{.Name}} ({{kes .PriceKES}})</option>{{end}}</select></label>
 <label class="field half">How many<input name="count" type="number" min="1" max="500" value="10"></label><button>Generate and print</button></form></section>
 {{if .Data.Vouchers}}<div class="tw tall"><table class="rs"><thead><tr><th>Code</th><th>Router</th><th>Plan</th><th>Batch</th><th>Status</th></tr></thead><tbody>
-{{range .Data.Vouchers}}<tr><td data-label="Code" class="mono"><b>{{if $d.Data.SeeCodes}}{{.Code}}{{else}}{{maskCode .Code}}{{end}}</b></td><td data-label="Router">{{if .SiteID}}{{index $d.Data.SiteNames .SiteID}}{{else}}any{{end}}</td><td data-label="Plan">{{(pkgOf $d.Data.PkgMap .PackageID).Name}}</td><td data-label="Batch">{{if $d.Data.SeeCodes}}<a href="/admin/vouchers/print?batch={{.Batch}}">{{.Batch}}</a>{{else}}{{.Batch}}{{end}}</td><td data-label="Status">{{if .Used}}<span class="pill expired">used {{eat .UsedAt}}</span>{{else}}<span class="pill active">unused</span>{{end}}</td></tr>{{end}}</tbody></table></div>
+{{range .Data.Vouchers}}<tr><td data-label="Code" class="mono"><b>{{if $d.Data.SeeCodes}}{{.Code}}{{else}}{{maskCode .Code}}{{end}}</b></td><td data-label="Router">{{if .SiteID}}{{index $d.Data.SiteNames .SiteID}}{{else}}any{{end}}</td><td data-label="Plan">{{(pkgOf $d.Data.PkgMap .PackageID).Name}}</td><td data-label="Batch">{{if $d.Data.SeeCodes}}<a href="/admin/vouchers/print?batch={{.Batch}}">{{.Batch}}</a>{{else}}{{.Batch}}{{end}}</td><td data-label="Status">{{if .Used}}<span class="pill expired">Used {{eat .UsedAt}}</span>{{else}}<span class="pill active">Unused</span>{{end}}</td></tr>{{end}}</tbody></table></div>
 {{else}}{{template "empty" (dict "Title" "No vouchers yet" "Text" "Pick a plan and a number above. The codes print on a sheet you can cut up.")}}{{end}}
 {{template "afoot" .}}{{end}}
 
 {{define "admin_settings"}}{{template "ahead" .}}{{template "set_tabs" .}}
-<section class="panel"><h2>Sign-in</h2><p class="muted" style="margin:6px 0 0">Passwords, the authenticator, signed-in browsers and phones, and users are managed on <a href="/admin/security">Security</a>. Locked out? On the server run <code>sudo ftnbilling-admin-reset</code> (add <code>--generate</code> for a new random password).</p></section>
+<section class="panel"><h2>Sign-in</h2><p class="muted u-mt2">Passwords, the authenticator, signed-in browsers and phones, and users are managed on <a href="/admin/security">Security</a>. Locked out? On the server run <code>sudo ftnbilling-admin-reset</code> (add <code>--generate</code> for a new random password).</p></section>
 <div class="grid c2">
 <section class="panel"><h2>Lifecycle rules</h2><table class="mt-2 kvt">
 <tr><td>Reminder before expiry</td><td>{{if .Data.Policy.ReminderDays}}{{.Data.Policy.ReminderDays}} days before (plans longer than that){{else}}off{{end}} <code>REMINDER_DAYS</code></td></tr>
@@ -347,4 +350,4 @@
 <div class="vg">{{$d := .}}{{range .Vouchers}}<div class="v"><div class="vb"><img src="/brand/logo-dark-text.svg" alt="{{$d.Brand}}"></div><b>{{.Code}}</b>{{with index $d.Pkgs .PackageID}}{{.Name}} &middot; {{dur .DurationMin}} &middot; {{.SpeedMbps}} Mbps{{end}}</div>{{end}}</div>
 </body></html>{{end}}
 
-{{define "reg_cand"}}<label class="ck"><input type="radio" name="mac" value="{{.MAC}}"{{if .Likely}} checked{{end}}><span><span class="mono" style="font-family:var(--f-mono)">{{.MAC}}</span> &middot; {{if .Vendor}}{{.Vendor}}{{else}}unknown{{end}}{{if .HostName}} &middot; <b>{{.HostName}}</b>{{end}}{{if .Port}} &middot; port {{.Port}}{{end}}{{if .Online}} &middot; online{{end}}<br><span class="muted">first seen {{eats .FirstSeen}} &middot; last seen {{eats .LastSeen}}{{if .NameMatch}} &middot; <b>matches the name given</b>{{end}}{{if .Likely}} &middot; likely{{end}}</span></span></label>{{end}}
+{{define "reg_cand"}}<label class="ck"><input type="radio" name="mac" value="{{.MAC}}"{{if .Likely}} checked{{end}}><span><span class="mono mono">{{.MAC}}</span> &middot; {{if .Vendor}}{{.Vendor}}{{else}}unknown{{end}}{{if .HostName}} &middot; <b>{{.HostName}}</b>{{end}}{{if .Port}} &middot; port {{.Port}}{{end}}{{if .Online}} &middot; online{{end}}<br><span class="muted">first seen {{eats .FirstSeen}} &middot; last seen {{eats .LastSeen}}{{if .NameMatch}} &middot; <b>matches the name given</b>{{end}}{{if .Likely}} &middot; likely{{end}}</span></span></label>{{end}}

@@ -19,7 +19,7 @@
 <th><a href="{{dashHref $id $rng "name"}}">Name</a></th><th><a href="{{dashHref $id $rng "mac"}}">MAC</a></th><th><a href="{{dashHref $id $rng "ip"}}">IP</a></th><th><a href="{{dashHref $id $rng "link"}}">Connected by</a></th><th>State</th>
 <th class="n"><a href="{{dashHref $id $rng "down"}}">Down</a></th><th class="n"><a href="{{dashHref $id $rng "up"}}">Up</a></th><th class="n">Received</th><th class="n">Sent</th></tr></thead><tbody>
 {{range .Data.Devices}}<tr><td class="wrap">{{if .Name}}{{.Name}}{{else}}<span class="muted">unnamed</span>{{end}}</td><td><code>{{.MAC}}</code></td><td><code>{{.IP}}</code></td><td class="wrap">{{.Iface}}</td>
-<td><span class="pill {{if .Active}}active{{else}}suspended{{end}}">{{if .Active}}active{{else}}idle{{end}}</span></td>
+<td><span class="pill {{if .Active}}active{{else}}suspended{{end}}">{{if .Active}}Active{{else}}Idle{{end}}</span></td>
 <td class="n">{{.Down}}</td><td class="n">{{.Up}}</td><td class="n">{{.Rx}}</td><td class="n">{{.Tx}}</td></tr>{{end}}</tbody></table></div>
 {{else}}<p class="muted">No host table reported.</p>{{end}}
 </section>

@@ -180,7 +180,7 @@ func TestUptimePage(t *testing.T) {
 	r.mu.Unlock()
 	r.probe(3)
 	page := r.adminGet(t, "/admin/uptime?site="+a.ID+"&days=30")
-	for _, want := range []string{"Availability, last 30 days", `class="ustrip"`, "ongoing", "Alpha Court", "All routers", "Beta Heights", "Tunnel round-trip time"} {
+	for _, want := range []string{"Availability, last 30 days", `class="ustrip"`, ">Ongoing<", "Alpha Court", "All routers", "Beta Heights", "Tunnel round-trip time"} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("uptime page lacks %q", want)
 		}

@@ -123,8 +123,8 @@ func New(cfg config.Config, st *store.Store, svc *billing.Service, providers map
 		"phone":    displayPhone,
 		"method":   payMethodName,
 		"dur":      billing.DescribeMinutes,
-		"eat":      func(t time.Time) string { return t.In(billing.EAT).Format("Mon 2 Jan 2006, 15:04") + " EAT" },
-		"eats":     func(t time.Time) string { return t.In(billing.EAT).Format("2 Jan 2006, 15:04") },
+		"eat":      whenEAT, // one date format everywhere: "2 Dec 2026, 07:54" (24-hour, EAT)
+		"eats":     whenEAT,
 		"left":     func(t time.Time) string { return billing.Remaining(t, svc.Now()) },
 		"pkgOf":    func(m map[string]store.Package, id string) store.Package { return m[id] },
 		"acctOf":   func(m map[string]store.Account, id string) store.Account { return m[id] },
@@ -139,7 +139,11 @@ func New(cfg config.Config, st *store.Store, svc *billing.Service, providers map
 		"stat":     func(v string) string { return strings.ReplaceAll(v, "_", " ") },
 		"kesc":     func(n int) string { return "KES " + commas(n) }, // customer pages: KES 12,500
 		"nb":       nbMpesa,                                          // escapes, and keeps "M-Pesa" in one piece
-		"eatd":     func(t time.Time) string { return nbsp(t.In(billing.EAT).Format("Mon 2 Jan 2006")) },
+		"eatd":     func(t time.Time) string { return nbsp(t.In(billing.EAT).Format("2 Jan 2006")) },
+		"month":    monthText,
+		"label":    statusLabel,
+		// money: the value is an amount in KES (it reads in gold, app.css .money)
+		"money": func(v any) bool { return strings.HasPrefix(fmt.Sprint(v), "KES ") },
 		"eqStat": func(v string) string {
 			if v == store.EqInstalled {
 				return "deployed"

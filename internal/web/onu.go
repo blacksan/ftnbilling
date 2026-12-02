@@ -164,6 +164,7 @@ func (s *Server) adminONUs(w http.ResponseWriter, r *http.Request) {
 	p := s.page(r, "onus")
 	p.eqCrumb(eqTabONU)
 	p.Detail = "TR-069 check-ins"
+	p.Lead = "" // a detail page shows its own description, not the list page's
 	list := s.acs.ONUs(p.Site)
 	p.Data["ONUs"] = list
 	p.Data["Unknown"] = s.acs.UnknownONUs(p.Site)

@@ -54,7 +54,7 @@ func TestPayFindsHouseNumberLoosely(t *testing.T) {
 	c := newCaptive(t, true)
 	for _, typed := range []string{"Flat 4B", "4B", "4b", " 4 b ", "House 4B", "hse 4b", "No. 4B", "flat4b", "Flat-4B"} {
 		st, html, _ := c.pay(t, "/pay/find", url.Values{"code": {typed}})
-		if st != 200 || !strings.Contains(html, "Choose a package") {
+		if st != 200 || !strings.Contains(html, "Choose a plan") {
 			t.Errorf("%q not found: %d", typed, st)
 		}
 		if strings.Contains(html, c.acct.Code) {
@@ -89,14 +89,14 @@ func TestPayPriceAndMpesaWording(t *testing.T) {
 		t.Error("M-Pesa may break at its hyphen")
 	}
 	// The active account's page says "Top up", the expired one "paused".
-	if !strings.Contains(html, "Your internet is paused") || strings.Contains(html, "Top up or change package") {
+	if !strings.Contains(html, "Your internet is paused") || strings.Contains(html, "Top up or change plan") {
 		t.Error("an expired account is paused")
 	}
 	if err := c.svc.ExtendAccount(t.Context(), c.acct.ID, c.pkg("1 Day"), "", false); err != nil {
 		t.Fatal(err)
 	}
 	_, html, _ = c.pay(t, "/pay/find", url.Values{"code": {c.acct.Code}})
-	if !strings.Contains(html, "Top up or change package") || strings.Contains(html, "Your internet is paused") {
+	if !strings.Contains(html, "Top up or change plan") || strings.Contains(html, "Your internet is paused") {
 		t.Errorf("an active account is not paused:\n%s", html)
 	}
 }

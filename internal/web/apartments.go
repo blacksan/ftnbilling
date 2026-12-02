@@ -103,7 +103,9 @@ func (s *Server) adminApartmentForm(w http.ResponseWriter, r *http.Request) {
 			linked[st.ID] = true
 		}
 		p.H1a, p.H1b, p.Lead = "Edit", "apartment.", det.Name
+		p.Detail = "Edit " + det.Name
 	} else {
+		p.Detail = "New apartment"
 		p.H1a, p.H1b, p.Lead = "New", "apartment.", "Name and address of the place your customers live in. Link the routers that serve it; add the caretaker and landlord if you have them."
 	}
 	if v := r.URL.Query().Get("name"); v != "" && id == "" { // kept after a form error

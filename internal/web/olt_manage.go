@@ -91,6 +91,7 @@ func (s *Server) adminOLTManage(w http.ResponseWriter, r *http.Request) {
 	}
 	p := s.eqPage(r, "equipment", eqTabOLT)
 	p.Detail = store.OLTLabel(e) + " management"
+	p.Lead = "" // a detail page shows its own description, not the list page's
 	p.H1a, p.H1b = "OLT", store.OLTLabel(e)
 	if p.Flash != "" {
 		p.FlashBad = strings.HasPrefix(p.Flash, "Error")
@@ -327,6 +328,7 @@ func (s *Server) adminOLTDialect(w http.ResponseWriter, r *http.Request) {
 func (s *Server) planPage(w http.ResponseWriter, r *http.Request, e store.Equipment, st store.OLTState, p olt.Plan, hash, removeSerial string) {
 	pg := s.eqPage(r, "equipment", eqTabOLT)
 	pg.Detail = store.OLTLabel(e) + " plan"
+	pg.Lead = "" // a detail page shows its own description, not the list page's
 	pg.H1a, pg.H1b = "OLT plan", store.OLTLabel(e)
 	pg.Data["E"], pg.Data["Plan"], pg.Data["Hash"], pg.Data["Remove"] = e, p.Display(), hash, removeSerial
 	pg.Data["Cmds"] = len(p.Commands())
@@ -450,6 +452,7 @@ func (s *Server) adminOLTAdopt(w http.ResponseWriter, r *http.Request) {
 	}
 	p := s.eqPage(r, "equipment", eqTabOLT)
 	p.Detail = store.OLTLabel(e) + " adopt"
+	p.Lead = "" // a detail page shows its own description, not the list page's
 	p.H1a, p.H1b = "Adopt", store.OLTLabel(e)
 	var site store.Site
 	var targets []sites.OLTTarget
