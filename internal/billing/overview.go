@@ -174,10 +174,8 @@ func (s *Service) Overview(in OverviewInput) Overview {
 		pkgs = make(map[string]store.Package, len(d.Packages))
 		for k, p := range d.Packages {
 			pkgs[k] = p
-			if !p.Deleted && !p.Disabled {
-				packages++
-			}
 		}
+		packages = len(d.SellablePackages(""))
 		for _, st := range d.SiteList() {
 			if has(st.ID) {
 				sitesIn = append(sitesIn, st)

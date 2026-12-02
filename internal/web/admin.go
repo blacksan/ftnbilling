@@ -154,11 +154,7 @@ func (s *Server) page(r *http.Request, active string) adminPage {
 		p.Data["ONUStock"] = s.onuStock()
 	}
 	s.st.View(func(d *store.Data) {
-		for _, pk := range d.EffectivePackages(sc.ID) {
-			if !pk.Disabled && !pk.Deleted {
-				p.Pkgs = append(p.Pkgs, pk)
-			}
-		}
+		p.Pkgs = d.ActivePackages(sc.ID)
 	})
 	sort.SliceStable(p.Pkgs, func(i, j int) bool { return p.Pkgs[i].PriceKES < p.Pkgs[j].PriceKES })
 	p.setHero(active, s.svc.Now())

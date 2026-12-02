@@ -1011,6 +1011,36 @@ func (d *Data) EffectivePackages(siteID string) []Package {
 	return out
 }
 
+// ActivePackages are the building's effective packages (EffectivePackages)
+// that are enabled there: not disabled, not hidden at the building, not
+// deleted. siteID "" gives the shared list without overrides. This is the list
+// the admin pickers offer (free grants and vouchers may use a KES 0 plan).
+func (d *Data) ActivePackages(siteID string) []Package {
+	var out []Package
+	for _, p := range d.EffectivePackages(siteID) {
+		if !p.Disabled && !p.Deleted {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// SellablePackages are the plans on sale at a building: ActivePackages with a
+// price above zero (at the building's price). A KES 0 plan cannot be bought:
+// an M-Pesa prompt needs an amount of at least KES 1, and Paybill matches a
+// payment to a plan by its amount. It is the one rule for the pay and home
+// pages, the cheapest-plan check of Paybill validation, the price-collision
+// check and the setup checklist. Order: PackageList (sort, then duration).
+func (d *Data) SellablePackages(siteID string) []Package {
+	var out []Package
+	for _, p := range d.ActivePackages(siteID) {
+		if p.PriceKES > 0 {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
 // NextTunnelIP returns the lowest free host address in prefix after the first
 // host (the server), skipping addresses held by non-removed sites.
 func (d *Data) NextTunnelIP(prefix netip.Prefix) (string, error) {

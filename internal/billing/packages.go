@@ -35,25 +35,14 @@ func (s *Service) SeedPackages() error {
 // at one building: Paybill payments are matched to a package by amount.
 var ErrPriceCollision = errors.New("two enabled packages would have the same price")
 
-// priceCollision checks that, in every building, no two enabled effective
-// packages share a price. It looks at pkgs (the candidate list) with each
-// building's overrides applied.
-func priceCollision(d *store.Data, pkgs map[string]store.Package, sites map[string]store.Site) error {
+// priceCollision checks that, in every building, no two plans on sale
+// (store.Data.SellablePackages) share a price. It looks at pkgs and sites (the
+// candidate lists) instead of what is stored.
+func priceCollision(pkgs map[string]store.Package, sites map[string]store.Site) error {
+	cand := &store.Data{Packages: pkgs, Sites: sites}
 	check := func(siteID, label string) error {
 		seen := map[int]string{}
-		for _, p := range pkgs {
-			if p.Deleted {
-				continue
-			}
-			if o, ok := sites[siteID].PkgOverrides[p.ID]; ok {
-				if o.PriceKES > 0 {
-					p.PriceKES = o.PriceKES
-				}
-				p.Disabled = p.Disabled || o.Hidden
-			}
-			if p.Disabled || p.PriceKES <= 0 {
-				continue
-			}
+		for _, p := range cand.SellablePackages(siteID) {
 			if other, dup := seen[p.PriceKES]; dup {
 				return fmt.Errorf("%w: %s and %s both cost KES %d%s. Change a price, hide one here, or disable one", ErrPriceCollision, other, p.Name, p.PriceKES, label)
 			}
@@ -114,7 +103,7 @@ func (s *Service) SavePackage(ctx context.Context, p store.Package) (store.Packa
 			p.Slug, p.Sort = old.Slug, old.Sort
 		}
 		cand[p.ID] = p
-		if err := priceCollision(d, cand, d.Sites); err != nil {
+		if err := priceCollision(cand, d.Sites); err != nil {
 			return err
 		}
 		d.Packages[p.ID] = p
@@ -150,7 +139,7 @@ func (s *Service) SaveSiteOverrides(siteID string, ov map[string]store.PkgOverri
 		}
 		st.PkgOverrides = clean
 		sites := map[string]store.Site{siteID: st}
-		if err := priceCollision(d, d.Packages, sites); err != nil {
+		if err := priceCollision(d.Packages, sites); err != nil {
 			return err
 		}
 		d.Sites[siteID] = st

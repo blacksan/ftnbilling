@@ -575,8 +575,8 @@ func (l *limiter) allow(key string) bool {
 	return true
 }
 
-// packageGroups splits enabled packages into short-term passes and monthly
-// plans, each cheapest first.
+// packageGroups splits the plans on sale (store.Data.SellablePackages) into
+// short-term passes and monthly plans, each cheapest first.
 type packageGroup struct {
 	Title    string
 	Packages []store.Package
@@ -585,9 +585,6 @@ type packageGroup struct {
 func packageGroups(all []store.Package) []packageGroup {
 	var short, monthly []store.Package
 	for _, p := range all {
-		if p.Disabled {
-			continue
-		}
 		if p.DurationMin >= 43200 {
 			monthly = append(monthly, p)
 		} else {

@@ -478,7 +478,7 @@ func (s *Server) payChoose(w http.ResponseWriter, r *http.Request, p payPage, a 
 	}
 	p.SiteName = s.apartmentName(a.ApartmentID)
 	s.st.View(func(d *store.Data) {
-		p.Groups = packageGroups(d.EffectivePackages(a.SiteID))
+		p.Groups = packageGroups(d.SellablePackages(a.SiteID))
 	})
 	if a.Suspended {
 		p.Found = false
