@@ -287,7 +287,7 @@ fun UptimeChart(h: UptimeHistory, modifier: Modifier = Modifier, plotHeight: Dp 
         append("Lowest ${String.format(java.util.Locale.US, "%.0f", h.pct.min())} percent.")
     }
     AxisLineChart(
-        lines = listOf(ChartLine(h.pct, ke.co.ftw.ftnadmin.ui.theme.AppTheme.extended.success, fill = true, stepped = true)),
+        lines = listOf(ChartLine(h.pct, ke.co.ftw.ftnadmin.ui.designsystem.theme.AppTheme.extended.success, fill = true, stepped = true)),
         unit = "%",
         summary = summary,
         modifier = modifier,

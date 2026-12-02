@@ -46,7 +46,7 @@ enum class RowTone { Primary, Error, Warning }
 fun RowTone.color(): Color = when (this) {
     RowTone.Primary -> MaterialTheme.colorScheme.primary
     RowTone.Error -> MaterialTheme.colorScheme.error
-    RowTone.Warning -> ke.co.ftw.ftnadmin.ui.theme.AppTheme.extended.warning
+    RowTone.Warning -> ke.co.ftw.ftnadmin.ui.designsystem.theme.AppTheme.extended.warning
 }
 
 /**

@@ -352,8 +352,8 @@ private fun DeviceCard(c: Client, selected: Boolean, onClick: () -> Unit) {
 private fun ResultCard(a: AddedCustomer, onOpen: () -> Unit, onAnother: () -> Unit, onRecheck: () -> Unit, onDone: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val (container, content) = when (a.status) {
-        ProvisionStatus.Provisioned -> ke.co.ftw.ftnadmin.ui.theme.AppTheme.extended.let { it.successContainer to it.onSuccessContainer }
-        ProvisionStatus.Queued, ProvisionStatus.Working -> ke.co.ftw.ftnadmin.ui.theme.AppTheme.extended.let { it.warningContainer to it.onWarningContainer }
+        ProvisionStatus.Provisioned -> ke.co.ftw.ftnadmin.ui.designsystem.theme.AppTheme.extended.let { it.successContainer to it.onSuccessContainer }
+        ProvisionStatus.Queued, ProvisionStatus.Working -> ke.co.ftw.ftnadmin.ui.designsystem.theme.AppTheme.extended.let { it.warningContainer to it.onWarningContainer }
         is ProvisionStatus.Failed -> scheme.errorContainer to scheme.onErrorContainer
     }
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = container, contentColor = content)) {
