@@ -659,6 +659,19 @@ func (s *Session) Show(ctx context.Context, cmd string) (string, error) {
 	return s.ShowAt(ctx, ModePriv, cmd)
 }
 
+// RunLine runs one CLI line in the session's current mode and returns its
+// output. The line is trusted — no command allowlist is applied — so this is
+// only for the operator console, where the caller has already gated the role.
+func (s *Session) RunLine(ctx context.Context, line string) (string, error) {
+	return s.exec(ctx, line, true)
+}
+
+// Raise moves the session to at least the given mode (entering enable, then
+// configuration, as needed).
+func (s *Session) Raise(ctx context.Context, want Mode) error {
+	return s.raise(ctx, want)
+}
+
 // ShowAt runs one read-only command in the given mode (a version or a running configuration may only exist in
 // configuration mode on some firmware) and leaves configuration mode again.
 func (s *Session) ShowAt(ctx context.Context, mode Mode, cmd string) (string, error) {

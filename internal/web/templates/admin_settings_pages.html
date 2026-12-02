@@ -89,7 +89,14 @@
 <div class="card"><b>Router console</b><p class="muted">One plain RouterOS command, e.g. <code>/ip address print where interface=ether1</code>. No scripting: <code>; [ ] { } $ :</code> are refused. Read-only commands (print, get, monitor ... once, export, ping, tool traceroute) run at once, secrets hidden. add, set, remove, enable, disable and reset-counters need the router name and your password. reboot and shutdown: use the router's Danger tab. Users, scripts, scheduler, services, certificates, WireGuard, files and secrets are never run. Every submission is logged with secrets masked, never the output.</p>
 <form method="post" action="/admin/tools/console" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}">
 <div class="row"><label>Router<select name="site">{{range .Data.Sites}}<option value="{{.ID}}"{{if eq .ID $.Data.SiteID}} selected{{end}}>{{.Name}}</option>{{end}}</select></label><label>Command<input name="cmd" value="{{.Data.Cmd}}" class="mono" placeholder="/ip/dhcp-server/lease/print" autocomplete="off"></label></div>
-<div class="row"><label>Router name (needed to change something)<input name="confirm_site" autocomplete="off"></label><label>Admin password<input type="password" name="current_password" autocomplete="current-password"></label><button>Run</button></div></form></div>{{end}}
+<div class="row"><label>Router name (needed to change something)<input name="confirm_site" autocomplete="off"></label><label>Admin password<input type="password" name="current_password" autocomplete="current-password"></label><button>Run</button></div></form></div>
+{{if .Data.OLTs}}<div class="card"><b>OLT console</b><p class="muted">Runs commands on the OLT over SSH using the stored login and enable passwords — you don't enter them. It starts at the privileged prompt; include <code>configure terminal</code> and <code>end</code> to change config. One command per line. This is a live OLT: a wrong command can disrupt customers, and enabling DHCP snooping without trusting the uplink first breaks DHCP for every flat. Every run is logged.</p>
+<form method="post" action="/admin/tools/olt-console" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}">
+<label>OLT<select name="olt">{{range .Data.OLTs}}<option value="{{.ID}}"{{if eq .ID $.Data.OLTID}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+<label>Commands (one per line)<textarea name="cmd" rows="6" class="mono" placeholder="show dhcp-snooping configuration" autocomplete="off">{{.Data.OLTCmd}}</textarea></label>
+<div class="row"><button>Run</button><button name="preset" value="option82">Load Option 82 template</button></div></form>
+{{with .Data.OLTResult}}<div class="mt-2">{{range .}}<div class="mono"><b>{{.Cmd}}</b>{{if .Err}} <span class="bad">{{.Err}}</span>{{end}}</div>{{if .Out}}<pre class="out">{{.Out}}</pre>{{end}}{{end}}</div>{{end}}</div>{{end}}
+{{end}}
 {{template "afoot" .}}{{end}}
 
 {{define "admin_settings_support"}}{{template "ahead" .}}{{template "set_tabs" .}}
