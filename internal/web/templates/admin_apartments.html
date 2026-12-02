@@ -13,9 +13,9 @@
 <form method="get" action="/admin/apartments" class="f clients-search" role="search"><input type="search" name="q" value="{{.Data.Q}}" placeholder="Search apartment, address, caretaker or landlord" aria-label="Search apartments" autocomplete="off"><button class="ghost">Search</button></form>
 {{if .Data.Rows}}<div class="tw"><table class="rs"><thead><tr><th>Apartment</th><th>Routers</th><th class="n">Houses active / total</th><th class="n">Online now</th><th>Caretaker</th></tr></thead><tbody>
 {{range .Data.Rows}}<tr><td class="who"><b><a href="/admin/apartments/view?id={{.ID}}">{{.Name}}</a></b><span>{{.Address}}</span>{{with .MapURL}}<a class="maplink" href="{{.}}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>View on map</a>{{end}}</td>
-<td data-label="Routers" class="wrap">{{range $i, $r := .Routers}}{{if $i}}, {{end}}<a href="/admin/routers/view?id={{$r.ID}}">{{$r.Name}}</a>{{else}}<span class="pill drift">no router</span>{{end}}</td>
+<td data-label="Routers" class="wrap">{{range $i, $r := .Routers}}{{if $i}}, {{end}}<a href="/admin/routers/view?id={{$r.ID}}">{{$r.Name}}</a>{{else}}<span class="pill drift">No router</span>{{end}}</td>
 <td class="n" data-label="Houses">{{.Active}} / {{.Total}}</td><td class="n" data-label="Online">{{.Online}}</td>
-<td data-label="Caretaker">{{if .Caretaker.Name}}{{.Caretaker.Name}}{{if .Caretaker.Phone}} <a href="tel:{{.Caretaker.Phone}}" class="mono">{{.Caretaker.Phone}}</a>{{end}}{{else}}<span class="muted">none</span>{{end}}</td></tr>{{end}}</tbody></table></div>
+<td data-label="Caretaker">{{if .Caretaker.Name}}{{.Caretaker.Name}}{{if .Caretaker.Phone}} <a href="tel:{{.Caretaker.Phone}}">{{.Caretaker.Phone}}</a>{{end}}{{else}}<span class="muted">none</span>{{end}}</td></tr>{{end}}</tbody></table></div>
 {{else}}{{template "empty" (dict "Title" "No apartments yet." "Text" "Add an apartment, link the routers that serve it, then add customers to it with their house numbers." "Acts" (acts "New apartment|/admin/apartments/new"))}}{{end}}
 {{template "afoot" .}}{{end}}
 
@@ -43,7 +43,7 @@
 <section class="mt-4 panel"><h2>Houses</h2>
 {{if $a.Accounts}}<div class="tw"><table class="rs"><thead><tr><th>House number</th><th>Customer</th>{{if gt (len $a.Routers) 1}}<th>Router</th>{{end}}<th>State</th><th>Problem</th></tr></thead><tbody>
 {{range $a.Accounts}}<tr><td class="who"><b><a href="/admin/accounts/view?code={{.Code}}">{{.Unit}}</a></b><span>{{.Code}}</span></td><td data-label="Customer" class="wrap">{{.Tenant}}</td>{{if gt (len $a.Routers) 1}}<td data-label="Router" class="wrap">{{index $a.RouterOf .ID}}</td>{{end}}
-<td data-label="State"><span class="pill {{state .}}">{{state .}}</span></td><td data-label="Problem">{{with index $d.Data.Issue .ID}}<span class="bad">{{.}}</span>{{end}}</td></tr>{{end}}</tbody></table></div>
+<td data-label="State"><span class="pill {{state .}}">{{label (state .)}}</span></td><td data-label="Problem">{{with index $d.Data.Issue .ID}}<span class="bad">{{.}}</span>{{end}}</td></tr>{{end}}</tbody></table></div>
 {{else}}<p class="muted nil">No houses yet. Use Add customer and pick this apartment.</p>{{end}}</section>
 {{template "apt_equipment" .}}
 {{if $d.CanWrite}}<section class="mt-4 panel danger"><h2 class="bad">Remove apartment</h2>{{if $a.Accounts}}<p class="muted" style="margin:6px 0 10px">{{len $a.Accounts}} house{{if ne (len $a.Accounts) 1}}s belong{{else}} belongs{{end}} to it. Move or close {{if eq (len $a.Accounts) 1}}it{{else}}them{{end}} first (open or closed accounts both block removal).</p>{{else}}<p class="muted" style="margin:6px 0 10px">Only when no account, open or closed, belongs to it.</p>{{end}}

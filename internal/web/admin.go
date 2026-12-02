@@ -120,7 +120,7 @@ func (s *Server) page(r *http.Request, active string) adminPage {
 		p.User, p.Role = u.Username, u.Role
 	}
 	p.FlashBad = strings.HasPrefix(p.Flash, "Error")
-	p.Now = s.svc.Now().In(billing.EAT).Format("Mon 02 Jan, 15:04")
+	p.Now = whenEAT(s.svc.Now())
 	sc := s.scopeOf(r)
 	p.Sites, p.Site, p.AllSites, p.Multi = sc.Sites, sc.ID, sc.All, sc.Multi()
 	p.Next = r.URL.RequestURI()

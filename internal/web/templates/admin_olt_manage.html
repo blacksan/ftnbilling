@@ -1,13 +1,13 @@
 {{define "admin_olt_manage"}}{{template "ahead" .}}{{$E := .Data.E}}{{$S := .Data.Set}}{{$st := .Data.S}}
-<p><a href="/admin/olts/view?id={{$E.ID}}">&larr; OLT details</a> &middot; <a href="/admin/olts/adopt?id={{$E.ID}}">Manual setup (console snippet)</a> &middot; <a href="/admin/equipment?tab=olt">all OLTs</a></p>
+<p><a class="back" href="/admin/olts/view?id={{$E.ID}}">OLT details</a> &middot; <a href="/admin/olts/adopt?id={{$E.ID}}">Manual setup (console snippet)</a> &middot; <a href="/admin/equipment?tab=olt">all OLTs</a></p>
 
 {{with .Data.Job}}{{if or .Running .UnfinishedSecure .UnfinishedApply}}<section class="panel mt-3" role="status"{{if .Running}} {{if $.IsOwner}}data-job-poll="/admin/olts/manage/job-status?id={{$E.ID}}" data-running="1"{{else}}data-reload="5"{{end}}{{end}}>
 {{if .Running}}<p><b>{{.Label}}&hellip;</b> started {{.Started}}. <span data-job-stage>{{.Stage}}</span></p><p class="muted">Takes a few minutes. Nothing else can start on this OLT meanwhile.</p>{{end}}
-{{if .UnfinishedSecure}}<p><span class="pill suspended">unfinished</span> Secure did not finish (server stopped or failed part way). The new login is kept encrypted and tried at the next check.</p>{{end}}
-{{if .UnfinishedApply}}<p><span class="pill suspended">unfinished</span> {{.ApplyNote}}</p>{{end}}</section>{{end}}{{end}}
+{{if .UnfinishedSecure}}<p><span class="pill suspended">Unfinished</span> Secure did not finish (server stopped or failed part way). The new login is kept encrypted and tried at the next check.</p>{{end}}
+{{if .UnfinishedApply}}<p><span class="pill suspended">Unfinished</span> {{.ApplyNote}}</p>{{end}}</section>{{end}}{{end}}
 
 {{with .Data.Last}}<section class="panel mt-3" data-last-change><div class="panel-h"><h2>Last change</h2><span class="muted">{{.Label}} by {{.By}}, {{.Started}} &ndash; {{.Finished}}</span></div>
-<p>{{if .OK}}<span class="pill active">done</span>{{else}}<span class="pill suspended">failed</span>{{end}} {{.Message}}</p>
+<p>{{if .OK}}<span class="pill active">Done</span>{{else}}<span class="pill suspended">Failed</span>{{end}} {{.Message}}</p>
 {{if .Error}}<p><span class="eqwarn" role="note">{{.Error}}</span></p>{{end}}
 {{if eq .Kind "apply"}}<p class="muted">{{.Sent}} line{{if ne .Sent 1}}s{{end}} sent{{if .OK}}; read back: {{if .Verified}}all there{{else}}{{.Remaining}} still missing{{end}}{{end}}.{{if .Backup}} The configuration was saved first (backup {{.Backup}}).{{end}}</p>{{end}}
 {{if .Refused}}<p>The OLT refused (or did not answer) <span class="mono">{{.Refused}}</span>:</p><pre class="mono">{{.RefusedOut}}</pre>{{end}}
@@ -23,7 +23,7 @@
 <p><b>Next:</b> {{.Note}}</p>
 {{if .Error}}<p><span class="eqwarn" role="note">{{.Error}}</span></p>{{end}}
 {{if .Steps}}<div class="tw"><table class="rs"><thead><tr><th>Step</th><th>State</th><th>Detail</th></tr></thead><tbody>
-{{range .Steps}}<tr><td data-label="Step">{{.Label}}</td><td data-label="State"><span class="pill {{if eq .State "ok"}}live{{else if eq .State "fail"}}suspended{{else}}unknown{{end}}">{{if eq .State "ok"}}done{{else if eq .State "fail"}}problem{{else if eq .State "off"}}skipped{{else}}to do{{end}}</span></td><td data-label="Detail">{{.Detail}}</td></tr>{{end}}</tbody></table></div>{{end}}
+{{range .Steps}}<tr><td data-label="Step">{{.Label}}</td><td data-label="State"><span class="pill {{if eq .State "ok"}}live{{else if eq .State "fail"}}suspended{{else}}unknown{{end}}">{{if eq .State "ok"}}Done{{else if eq .State "fail"}}Problem{{else if eq .State "off"}}Skipped{{else}}To do{{end}}</span></td><td data-label="Detail">{{.Detail}}</td></tr>{{end}}</tbody></table></div>{{end}}
 {{if .ACLRules}}<h3 class="mt-2">Login access list on the OLT</h3><ul class="mono">{{range .ACLRules}}<li>{{.}}</li>{{end}}</ul>{{end}}
 {{if .ACLDone}}<p class="muted">SSH limited to the router. Check from another PC that SSH is refused.</p>{{end}}
 {{if .ACLFinding}}<p><span class="eqwarn" role="note">{{.ACLFinding}}</span></p>{{end}}
@@ -41,7 +41,7 @@
 <p class="muted">Sets generated login and enable passwords (tested before saving), removes default SNMP communities, limits SSH to the router.</p>
 <form method="post" action="/admin/olts/manage/secure" class="f"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}">
 <label class="field">Your password<input name="current_password" type="password" autocomplete="current-password" required></label><button>Secure this OLT</button></form>{{end}}
-<h3 class="mt-3">The OLT's login{{if .NeedLogin}} <span class="pill suspended">needed</span>{{end}}</h3>
+<h3 class="mt-3">The OLT's login{{if .NeedLogin}} <span class="pill suspended">Needed</span>{{end}}</h3>
 <p class="muted">{{if .NeedLogin}}Login failed. Enter the OLT's current login. {{end}}An owner can reveal it.</p>
 <form method="post" action="/admin/olts/manage/credentials" class="f"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}">
 <div class="two3"><label class="field">Login name<input name="user" value="admin" autocomplete="off" class="mono" required></label>
@@ -57,18 +57,18 @@
 <span class="muted">read {{.Data.PolledAt}}</span></div>
 {{if not .Data.Configured}}<p class="muted">Set the OLT's management IP, login name and password on the <a href="/admin/olts/view?id={{$E.ID}}">OLT details</a> page first, then give it an address with <a href="/admin/olts/adopt?id={{$E.ID}}">Adopt this OLT</a>.</p>
 {{else if $st.Status.At.IsZero}}<p class="muted">The server has not read this OLT yet. Use Test connection.</p>
-{{else if $st.Status.OK}}<p><span class="pill live">connected</span> <span class="muted">{{$st.Status.Version}}</span></p>
+{{else if $st.Status.OK}}<p><span class="pill live">Connected</span> <span class="muted">{{$st.Status.Version}}</span></p>
 {{if .Data.Note}}<p><span class="eqwarn" role="note">{{.Data.Note}}</span></p>{{end}}
 {{range $st.Status.Findings}}<p><span class="eqwarn" role="note">{{.}}</span></p>{{end}}
 <p><b>{{.Data.Online}}</b> of {{.Data.Total}} ONU{{if ne .Data.Total 1}}s{{end}} online</p>
-{{else}}<p><span class="pill suspended">not reachable</span> <span class="muted">{{$st.Status.Error}}</span></p>{{end}}
+{{else}}<p><span class="pill suspended">Not reachable</span> <span class="muted">{{$st.Status.Error}}</span></p>{{end}}
 {{if .CanWrite}}{{if .Data.Configured}}<div class="btns mt-2">
 <form method="post" action="/admin/olts/manage/test"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><button class="ghost">Test connection</button></form>
 <form method="post" action="/admin/olts/manage/poll"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><button class="ghost">Read now</button></form>
 <form method="post" action="/admin/olts/manage/backup"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><button class="ghost">Back up now</button></form></div>{{end}}{{end}}</section>
 
 {{if $st.Status.ONUs}}<section class="panel mt-3"><h2>ONUs on the OLT</h2><div class="tw"><table class="rs"><thead><tr><th>PON</th><th class="n">ID</th><th>Serial</th><th>State</th><th class="n">Rx dBm</th><th class="n">Tx dBm</th><th class="n">Distance m</th><th>Last down</th></tr></thead><tbody>
-{{range $st.Status.ONUs}}<tr><td data-label="PON">{{.PON}}</td><td class="n" data-label="ID">{{.ID}}</td><td class="mono" data-label="Serial">{{.Serial}}</td><td data-label="State"><span class="pill {{if .Online}}online{{else}}offline{{end}}">{{.State}}</span></td><td class="n" data-label="Rx">{{.RxPower}}</td><td class="n" data-label="Tx">{{.TxPower}}</td><td class="n" data-label="Distance">{{.Distance}}</td><td data-label="Last down">{{.LastDown}}</td></tr>{{end}}</tbody></table></div></section>{{end}}
+{{range $st.Status.ONUs}}<tr><td data-label="PON">{{.PON}}</td><td class="n" data-label="ID">{{.ID}}</td><td class="mono" data-label="Serial">{{.Serial}}</td><td data-label="State"><span class="pill {{if .Online}}online{{else}}offline{{end}}">{{label .State}}</span></td><td class="n" data-label="Rx">{{.RxPower}}</td><td class="n" data-label="Tx">{{.TxPower}}</td><td class="n" data-label="Distance">{{.Distance}}</td><td data-label="Last down">{{.LastDown}}</td></tr>{{end}}</tbody></table></div></section>{{end}}
 {{if $st.Status.Raw}}<section class="panel mt-3"><h2>Not understood</h2><p class="muted">The server could not read this OLT output.</p><pre class="mono">{{$st.Status.Raw}}</pre>{{if and $.IsOwner $st.Status.RawDebug}}<details><summary>Raw terminal text, control characters made visible</summary><pre class="mono">{{$st.Status.RawDebug}}</pre></details>{{end}}</section>{{end}}
 
 <section class="panel mt-3"><h2>Found on the PON ports</h2>
@@ -76,7 +76,7 @@
 <div class="tw"><table class="rs"><thead><tr><th>PON</th><th>Serial</th><th>First seen</th><th></th></tr></thead><tbody>
 {{range .Data.Unknown}}<tr><td data-label="PON">{{.PON}}</td><td class="mono" data-label="Serial">{{.Serial}}</td><td data-label="First seen">{{eats .FirstSeen}}</td><td>{{if $.CanWrite}}<a class="btn ghost sm" href="{{.AddURL}}">Add to inventory</a>{{end}}</td></tr>{{end}}</tbody></table></div>{{end}}
 {{if .Data.Rows}}<h3>In the inventory</h3><div class="tw"><table class="rs"><thead><tr><th>PON</th><th>Serial</th><th>Result</th><th>Why</th></tr></thead><tbody>
-{{range .Data.Rows}}<tr><td data-label="PON">{{.PON}}</td><td class="mono" data-label="Serial">{{.Serial}}</td><td data-label="Result"><span class="pill {{if eq .Verdict "added"}}live{{else if eq .Verdict "ready"}}unknown{{else}}suspended{{end}}">{{.Verdict}}</span></td><td data-label="Why" style="white-space:normal">{{.Detail}}</td></tr>{{end}}</tbody></table></div>{{end}}
+{{range .Data.Rows}}<tr><td data-label="PON">{{.PON}}</td><td class="mono" data-label="Serial">{{.Serial}}</td><td data-label="Result"><span class="pill {{if eq .Verdict "added"}}live{{else if eq .Verdict "ready"}}unknown{{else}}suspended{{end}}">{{label .Verdict}}</span></td><td data-label="Why" style="white-space:normal">{{.Detail}}</td></tr>{{end}}</tbody></table></div>{{end}}
 {{if and (not .Data.Unknown) (not .Data.Rows)}}<p class="muted">Nothing is waiting on the PON ports.</p>{{end}}</section>
 
 {{if .IsOwner}}
@@ -114,10 +114,10 @@
 {{template "afoot" .}}{{end}}
 
 {{define "admin_olt_plan"}}{{template "ahead" .}}{{$E := .Data.E}}{{$P := .Data.Plan}}
-<p><a href="/admin/olts/manage?id={{$E.ID}}">&larr; back to {{oltLabel $E}}</a></p>
+<p><a class="back" href="/admin/olts/manage?id={{$E.ID}}">Back to {{oltLabel $E}}</a></p>
 <section class="panel mt-3"><h2>{{if .Data.Remove}}Removal plan{{else}}Plan{{end}} <span class="muted">{{.Data.Cmds}} line{{if ne .Data.Cmds 1}}s{{end}}, id {{.Data.Hash}}</span></h2>
 <p class="muted">What would be sent; nothing has changed. A refused line stops later steps, except those marked as sent anyway.</p>
-{{range $P.Steps}}<h3>{{.Title}}</h3>{{if .Unverified}}<p><span class="pill unknown">unverified</span> <span class="muted">{{.Unverified}}</span></p>{{end}}{{if .Independent}}<p class="muted">Sent even if an earlier step is refused.</p>{{end}}<pre class="mono">{{range .Lines}}{{.}}
+{{range $P.Steps}}<h3>{{.Title}}</h3>{{if .Unverified}}<p><span class="pill unknown">Unverified</span> <span class="muted">{{.Unverified}}</span></p>{{end}}{{if .Independent}}<p class="muted">Sent even if an earlier step is refused.</p>{{end}}<pre class="mono">{{range .Lines}}{{.}}
 {{end}}</pre>{{else}}<p>Nothing to change: the OLT already matches.</p>{{end}}
 {{range $P.Warnings}}<p><span class="eqwarn" role="note">{{.}}</span></p>{{end}}
 {{range $P.Notes}}<p class="muted">{{.}}</p>{{end}}
@@ -129,7 +129,7 @@
 {{template "afoot" .}}{{end}}
 
 {{define "admin_olt_adopt"}}{{template "ahead" .}}{{$E := .Data.E}}
-<p><a href="/admin/olts/manage?id={{$E.ID}}">&larr; back to {{oltLabel $E}}</a></p>
+<p><a class="back" href="/admin/olts/manage?id={{$E.ID}}">Back to {{oltLabel $E}}</a></p>
 {{if .Data.Problem}}<section class="panel mt-3"><p>{{.Data.Problem}}</p></section>{{else}}
 <section class="panel mt-3"><h2>1. Router: make the OLT management network</h2>
 <p class="muted">Paste this once in the router's terminal (WinBox, New Terminal). Makes VLAN {{.Data.Plan.VLAN}} on {{.Data.Parent}}, the address {{.Data.Plan.GatewayCIDR}}, and a firewall so only this server reaches the OLT ({{.Data.Plan.Subnet}}).</p>
@@ -143,7 +143,7 @@
 {{template "afoot" .}}{{end}}
 
 {{define "admin_olt_reveal"}}{{template "ahead" .}}{{$E := .Data.E}}
-<p><a href="/admin/olts/manage?id={{$E.ID}}">&larr; back to {{oltLabel $E}}</a></p>
+<p><a class="back" href="/admin/olts/manage?id={{$E.ID}}">Back to {{oltLabel $E}}</a></p>
 <section class="panel mt-3"><h2>The OLT's login</h2>
 <p class="muted">Shown once. The reveal is in the audit log.</p>
 <p>Login name: <span class="mono">{{.Data.User}}</span></p>

@@ -51,7 +51,7 @@ func (s *Server) adminMessages(w http.ResponseWriter, r *http.Request) {
 		if m.Status == notify.StatusQueued && m.NotBefore.After(s.svc.Now()) {
 			info = "held until " + m.NotBefore.In(billing.EAT).Format("Mon 15:04")
 		}
-		rows = append(rows, msgRow{M: m, Created: m.CreatedAt.In(billing.EAT).Format("Mon 2 Jan, 15:04"), Building: names[m.SiteID], Who: who, Info: info})
+		rows = append(rows, msgRow{M: m, Created: whenEAT(m.CreatedAt), Building: names[m.SiteID], Who: who, Info: info})
 	}
 	p.Data["Rows"], p.Data["Counts"] = rows, s.ops.Box.Counts()
 	p.Data["Status"], p.Data["Channel"] = f.Status, f.Channel

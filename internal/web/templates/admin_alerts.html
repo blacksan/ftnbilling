@@ -2,7 +2,7 @@
 {{range .Data.Channels}}{{if .Paused}}<div class="banner"><b>{{.Label}} is paused.</b> The provider refused the credentials: <code>{{.Paused}}</code>. Fix the setting on the server, then press the test button.</div>{{end}}{{end}}
 <h3>Open alerts</h3>
 <div class="tw"><table><tr><th>Router</th><th>Alert</th><th>State</th><th>For</th><th>Detail</th><th>Message</th></tr>
-{{range .Data.Active}}<tr><td><b>{{.Building}}</b></td><td>{{.Label}}</td><td><span class="pill {{.A.State}}">{{.A.State}}</span></td><td>{{.For}}</td><td class="nw">{{.A.Detail}}</td>
+{{range .Data.Active}}<tr><td><b>{{.Building}}</b></td><td>{{.Label}}</td><td><span class="pill {{.A.State}}">{{label .A.State}}</span></td><td>{{.For}}</td><td class="nw">{{.A.Detail}}</td>
 <td>{{if .Muted}}muted{{else if .A.Group}}sent as one group message{{else if .A.NotifiedAt.IsZero}}{{if eq .A.State "firing"}}held back (cooldown){{else}}waiting for the hold time{{end}}{{else}}sent {{eat .A.NotifiedAt}}{{end}}</td></tr>
 {{else}}<tr><td colspan="6">Nothing is wrong right now.</td></tr>{{end}}</table></div>
 

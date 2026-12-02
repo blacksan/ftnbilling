@@ -7,6 +7,28 @@
   function $(s, r) { return (r || doc).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || doc).querySelectorAll(s)); }
   function el(tag, cls, text) { var e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  // cap: a status word as a label ("in_stock" -> "In stock"), the same rule as the server's label().
+  function cap(v) { v = String(v == null ? "" : v).replace(/[_-]+/g, " ").trim(); return v ? v.charAt(0).toUpperCase() + v.slice(1) : v; }
+  // when: one date format for the whole admin, "2 Dec 2026, 07:54" (24-hour, East Africa Time), as the server writes it.
+  var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function when(d) {
+    var p = {};
+    try {
+      new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Nairobi", year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })
+        .formatToParts(d).forEach(function (x) { p[x.type] = x.value; });
+    } catch (e) { var e3 = new Date(d.getTime() + 3 * 3600 * 1000); p = { day: e3.getUTCDate(), month: e3.getUTCMonth() + 1, year: e3.getUTCFullYear(), hour: e3.getUTCHours(), minute: e3.getUTCMinutes() }; }
+    var two = function (n) { n = String(Number(n)); return n.length < 2 ? "0" + n : n; };
+    return Number(p.day) + " " + MON[Number(p.month) - 1] + " " + p.year + ", " + two(Number(p.hour) % 24) + ":" + two(p.minute);
+  }
+  // lockIcon: the duotone padlock of the admin icon set (a locked port), in place of an emoji.
+  function lockIcon() {
+    var ns = "http://www.w3.org/2000/svg", sv = doc.createElementNS(ns, "svg");
+    sv.setAttribute("viewBox", "0 0 24 24"); sv.setAttribute("class", "lock"); sv.setAttribute("aria-hidden", "true");
+    [["M7.4 10V7.6a4.6 4.6 0 0 1 9.2 0V10h-2.4V7.6a2.2 2.2 0 0 0-4.4 0V10z", ".4"], ["M6.4 9.6h11.2a2 2 0 0 1 2 2v7.2a2.6 2.6 0 0 1-2.6 2.6H7a2.6 2.6 0 0 1-2.6-2.6v-7.2a2 2 0 0 1 2-2z", ""]].forEach(function (d) {
+      var p = doc.createElementNS(ns, "path"); p.setAttribute("d", d[0]); if (d[1]) p.setAttribute("opacity", d[1]); sv.appendChild(p);
+    });
+    return sv;
+  }
   function csrf() { var i = $("input[name=_csrf]"); return i ? i.value : ""; }
   function enc(v) { return encodeURIComponent(v); }
   function getJSON(url) {
@@ -353,10 +375,10 @@
   function provRow(box, id, text, state) {
     var r = $("#" + id, box);
     if (!r) { r = el("div", "row2"); r.id = id; r.appendChild(el("span")); r.appendChild(el("span", "t")); r.appendChild(el("span", "pill")); box.appendChild(r); }
-    var ic = r.firstChild; ic.className = state === "work" ? "spin" : ""; ic.textContent = state === "ok" ? "✓" : state === "wait" ? "•" : "";
+    var ic = r.firstChild; ic.className = state === "work" ? "spin" : state === "ok" ? "mk ok" : state === "wait" ? "mk wait" : ""; ic.textContent = "";
     $(".t", r).textContent = text;
     var p = $(".pill", r); p.className = "pill " + (state === "ok" ? "active" : state === "wait" ? "queued" : state === "bad" ? "failed" : "paused");
-    p.textContent = state === "ok" ? "done" : state === "wait" ? "queued" : state === "bad" ? "failed" : "working";
+    p.textContent = state === "ok" ? "Done" : state === "wait" ? "Queued" : state === "bad" ? "Failed" : "Working";
   }
   function pollAccount(form, id) {
     var box = $(".prov", form), tries = 0;
@@ -434,7 +456,7 @@
     (function tick() {
       getJSON("/admin/routers/setup.json?id=" + enc(id)).then(function (r) {
         var t = joinText(r); txt.textContent = t[0];
-        if (t[1]) { if (spin) { spin.className = ""; spin.textContent = "✓"; } return; }
+        if (t[1]) { if (spin) { spin.className = "mk ok"; spin.textContent = ""; } return; }
         if (++n < 400) setTimeout(tick, 3000);
       }).catch(function () { setTimeout(tick, 5000); });
     })();
@@ -479,7 +501,7 @@
       set("online", String(last.online || 0)); set("down", bps(last.down_bps)); set("up", bps(last.up_bps)); set("busiest", last.busiest || "None");
       var cnts = { all: (last.rows || []).length, flats: last.flats || 0, unregistered: last.unregistered || 0 };
       $$("[data-livetab]", live).forEach(function (b) { $(".n", b).textContent = cnts[b.getAttribute("data-livetab")]; });
-      var st = $("[data-live-at]", live); if (st) st.textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      var st = $("[data-live-at]", live); if (st) st.textContent = "Updated " + when(new Date());
     };
     var load = function () { getJSON(live.getAttribute("data-live")).then(function (j) { if (j.rows) { last = j; draw(); } }).catch(function () {}); };
     $$("[data-livetab]", live).forEach(function (b) {
@@ -500,8 +522,8 @@
       function byName(a, b) { return String(a.name).localeCompare(String(b.name), undefined, { numeric: true, sensitivity: "base" }); }
       function rate(v) { return v == null ? "-" : bps(v); }
       function pill(p) {
-        if (p.disabled) return el("span", "pill paused", "disabled");
-        return el("span", "pill " + (p.running ? "online" : "offline"), p.running ? "running" : "no link");
+        if (p.disabled) return el("span", "pill paused", "Disabled");
+        return el("span", "pill " + (p.running ? "online" : "offline"), p.running ? "Running" : "No link");
       }
       function call(p, data) {
         data.id = rid; data.port = p.name; busy = true;
@@ -538,7 +560,7 @@
         function td(label, content, cls) { var c = el("td", cls || ""); c.setAttribute("data-label", label); if (content instanceof Node) c.appendChild(content); else c.textContent = content; tr.appendChild(c); return c; }
         var nm = el("span"); nm.appendChild(el("b", "mono", p.name)); if (p.comment) { nm.appendChild(el("br")); nm.appendChild(el("span", "muted", p.comment)); }
         td("Port", nm, "mono wrap");
-        var rl = el("span"); if (p.locked) { var lk = el("span", "", "🔒 "); lk.setAttribute("aria-hidden", "true"); rl.appendChild(lk); }
+        var rl = el("span"); if (p.locked) rl.appendChild(lockIcon());
         rl.appendChild(document.createTextNode(p.role_label));
         if (p.locked) rl.appendChild(el("span", "sr-only", " (locked)"));
         if (p.flats != null) rl.appendChild(el("span", "muted", " " + p.flats + " house" + (p.flats === 1 ? "" : "s")));
@@ -580,7 +602,7 @@
         var cp = j.customer_port || {};
         var msgs = [cp.olt_message && ("OLT uplink: " + cp.olt_message), cp.lan_message && ("Admin LAN: " + cp.lan_message), cp.state === "error" && cp.text].filter(Boolean);
         applyEl.hidden = msgs.length === 0; applyEl.className = "cport error"; applyEl.textContent = msgs.join(" ");
-        at.textContent = "Read " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        at.textContent = "Read " + when(new Date());
       }
       function load() {
         if (busy) return;
@@ -610,7 +632,7 @@
   var setup = $("[data-setup]");
   if (setup) {
     var rid = setup.getAttribute("data-setup"), list = $("[data-checks]", setup), sum = $("[data-checks-sum]", setup);
-    var ORDER = { fail: 0, warn: 1, unknown: 2, ok: 3, info: 4 }, MARK = { ok: "✓", warn: "!", fail: "×", unknown: "?", info: "i" };
+    var ORDER = { fail: 0, warn: 1, unknown: 2, ok: 3, info: 4 }, MARK = { ok: "", warn: "!", fail: "×", unknown: "?", info: "i" }; // ok: a check drawn in CSS (.check.s-ok .st)
     var renderChecks = function (j) {
       list.textContent = "";
       if (!j.items) { list.appendChild(el("li", "ph", j.error ? "The router could not be read: " + j.error : "Could not load the checklist.")); sum.textContent = ""; return; }
@@ -661,7 +683,7 @@
     // is drawn on the server too; this keeps it fresh every few seconds until the router is ready.
     var rname = setup.getAttribute("data-name") || "";
     var view = $("[data-setup-view]", setup), stateEl = $("[data-setup-state]", setup);
-    var MARKS = { ok: "\u2713", failed: "\u00d7" };
+    var MARKS = { failed: "\u00d7" }; // ok: a check drawn in CSS (.steps .dot.ok)
     var STATE_LABEL = { not_started: "Not started", waiting_router: "Waiting for the router", stalled: "Stalled", online: "Online, checks pending", ready: "Ready" };
     var drawSetup = function (j) {
       if (!view || !j || !j.steps) return;
@@ -676,11 +698,11 @@
       j.steps.forEach(function (st) {
         var cls = st.status === "ok" ? "done" : st.status === "running" ? "now" : st.status === "failed" ? "fail" : "";
         var li = el("li", cls); li.setAttribute("data-step-key", st.key || "");
-        li.appendChild(el("span", "dot", MARKS[st.status] || String(st.n)));
+        li.appendChild(el("span", "dot" + (st.status === "ok" ? " ok" : ""), st.status === "ok" ? "" : (MARKS[st.status] || String(st.n))));
         var d = el("div"); d.appendChild(el("b", "", st.title || st.key || "")); if (st.detail) d.appendChild(el("span", "", st.detail)); li.appendChild(d); ol.appendChild(li);
       });
       view.appendChild(ol);
-      if (stateEl) { stateEl.textContent = STATE_LABEL[j.state] || String(j.state || "").replace(/_/g, " "); stateEl.className = "pill " + (ready ? "live" : "waiting"); }
+      if (stateEl) { stateEl.textContent = STATE_LABEL[j.state] || cap(j.state); stateEl.className = "pill " + (ready ? "live" : "waiting"); }
       return ready;
     };
     var setupReady = null;

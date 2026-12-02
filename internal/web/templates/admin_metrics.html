@@ -9,7 +9,7 @@
 <div class="tile {{if $R.FUPWarn}}warn{{end}}">WAN this month vs fair-use limit
 <b>{{if $R.MonthGB}}{{f2 .Data.FUPTBUsed}} TB{{else}}no data yet{{end}} <small style="display:inline">of {{f0 .Data.FUPTB}} TB</small></b>
 <div class="bar"><i style="width:{{f1 .Data.FUPBar}}%"></i></div><small>{{f1 $R.FUPPct}}% used. {{$R.FUPNote}}</small></div>
-<div class="tile">WAN right now<b>{{if $R.WANLive}}&darr; {{f1 $R.WANDownMbps}} &uarr; {{f1 $R.WANUpMbps}} <small style="display:inline">Mbps</small>{{else}}no data yet{{end}}</b><small>capacity {{f0 $R.WANCapMbps}} Mbps{{if $R.WANLive}}, using {{f1 (pct $R.WANDownMbps $R.WANCapMbps)}}%{{end}}</small></div>
+<div class="tile">WAN right now<b>{{if $R.WANLive}}{{f1 $R.WANDownMbps}} <small>down</small> {{f1 $R.WANUpMbps}} <small>up, Mbps</small>{{else}}no data yet{{end}}</b><small>capacity {{f0 $R.WANCapMbps}} Mbps{{if $R.WANLive}}, using {{f1 (pct $R.WANDownMbps $R.WANCapMbps)}}%{{end}}</small></div>
 <div class="tile {{if gt $R.PeakUtilPct 85.0}}warn{{end}}">Peak WAN utilisation<b>{{if $R.WAN.T}}{{f1 $R.PeakUtilPct}}%{{else}}no data yet{{end}}</b><small>highest 30 s average in this period</small></div>
 <div class="tile {{if gt $R.AvgLossPct 1.0}}warn{{end}}">Latency and loss<b>{{if $R.HasPing}}{{f1 $R.AvgLatencyMs}} ms{{else}}no data yet{{end}}</b><small>{{if $R.HasPing}}average loss {{f1 $R.AvgLossPct}}%{{else}}ping to {{range .Data.Cfg.PingTargets}}{{.}} {{end}}{{end}}</small></div>
 <div class="tile">Router<b>{{if $R.HasSys}}CPU {{$R.CPU}}%{{else}}no data yet{{end}}</b><small>{{if $R.HasTemp}}temperature {{f1 $R.TempC}} &deg;C{{else if $R.HasSys}}no temperature sensor reported{{end}}</small></div>
@@ -57,7 +57,7 @@
 
 {{define "admin_metrics_flat"}}{{template "ahead" .}}{{$R := .Data.Row}}{{$P := .Data.Period}}
 <h2>{{$R.Flat}} <small class="muted">Account {{$R.Code}}</small></h2>
-<p><a href="/admin/metrics?period={{$P}}">&larr; all houses</a> &middot; <a href="/admin/accounts/view?code={{$R.Code}}">account</a></p>
+<p><a class="back" href="/admin/metrics?period={{$P}}">All houses</a> &middot; <a href="/admin/accounts/view?code={{$R.Code}}">account</a></p>
 <p><span class="seg">{{range .Data.Periods}}<a href="/admin/metrics/flat?code={{$R.Code}}&period={{.}}"{{if eq (printf "%s" .) $P}} class="on"{{end}}>{{.Label}}</a>{{end}}</span></p>
 <div class="tiles"><div class="tile">Download<b>{{f1 $R.DownGB}} GB</b><small>{{f1 $R.SharePct}}% of all houses</small></div>
 <div class="tile">Upload<b>{{f1 $R.UpGB}} GB</b></div>

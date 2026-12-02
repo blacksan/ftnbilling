@@ -8,7 +8,7 @@ h1{font-size:var(--fs-24);font-weight:600;letter-spacing:-.02em;line-height:1.2;
 h2{font:600 11px/1.3 var(--f-sans);letter-spacing:.09em;text-transform:uppercase;margin:var(--sp-5) 4px var(--sp-2);color:var(--muted);text-align:left}
 h2.grp{font-size:11px;margin:var(--sp-4) 4px var(--sp-1);color:var(--muted)}
 a{color:var(--brand-ink);text-underline-offset:2px}
-:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:8px}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .card{background:var(--surface);border:0;border-radius:var(--r2);padding:var(--sp-5);margin:var(--sp-3) 0}
 .card>b:first-child{display:block;font-size:var(--fs-20);font-weight:600;line-height:1.3}
 .card>b:first-child+.muted{margin:var(--sp-2) 0 0}
@@ -169,4 +169,10 @@ body.landing .lfoot{margin-left:max(var(--sp-4),calc((100% - 1180px)/2));margin-
   .lart .brandlogo{width:160px}
   .lsec{padding:var(--sp-5) 0}
   .lacts .btn{flex:1 1 auto}
+}
+
+/* print: tokens.css switches to the light colours; drop the buttons and the navigation */
+@media print{
+  .lnav,.lacts,.cbtns,.skip,button,.btn{display:none!important}
+  .card,.pkg,.lplan,.lsteps li,.lfoot,.lbar,.paybar{box-shadow:none;break-inside:avoid}
 }

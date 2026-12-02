@@ -30,6 +30,8 @@
   var MAX_ZOOM = 19;
 
   // ---- small DOM helpers (text only) -------------------------------------------------------------
+  // cap: a status word as a label ("in_stock" -> "In stock"), the same rule as the server's label().
+  function cap(v) { v = String(v == null ? "" : v).replace(/[_-]+/g, " ").trim(); return v ? v.charAt(0).toUpperCase() + v.slice(1) : v; }
   function el(tag, cls, text) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -49,7 +51,7 @@
     if (external) { a.setAttribute("target", "_blank"); a.setAttribute("rel", "noopener"); }
     return a;
   }
-  function pill(state) { return el("span", "pill net-" + state, STATE_LABEL[state] || state); }
+  function pill(state) { return el("span", "pill net-" + state, STATE_LABEL[state] || cap(state)); }
   function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
 
   // ---- the numbers on a summary (same wording as the list view and the Android app) ---------------
@@ -113,7 +115,7 @@
         var li = el("li");
         li.appendChild(link(r.name, r.url));
         li.appendChild(document.createTextNode(" "));
-        li.appendChild(el("span", "pill " + r.state, r.state));
+        li.appendChild(el("span", "pill " + r.state, cap(r.state)));
         return li;
       })));
     } else s.appendChild(el("p", "muted", "No router serves this apartment yet."));
@@ -141,7 +143,7 @@
         if (n.customer) bits.push(n.customer);
         if (n.olt) bits.push(n.olt + (n.pon ? " PON " + n.pon : ""));
         li.appendChild(el("span", "muted", bits.length ? " · " + bits.join(" · ") + " " : " "));
-        li.appendChild(el("span", "pill " + n.status, n.status));
+        li.appendChild(el("span", "pill " + n.status, cap(n.status)));
         if (n.account_url) { li.appendChild(document.createTextNode(" ")); li.appendChild(link("customer", n.account_url)); }
         return li;
       })));

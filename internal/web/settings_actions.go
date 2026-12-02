@@ -409,7 +409,7 @@ func (s *Server) settingsMpesaRotate(w http.ResponseWriter, r *http.Request) {
 	}
 	msg := "The callback token was replaced. Register the C2B URLs again."
 	if until, ok := s.setm.PreviousCallbackToken(); ok {
-		msg += " The old token still works until " + until.In(billing.EAT).Format("Mon 2 Jan, 15:04") + " EAT, so payments Safaricom sends to the old URLs are not lost."
+		msg += " The old token still works until " + whenEAT(until) + ", so payments Safaricom sends to the old URLs are not lost."
 	}
 	s.back(w, r, to, msg)
 }

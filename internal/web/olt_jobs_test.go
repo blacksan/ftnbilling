@@ -175,7 +175,7 @@ func TestOLTInterruptedApplyIsReported(t *testing.T) {
 	resp := ob.Do(&http.Client{CheckRedirect: noRedirect}, o.ts.URL, "GET", "/admin/olts/manage?id="+url.QueryEscape(o.id), nil)
 	bs, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	if !strings.Contains(string(bs), "unfinished") || !strings.Contains(string(bs), "nothing is applied twice") || strings.Contains(string(bs), "data-running") {
+	if !strings.Contains(string(bs), ">Unfinished<") || !strings.Contains(string(bs), "nothing is applied twice") || strings.Contains(string(bs), "data-running") {
 		t.Errorf("page does not report the unfinished apply")
 	}
 	// Reading the plan again clears it.

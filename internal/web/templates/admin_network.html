@@ -14,7 +14,7 @@
 <div><dt>Open alerts</dt><dd>{{.Alerts}}</dd></div>
 </dl>
 {{if or .ONUs .Other}}<details><summary>Equipment installed ({{len .ONUs}} ONU{{if .Other}}, {{len .Other}} other{{end}})</summary>
-<ul class="netlist">{{range .ONUs}}<li><a href="{{.URL}}">ONU {{.Serial}}</a>{{if .House}} · house {{.House}}{{end}}{{if .Customer}} · {{.Customer}}{{end}} · <span class="pill {{.Status}}">{{.Status}}</span></li>{{end}}
+<ul class="netlist">{{range .ONUs}}<li><a href="{{.URL}}">ONU {{.Serial}}</a>{{if .House}} · house {{.House}}{{end}}{{if .Customer}} · {{.Customer}}{{end}} · <span class="pill {{.Status}}">{{label .Status}}</span></li>{{end}}
 {{range .Other}}<li><a href="{{.URL}}">{{.Label}}</a> · {{.Kind}}{{if .House}} · house {{.House}}{{end}} · {{.Status}}</li>{{end}}</ul></details>{{end}}
 <p class="netacts"><a class="btn sm" href="{{.URL}}">Open apartment</a>{{if .MapsURL}} <a class="btn ghost sm" href="{{.MapsURL}}" target="_blank" rel="noopener">View on Google Maps</a>{{end}}</p>
 </article>{{end}}

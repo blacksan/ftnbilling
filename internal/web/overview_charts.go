@@ -134,10 +134,10 @@ func (s *Server) moneyCharts(sc scope, now time.Time) []ovChart {
 				return n
 			}
 			return "No plan"
-		}), metrics.ColTeal, "")})
+		}), metrics.ColGold, "")})
 	}
 	if len(m.ByMethod) > 0 {
-		out = append(out, ovChart{Title: "Revenue by payment method", Sub: "last 30 days", Chart: metrics.BarsH(mixRows(m.ByMethod, payMethodName), metrics.ColTeal, "")})
+		out = append(out, ovChart{Title: "Revenue by payment method", Sub: "last 30 days", Chart: metrics.BarsH(mixRows(m.ByMethod, payMethodName), metrics.ColGold, "")})
 	}
 	if m.AnyNew {
 		var weeks []metrics.VBar
