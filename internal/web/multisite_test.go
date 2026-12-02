@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"ispbill/internal/authn"
 	"ispbill/internal/billing"
 	"ispbill/internal/config"
 	"ispbill/internal/metrics"
@@ -112,7 +113,11 @@ func newMultiOps(t *testing.T, mut func(*config.Config), mkOps func(cfg config.C
 	tp := &payments.Test{Enabled_: true, Delay: 30 * time.Millisecond, C: svc}
 	t.Cleanup(tp.Wait)
 	prov := map[string]payments.Provider{"test": tp, "voucher": payments.Voucher{C: svc}, "mpesa": mp}
-	srv := web.New(cfg, st, svc, prov, mp, mgr, log)
+	au, err := authn.New(st, cfg.DataKey, cfg.BrandName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := web.New(cfg, st, au, svc, prov, mp, mgr, log)
 	var acsSvc *acs.Service
 	if cfg.ACSEnabled() {
 		var err error

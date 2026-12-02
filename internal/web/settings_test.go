@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"ispbill/internal/authn"
 	"ispbill/internal/billing"
 	"ispbill/internal/config"
 	"ispbill/internal/metrics"
@@ -73,7 +74,11 @@ func newSetRig(t *testing.T) *setRig {
 		t.Fatal(err)
 	}
 	mp := payments.NewMpesa(payments.MpesaConfig{}, svc, st, log)
-	srv := web.New(cfg, st, svc, map[string]payments.Provider{"voucher": payments.Voucher{C: svc}, "mpesa": mp}, mp, mgr, log)
+	au, err := authn.New(st, cfg.DataKey, cfg.BrandName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := web.New(cfg, st, au, svc, map[string]payments.Provider{"voucher": payments.Voucher{C: svc}, "mpesa": mp}, mp, mgr, log)
 	srv.SetSettings(m)
 	ts := httptest.NewServer(srv.Handler())
 	t.Cleanup(ts.Close)

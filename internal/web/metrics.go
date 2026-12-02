@@ -67,13 +67,20 @@ func svcBars(rows []metrics.SvcRow) template.HTML {
 	return metrics.BarsH(b, metrics.ColDown, "No service data yet. It fills when the router sends traffic-flow data (see README).")
 }
 
+// pagePeriod reads the metrics pages' ?period=; today by default and for anything unknown.
+func pagePeriod(r *http.Request) metrics.Period {
+	p, _ := metrics.ParsePeriod(r.URL.Query().Get("period"), metrics.PeriodToday,
+		metrics.SpellToday, metrics.Spell7d, metrics.Spell30d, metrics.SpellMonth)
+	return p
+}
+
 func (s *Server) adminMetrics(w http.ResponseWriter, r *http.Request) {
 	col, _, ok := s.collectorFor(w, r, "")
 	if !ok {
 		return
 	}
 	pg := s.page(r, "metrics")
-	period := metrics.ParsePeriod(r.URL.Query().Get("period"))
+	period := pagePeriod(r)
 	sortKey := r.URL.Query().Get("sort")
 	rep := col.BuildReport(period, s.svc.Now())
 	metrics.SortFlats(rep.Flats, sortKey)
@@ -147,7 +154,7 @@ func clampPct(v float64) float64 {
 
 func (s *Server) adminMetricsFlat(w http.ResponseWriter, r *http.Request) {
 	pg := s.page(r, "metrics")
-	period := metrics.ParsePeriod(r.URL.Query().Get("period"))
+	period := pagePeriod(r)
 	code := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("code")))
 	acct, found := s.svc.AccountByCode(code)
 	if !found {
@@ -177,7 +184,7 @@ func (s *Server) adminMetricsCSV(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	period := metrics.ParsePeriod(r.URL.Query().Get("period"))
+	period := pagePeriod(r)
 	rep := col.BuildReport(period, s.svc.Now())
 	metrics.SortFlats(rep.Flats, r.URL.Query().Get("sort"))
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")

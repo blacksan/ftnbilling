@@ -11,6 +11,7 @@ import (
 	"ispbill/internal/olt/fake"
 	"ispbill/internal/secretbox"
 	"ispbill/internal/store"
+	"ispbill/internal/store/storetest"
 )
 
 type env struct {
@@ -30,11 +31,7 @@ const (
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
-	st, err := store.Open(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { st.Close() })
+	st := storetest.New(t).Store
 	box, err := secretbox.New(make([]byte, 32))
 	if err != nil {
 		t.Fatal(err)
@@ -43,7 +40,7 @@ func newEnv(t *testing.T) *env {
 	e := &env{t: t, st: st, box: box, f: f}
 	sealed, _ := box.SealAAD(f.Pass, mgmtAAD)
 	err = st.Update(func(d *store.Data) error {
-		d.Sites[siteID] = store.Site{ID: siteID, Name: "Block A", TunnelIP: "10.99.0.2", ONUMgmtN: 1, VLANID: 0}
+		d.Sites[siteID] = store.Site{ID: siteID, Name: "Block A", Mode: store.SiteModeWG, AccessMode: store.AccessIPoE, TunnelIP: "10.99.0.2", ONUMgmtN: 1, VLANID: 0}
 		d.Apartments["a1"] = store.Apartment{ID: "a1", Name: "Maple Gardens"}
 		d.Apartments["a2"] = store.Apartment{ID: "a2", Name: "Other Court"}
 		d.ApartmentSites[store.ApartmentSiteKey("a1", siteID)] = store.ApartmentSite{ApartmentID: "a1", SiteID: siteID}
@@ -197,12 +194,14 @@ func TestStaleReadyVerdictIsCheckedAgain(t *testing.T) {
 	if err != nil || len(p.Adds) != 1 {
 		t.Fatalf("plan before the change: %+v %v", p.Adds, err)
 	}
-	_ = e.st.Update(func(d *store.Data) error {
+	if err := e.st.Update(func(d *store.Data) error {
 		x := d.Equipment["ont1"]
-		x.Status = store.EqRetired
+		x.Status, x.AccountID = store.EqRetired, "" // retired equipment belongs to no house
 		d.Equipment["ont1"] = x
 		return nil
-	})
+	}); err != nil {
+		t.Fatal(err)
+	}
 	if p, _, err = e.svc.Plan(context.Background(), oltID); err != nil || len(p.Adds) != 0 {
 		t.Fatalf("a retired ONU is still planned: %+v %v", p.Adds, err)
 	}

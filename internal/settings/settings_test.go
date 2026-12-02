@@ -9,6 +9,7 @@ import (
 	"ispbill/internal/config"
 	"ispbill/internal/secretbox"
 	"ispbill/internal/store"
+	"ispbill/internal/store/storetest"
 )
 
 var testKey = bytes.Repeat([]byte{9}, 32)
@@ -17,11 +18,7 @@ func envMap(m map[string]string) func(string) string { return func(k string) str
 
 func newMgr(t *testing.T, env map[string]string, key []byte) (*Manager, *store.Store) {
 	t.Helper()
-	st, err := store.Open(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { st.Close() })
+	st := storetest.New(t).Store
 	base := map[string]string{"ADMIN_PASS": "s3cret-pass!"}
 	for k, v := range env {
 		base[k] = v

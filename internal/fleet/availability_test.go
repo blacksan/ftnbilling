@@ -107,3 +107,44 @@ func same(a, b float64) bool {
 	}
 	return math.Abs(a-b) < 1e-9
 }
+
+// The uptime page's daily figures (Availability) are the 30-day report of one router, day for day, with
+// -1 where the report has no probe.
+func TestAvailabilityIsTheDailyReport(t *testing.T) {
+	r := newRig(t)
+	now := time.Date(2026, 12, 2, 1, 30, 0, 0, time.UTC) // 04:30 EAT
+	today := metrics.BucketStart(metrics.TD, now)
+	day := func(ago int) int64 { return today - int64(ago)*86400 }
+	r.p.mu.Lock()
+	r.p.d.Series["sa"] = &metrics.Series{D1: map[int64]*metrics.Cell{
+		day(0): {N: 100, Loss: 0}, day(1): {N: 2880, Loss: 2880 * 25}, day(3): {N: 10, Loss: 1000},
+		day(29): {N: 4, Loss: 100}, day(30): {N: 50, Loss: 5000}, // day 30 is outside the window
+	}}
+	r.p.mu.Unlock()
+	days, overall := r.p.Availability("sa", 30, now)
+	rep := r.p.AvailabilityReport([]string{"sa"}, metrics.Period30d, now)
+	if len(days) != 30 || len(rep.T) != 30 {
+		t.Fatalf("%d days, report %d", len(days), len(rep.T))
+	}
+	for i, d := range days {
+		want := rep.Per["sa"][i]
+		if math.IsNaN(want) {
+			want = -1
+		}
+		if !d.Day.Equal(rep.T[i]) || d.Pct != want {
+			t.Errorf("day %d: %v %v, report %v %v", i, d.Day, d.Pct, rep.T[i], want)
+		}
+	}
+	if days[29].Pct != 100 || days[29].Samples != 100 || days[28].Pct != 75 || days[27].Pct != -1 || days[27].Samples != 0 || days[26].Pct != 0 || days[0].Pct != 75 {
+		t.Errorf("days: %+v", days)
+	}
+	if want := 100 - (2880*25.0+1000+100)/(100+2880+10+4); math.Abs(overall-want) > 1e-9 || overall != rep.Overall["sa"] {
+		t.Errorf("overall %v, want %v, report %v", overall, want, rep.Overall["sa"])
+	}
+	if d, o := r.p.Availability("nobody", 3, now); len(d) != 3 || o != -1 || d[0].Pct != -1 {
+		t.Errorf("no series: %+v %v", d, o)
+	}
+	if d, o := r.p.Availability("sa", 0, now); len(d) != 0 || o != -1 {
+		t.Errorf("zero days: %+v %v", d, o)
+	}
+}

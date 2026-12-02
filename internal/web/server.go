@@ -83,7 +83,9 @@ type onlineEntry struct {
 	at time.Time
 }
 
-func New(cfg config.Config, st *store.Store, svc *billing.Service, providers map[string]payments.Provider, mpesa *payments.Mpesa, mgr *sites.Manager, log *slog.Logger) *Server {
+// New builds the web server. au is the process's one sign-in service (main
+// also seeds the owner and prunes with it); the server installs its alert hook.
+func New(cfg config.Config, st *store.Store, au *authn.Service, svc *billing.Service, providers map[string]payments.Provider, mpesa *payments.Mpesa, mgr *sites.Manager, log *slog.Logger) *Server {
 	s := &Server{cfg: cfg, st: st, svc: svc, providers: providers, mpesa: mpesa, mgr: mgr, log: log,
 		rl: newLimiter(15, time.Minute), joinRL: newLimiter(10, time.Minute), testRL: newLimiter(5, time.Minute), stkRL: newLimiter(3, 10*time.Minute), revealRL: newLimiter(5, 10*time.Minute), oltRL: newLimiter(30, 10*time.Minute), toolRL: newLimiter(30, time.Minute), toolSem: make(chan struct{}, 2), findRL: newLimiter(5, time.Minute), online: map[string]onlineEntry{}}
 	s.auth = newAdminAuth(s)
@@ -91,13 +93,8 @@ func New(cfg config.Config, st *store.Store, svc *billing.Service, providers map
 		s.wgNet = p.Masked()
 	}
 	s.initWebFig()
-	a, err := authn.New(st, cfg.DataKey, cfg.BrandName)
-	if err != nil {
-		log.Error("sign-in: DATA_KEY unusable, two-factor sign-in cannot be set up", "err", err)
-		a, _ = authn.New(st, nil, cfg.BrandName)
-	}
-	s.authn = a
-	a.SetAlert(s.securityAlert)
+	s.authn = au
+	au.SetAlert(s.securityAlert)
 	s.idem = newIdemStore()
 	s.refreshRL = newLimiter(30, time.Minute)
 	s.searchRL = newLimiter(searchPerMinute, time.Minute)

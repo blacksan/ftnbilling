@@ -171,7 +171,7 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	errc := make(chan error, 3)
-	webSrv := web.New(cfg, st, svc, providers, mp, mgr, log)
+	webSrv := web.New(cfg, st, au, svc, providers, mp, mgr, log)
 	webSrv.SetSettings(setm)
 	mp.SetAlert(webSrv.PaymentAlert)
 	webSrv.SetOps(ops)

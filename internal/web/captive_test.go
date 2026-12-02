@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"ispbill/internal/authn"
 	"ispbill/internal/billing"
 	"ispbill/internal/config"
 	"ispbill/internal/metrics"
@@ -121,7 +122,11 @@ func newCaptiveCfg(t *testing.T, mpesaOn bool, mod func(*config.Config)) *captiv
 		PublicBaseURL: "https://isp.ftw.co.ke", CallbackToken: capToken, Enabled: mpesaOn}, svc, st, log)
 	mp.SetClock(c.clock)
 	prov := map[string]payments.Provider{"voucher": payments.Voucher{C: svc}, "mpesa": mp, "test": &payments.Test{}}
-	srv := web.New(cfg, st, svc, prov, mp, mgr, log)
+	au, err := authn.New(st, cfg.DataKey, cfg.BrandName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := web.New(cfg, st, au, svc, prov, mp, mgr, log)
 	ts := httptest.NewServer(srv.Handler())
 	t.Cleanup(ts.Close)
 	c.app = &app{ts: ts, st: st, svc: svc, mgr: mgr, srv: srv, cl: &http.Client{CheckRedirect: noRedirect}}

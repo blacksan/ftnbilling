@@ -203,11 +203,6 @@ func errString(err error) string {
 	return err.Error()
 }
 
-// countsAsRevenue: money that really arrived (vouchers and admin grants are free time).
-func countsAsRevenue(p store.Payment) bool {
-	return p.Status == store.PayApplied && p.Method != "voucher" && p.Method != "admin"
-}
-
 // ---- accounts ----------------------------------------------------------------
 
 type acctRow struct {
@@ -710,7 +705,7 @@ func (s *Server) adminPayments(w http.ResponseWriter, r *http.Request) {
 			case pay.Method == "cash" || pay.Method == "voucher":
 				pc[pay.Method]++
 			}
-			if !countsAsRevenue(pay) {
+			if !billing.CountsAsRevenue(pay) {
 				continue
 			}
 			if !pay.PaidAt.Before(dayStart) {
