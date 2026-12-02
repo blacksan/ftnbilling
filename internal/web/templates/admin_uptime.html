@@ -14,9 +14,9 @@
 <h3>Tunnel round-trip time</h3>
 <div class="card"><div class="muted">How long the server takes to reach the router's API through the WireGuard tunnel.</div>{{.Data.Chart}}</div>
 <h3>Outages</h3>
-<div class="tw"><table><tr><th>Started (EAT)</th><th>Ended (EAT)</th><th>Duration</th><th>Cause</th></tr>
-{{range .Data.Outages}}<tr><td>{{.Start}}</td><td>{{if .Open}}<span class="pill down">Ongoing</span>{{else}}{{.End}}{{end}}</td><td>{{.Dur}}</td><td class="nw">{{.Cause}}</td></tr>
-{{else}}<tr><td colspan="4">No outages in the last {{$days}} days.</td></tr>{{end}}</table></div>
+{{if .Data.Outages}}<div class="tw"><table class="rs"><thead><tr><th>Started (EAT)</th><th>Ended (EAT)</th><th>Duration</th><th>Cause</th></tr></thead><tbody>
+{{range .Data.Outages}}<tr><td data-label="Started">{{.Start}}</td><td data-label="Ended">{{if .Open}}<span class="pill down">Ongoing</span>{{else}}{{.End}}{{end}}</td><td data-label="Duration">{{.Dur}}</td><td class="nw" data-label="Cause">{{.Cause}}</td></tr>{{end}}</tbody></table></div>
+{{else}}{{template "empty" (dict "Title" (printf "No outages in the last %d days." $days) "Text" "The router answered every check.")}}{{end}}
 {{if gt (len .Data.All) 1}}<h3>All routers</h3>
 <div class="tw"><table><tr><th>Router</th><th class="n">Availability</th><th class="n">Outages</th><th class="n">Time down</th><th></th></tr>
 {{range .Data.All}}<tr><td><b>{{.S.Name}}</b></td><td class="n">{{.Pct}}</td><td class="n">{{.Outages}}</td><td class="n">{{.Down}}</td><td><a href="/admin/uptime?site={{.S.ID}}&amp;days={{$days}}">details</a></td></tr>{{end}}</table></div>{{end}}

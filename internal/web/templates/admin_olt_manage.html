@@ -76,7 +76,7 @@
 <div class="tw"><table class="rs"><thead><tr><th>PON</th><th>Serial</th><th>First seen</th><th></th></tr></thead><tbody>
 {{range .Data.Unknown}}<tr><td data-label="PON">{{.PON}}</td><td class="mono" data-label="Serial">{{.Serial}}</td><td data-label="First seen">{{eats .FirstSeen}}</td><td>{{if $.CanWrite}}<a class="btn ghost sm" href="{{.AddURL}}">Add to inventory</a>{{end}}</td></tr>{{end}}</tbody></table></div>{{end}}
 {{if .Data.Rows}}<h3>In the inventory</h3><div class="tw"><table class="rs"><thead><tr><th>PON</th><th>Serial</th><th>Result</th><th>Why</th></tr></thead><tbody>
-{{range .Data.Rows}}<tr><td data-label="PON">{{.PON}}</td><td class="mono" data-label="Serial">{{.Serial}}</td><td data-label="Result"><span class="pill {{if eq .Verdict "added"}}live{{else if eq .Verdict "ready"}}unknown{{else}}suspended{{end}}">{{label .Verdict}}</span></td><td data-label="Why" style="white-space:normal">{{.Detail}}</td></tr>{{end}}</tbody></table></div>{{end}}
+{{range .Data.Rows}}<tr><td data-label="PON">{{.PON}}</td><td class="mono" data-label="Serial">{{.Serial}}</td><td data-label="Result"><span class="pill {{if eq .Verdict "added"}}live{{else if eq .Verdict "ready"}}unknown{{else}}suspended{{end}}">{{label .Verdict}}</span></td><td class="u-wrap" data-label="Why">{{.Detail}}</td></tr>{{end}}</tbody></table></div>{{end}}
 {{if and (not .Data.Unknown) (not .Data.Rows)}}<p class="muted">Nothing is waiting on the PON ports.</p>{{end}}</section>
 
 {{if .IsOwner}}

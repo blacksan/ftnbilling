@@ -232,7 +232,7 @@ func (s *Server) adminSitePackages(w http.ResponseWriter, r *http.Request) {
 		}
 	})
 	err := s.svc.SaveSiteOverrides(st.ID, ov)
-	s.back(w, r, "/admin/routers/view?id="+st.ID, msgOr(err, "Packages saved for this router"))
+	s.back(w, r, "/admin/routers/view?id="+st.ID, msgOr(err, "Plans saved for this router"))
 }
 
 func (s *Server) adminSiteSync(w http.ResponseWriter, r *http.Request) {

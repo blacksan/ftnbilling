@@ -830,3 +830,39 @@ main#main>:is(h2,h3).ttl-h,.card>:is(h2,h3).ttl-h,.panel>:is(h2,h3).ttl-h,h2.ttl
 /* overflow:hidden containers keep the focus ring of what they hold inside */
 .eqtree details>summary:focus-visible{outline-offset:-2px}
 .tile.warn b{color:var(--warn)}
+
+/* ---- UI audit PR 2: page structure ------------------------------------------------------------- */
+/* W3: below the header pill a list or detail page opens with its description and actions on one row */
+.hero.hero-sub{align-items:center;margin:var(--sp-1) 0 var(--sp-5)}
+.hero.hero-sub .lead{margin:0}
+.hero.hero-sub:not(:has(.lead,.act)){margin:0}
+/* W16: a filter is one row: compact fields and a small ghost button */
+form.filter{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--sp-2) var(--sp-3);margin:0 0 var(--sp-4)}
+form.filter label{display:grid;gap:6px;font:500 var(--fs-13)/1.3 var(--f-sans);color:var(--ink);min-width:150px}
+form.filter :is(input,select){min-width:150px}
+form.filter input[type=search]{min-width:min(100%,280px);flex:1}
+form.filter button{min-height:var(--ctl-h);padding:0 var(--sp-5)}
+/* utilities in place of inline style attributes (the strict CSP keeps styles in this file) */
+.u-m0{margin:0}.u-sub{margin:8px 0 12px}.u-mt1{margin:4px 0 0}.u-mt2{margin:8px 0 0}.u-mt3{margin:12px 0 0}.u-my1{margin:4px 0}.u-my2{margin:8px 0}
+.u-sub2{margin:4px 0 8px}.u-mb0{margin-bottom:0}.u-mb2{margin:0 0 8px}.u-mb3{margin:0 0 12px}.u-ml3{margin:0 0 0 12px}
+.u-inline{display:inline}.u-inflex{display:inline-flex}.u-flat{border:0;margin:0}.u-bare{border:0;padding:0;margin:0}
+.u-wrap{white-space:normal}.u-pre{white-space:pre-wrap}.u-break{overflow-wrap:anywhere}.u-measure{max-width:70ch}.u-wide{max-width:none}
+.u-rel{position:relative}.u-gap2{gap:6px}.u-pad{padding:12px 16px}.u-w120{min-width:120px}.u-shrink{min-width:0}.u-full240{width:100%;min-width:240px}
+.u-legend{font:600 13px var(--f-sans);padding:0;margin-bottom:6px}.u-big{font-size:20px}.u-fs16{font-size:16px}
+.u-pop{position:absolute;right:0;z-index:5;min-width:280px}.u-off{opacity:.45;cursor:not-allowed}
+.u-warn{color:var(--warn)}.u-ink{color:var(--ink)}.u-warnbox{background:var(--warn-soft)}.u-brandline{box-shadow:inset 0 0 0 2px var(--brand)}
+.tw.u-flat{padding:0;background:none}
+button.danger-text{color:var(--bad)}
+/* panel headings: room before the first row */
+.panel>h2{margin:0 0 var(--sp-3)}
+/* settings and key/value lists wrap long values on a phone instead of clipping them */
+.kv dd{min-width:0;overflow-wrap:anywhere;white-space:normal}
+@media(max-width:640px){
+  .kv{grid-template-columns:minmax(0,1fr)}.kv dt{margin-top:var(--sp-2)}.kv dd{text-align:left}
+  /* a key/value table stacks on a phone: the key as a small label over its value */
+  table.kvt,table.kvt tbody,table.kvt tr,table.kvt td{display:block;width:100%}
+  table.kvt tr{padding:var(--sp-2) 0;border-bottom:1px solid var(--line)}
+  table.kvt tr:last-child{border-bottom:0}
+  table.kvt td{height:auto;padding:0;border:0;white-space:normal;overflow-wrap:break-word}
+  table.kvt td:first-child{width:auto;min-width:0;font-size:var(--fs-12);color:var(--muted);padding:0 0 2px}
+}

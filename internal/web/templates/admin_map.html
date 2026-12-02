@@ -1,7 +1,7 @@
 {{define "admin_map"}}{{template "ahead" .}}
 <div class="stats">
 {{template "stat" (dict "K" "Routers" "V" .Data.Total "S" "on the map" "Icon" "sites" "Feature" true)}}
-{{template "stat" (dict "K" "Down" "V" .Data.Down "S" "not answering" "Icon" "warn" "Tone" (cond (gt .Data.Down 0) "bad" "ok"))}}
+{{template "stat" (dict "K" "Down" "V" .Data.Down "S" "not answering" "Icon" "offline" "Tone" (cond (gt .Data.Down 0) "bad" "ok"))}}
 {{template "stat" (dict "K" "With a location" "V" .Data.Geo "S" "open in your phone's maps" "Icon" "map" "Tone" "info")}}
 </div>
 {{if .Data.Rows}}<section class="panel" aria-label="Network drawing"><div class="topo-wrap">{{.Data.Svg}}</div></section>

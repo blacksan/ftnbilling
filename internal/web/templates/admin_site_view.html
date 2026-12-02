@@ -20,7 +20,7 @@
 <dt>Tunnel</dt><dd>{{if .Data.Status.Handshake}}up, last handshake {{.Data.Status.HandshakeAge}} s ago{{else if .Data.Status.WGKnown}}no handshake{{else}}unknown{{end}}</dd>
 {{if $s.TunnelIP}}<dt>Tunnel address</dt><dd class="mono">{{$s.TunnelIP}}</dd>
 <dt>Remote WinBox</dt>{{if .Data.MgmtWinbox}}<dd class="l">Connect your management WireGuard profile, then open WinBox to <span class="mono">{{$s.TunnelIP}}</span>. <span class="muted">Router login; set up a device with sudo ftnbilling-mgmt add.</span></dd>{{else}}<dd class="muted l">Built without remote WinBox: reset the router and paste a new line to add it.</dd>{{end}}{{end}}
-<dt>Payment page</dt><dd class="mono" style="overflow-wrap:anywhere">{{.Data.Portal}}</dd>
+<dt>Payment page</dt><dd class="mono u-break">{{.Data.Portal}}</dd>
 {{if $X.Model}}<dt>Hardware</dt><dd>{{$X.Model}} <span class="muted">RouterOS {{$X.Version}}{{if $X.Temp}}, {{$X.Temp}}{{end}}</span></dd>{{end}}
 <dt>Equipment</dt><dd><a href="/admin/routers/view?id={{$s.ID}}&amp;tab=equipment">{{$X.Equip}}</a></dd>
 {{if $X.UnregOnline}}<dt>Devices not registered</dt><dd><a href="/admin/routers/view?id={{$s.ID}}&amp;tab=clients">{{$X.UnregOnline}} online now</a></dd>{{end}}
@@ -33,13 +33,13 @@
 </div>
 {{with .Data.WF}}{{if .On}}<section class="panel" data-webfig><div class="panel-h"><h2>WebFig access</h2><form method="post" action="/admin/routers/webfig"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}"><button class="ghost sm"{{if not $X.Reachable}} disabled title="The router is not reachable right now"{{end}}>Open WebFig</button></form></div>
 <p class="muted">Opens through the server on its own address and asks for your password and code again.{{if not $X.Reachable}} Not available while the router is unreachable.{{end}}</p>
-{{if .Sessions}}<div class="tw" style="border:0;margin:0"><table class="rs"><thead><tr><th>Who</th><th>From</th><th>Opened</th><th>Ends by</th><th></th></tr></thead><tbody>
+{{if .Sessions}}<div class="tw u-flat"><table class="rs"><thead><tr><th>Who</th><th>From</th><th>Opened</th><th>Ends by</th><th></th></tr></thead><tbody>
 {{range .Sessions}}<tr><td data-label="Who">{{.User}}</td><td class="mono" data-label="From">{{.IP}}</td><td data-label="Opened">{{eat .Started}}</td><td data-label="Ends by">{{eat .Expires}}</td>
 <td><form method="post" action="/admin/routers/webfig/end"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}"><input type="hidden" name="sid" value="{{.ID}}"><button class="ghost sm">End</button></form></td></tr>{{end}}</tbody></table></div>
 {{else}}<p class="muted nil">No WebFig session is open on this router.</p>{{end}}
 {{if .Activity}}<h3>Recent activity</h3><ul class="checks">{{range .Activity}}<li><span class="muted">{{eat .Time}}</span> {{.Msg}} <span class="muted">{{.Actor}}{{if .IP}} from {{.IP}}{{end}}</span></li>{{end}}</ul>{{end}}
 <p class="muted">A session is tied to one browser and router. It ends after 30 minutes idle or 2 hours.</p></section>{{end}}{{end}}
-{{with .Data.Rep}}<section class="panel"><h2>Revenue by month</h2>{{if .Months}}<div class="tw" style="border:0;margin:0"><table class="rs"><thead><tr><th>Month</th><th class="n">Payments</th><th class="n">KES</th></tr></thead><tbody>{{range .Months}}<tr><td data-label="Month">{{month .Month}}</td><td class="n" data-label="Payments">{{.Payments}}</td><td class="n money" data-label="KES">{{num .KES}}</td></tr>{{end}}</tbody></table></div>{{else}}<p class="muted nil">No payments through this router yet.</p>{{end}}</section>{{end}}
+{{with .Data.Rep}}<section class="panel"><h2>Revenue by month</h2>{{if .Months}}<div class="tw u-flat"><table class="rs"><thead><tr><th>Month</th><th class="n">Payments</th><th class="n">KES</th></tr></thead><tbody>{{range .Months}}<tr><td data-label="Month">{{month .Month}}</td><td class="n" data-label="Payments">{{.Payments}}</td><td class="n money" data-label="KES">{{num .KES}}</td></tr>{{end}}</tbody></table></div>{{else}}<p class="muted nil">No payments through this router yet.</p>{{end}}</section>{{end}}
 </div>
 {{with .Data.Avail}}{{template "availpanel" .}}{{end}}
 
@@ -90,9 +90,9 @@
 </section>
 
 {{else if eq $tab "plans"}}
-<section class="panel"><h2>Plans at this router</h2><p class="muted" style="margin:6px 0 12px">Hide a plan or set a different price here. Prices must stay unique within the router.</p>
+<section class="panel"><h2>Plans at this router</h2><p class="muted u-sub">Hide a plan or set a different price here. Prices must stay unique within the router.</p>
 <form method="post" action="/admin/routers/packages" class="f f-wide"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}">
-<div class="tw" style="margin:0"><table><thead><tr><th>Plan</th><th class="n">Shared price</th><th>Hidden here</th><th>Price here (KES, 0 = shared)</th></tr></thead><tbody>
+<div class="tw u-m0"><table><thead><tr><th>Plan</th><th class="n">Shared price</th><th>Hidden here</th><th>Price here (KES, 0 = shared)</th></tr></thead><tbody>
 {{range .Data.Pkgs}}{{$o := index $s.PkgOverrides .ID}}<tr><td>{{.Name}}</td><td class="n">{{num .PriceKES}}</td><td><input type="checkbox" name="hidden_{{.ID}}" value="1"{{if $o.Hidden}} checked{{end}} aria-label="Hide {{.Name}}"></td><td><input name="price_{{.ID}}" type="number" min="0" value="{{if $o.PriceKES}}{{$o.PriceKES}}{{else}}0{{end}}" class="num" aria-label="Price for {{.Name}}"></td></tr>{{end}}</tbody></table></div>
 <button>Save plans</button></form></section>
 
@@ -123,7 +123,7 @@
 <p class="muted">Forgets the tunnel key, API password and join state, and re-queues every house for the next setup. Accounts are kept; the router is untouched (a new line erases and rebuilds it). Type the router name to confirm.</p>
 <form method="post" action="/admin/routers/setup/reset" class="f" data-reset-router><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}">
 <input name="confirm_name" placeholder="{{$s.Name}}" required autocomplete="off" aria-label="Type the router name to reset it" ><button class="ghost">Reset router</button></form></section>{{end}}
-<section class="panel danger"><h2 class="bad">Remove router</h2>{{if .Data.Accounts}}<p class="muted" style="margin:6px 0 10px">{{.Data.Accounts}} house{{if ne .Data.Accounts 1}}s are{{else}} is{{end}} on this router. Move or close {{if eq .Data.Accounts 1}}it{{else}}them{{end}} first.</p>{{else}}<p class="muted" style="margin:6px 0 10px">Its payments stay in the ledger. Type the router name to confirm.</p>{{end}}
+<section class="panel danger"><h2 class="bad">Remove router</h2>{{if .Data.Accounts}}<p class="muted u-sub">{{.Data.Accounts}} house{{if ne .Data.Accounts 1}}s are{{else}} is{{end}} on this router. Move or close {{if eq .Data.Accounts 1}}it{{else}}them{{end}} first.</p>{{else}}<p class="muted u-sub">Its payments stay in the ledger. Type the router name to confirm.</p>{{end}}
 <form method="post" action="/admin/routers/remove" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}"><input name="confirm" placeholder="{{$s.Name}}" required autocomplete="off" aria-label="Router name" {{if .Data.Accounts}} disabled{{end}}><button{{if .Data.Accounts}} disabled title="Not possible while houses are on this router"{{end}}>Remove</button></form></section>
 </div>
 {{end}}
@@ -131,7 +131,7 @@
 
 {{define "rt_clients"}}{{$d := .}}
 <div id="rt-live" data-refresh="10">
-<form method="get" action="/admin/routers/view" class="f clients-search" role="search"><input type="hidden" name="id" value="{{.Data.Site.ID}}"><input type="hidden" name="tab" value="clients">
+<form method="get" action="/admin/routers/view" class="filter" role="search"><input type="hidden" name="id" value="{{.Data.Site.ID}}"><input type="hidden" name="tab" value="clients">
 <input type="search" name="q" value="{{.Data.Q}}" placeholder="Search house number, tenant, code, IP, MAC, vendor" aria-label="Search clients" data-clients-q autocomplete="off"><button class="ghost">Search</button>
 {{with .Data.Counts}}<span class="muted">{{.Flats}} houses, {{.Online}} online, {{.Unregistered}} not registered</span>{{end}}</form>
 {{if not .Data.Reachable}}<p class="flash bad" role="status">The router could not be read just now. Rates and devices are the last ones the server kept.</p>{{end}}

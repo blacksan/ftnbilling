@@ -24,11 +24,11 @@
 <div class="stats">
 {{template "stat" (dict "K" "Routers" "V" .Data.All "S" "linked to the server" "Icon" "sites" "Feature" true)}}
 {{template "stat" (dict "K" "Routers online" "V" .Data.Online "S" "answering now" "Icon" "check" "Tone" "ok")}}
-{{template "stat" (dict "K" "Offline" "V" .Data.Offline "S" "not answering" "Icon" "warn" "Tone" (cond (gt .Data.Offline 0) "bad" ""))}}
-{{template "stat" (dict "K" "Houses online" "V" .Data.FlatsOn "S" "across all routers" "Icon" "live" "Href" "/admin/live")}}
-{{template "stat" (dict "K" "Need a look" "V" .Data.Attn "S" "down or out of sync" "Icon" "pulse" "Tone" (cond (gt .Data.Attn 0) "warn" "info"))}}
+{{template "stat" (dict "K" "Offline" "V" .Data.Offline "S" "not answering" "Icon" "offline" "Tone" (cond (gt .Data.Offline 0) "bad" ""))}}
+{{template "stat" (dict "K" "Houses online" "V" .Data.FlatsOn "S" "across all routers" "Icon" "online" "Href" "/admin/live")}}
+{{template "stat" (dict "K" "Need a look" "V" .Data.Attn "S" "down or out of sync" "Icon" "warn" "Tone" (cond (gt .Data.Attn 0) "warn" "info"))}}
 </div>
-<nav class="mb-3" aria-label="Filter routers">{{range $t := (seq "all|All" "online|Online" "offline|Offline" "setting|Setting up")}}{{$k := index (split $t "|") 0}}{{$l := index (split $t "|") 1}}<a class="tab{{if eq $k $d.Data.Tab}} on{{end}}" href="/admin/equipment?tab=routers&amp;state={{$k}}"{{if eq $k $d.Data.Tab}} aria-current="page"{{end}}>{{$l}} <span class="muted">{{index $c $k}}</span></a>{{end}}</nav>
+<nav class="tabs" aria-label="Filter routers">{{range $t := (seq "all|All" "online|Online" "offline|Offline" "setting|Setting up")}}{{$k := index (split $t "|") 0}}{{$l := index (split $t "|") 1}}<a class="tab" href="/admin/equipment?tab=routers&amp;state={{$k}}"{{if eq $k $d.Data.Tab}} aria-current="page"{{end}}>{{$l}}<span class="n">{{index $c $k}}</span></a>{{end}}</nav>
 {{if .Data.Rows}}<div class="tw"><table class="rs"><thead><tr><th>Router</th><th>State</th><th>Setup</th><th class="n">Apartments</th><th class="n">Houses</th><th class="n">Online</th><th class="n">OLTs</th><th>WAN</th><th>Tunnel</th><th>Last seen</th><th></th></tr></thead><tbody>
 {{range .Data.Rows}}<tr><td class="who"><b><a href="/admin/routers/view?id={{.S.ID}}">{{.S.Name}}</a></b><span>{{.Detail}}</span></td>
 <td data-label="State"><span class="pill {{.State}}">{{label .State}}</span></td><td data-label="Setup"><span class="pill {{.SetupTone}}">{{label .Setup}}</span></td>
@@ -38,7 +38,7 @@
 <td><a class="btn ghost sm" href="/admin/site/select?site={{.S.ID}}&amp;next=/admin">Open</a></td></tr>{{end}}</tbody></table></div>
 {{else if eq .Data.All 0}}{{template "empty" (dict "Title" "No routers linked yet." "Text" "Add a router and paste its one line into the router terminal." "Acts" (acts "Add router|#modal:addrouter"))}}
 {{else}}{{template "empty" (dict "Title" "No router in this view." "Text" "Try another tab." "Acts" (acts "Show all|/admin/equipment?tab=routers"))}}{{end}}
-{{if .Data.Notices}}<section class="panel"><h2>Tenants waiting on a router</h2><p class="muted" style="margin:6px 0 10px">These routers are down. Send one WhatsApp notice per outage.</p>
+{{if .Data.Notices}}<section class="panel"><h2>Tenants waiting on a router</h2><p class="muted u-sub">These routers are down. Send one WhatsApp notice per outage.</p>
 {{range .Data.Notices}}<form method="post" action="/admin/sites/outage-notice" class="f" data-confirm="Send a WhatsApp outage notice to every tenant of {{.S.Name}} who has a WhatsApp number?"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="site" value="{{.S.ID}}"><span><b>{{.S.Name}}</b> <span class="muted">{{.Cause}}{{if .Notified}} &middot; {{.Notified}} notices already sent{{end}}</span></span><button>Tell tenants about the outage</button></form>{{end}}</section>{{end}}
 <p class="muted">House numbers are unique per apartment, ONU MACs per house, account codes everywhere.</p>
 {{if .Data.AutoOpen}}<span hidden data-autoopen="addrouter"></span>{{end}}

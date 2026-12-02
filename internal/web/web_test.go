@@ -398,7 +398,7 @@ func TestMetricsPageWithDemoDataDrillDownSortAndCSV(t *testing.T) {
 	}
 	acct := a.account(t, "Flat 3B")
 	d := a.adminGet(t, "/admin/metrics/flat?code="+acct.Code+"&period=30d")
-	for _, want := range []string{"Flat 3B", "Usage over time", "Services", "package 20", "Peak speed"} {
+	for _, want := range []string{"Flat 3B", "Usage over time", "Services", "plan 20", "Peak speed"} {
 		if !strings.Contains(d, want) {
 			t.Errorf("drill-down lacks %q", want)
 		}

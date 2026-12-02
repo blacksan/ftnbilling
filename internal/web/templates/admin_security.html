@@ -1,6 +1,6 @@
 {{define "admin_security"}}{{template "ahead" .}}
-{{with .Data.Reveal}}<div class="card" style="border-color:var(--brand)"><b>{{.Title}}</b><p class="muted">{{.Note}}</p>
-<pre class="out" style="font-size:16px">{{range .Lines}}{{.}}
+{{with .Data.Reveal}}<div class="card u-brandline"><b>{{.Title}}</b><p class="muted">{{.Note}}</p>
+<pre class="out u-fs16">{{range .Lines}}{{.}}
 {{end}}</pre></div>{{end}}
 <div class="grid2">
 <div class="card"><b>You</b><table class="mt-2"><tr><td>User</td><td>{{.Data.Me.Username}}</td></tr><tr><td>Role</td><td><span class="pill applied">{{label .Data.Me.Role}}</span></td></tr>
@@ -11,24 +11,24 @@
 <label>New password (12+ characters)<input type="password" name="new_password" autocomplete="new-password" required></label>
 <label>New password again<input type="password" name="confirm_password" autocomplete="new-password" required></label><button>Change password</button></form>
 <p class="muted">Signs you out everywhere else.</p></div>
-</div>
 <div class="card"><b>New recovery codes</b>
 <form method="post" action="/admin/security/recovery" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}">
 <label>Current password<input type="password" name="current_password" autocomplete="current-password" required></label><label>Authenticator code<input type="text" name="totp" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code" required></label>
 <button>Make new codes</button></form>
 <p class="muted">The old codes stop working.</p></div>
+</div>
 
-<h3>Signed-in browsers</h3>
-<div class="tw"><table><tr><th>Since</th><th>Last active</th><th>Address</th><th>Browser</th><th></th></tr>
+<section class="panel"><h2>Signed-in browsers</h2>
+<div class="tw u-flat"><table><tr><th>Since</th><th>Last active</th><th>Address</th><th>Browser</th><th></th></tr>
 {{range .Data.Sessions}}<tr><td>{{eat .CreatedAt}}</td><td>{{eat .LastSeenAt}}</td><td>{{.IP}}</td><td class="nw">{{.UserAgent}}</td>
 <td>{{if .Current}}<span class="pill applied">This one</span>{{else}}<form class="i" method="post" action="/admin/security/sessions/revoke"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button class="lnk">Sign out</button></form>{{end}}</td></tr>{{end}}</table></div>
-<form class="f mt-2" method="post" action="/admin/security/sessions/revoke"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="all" value="1"><button class="ghost">Sign out everywhere else</button></form>
+<form class="f mt-2" method="post" action="/admin/security/sessions/revoke"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="all" value="1"><button class="ghost">Sign out everywhere else</button></form></section>
 
 <h3>Phones (the app)</h3>
-<div class="tw"><table><tr>{{if .Data.IsOwner}}<th>User</th>{{end}}<th>Name</th><th>Model</th><th>App</th><th>Added</th><th>Last seen</th><th>Address</th><th></th></tr>
+{{if .Data.Devices}}<div class="tw"><table><tr>{{if .Data.IsOwner}}<th>User</th>{{end}}<th>Name</th><th>Model</th><th>App</th><th>Added</th><th>Last seen</th><th>Address</th><th></th></tr>
 {{range .Data.Devices}}<tr>{{if $.Data.IsOwner}}<td>{{.Owner}}</td>{{end}}<td>{{.Name}}</td><td>{{.Model}}</td><td>{{.AppVersion}}</td><td>{{eat .CreatedAt}}</td><td>{{if not .LastSeenAt.IsZero}}{{eat .LastSeenAt}}{{end}}</td><td>{{.LastIP}}</td>
 <td>{{if .RevokedAt.IsZero}}<form class="i" method="post" action="/admin/security/devices/revoke"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button class="lnk">Sign out</button></form>{{else}}<span class="pill refunded">Signed out</span> <span class="muted">{{.RevokedReason}}</span>{{end}}</td></tr>
-{{else}}<tr><td colspan="8" class="muted">No phones have signed in.</td></tr>{{end}}</table></div>
+{{end}}</table></div>{{else}}{{template "empty" (dict "Title" "No phones have signed in." "Text" "Phones signed in to the Odin admin app show here, with the last time each was seen.")}}{{end}}
 
 {{if .Data.IsOwner}}
 <h3>Users</h3>

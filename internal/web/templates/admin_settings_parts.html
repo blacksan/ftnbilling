@@ -1,4 +1,4 @@
-{{define "set_tabs"}}<div class="row" style="margin:0 0 14px">{{$t := .Data.ActiveTab}}{{range .Data.Tabs}}<a href="{{.URL}}" class="tab{{if eq .Key $t}} on{{end}}">{{.Label}}</a>{{end}}</div>
+{{define "set_tabs"}}<nav class="tabs" aria-label="Settings">{{$t := .Data.ActiveTab}}{{range .Data.Tabs}}<a href="{{.URL}}" class="tab"{{if eq .Key $t}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
 {{if .Data.Problems}}<div class="flash bad"><b>A saved setting could not be read.</b> {{range .Data.Problems}}<div>{{.}}</div>{{end}}</div>{{end}}
 {{if and .Data.NoManager (ne $t "equipment") (ne $t "tools") (ne $t "general")}}<div class="flag nodata" role="status">Settings editing is off in this build: values come from the environment file only.</div>{{end}}{{end}}
 

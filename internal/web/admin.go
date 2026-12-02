@@ -600,16 +600,16 @@ func (s *Server) adminAccountSuspend(w http.ResponseWriter, r *http.Request) {
 func (s *Server) adminAccountExtend(w http.ResponseWriter, r *http.Request) {
 	id := r.PostFormValue("id")
 	err := s.svc.ExtendAccount(r.Context(), id, r.PostFormValue("package"), r.PostFormValue("note"), r.PostFormValue("force") == "1")
-	s.back(w, r, s.accountURL(id), msgOr(err, "Package added (free grant, logged in the payments list)"))
+	s.back(w, r, s.accountURL(id), msgOr(err, "Plan added (free grant, logged in the payments list)"))
 }
 
 func (s *Server) adminAccountPackage(w http.ResponseWriter, r *http.Request) {
 	id := r.PostFormValue("id")
 	keep := r.PostFormValue("mode") != "fresh"
 	err := s.svc.ChangePackage(r.Context(), id, r.PostFormValue("package"), keep)
-	msg := "Package changed; expiry kept. The session restarts at the new speed."
+	msg := "Plan changed; expiry kept. The session restarts at the new speed."
 	if !keep {
-		msg = "Package changed and started fresh from now. The session restarts at the new speed."
+		msg = "Plan changed and started fresh from now. The session restarts at the new speed."
 	}
 	s.back(w, r, s.accountURL(id), msgOr(err, msg))
 }
@@ -980,7 +980,7 @@ func (s *Server) adminSavePackage(w http.ResponseWriter, r *http.Request) {
 		Disabled: r.PostFormValue("disabled") == "1",
 	}
 	_, err := s.svc.SavePackage(r.Context(), pkg)
-	s.back(w, r, "/admin/packages", msgOr(err, "Package saved"))
+	s.back(w, r, "/admin/packages", msgOr(err, "Plan saved"))
 }
 
 func (s *Server) adminVouchers(w http.ResponseWriter, r *http.Request) {

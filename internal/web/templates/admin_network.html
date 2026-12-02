@@ -29,7 +29,7 @@
 <div class="stats">
 {{template "stat" (dict "K" "Apartments" "V" (len .Data.Net.Apartments) "S" "in this view" "Icon" "apartments" "Feature" true)}}
 {{template "stat" (dict "K" "On the map" "V" .Data.Net.WithGPS "S" "with a GPS point" "Icon" "map" "Tone" "info")}}
-{{template "stat" (dict "K" "Router down" "V" .Data.Net.Down "S" "apartments" "Icon" "warn" "Tone" (cond (gt .Data.Net.Down 0) "bad" "ok"))}}
+{{template "stat" (dict "K" "Router down" "V" .Data.Net.Down "S" "apartments" "Icon" "offline" "Tone" (cond (gt .Data.Net.Down 0) "bad" "ok"))}}
 {{template "stat" (dict "K" "Some offline" "V" .Data.Net.Partial "S" "apartments" "Icon" "warn" "Tone" "info")}}
 </div>
 {{if .Data.MapOn}}

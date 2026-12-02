@@ -1,19 +1,20 @@
 {{define "admin_alerts"}}{{template "ahead" .}}
 {{range .Data.Channels}}{{if .Paused}}<div class="banner"><b>{{.Label}} is paused.</b> The provider refused the credentials: <code>{{.Paused}}</code>. Fix the setting on the server, then press the test button.</div>{{end}}{{end}}
 <h3>Open alerts</h3>
-<div class="tw"><table><tr><th>Router</th><th>Alert</th><th>State</th><th>For</th><th>Detail</th><th>Message</th></tr>
-{{range .Data.Active}}<tr><td><b>{{.Building}}</b></td><td>{{.Label}}</td><td><span class="pill {{.A.State}}">{{label .A.State}}</span></td><td>{{.For}}</td><td class="nw">{{.A.Detail}}</td>
-<td>{{if .Muted}}muted{{else if .A.Group}}sent as one group message{{else if .A.NotifiedAt.IsZero}}{{if eq .A.State "firing"}}held back (cooldown){{else}}waiting for the hold time{{end}}{{else}}sent {{eat .A.NotifiedAt}}{{end}}</td></tr>
-{{else}}<tr><td colspan="6">Nothing is wrong right now.</td></tr>{{end}}</table></div>
+{{if .Data.Active}}<div class="tw"><table class="rs"><thead><tr><th>Router</th><th>Alert</th><th>State</th><th>For</th><th>Detail</th><th>Message</th></tr></thead><tbody>
+{{range .Data.Active}}<tr><td class="who" data-label="Router"><b>{{.Building}}</b></td><td data-label="Alert">{{.Label}}</td><td data-label="State"><span class="pill {{.A.State}}">{{label .A.State}}</span></td><td data-label="For">{{.For}}</td><td class="nw" data-label="Detail">{{.A.Detail}}</td>
+<td data-label="Message">{{if .Muted}}muted{{else if .A.Group}}sent as one group message{{else if .A.NotifiedAt.IsZero}}{{if eq .A.State "firing"}}held back (cooldown){{else}}waiting for the hold time{{end}}{{else}}sent {{eat .A.NotifiedAt}}{{end}}</td></tr>
+{{end}}</tbody></table></div>
+{{else}}{{template "empty" (dict "Title" "Nothing is wrong right now." "Text" "Open alerts show here when a router, a payment or a message needs you.")}}{{end}}
 
 <div class="grid2">
 <div class="card"><b>Where alerts go</b>
-<p class="muted" style="margin:4px 0 8px">Switch a channel on or off, and test it.</p>
+<p class="muted u-sub2">Switch a channel on or off, and test it.</p>
 <table>{{range .Data.Channels}}<tr><td><b>{{.Label}}</b></td><td class="nw">{{if .Configured}}{{.To}}{{else}}<span class="muted">not set up: {{.To}}</span>{{end}}</td>
-<td><form method="post" action="/admin/alerts/test" class="i"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="channel" value="{{.Name}}"><button{{if not .Configured}} disabled style="opacity:.45;cursor:not-allowed"{{end}}>Send test</button></form></td></tr>{{end}}</table>
+<td><form method="post" action="/admin/alerts/test" class="i"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="channel" value="{{.Name}}"><button class="u-off"{{if not .Configured}} disabled{{end}}>Send test</button></form></td></tr>{{end}}</table>
 <p class="mt-2 muted">The WhatsApp test sends the approved <code>ftn_admin_alert</code> template to every number in <code>WA_ADMIN_NUMBERS</code>.</p></div>
 <div class="card"><b>Mute a router</b>
-<p class="muted" style="margin:4px 0 8px">For planned work. Alerts still show; no messages go out.</p>
+<p class="muted u-sub2">For planned work. Alerts still show; no messages go out.</p>
 <form method="post" action="/admin/alerts/mute" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><label class="half">Router<select name="site">{{range .Data.Sites}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
 <label class="half">For<select name="hours"><option value="1">1 hour</option><option value="4" selected>4 hours</option><option value="24">1 day</option><option value="168">1 week</option></select></label><button>Mute</button></form>
 {{range .Data.Mutes}}<form class="f mt-2" method="post" action="/admin/alerts/unmute"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="site" value="{{.ID}}"><span><b>{{.Name}}</b> muted until {{.Until}}</span><button>Lift</button></form>{{end}}</div>
@@ -21,7 +22,7 @@
 
 <h3>Rules and settings</h3>
 <form method="post" action="/admin/alerts/settings" class="card"><input type="hidden" name="_csrf" value="{{.CSRF}}">
-<div class="tw" style="border:0"><table class="rs"><thead><tr><th>On</th><th>Rule</th><th>Fires when</th><th>Threshold</th><th>For (minutes)</th></tr></thead><tbody>
+<div class="tw u-flat"><table class="rs"><thead><tr><th>On</th><th>Rule</th><th>Fires when</th><th>Threshold</th><th>For (minutes)</th></tr></thead><tbody>
 {{range .Data.Rules}}<tr><td data-label="On"><input type="checkbox" name="rule_{{.Key}}_on" value="1"{{if .R.Enabled}} checked{{end}}></td><td data-label="Rule"><b>{{.Label}}</b></td>
 <td class="muted wrap" data-label="Fires when">{{if eq .Key "offline"}}the router API does not answer{{else if eq .Key "wan_sat"}}WAN use is at or above the threshold{{else if eq .Key "loss"}}packet loss is at or above the threshold{{else if eq .Key "latency"}}round trip is at or above the threshold{{else}}the OLT port is not running{{end}}</td>
 <td class="thr" data-label="Threshold">{{if .HasThreshold}}<span class="thrbox"><input class="num" name="rule_{{.Key}}_thr" value="{{.R.Threshold}}" inputmode="decimal" aria-label="{{.Label}} threshold"><span class="muted">{{.Unit}}</span></span>{{else}}<span class="muted">-</span>{{end}}</td>
