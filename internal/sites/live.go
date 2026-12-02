@@ -205,6 +205,13 @@ type LiveLease struct {
 	IP, MAC, Host, Status, Server string
 	LastSeenS                     int64 // seconds since the router saw it; -1 unknown
 	Dynamic                       bool
+	// CircuitID / RemoteID are the DHCP Option 82 the OLT stamped on this
+	// lease's request, lower-cased hex (e.g. "000000000111"), "" when absent.
+	// Taken from the lease's live "active-agent-circuit-id" (the plain
+	// "agent-circuit-id" is the static/match field and stays blank for the
+	// dynamic leases the OLT tags). This is the physical-ONU identity anchor;
+	// see the Option 82 design doc. Observe-only for now — not yet used for auth.
+	CircuitID, RemoteID string
 }
 
 // LiveARP is the kept part of one /ip/arp row.
@@ -686,6 +693,10 @@ func (m *Manager) readTables(ctx context.Context, rt routeros.Client) (any, erro
 		if v := r["last-seen"]; v != "" {
 			l.LastSeenS = int64(routeros.ParseRouterDuration(v).Seconds())
 		}
+		// Option 82: prefer the live "active-" field (the OLT-stamped value on a
+		// dynamic lease); fall back to the static field for any static leases.
+		l.CircuitID = normOpt82(firstNonEmpty(r["active-agent-circuit-id"], r["agent-circuit-id"]))
+		l.RemoteID = normOpt82(firstNonEmpty(r["active-agent-remote-id"], r["agent-remote-id"]))
 		t.Leases = append(t.Leases, l)
 	}
 	for _, r := range rows[1] {
@@ -738,6 +749,7 @@ type Client struct {
 	Tenant            string  `json:"tenant"`
 	State             string  `json:"state"`
 	MAC               string  `json:"mac"`
+	CircuitID         string  `json:"circuit_id,omitempty"` // DHCP Option 82 circuit-id the OLT stamped on this flat's lease (physical-ONU anchor); observe-only for now
 	Vendor            string  `json:"vendor"`
 	HostName          string  `json:"host_name"`
 	IP                string  `json:"ip"`
@@ -866,6 +878,7 @@ func MergeClients(in ClientInput) []Client {
 			if l.Status == "bound" || l.Status == "waiting" {
 				c.LeaseStatus = l.Status
 			}
+			c.CircuitID = l.CircuitID
 		}
 		h, hasHost := hostByMAC[mac]
 		if hasHost {
@@ -911,6 +924,7 @@ func MergeClients(in ClientInput) []Client {
 			if l.Status == "bound" || l.Status == "waiting" {
 				c.LeaseStatus = l.Status
 			}
+			c.CircuitID = l.CircuitID
 		}
 		if h, ok := hostByMAC[mac]; ok {
 			c.Port = h.Port
@@ -947,6 +961,68 @@ func MergeClients(in ClientInput) []Client {
 		return devs[i].MAC < devs[j].MAC
 	})
 	return append(out, devs...)
+}
+
+// normOpt82 canonicalises a DHCP Option 82 sub-option value for comparison:
+// trimmed and lower-cased. RouterOS reports these as hex (e.g. "000000000111");
+// an all-zero value is a real "empty" tag and is treated as absent.
+func normOpt82(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	if s == "" {
+		return ""
+	}
+	allZero := true
+	for _, r := range s {
+		if r != '0' {
+			allZero = false
+			break
+		}
+	}
+	if allZero {
+		return ""
+	}
+	return s
+}
+
+// CircuitIDCollision is one DHCP Option 82 circuit-id seen on more than one
+// distinct ONU MAC — the signature of a per-PON (not per-ONU) circuit-id, which
+// would make Option 82 unusable as a per-flat identity anchor.
+type CircuitIDCollision struct {
+	CircuitID string
+	MACs      []string // distinct, sorted
+}
+
+// CircuitIDCollisions scans live leases and returns every circuit-id that maps
+// to two or more distinct MACs. An empty result means every observed circuit-id
+// is unique to one MAC so far — i.e. the OLT is stamping per-ONU, and Option 82
+// is safe to trust as the identity anchor. This is the live uniqueness gate for
+// the Option 82 auth engine (see claude/option82-integration-design.md).
+func CircuitIDCollisions(leases []LiveLease) []CircuitIDCollision {
+	macsByID := map[string]map[string]struct{}{}
+	for _, l := range leases {
+		id := normOpt82(l.CircuitID)
+		if id == "" || l.MAC == "" {
+			continue
+		}
+		if macsByID[id] == nil {
+			macsByID[id] = map[string]struct{}{}
+		}
+		macsByID[id][l.MAC] = struct{}{}
+	}
+	var out []CircuitIDCollision
+	for id, set := range macsByID {
+		if len(set) < 2 {
+			continue
+		}
+		macs := make([]string, 0, len(set))
+		for m := range set {
+			macs = append(macs, m)
+		}
+		sort.Strings(macs)
+		out = append(out, CircuitIDCollision{CircuitID: id, MACs: macs})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].CircuitID < out[j].CircuitID })
+	return out
 }
 
 // CountClients totals a list.
