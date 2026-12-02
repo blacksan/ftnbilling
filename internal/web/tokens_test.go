@@ -145,9 +145,12 @@ func TestDesignTokensContrast(t *testing.T) {
 		}
 		text("ink", "bar")
 		text("muted", "bar")
-		for _, bg := range []string{"bg", "surface", "surface-2", "bar", "brand-soft", "gold-soft"} {
+		for _, bg := range []string{"bg", "surface", "surface-2", "surface-3", "bar", "brand-soft", "gold-soft"} {
 			text("gold", bg)
 		}
+		// notices on the danger tint carry muted notes and links
+		text("muted", "bad-soft")
+		text("brand-ink", "bad-soft")
 		text("ink", "gold-soft")
 		text("brand-ink", "on-brand") // count chip on the active nav pill
 		text("muted", "surface-2")    // placeholders

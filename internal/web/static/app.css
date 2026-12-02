@@ -823,3 +823,10 @@ a.back::before{content:"";width:7px;height:7px;border:solid currentColor;border-
 :is(.f,.f .row)>button:not(.lnk):only-of-type{justify-self:start;width:auto;min-width:160px}
 .btns>:only-child{justify-self:start;width:auto;min-width:160px}
 .btns>:only-child:is(button,.btn){width:auto}
+/* a heading that carries data (a customer's name, an item, a house) is a title, not a section label */
+main#main>:is(h2,h3).ttl-h,.card>:is(h2,h3).ttl-h,.panel>:is(h2,h3).ttl-h,h2.ttl-h{font:600 var(--fs-20)/1.25 var(--f-sans);text-transform:none;letter-spacing:-.011em;color:var(--ink);margin:0 0 var(--sp-2)}
+/* pills, counts and notes inside a section label keep their own case */
+:is(.panel>h2,.panel-h h2,.card>h2,.card>h3,main#main>h2,main#main>h3,.stat .k,th) :is(.pill,.muted,small,.n,code){text-transform:none;letter-spacing:0}
+/* overflow:hidden containers keep the focus ring of what they hold inside */
+.eqtree details>summary:focus-visible{outline-offset:-2px}
+.tile.warn b{color:var(--warn)}

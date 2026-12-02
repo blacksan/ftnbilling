@@ -11,14 +11,15 @@
   function cap(v) { v = String(v == null ? "" : v).replace(/[_-]+/g, " ").trim(); return v ? v.charAt(0).toUpperCase() + v.slice(1) : v; }
   // when: one date format for the whole admin, "2 Dec 2026, 07:54" (24-hour, East Africa Time), as the server writes it.
   var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  function when(d) {
+  // withSec adds the seconds (HH:mm:ss) for the live "Updated" and "Read" stamps.
+  function when(d, withSec) {
     var p = {};
     try {
-      new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Nairobi", year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })
+      new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Nairobi", year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })
         .formatToParts(d).forEach(function (x) { p[x.type] = x.value; });
-    } catch (e) { var e3 = new Date(d.getTime() + 3 * 3600 * 1000); p = { day: e3.getUTCDate(), month: e3.getUTCMonth() + 1, year: e3.getUTCFullYear(), hour: e3.getUTCHours(), minute: e3.getUTCMinutes() }; }
+    } catch (e) { var e3 = new Date(d.getTime() + 3 * 3600 * 1000); p = { day: e3.getUTCDate(), month: e3.getUTCMonth() + 1, year: e3.getUTCFullYear(), hour: e3.getUTCHours(), minute: e3.getUTCMinutes(), second: e3.getUTCSeconds() }; }
     var two = function (n) { n = String(Number(n)); return n.length < 2 ? "0" + n : n; };
-    return Number(p.day) + " " + MON[Number(p.month) - 1] + " " + p.year + ", " + two(Number(p.hour) % 24) + ":" + two(p.minute);
+    return Number(p.day) + " " + MON[Number(p.month) - 1] + " " + p.year + ", " + two(Number(p.hour) % 24) + ":" + two(p.minute) + (withSec ? ":" + two(p.second) : "");
   }
   // lockIcon: the duotone padlock of the admin icon set (a locked port), in place of an emoji.
   function lockIcon() {
@@ -376,6 +377,7 @@
     var r = $("#" + id, box);
     if (!r) { r = el("div", "row2"); r.id = id; r.appendChild(el("span")); r.appendChild(el("span", "t")); r.appendChild(el("span", "pill")); box.appendChild(r); }
     var ic = r.firstChild; ic.className = state === "work" ? "spin" : state === "ok" ? "mk ok" : state === "wait" ? "mk wait" : ""; ic.textContent = "";
+    if (state === "ok") ic.appendChild(el("span", "sr-only", "done"));
     $(".t", r).textContent = text;
     var p = $(".pill", r); p.className = "pill " + (state === "ok" ? "active" : state === "wait" ? "queued" : state === "bad" ? "failed" : "paused");
     p.textContent = state === "ok" ? "Done" : state === "wait" ? "Queued" : state === "bad" ? "Failed" : "Working";
@@ -456,7 +458,7 @@
     (function tick() {
       getJSON("/admin/routers/setup.json?id=" + enc(id)).then(function (r) {
         var t = joinText(r); txt.textContent = t[0];
-        if (t[1]) { if (spin) { spin.className = "mk ok"; spin.textContent = ""; } return; }
+        if (t[1]) { if (spin) { spin.className = "mk ok"; spin.textContent = ""; spin.appendChild(el("span", "sr-only", "done")); } return; }
         if (++n < 400) setTimeout(tick, 3000);
       }).catch(function () { setTimeout(tick, 5000); });
     })();
@@ -501,7 +503,7 @@
       set("online", String(last.online || 0)); set("down", bps(last.down_bps)); set("up", bps(last.up_bps)); set("busiest", last.busiest || "None");
       var cnts = { all: (last.rows || []).length, flats: last.flats || 0, unregistered: last.unregistered || 0 };
       $$("[data-livetab]", live).forEach(function (b) { $(".n", b).textContent = cnts[b.getAttribute("data-livetab")]; });
-      var st = $("[data-live-at]", live); if (st) st.textContent = "Updated " + when(new Date());
+      var st = $("[data-live-at]", live); if (st) st.textContent = "Updated " + when(new Date(), true);
     };
     var load = function () { getJSON(live.getAttribute("data-live")).then(function (j) { if (j.rows) { last = j; draw(); } }).catch(function () {}); };
     $$("[data-livetab]", live).forEach(function (b) {
@@ -602,7 +604,7 @@
         var cp = j.customer_port || {};
         var msgs = [cp.olt_message && ("OLT uplink: " + cp.olt_message), cp.lan_message && ("Admin LAN: " + cp.lan_message), cp.state === "error" && cp.text].filter(Boolean);
         applyEl.hidden = msgs.length === 0; applyEl.className = "cport error"; applyEl.textContent = msgs.join(" ");
-        at.textContent = "Read " + when(new Date());
+        at.textContent = "Read " + when(new Date(), true);
       }
       function load() {
         if (busy) return;
@@ -642,6 +644,7 @@
       j.items.slice().sort(function (a, b) { return (ORDER[a.status] - ORDER[b.status]) || 0; }).forEach(function (it) {
         var li = el("li", "check s-" + it.status);
         li.appendChild(el("span", "st", MARK[it.status] || "?")); li.lastChild.setAttribute("aria-label", it.status);
+        if (it.status === "ok") li.lastChild.appendChild(el("span", "sr-only", "done"));
         var body = el("div"); body.appendChild(el("h4", "", it.title));
         if (it.detail) body.appendChild(el("p", "", it.detail));
         var evid = (it.evidence || []).filter(function (x) { return typeof x === "string" && x.trim() !== ""; });
@@ -699,6 +702,7 @@
         var cls = st.status === "ok" ? "done" : st.status === "running" ? "now" : st.status === "failed" ? "fail" : "";
         var li = el("li", cls); li.setAttribute("data-step-key", st.key || "");
         li.appendChild(el("span", "dot" + (st.status === "ok" ? " ok" : ""), st.status === "ok" ? "" : (MARKS[st.status] || String(st.n))));
+        if (st.status === "ok") li.lastChild.appendChild(el("span", "sr-only", "done"));
         var d = el("div"); d.appendChild(el("b", "", st.title || st.key || "")); if (st.detail) d.appendChild(el("span", "", st.detail)); li.appendChild(d); ol.appendChild(li);
       });
       view.appendChild(ol);

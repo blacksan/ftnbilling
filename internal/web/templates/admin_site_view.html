@@ -39,7 +39,7 @@
 {{else}}<p class="muted nil">No WebFig session is open on this router.</p>{{end}}
 {{if .Activity}}<h3>Recent activity</h3><ul class="checks">{{range .Activity}}<li><span class="muted">{{eat .Time}}</span> {{.Msg}} <span class="muted">{{.Actor}}{{if .IP}} from {{.IP}}{{end}}</span></li>{{end}}</ul>{{end}}
 <p class="muted">A session is tied to one browser and router. It ends after 30 minutes idle or 2 hours.</p></section>{{end}}{{end}}
-{{with .Data.Rep}}<section class="panel"><h2>Revenue by month</h2>{{if .Months}}<div class="tw" style="border:0;margin:0"><table class="rs"><thead><tr><th>Month</th><th class="n">Payments</th><th class="n">KES</th></tr></thead><tbody>{{range .Months}}<tr><td data-label="Month">{{month .Month}}</td><td class="n" data-label="Payments">{{.Payments}}</td><td class="n" data-label="KES">{{num .KES}}</td></tr>{{end}}</tbody></table></div>{{else}}<p class="muted nil">No payments through this router yet.</p>{{end}}</section>{{end}}
+{{with .Data.Rep}}<section class="panel"><h2>Revenue by month</h2>{{if .Months}}<div class="tw" style="border:0;margin:0"><table class="rs"><thead><tr><th>Month</th><th class="n">Payments</th><th class="n">KES</th></tr></thead><tbody>{{range .Months}}<tr><td data-label="Month">{{month .Month}}</td><td class="n" data-label="Payments">{{.Payments}}</td><td class="n money" data-label="KES">{{num .KES}}</td></tr>{{end}}</tbody></table></div>{{else}}<p class="muted nil">No payments through this router yet.</p>{{end}}</section>{{end}}
 </div>
 {{with .Data.Avail}}{{template "availpanel" .}}{{end}}
 
@@ -149,4 +149,4 @@
 
 {{define "setup_steps"}}{{$tone := ""}}{{if eq .State "ready"}}{{$tone = "ok"}}{{else if .LastError}}{{$tone = "bad"}}{{end}}
 <div class="next-action{{if $tone}} {{$tone}}{{end}}" role="status" data-next-kind="{{.NextAction.Kind}}"><b>{{if eq .State "ready"}}Ready{{else}}{{.NextAction.Text}}{{end}}</b>{{if .LastError}}<span>{{.LastError}}</span>{{end}}</div>
-<ol class="steps">{{range .Steps}}<li class="{{if eq .Status "ok"}}done{{else if eq .Status "running"}}now{{else if eq .Status "failed"}}fail{{end}}" data-step-key="{{.Key}}"><span class="dot{{if eq .Status "ok"}} ok{{end}}">{{if eq .Status "ok"}}{{else if eq .Status "failed"}}&times;{{else}}{{.N}}{{end}}</span><div><b>{{.Title}}</b>{{if .Detail}}<span>{{.Detail}}</span>{{end}}</div></li>{{end}}</ol>{{end}}
+<ol class="steps">{{range .Steps}}<li class="{{if eq .Status "ok"}}done{{else if eq .Status "running"}}now{{else if eq .Status "failed"}}fail{{end}}" data-step-key="{{.Key}}"><span class="dot{{if eq .Status "ok"}} ok{{end}}">{{if eq .Status "ok"}}<span class="sr-only">done</span>{{else if eq .Status "failed"}}&times;{{else}}{{.N}}{{end}}</span><div><b>{{.Title}}</b>{{if .Detail}}<span>{{.Detail}}</span>{{end}}</div></li>{{end}}</ol>{{end}}

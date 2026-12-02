@@ -12,7 +12,7 @@
 <div class="grid c21">
 <div class="stack-col">
 <section class="panel" aria-labelledby="h-today"><div class="panel-h"><h2 id="h-today">Today</h2><a href="/admin/payments">All payments</a></div>
-{{if $o.Feed}}<ul class="feed">{{range $o.Feed}}<li><time>{{.Time}}</time><span>{{if .Href}}<a href="{{.Href}}">{{.Text}}</a>{{else}}{{.Text}}{{end}}</span></li>{{end}}</ul>
+{{if $o.Feed}}<ul class="feed">{{range $o.Feed}}<li><time>{{.Time}}</time><span>{{if .Href}}<a href="{{.Href}}">{{template "feedtext" .}}</a>{{else}}{{template "feedtext" .}}{{end}}</span></li>{{end}}</ul>
 {{else}}<p class="muted">Quiet so far. Payments and plan changes show here as they happen.</p>{{end}}</section>
 <section class="panel" aria-labelledby="h-renew"><div class="panel-h"><h2 id="h-renew">Renewals in 48 hours</h2><a href="/admin/accounts?tab=active">Subscribers</a></div>
 {{if $o.Renewals}}<div class="tw" style="border:0;margin:0"><table class="rs"><thead><tr><th>House number</th><th>Plan</th><th>Router</th><th>Ends</th><th class="n">Left</th></tr></thead><tbody>
@@ -38,6 +38,9 @@
 {{template "afoot" .}}{{end}}
 
 {{/* ovgroup: one collapsible group of Overview charts; works without script (details/summary). */}}
+{{/* feedtext: an Overview feed line with its amount in gold */}}
+{{define "feedtext"}}{{if .Amt}}<span class="money">{{.Amt}}</span>{{.Rest}}{{else}}{{.Text}}{{end}}{{end}}
+
 {{define "ovgroup"}}{{if .Charts}}<details class="ovgroup" open data-ov="{{.Key}}"><summary><h2>{{.Title}}</h2></summary>
 <div class="ovcharts">{{range .Charts}}<section class="panel"><div class="panel-h"><h2>{{.Title}}</h2><span class="muted">{{.Sub}}</span></div>{{.Chart}}</section>{{end}}</div></details>{{end}}{{end}}
 

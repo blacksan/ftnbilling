@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -25,7 +26,10 @@ type ovStep struct {
 	Done                    bool
 }
 
-type ovFeed struct{ Time, Kind, Text, Href string }
+type ovFeed struct{ Time, Kind, Text, Href, Amt, Rest string }
+
+// feedAmount splits "KES 1,500 from A2" into the amount (drawn in gold) and the rest.
+var feedAmount = regexp.MustCompile(`^(KES [0-9,]+)(.*)$`)
 
 type ovNext struct {
 	Text, Href string
@@ -101,6 +105,9 @@ func (s *Server) adminDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, f := range ov.Today {
 		item := ovFeed{Kind: f.Kind, Text: f.Text}
+		if m := feedAmount.FindStringSubmatch(f.Text); m != nil {
+			item.Amt, item.Rest = m[1], m[2]
+		}
 		if t, err := time.Parse(time.RFC3339, f.Time); err == nil {
 			item.Time = t.In(billing.EAT).Format("15:04")
 		}

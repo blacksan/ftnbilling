@@ -56,7 +56,7 @@
 {{template "afoot" .}}{{end}}
 
 {{define "admin_metrics_flat"}}{{template "ahead" .}}{{$R := .Data.Row}}{{$P := .Data.Period}}
-<h2>{{$R.Flat}} <small class="muted">Account {{$R.Code}}</small></h2>
+<h2 class="ttl-h">{{$R.Flat}} <small class="muted">Account {{$R.Code}}</small></h2>
 <p><a class="back" href="/admin/metrics?period={{$P}}">All houses</a> &middot; <a href="/admin/accounts/view?code={{$R.Code}}">account</a></p>
 <p><span class="seg">{{range .Data.Periods}}<a href="/admin/metrics/flat?code={{$R.Code}}&period={{.}}"{{if eq (printf "%s" .) $P}} class="on"{{end}}>{{.Label}}</a>{{end}}</span></p>
 <div class="tiles"><div class="tile">Download<b>{{f1 $R.DownGB}} GB</b><small>{{f1 $R.SharePct}}% of all houses</small></div>

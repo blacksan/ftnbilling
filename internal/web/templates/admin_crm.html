@@ -11,7 +11,7 @@
 {{template "afoot" .}}{{end}}
 
 {{define "admin_customer"}}{{template "ahead" .}}{{$P := .Data.P}}{{$C := $P.Customer}}{{$d := .}}
-<h2>{{$C.Name}} {{if .Data.Anon}}<span class="pill ignored">Anonymised</span>{{end}}</h2>
+<h2 class="ttl-h">{{$C.Name}} {{if .Data.Anon}}<span class="pill ignored">Anonymised</span>{{end}}</h2>
 <p><a class="back" href="/admin/accounts">Subscribers</a>{{if $C.Phone}} &middot; {{phone $C.Phone}}{{end}}</p>
 <div class="tiles"><div class="tile">Paid in total<b>{{kes $P.Total}}</b><small>{{len $P.Payments}} payments on record</small></div>
 <div class="tile">Houses now<b>{{range $P.Tenancies}}{{if .MoveOut.IsZero}}{{acctWhere (acctOf $P.Accounts .AccountID)}} {{end}}{{end}}</b><small>{{len $P.Tenancies}} tenancies in all</small></div>
@@ -104,7 +104,7 @@
 {{template "afoot" .}}{{end}}
 
 {{define "admin_equipment_view"}}{{template "ahead" .}}{{$E := .Data.E}}{{$d := .}}
-<h2>{{kindName $E.Kind}} {{if $E.Serial}}{{$E.Serial}}{{else}}<span class="muted">(no serial)</span>{{end}} <span class="pill {{$E.Status}}">{{label $E.Status}}</span></h2>
+<h2 class="ttl-h">{{kindName $E.Kind}} {{if $E.Serial}}{{$E.Serial}}{{else}}<span class="muted">(no serial)</span>{{end}} <span class="pill {{$E.Status}}">{{label $E.Status}}</span></h2>
 <p><a class="back" href="/admin/equipment?tab={{.Data.BackTab}}">Back to the list</a></p>
 <div class="tiles"><div class="tile">Installed at<b style="font-size:19px">{{if .Data.Acct.Code}}<a href="/admin/accounts/view?code={{.Data.Acct.Code}}">{{acctWhere .Data.Acct}}</a>{{else if .Data.SiteName}}{{.Data.SiteName}}{{else}}not installed{{end}}</b>{{if .Data.Cust.Name}}<small><a href="/admin/customers/view?id={{.Data.Cust.ID}}">{{.Data.Cust.Name}}</a></small>{{end}}</div>
 <div class="tile">Installed since<b style="font-size:19px">{{if $E.InstalledAt.IsZero}}-{{else}}{{day $E.InstalledAt}}{{end}}</b></div></div>
