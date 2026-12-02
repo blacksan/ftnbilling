@@ -2,6 +2,7 @@ package olt
 
 import (
 	"fmt"
+	"ispbill/internal/objname"
 	"net/netip"
 	"regexp"
 	"sort"
@@ -138,7 +139,7 @@ func VSOL() *Dialect {
 		CmdDistance: "show onu distance", // TODO(bench): the table layout is unknown; read leniently, never an error
 		CmdAutoFind: "show onu auto-find",
 
-		DefaultDBA: "dba_1g", DefaultLine: "line_hgu", DefaultSrv: "srv_hgu", DefaultPri: "ftn_pri",
+		DefaultDBA: "dba_1g", DefaultLine: "line_hgu", DefaultSrv: "srv_hgu", DefaultPri: objname.Under + "pri",
 		DefaultONUProfile: "default",
 	}
 	d.Deny = []DenyRule{

@@ -222,7 +222,7 @@ func TestDismissStaysDismissedAndCreateFromDevice(t *testing.T) {
 	if len(rowsBy(e.rt.Table("/ip/dhcp-server/lease"), "mac-address", macNew)) == 0 && len(rowsBy(e.rt.Table("/ip/dhcp-server/lease"), "comment", AcctComment(a.Code, a.Flat))) != 1 {
 		t.Fatal("static lease expected")
 	}
-	if q := find(t, e.rt.Table("/queue/simple"), "name", "ftn-"+a.Code); q["max-limit"] != pk.RateLimit() {
+	if q := find(t, e.rt.Table("/queue/simple"), "name", "odin-"+a.Code); q["max-limit"] != pk.RateLimit() {
 		t.Fatalf("%v", q)
 	}
 }

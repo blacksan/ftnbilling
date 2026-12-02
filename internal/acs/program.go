@@ -2,6 +2,7 @@ package acs
 
 import (
 	"context"
+	"ispbill/internal/objname"
 	"strconv"
 	"time"
 
@@ -135,7 +136,7 @@ func (s *Service) noteKey(onuID string, in Inform) {
 
 // spvKeyed is SetParameterValues with a fresh ParameterKey, remembered when the box accepts the change.
 func (s *Service) spvKeyed(ctx context.Context, ss *session, onuID string, ps []ParamValue) (int, *Fault, error) {
-	key := "ftn-" + randHex(4)
+	key := objname.Name + randHex(4)
 	st, f, err := ss.spv(ctx, ps, key)
 	if err != nil || f != nil {
 		return st, f, err
@@ -216,7 +217,7 @@ func (s *Service) provision(ctx context.Context, ss *session, onuID string, rese
 	ms := o.Root + "ManagementServer."
 	// 1. The box's own ACS login (a refusal flags it as "shared login only").
 	if o.Sec.ACSCred == store.CredNone {
-		user := "ftn-" + o.ID
+		user := objname.Name + o.ID
 		pass := randAlnum(24)
 		enc, err := s.sealDev(pass)
 		if err != nil {

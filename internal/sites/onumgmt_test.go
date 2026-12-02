@@ -55,8 +55,8 @@ func TestONUMgmtRulesAreTight(t *testing.T) {
 		text += r.Args() + " # " + r.Comment + "\n"
 	}
 	for _, want := range []string{
-		"in-interface=vlan99-onu out-interface=wg-ftn src-address=10.6.3.0/24 dst-address=10.99.0.1/32 dst-port=7547",
-		"in-interface=wg-ftn out-interface=vlan99-onu src-address=10.99.0.1/32 dst-address=10.6.3.0/24 dst-port=7547,30005",
+		"in-interface=vlan99-onu out-interface=wg-odin src-address=10.6.3.0/24 dst-address=10.99.0.1/32 dst-port=7547",
+		"in-interface=wg-odin out-interface=vlan99-onu src-address=10.99.0.1/32 dst-address=10.6.3.0/24 dst-port=7547,30005",
 		"chain=forward action=drop in-interface=vlan99-onu", "chain=forward action=drop out-interface=vlan99-onu",
 	} {
 		if !strings.Contains(text, want) {
@@ -83,14 +83,14 @@ func TestONUMgmtRulesAreTight(t *testing.T) {
 	}
 	s := string(out)
 	idx := func(sub string) int { return strings.Index(s, sub) }
-	if !(idx(`comment="ftn: onu to acs"`) < idx(`comment="ftn: wg no forward in"`) && idx(`comment="ftn: acs to onu"`) < idx(`comment="ftn: wg no forward out"`)) {
+	if !(idx(`comment="odin: onu to acs"`) < idx(`comment="odin: wg no forward in"`) && idx(`comment="odin: acs to onu"`) < idx(`comment="odin: wg no forward out"`)) {
 		t.Fatal("the ONU accepts must come before the tunnel drops")
 	}
-	if !(idx(`comment="ftn: onu ntp"`) < idx(`comment="ftn: input drop rest"`)) {
+	if !(idx(`comment="odin: onu ntp"`) < idx(`comment="odin: input drop rest"`)) {
 		t.Fatal("the ONU input accepts must come before the final input drop")
 	}
 	// The interface exists (section 4b) before the firewall (section 6) names it.
-	if !(idx("/interface/vlan add name=vlan99-onu") < idx(`in-interface=vlan99-onu`) && idx(":put \"ftn 4b") < idx(":put \"ftn 6/12")) {
+	if !(idx("/interface/vlan add name=vlan99-onu") < idx(`in-interface=vlan99-onu`) && idx(":put \"odin 4b") < idx(":put \"odin 6/12")) {
 		t.Fatal("the VLAN interface must be created before a rule names it")
 	}
 }
@@ -100,7 +100,7 @@ func TestBootstrapWithoutONUMgmtIsUnchanged(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(out), "ftn: onu") || strings.Contains(string(out), "-onu") {
+	if s := withoutLegacyBlock(t, string(out)); strings.Contains(s, "odin: onu") || strings.Contains(s, "-onu") {
 		t.Fatal("a router with no management subnet gets no ONU objects")
 	}
 }
@@ -122,8 +122,8 @@ func TestONUMgmtOverlapRefused(t *testing.T) {
 func TestONUMgmtSnippetPlacesRules(t *testing.T) {
 	p, _ := PlanONUMgmt(onuSite(), "10.99.0.1", 7547, "", nil)
 	sn := p.Snippet("sfp-sfpplus1")
-	for _, want := range []string{"/interface/vlan add name=vlan99-onu vlan-id=99 interface=sfp-sfpplus1", `place-before=[find where comment="ftn: wg no forward in"]`,
-		`place-before=[find where comment="ftn: input drop rest"]`, "dhcp-option=ftn-onu-acs"} {
+	for _, want := range []string{"/interface/vlan add name=vlan99-onu vlan-id=99 interface=sfp-sfpplus1", `place-before=[find where comment="odin: wg no forward in"]`,
+		`place-before=[find where comment="odin: input drop rest"]`, "dhcp-option=odin-onu-acs"} {
 		if !strings.Contains(sn, want) {
 			t.Errorf("snippet lacks %q", want)
 		}
@@ -197,7 +197,7 @@ func TestONUMgmtCheck(t *testing.T) {
 	sn.rows["/ip/firewall/filter"] = rules[:3]
 	it = CheckItem{}
 	evalONUMgmt(e, &it)
-	if it.Status != StatusWarn || !strings.Contains(it.Detail, "ftn: onu mgmt drop out") || it.Fix.Kind != FixManual {
+	if it.Status != StatusWarn || !strings.Contains(it.Detail, "odin: onu mgmt drop out") || it.Fix.Kind != FixManual {
 		t.Fatalf("missing rules: %s %s", it.Status, it.Detail)
 	}
 	// A router without a management subnet is just informed.
@@ -249,7 +249,7 @@ func TestONUMgmtSetupHardening(t *testing.T) {
 	}
 }
 
-// A router built before 58000 was allowed has the rule "ftn: acs to onu" with dst-port=7547,30005: the sweep sets
+// A router built before 58000 was allowed has the rule "odin: acs to onu" with dst-port=7547,30005: the sweep sets
 // the ports in place (and only that), and a second pass writes nothing.
 func TestONUMgmtRuleDstPortIsHealed(t *testing.T) {
 	f, s, m := adminRig(t)

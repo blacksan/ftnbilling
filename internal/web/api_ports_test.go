@@ -18,10 +18,10 @@ func portsRig(t *testing.T) (*apiRig, *routeros.Mock, string) {
 		mk.SeedRow("/interface", routeros.Row{"name": n, "type": "ether", "running": "true", "disabled": "false", "mac-address": "78:9A:18:00:00:01"})
 	}
 	mk.SeedRow("/interface", routeros.Row{"name": "br-customers", "type": "bridge"})
-	mk.SeedRow("/interface/bridge", routeros.Row{"name": "br-lan", "comment": "ftn: admin LAN bridge"})
-	mk.SeedRow("/interface/bridge", routeros.Row{"name": "br-customers", "comment": "ftn: customer bridge"})
-	mk.SeedRow("/interface/bridge/port", routeros.Row{"bridge": "br-lan", "interface": "ether2", "comment": "ftn: LAN port"})
-	mk.SeedRow("/interface/bridge/port", routeros.Row{"bridge": "br-customers", "interface": "sfp-sfpplus1", "horizon": "1", "comment": "ftn: customer port"})
+	mk.SeedRow("/interface/bridge", routeros.Row{"name": "br-lan", "comment": "odin: admin LAN bridge"})
+	mk.SeedRow("/interface/bridge", routeros.Row{"name": "br-customers", "comment": "odin: customer bridge"})
+	mk.SeedRow("/interface/bridge/port", routeros.Row{"bridge": "br-lan", "interface": "ether2", "comment": "odin: LAN port"})
+	mk.SeedRow("/interface/bridge/port", routeros.Row{"bridge": "br-customers", "interface": "sfp-sfpplus1", "horizon": "1", "comment": "odin: customer port"})
 	mk.ResetWrites()
 	return r, mk, "/routers/" + r.A.ID + "/ports"
 }

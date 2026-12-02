@@ -176,6 +176,9 @@ func (m *Manager) consume(token, rosVersion, from string, noCheck bool) (script 
 		site.Mode, site.WGPublicKey, site.RESTPass = store.SiteModeWG, pub, pass
 		site.AccessMode = store.AccessIPoE
 		site.RESTUser, site.RESTPort = nonEmpty(site.RESTUser, DefaultUser), nonZeroInt(site.RESTPort, DefaultREST)
+		if site.RESTUser == LegacyDefaultUser { // set up before the rename: the new script makes the Odin-named user
+			site.RESTUser = DefaultUser
+		}
 		if site.TunnelIP == "" {
 			ip, err := d.NextTunnelIP(m.pfx)
 			if err != nil {
@@ -198,7 +201,7 @@ func (m *Manager) consume(token, rosVersion, from string, noCheck bool) (script 
 		in := BootstrapInput{
 			Site: ApplyDefaults(m.cfg, site), PPPoEPass: pppoe, PrivateKey: priv, RESTPass: pass, ServerPub: m.cfg.WGPublicKey,
 			Endpoint: m.cfg.WGEndpoint, WGSubnet: m.pfx, MgmtSubnet: m.mgmt, PublicBase: m.cfg.PublicBaseURL, PublicIP: m.cfg.PublicIP, WebFigDomain: m.cfg.WebFigDomain, Generated: now, NoCheck: noCheck,
-			ROSVersion: rosVersion, Token: token, CRPorts: m.cfg.ACSCRPorts,
+			ROSVersion: rosVersion, Token: token, CRPorts: m.cfg.ACSCRPorts, Brand: m.cfg.BrandName,
 		}
 		in.ACSPort, in.ACSURL = m.ACSAddress()
 		if w, ok := m.flowWant(""); ok {
@@ -267,7 +270,7 @@ var ErrRouterLive = errors.New("this router is joined and its tunnel is up: a ne
 // DownloadScript is the file download for a router that cannot take the paste
 // line (API only). It mints a token and consumes it on the server, and returns
 // the same script for the owner to put on the router by hand (Files, then
-// /import ftn-setup.rsc). Every download makes new keys: the previous script
+// /import odin-setup.rsc). Every download makes new keys: the previous script
 // stops working, and so would a live router's tunnel; unless force is set it
 // is refused (ErrRouterLive) for a router that is joined and whose tunnel is up.
 // The script runs only on a blank router (it refuses anything already built).

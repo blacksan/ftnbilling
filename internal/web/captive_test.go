@@ -147,8 +147,8 @@ func newCaptiveCfg(t *testing.T, mpesaOn bool, mod func(*config.Config)) *captiv
 	mgr.Reload(site.ID)
 	st.View(func(d *store.Data) { c.site = d.Sites[site.ID] })
 	apt := apartmentFor(t, st, site.ID, "Riverside Court")
-	c.rt.SeedRow("/ip/dhcp-server", routeros.Row{"name": "ftn-dhcp", "disabled": "false"})
-	c.rt.SeedRow("/interface/bridge", routeros.Row{"name": "br-customers", "comment": "ftn: customer bridge"})
+	c.rt.SeedRow("/ip/dhcp-server", routeros.Row{"name": "odin-dhcp", "disabled": "false"})
+	c.rt.SeedRow("/interface/bridge", routeros.Row{"name": "br-customers", "comment": "odin: customer bridge"})
 	c.setPeer(site.ID, capWANIP)
 
 	c.acct, err = svc.CreateAccount(billing.AccountInput{ApartmentID: apt, SiteID: site.ID, Flat: "Flat 4B", MAC: "AA:BB:CC:11:22:33", Tenant: "Wanjiru", Phone: "0712 345 678"})

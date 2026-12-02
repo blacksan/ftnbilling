@@ -3,6 +3,7 @@ package sites
 import (
 	"context"
 	"fmt"
+	"ispbill/internal/objname"
 	"strings"
 
 	"ispbill/internal/billing"
@@ -77,7 +78,7 @@ func staleWalled(rows []routeros.Row, known map[string]bool) []routeros.Row {
 	var out []routeros.Row
 	for _, r := range rows {
 		c := r["comment"]
-		if strings.HasPrefix(c, "ftn: ipoe") && !known[c] && !strings.HasPrefix(c, "ftn: ipoe v6") {
+		if strings.HasPrefix(c, objname.Comment+"ipoe") && !known[c] && !strings.HasPrefix(c, objname.Comment+"ipoe v6") {
 			out = append(out, r)
 		}
 	}
@@ -327,7 +328,7 @@ func fixBootFile(ctx context.Context, fe *fixEnv) error {
 // properties changed and adds missing ones, each just above the rule that
 // should follow it, so the walls never have a gap; only when the group is out
 // of order does it take the group's rules out and put them back. Old
-// "ftn: ipoe" rules that are not in the set are removed last.
+// "odin: ipoe" rules that are not in the set are removed last.
 func fixWalled(ctx context.Context, fe *fixEnv) error {
 	w, err := fe.m.walledSet(fe.site)
 	if err != nil {
@@ -373,7 +374,7 @@ func fixWalled(ctx context.Context, fe *fixEnv) error {
 // the chain the script writes (forward est/rel, input drop rest), else the
 // first static row of the chain, else none (the end of the table).
 func anchorOf(g ruleGroup, rows []routeros.Row) string {
-	name := map[string]string{"forward": "ftn: forward est/rel", "input": "ftn: input drop rest"}[g.chain]
+	name := map[string]string{"forward": objname.Comment + "forward est/rel", "input": objname.Comment + "input drop rest"}[g.chain]
 	if name != "" {
 		for _, r := range rows {
 			if r["comment"] == name && r[routeros.RowID] != "" {

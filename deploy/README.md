@@ -168,7 +168,7 @@ To restore from a local dump on the same server instead: `sudo systemctl stop ft
 
 **Ports are off until you enable them.** When the setup script finishes, only the uplink (`ether1`) and the admin port (`ether2`) are up. Every other ethernet and SFP port, the OLT port and the customer ports included, is switched off, so a cable plugged into a spare port gets nothing. Enable each port you use from the **Ports** tab (web or Android): the server switches it on at the router and remembers that you enabled it. The sweep never switches on a port you did not enable, and it switches off any port that is on at the router but that you did not enable (an unused port someone switched on by hand stays off). The OLT port cannot be switched off from the tab ("give the OLT role to another port first") but it does start off, so enable it before the customers can connect. The uplink and the admin port are never switched off by the server.
 
-**The admin port has no internet.** A laptop on `ether2` (192.168.88.0/24 by default) can manage the router (WinBox, WebFig, SSH, DNS, ping) and open the billing site and the WebFig site of the server (tcp 80 and 443 to `DOMAIN`, `WEBFIG_DOMAIN` and `PUBLIC_IP`, held in the address list `ftn-admin-allow`), and nothing else: three firewall rules at the top of the forward chain drop everything else from the admin LAN towards the WAN. The router's own traffic, the WireGuard tunnel, remote WinBox and the customers are not affected. The sweep repairs the three rules, their position and the address list (it follows a change of `DOMAIN`, `WEBFIG_DOMAIN` or `PUBLIC_IP`).
+**The admin port has no internet.** A laptop on `ether2` (192.168.88.0/24 by default) can manage the router (WinBox, WebFig, SSH, DNS, ping) and open the billing site and the WebFig site of the server (tcp 80 and 443 to `DOMAIN`, `WEBFIG_DOMAIN` and `PUBLIC_IP`, held in the address list `odin-admin-allow`), and nothing else: three firewall rules at the top of the forward chain drop everything else from the admin LAN towards the WAN. The router's own traffic, the WireGuard tunnel, remote WinBox and the customers are not affected. The sweep repairs the three rules, their position and the address list (it follows a change of `DOMAIN`, `WEBFIG_DOMAIN` or `PUBLIC_IP`).
 
 **Upgrading a router that is already in service.** The first sweep after the upgrade records every port that is on at the router and has a role (OLT, customer port) or a link as enabled by you, so nothing in service goes down. Only ports that are on, have no role and no link are switched off. A port with a link and no role stays up and shows "Up with no role - disable it if you don't use it" in the Ports tab. The admin port rules are added by the same sweep. A router that was set up by an older script keeps its old `lan to wan` accept and admin masquerade, which the new rules sit above and make dead.
 4. The router page, Setup, shows four steps that refresh by themselves: the router fetched the script, the tunnel is up, the server can log in, the checks are green. When all four are done the server gives every house its address and queue.
@@ -238,7 +238,7 @@ Not yet run on a real RouterOS 7.25.1 router. On the bench RB5009, once, before 
 
 - [ ] Paste the line with the laptop on `ether2`. The terminal does not stop half way and the router reports back.
 - [ ] `/interface print`: every ethernet and SFP port except `ether1` and `ether2` is disabled (`:foreach ... disabled=yes` ran), including `sfp-sfpplus1`.
-- [ ] `/ip firewall address-list print where list=ftn-admin-allow`: with the WAN down at script time the FQDN adds may fail (the script prints a note); after the first sweep all three entries are there. Check what RouterOS does when a static IP is added while an FQDN entry already resolved to the same IP ("already have such entry" is treated as done).
+- [ ] `/ip firewall address-list print where list=odin-admin-allow`: with the WAN down at script time the FQDN adds may fail (the script prints a note); after the first sweep all three entries are there. Check what RouterOS does when a static IP is added while an FQDN entry already resolved to the same IP ("already have such entry" is treated as done).
 - [ ] `:typeof [:find $keepUp $n]` gives `"nil"` for a port that is not in the keep-up list (7.25.1 behaviour of the keep-up test).
 - [ ] The admin laptop reaches WinBox, WebFig and the billing site, and gets no other internet; a customer port that was enabled in the Ports tab still works.
 - [ ] After the sweep, `ether3` and the OLT port stay off until enabled in the Ports tab; enabling the OLT port brings the customers back.
@@ -258,7 +258,7 @@ The server has a TR-069 ACS built in. It lets the admin web and the Android app 
 ### Turning it on for a router
 
 - A router set up from a **new join line** already has the management network (section "ftn 4b").
-- A router built earlier: open the router, tab **ONUs**, press **Set up the management network** (VLAN 99 unless you choose another), then paste the lines shown on that tab into the router terminal once. They only touch objects whose comment starts with `ftn: onu`. The server never writes these over the API.
+- A router built earlier: open the router, tab **ONUs**, press **Set up the management network** (VLAN 99 unless you choose another), then paste the lines shown on that tab into the router terminal once. They only touch objects whose comment starts with `odin: onu`. The server never writes these over the API.
 
 ### What you do on the OLT (once per ONU profile)
 
@@ -288,8 +288,8 @@ The house page has a Wi-Fi card: the names as the ONU reports them, a Change Wi-
 
 ### Troubleshooting
 
-- ONU never appears: check the OLT profile (VLAN, DHCP on the TR069 WAN, URL, login). On the router, the lease table of `ftn-onu-dhcp` should show it. From the server, `curl http://10.99.0.1:7547/` must answer 401 from the tunnel only.
-- Appears but Wi-Fi changes stay Queued: the ONU did not take the connection request. Queued changes are applied at its next periodic inform (up to 5 minutes). Check that the server can reach `10.6.<n>.x` on port 7547, 30005 or 58000 (the router firewall rules `ftn: acs to onu`).
+- ONU never appears: check the OLT profile (VLAN, DHCP on the TR069 WAN, URL, login). On the router, the lease table of `odin-onu-dhcp` should show it. From the server, `curl http://10.99.0.1:7547/` must answer 401 from the tunnel only.
+- Appears but Wi-Fi changes stay Queued: the ONU did not take the connection request. Queued changes are applied at its next periodic inform (up to 5 minutes). Check that the server can reach `10.6.<n>.x` on port 7547, 30005 or 58000 (the router firewall rules `odin: acs to onu`).
 - Failed with a fault such as 9005: the ONU does not have that parameter name. Tell us the model; vendor quirks are a table in `internal/acs/profile.go`.
 - Wrong ONU for a house: use the ONUs list, Unlink, then link by hand, or use Swap ONU on the house.
 - A red "checked in from an unexpected place" card on an ONU: its serial came from another router, address or MAC than the one it is bound to (or is flapping). It gets nothing until you press Approve (bind it to the new place) or Block.
@@ -321,7 +321,7 @@ The New devices list and the customer pages name the maker of a device from its 
 | Tunnel never comes up | UDP 51820 must reach the VPS (`ufw status`, provider firewall). `WG_ENDPOINT` in the env file must be the VPS public address. Check `wg show wg0`. |
 | `/admin` does not open | `sudo ftnbilling-doctor` shows which part fails (Caddy, the app, DNS). The app must answer on `127.0.0.1:8080`; `curl -I https://DOMAIN/admin/login` should say 200. Locked out: `sudo ftnbilling-admin-reset --setup-code`. |
 | Tunnel up but the router is "not reachable" | The router firewall must accept `10.99.0.1` to port 8081 (the setup script adds this). Paste a new line to rebuild it. |
-| A paused house sees an error instead of the payment page | The house must be in the router's `ftn-suspended` address list, and the router must be able to reach `https://DOMAIN/pay`. The router page, Setup, checks list what is wrong; paste a new line if the router drifted. |
+| A paused house sees an error instead of the payment page | The house must be in the router's `odin-suspended` address list, and the router must be able to reach `https://DOMAIN/pay`. The router page, Setup, checks list what is wrong; paste a new line if the router drifted. |
 | A paying tenant is still walled | Admin, Routers, the router page: Clients shows "On router" for the house. A house is un-walled by the server within about a minute of the payment; if the router is down the change is queued and retried. |
 | No traffic charts | Check `/ip/traffic-flow/target/print` (should be `10.99.0.1:2055`). The admin Settings page counts NetFlow packets from unknown sources. |
 

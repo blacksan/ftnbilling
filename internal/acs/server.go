@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"ispbill/internal/objname"
 	"net"
 	"net/http"
 	"net/netip"
@@ -17,7 +18,7 @@ import (
 )
 
 const (
-	cookieName     = "ftn-acs"
+	cookieName     = objname.Name + "acs"
 	sessionIdle    = 60 * time.Second // a session with no request for this long is dropped (slow CPEs)
 	ipFallbackTTL  = 30 * time.Second // a CPE that drops the cookie is matched to its session by source address for this long
 	sessionMax     = 5 * time.Minute

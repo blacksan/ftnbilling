@@ -22,7 +22,7 @@ func TestReview_ReaddressOwnMACForeignLease(t *testing.T) {
 	for _, r := range e.tbl("/ip/dhcp-server/lease") {
 		_ = e.rt.RemoveRow(context.Background(), "/ip/dhcp-server/lease", r[routeros.RowID])
 	}
-	e.rt.SeedRow("/ip/dhcp-server/lease", routeros.Row{"mac-address": strings.ToUpper(macA), "address": ip, "server": "ftn-dhcp", "comment": "Brian flat 1"})
+	e.rt.SeedRow("/ip/dhcp-server/lease", routeros.Row{"mac-address": strings.ToUpper(macA), "address": ip, "server": "odin-dhcp", "comment": "Brian flat 1"})
 	for i := 0; i < 3; i++ {
 		e.now = e.now.Add(2 * time.Minute)
 		e.svc.Sweep(context.Background())
@@ -53,7 +53,7 @@ func TestReview_ReaddressForeignDeviceLease(t *testing.T) {
 	for _, r := range e.tbl("/ip/dhcp-server/lease") {
 		_ = e.rt.RemoveRow(context.Background(), "/ip/dhcp-server/lease", r[routeros.RowID])
 	}
-	e.rt.SeedRow("/ip/dhcp-server/lease", routeros.Row{"mac-address": "02:AA:BB:CC:DD:EE", "address": ip, "server": "ftn-dhcp", "comment": "printer"})
+	e.rt.SeedRow("/ip/dhcp-server/lease", routeros.Row{"mac-address": "02:AA:BB:CC:DD:EE", "address": ip, "server": "odin-dhcp", "comment": "printer"})
 	for i := 0; i < 3; i++ {
 		e.now = e.now.Add(2 * time.Minute)
 		e.svc.Sweep(context.Background())

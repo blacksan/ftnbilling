@@ -3,6 +3,7 @@ package sites
 import (
 	"errors"
 	"fmt"
+	"ispbill/internal/objname"
 	"net/netip"
 	"regexp"
 	"strings"
@@ -14,12 +15,14 @@ import (
 
 // Fixed names used by the join script and the REST layer.
 const (
-	WGInterface    = "wg-ftn"
-	DefaultREST    = 8081
-	DefaultUser    = "ftn-api"
-	CustomerBridge = "br-customers"
-	LANBridge      = "br-lan"
-	TunnelMTU      = 1380
+	WGInterface = "wg-" + objname.Tag
+	DefaultREST = 8081
+	DefaultUser = objname.Name + "api"
+	// LegacyDefaultUser is the API user of routers set up before the rename; a new setup script replaces it.
+	LegacyDefaultUser = objname.LegacyName + "api"
+	CustomerBridge    = "br-customers"
+	LANBridge         = "br-lan"
+	TunnelMTU         = 1380
 
 	// WAN modes.
 	WANDHCP   = "dhcp"

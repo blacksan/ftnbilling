@@ -44,7 +44,7 @@ func (c *captive) regs() (out []store.Registration) {
 
 func (c *captive) unknownDevice(mac, ip string) {
 	c.rt.SeedRow("/ip/dhcp-server/lease", routeros.Row{"mac-address": mac, "address": ip, "active-address": ip, "host-name": "phone",
-		"status": "bound", "dynamic": "true", "server": "ftn-dhcp"})
+		"status": "bound", "dynamic": "true", "server": "odin-dhcp"})
 }
 
 // The form lists the apartments of the visitor's own router and nobody else's, with the privacy notice and the contacts.

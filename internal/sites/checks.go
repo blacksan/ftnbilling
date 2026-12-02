@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"ispbill/internal/objname"
 	"net"
 	"regexp"
 	"sort"
@@ -67,7 +68,7 @@ const (
 	checksBudget      = 45 * time.Second // the whole pass, all reads together
 	recheckMax        = 6                // ... this many times in a row
 	requiredAPIPolicy = "read,write,test,sensitive,api,rest-api,reboot"
-	custDNSComment    = "ftn: customer dns"
+	custDNSComment    = objname.Comment + "customer dns"
 )
 
 // The read budget of one pass. The tunnel to a building can take a quarter of a
@@ -169,7 +170,7 @@ type Checks struct {
 	AutoFixes *PauseState `json:"auto_fixes,omitempty"`
 	// Slow is true when some read of the router timed out: the server repeats the pass by itself.
 	Slow bool `json:"slow,omitempty"`
-	// MgmtWinbox: the router's firewall has the "ftn: mgmt winbox" accept for the server's current management
+	// MgmtWinbox: the router's firewall has the "odin: mgmt winbox" accept for the server's current management
 	// subnet, read from the router itself (so a lost join report does not make a built router look unbuilt).
 	MgmtWinbox bool `json:"mgmt_winbox,omitempty"`
 }
@@ -615,6 +616,12 @@ const (
 // RebuildText is what the operator is told for a router without the v5 layout.
 const RebuildText = "Rebuild required: reset the router and paste a new line."
 
+// RenameLabel and RenameText are what the operator is told for a router set up before the rename to Odin names.
+const (
+	RenameLabel = "Rename to Odin names: re-run setup"
+	RenameText  = RenameLabel + " (make a new line in the router's Setup and paste it on the router; it resets and rebuilds the router)."
+)
+
 // ErrRebuildRequired is returned by a fix on a router that does not have the v5 layout.
 var ErrRebuildRequired = errors.New("rebuild required: reset the router and paste a new line (the server writes nothing to a router the set-up script did not build)")
 
@@ -636,6 +643,12 @@ func evalLayout(e *evalCtx, it *CheckItem) {
 		okItem(it, "The router has the layout the set-up script builds.")
 	default:
 		it.Status = StatusFail
+		if billing.HasLegacyLayout(e.sn.tbl("/interface/bridge")) {
+			it.Detail = RenameText + " This router was set up before the server named its objects " + objname.Tag + "-... (it still has the " +
+				objname.LegacyTag + "-... names), so the server changes nothing on it until the set-up is run again."
+			it.Fix = CheckFix{Kind: FixManual, Label: RenameLabel}
+			return
+		}
 		it.Detail = RebuildText + " This router was not built by the set-up script (it has no " + billing.CustomerBridgeName + " bridge made by it), so the server changes nothing on it."
 		it.Fix = CheckFix{Kind: FixNone}
 	}
@@ -1719,6 +1732,9 @@ func (m *Manager) runChecks(ctx context.Context, site store.Site) Checks {
 	if layout != LayoutV5 {
 		// No fix of any kind on a router that does not have the v5 layout: nothing is written to it.
 		for i := range items {
+			if items[i].ID == CheckLayout && items[i].Fix.Label == RenameLabel {
+				continue // what to do, in words: re-run the setup (the server writes nothing itself)
+			}
 			items[i].Fix = CheckFix{Kind: FixNone}
 		}
 	}

@@ -127,7 +127,7 @@ profile line id 10 name line_hgu
   service-port 1 gemport 1 uservlan 100 vlan 100
   service-port 2 gemport 1 uservlan 99 vlan 99
   commit
-profile pri id 1 name ftn_pri
+profile pri id 1 name odin_pri
   wan_adv add route
   wan_adv index 1 route mode internet mtu 1500
   wan_adv index 1 route ipv4 dhcp nat enable
@@ -332,7 +332,7 @@ func TestAutoAddsInventoryOnCorrectPON(t *testing.T) {
 		}
 	}
 	// services, save, and a backup was read before the first config line
-	for _, want := range []string{"onu 3 profile line name line_hgu", "onu 3 profile srv name srv_hgu", "onu 3 profile pri name ftn_pri", "onu 3 desc Maple_Gardens_A1", "write"} {
+	for _, want := range []string{"onu 3 profile line name line_hgu", "onu 3 profile srv name srv_hgu", "onu 3 profile pri name odin_pri", "onu 3 desc Maple_Gardens_A1", "write"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("missing %q in\n%s", want, joined)
 		}
@@ -431,7 +431,7 @@ func TestApplyBacksUpFirstAndErrorAborts(t *testing.T) {
 	cmds := p.Commands()
 	// The plan creates the VLANs, profiles, uplink tagging and the management address.
 	all := strings.Join(cmds, "\n")
-	for _, want := range []string{"vlan 100", "vlan 99", "vlan 98", "profile dba name dba_1g", "profile line name line_hgu", "profile srv name srv_hgu", "profile pri name ftn_pri",
+	for _, want := range []string{"vlan 100", "vlan 99", "vlan 98", "profile dba name dba_1g", "profile line name line_hgu", "profile srv name srv_hgu", "profile pri name odin_pri",
 		"interface gigabitEthernet 0/1",
 		"switchport hybrid vlan 100 untagged", "switchport hybrid pvid vlan 100", "switchport hybrid vlan 99 tagged", "switchport hybrid vlan 98 tagged",
 		"interface vlan 98", "ip address 10.7.1.2/29", "ip route 0.0.0.0/0 10.7.1.1"} {

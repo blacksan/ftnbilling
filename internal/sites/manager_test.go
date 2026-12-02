@@ -131,7 +131,7 @@ func TestJoinTokenFlow(t *testing.T) {
 		t.Fatalf("%v %s", err, id)
 	}
 	got := f.site(s.ID)
-	if got.TunnelIP != "10.99.0.2" || !wg.ValidKey(got.WGPublicKey) || len(got.RESTPass) != 32 || got.RESTUser != "ftn-api" || got.RESTPort != 8081 ||
+	if got.TunnelIP != "10.99.0.2" || !wg.ValidKey(got.WGPublicKey) || len(got.RESTPass) != 32 || got.RESTUser != "odin-api" || got.RESTPort != 8081 ||
 		got.Join.UsedAt.IsZero() || got.Join.UsedFrom != "198.51.100.7" {
 		t.Fatalf("%+v", got)
 	}
@@ -288,7 +288,7 @@ func TestCreateSiteValidation(t *testing.T) {
 		}
 	}
 	s, err := f.m.CreateSite(SiteInput{Name: "Block B", VLANID: 30, CustomerNet: "10.5.51.0/24", WANCapMbps: 200})
-	if err != nil || s.VLANID != 30 || s.WANCapMbps != 200 || s.OLTInterface != "sfp-sfpplus1" || s.RESTPort != 8081 || s.RESTUser != "ftn-api" {
+	if err != nil || s.VLANID != 30 || s.WANCapMbps != 200 || s.OLTInterface != "sfp-sfpplus1" || s.RESTPort != 8081 || s.RESTUser != "odin-api" {
 		t.Fatalf("%+v %v", s, err)
 	}
 }

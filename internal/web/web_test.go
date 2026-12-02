@@ -105,7 +105,7 @@ func newAppCfg(t *testing.T, testMode bool, mut func(*config.Config)) *app {
 }
 
 // seedSite stores a joined IPoE building (the mock router serves it) and gives
-// the shared mock the ftn-dhcp server the bootstrap script builds.
+// the shared mock the odin-dhcp server the bootstrap script builds.
 func seedSite(t *testing.T, st *store.Store, name string) string {
 	t.Helper()
 	id := store.NewSiteID()

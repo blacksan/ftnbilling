@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"ispbill/internal/objname"
 	"math"
 	"sort"
 	"strconv"
@@ -698,7 +699,7 @@ func (m *Manager) readTables(ctx context.Context, rt routeros.Client) (any, erro
 	for _, r := range rows[3] {
 		q := LiveQueue{Name: r["name"], Target: r["target"]}
 		q.LimitUp, q.LimitDown = splitPair(r["max-limit"])
-		if c := strings.TrimPrefix(r["name"], "ftn-"); c != r["name"] && c != "" {
+		if c := strings.TrimPrefix(r["name"], objname.Name); c != r["name"] && c != "" {
 			q.Code = c
 		}
 		t.Queues = append(t.Queues, q)

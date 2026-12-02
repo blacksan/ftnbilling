@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"ispbill/internal/objname"
 	"net"
 	"net/netip"
 	"sort"
@@ -21,7 +22,7 @@ import (
 // VLAN 1, 192.168.8.200/24). The server then gives that port the router's own address in the OLT's factory subnet and
 // a narrow set of firewall and NAT rules over REST:
 //
-//	server 10.99.0.1 -> wg-ftn -> router tunnel address :22000+h -> dst-nat -> <OLT address>:22
+//	server 10.99.0.1 -> wg-odin -> router tunnel address :22000+h -> dst-nat -> <OLT address>:22
 //
 // h is the last octet of the OLT's address (22200 for 192.168.8.200). Only the server (source address, no other) may
 // start that connection; the router masquerades it toward the OLT; everything else to or from the port is dropped
@@ -29,9 +30,9 @@ import (
 //
 // What the server writes, and nothing else (oltmWriter enforces the exact shapes):
 //
-//	/ip/address               one row on the port ("ftn: oltm address")
-//	/ip/firewall/filter       the rows "ftn: oltm ..." (forward accepts and drops, an input drop)
-//	/ip/firewall/nat          the rows "ftn: oltm ..." (dst-nat, masquerade)
+//	/ip/address               one row on the port ("odin: oltm address")
+//	/ip/firewall/filter       the rows "odin: oltm ..." (forward accepts and drops, an input drop)
+//	/ip/firewall/nat          the rows "odin: oltm ..." (dst-nat, masquerade)
 //
 // Never routes, WireGuard, /user, /ip/service or /system. Removing the role removes exactly those rows.
 const (
@@ -40,14 +41,14 @@ const (
 	// DefaultOLTFactoryIP is where a factory V-SOL OLT answers.
 	DefaultOLTFactoryIP = "192.168.8.200"
 
-	oltmAddrComment  = "ftn: oltm address"
-	oltmNatComment   = "ftn: oltm dst-nat"
-	oltmMasqComment  = "ftn: oltm masquerade"
-	oltmFwdComment   = "ftn: oltm server to olt"
-	oltmReplyComment = "ftn: oltm replies"
-	oltmDropIn       = "ftn: oltm drop in"
-	oltmDropOut      = "ftn: oltm drop out"
-	oltmInputDrop    = "ftn: oltm input drop"
+	oltmAddrComment  = objname.Comment + "oltm address"
+	oltmNatComment   = objname.Comment + "oltm dst-nat"
+	oltmMasqComment  = objname.Comment + "oltm masquerade"
+	oltmFwdComment   = objname.Comment + "oltm server to olt"
+	oltmReplyComment = objname.Comment + "oltm replies"
+	oltmDropIn       = objname.Comment + "oltm drop in"
+	oltmDropOut      = objname.Comment + "oltm drop out"
+	oltmInputDrop    = objname.Comment + "oltm input drop"
 )
 
 // OLTAdoptForwardPort is the TCP port of the router's tunnel address that reaches the OLT at ip (22000 + last octet).
@@ -184,7 +185,7 @@ var oltmComments = map[string]bool{oltmAddrComment: true, oltmNatComment: true, 
 // ---- the allowlisted writer ------------------------------------------------------------------------------------
 
 // oltmWriter writes only the rows of one OLTAdoptPlan, exactly: an add must equal one of the plan's rows (plus
-// place-before), a remove may only touch a row that carries one of the "ftn: oltm ..." comments. It never sets a row.
+// place-before), a remove may only touch a row that carries one of the "odin: oltm ..." comments. It never sets a row.
 type oltmWriter struct {
 	rt   rowWriter
 	want map[string][]map[string]string // path -> wanted bodies
@@ -303,7 +304,7 @@ func (m *Manager) readOLTMgmt(ctx context.Context, rt routeros.Client) (oltmRows
 }
 
 // EnsureOLTMgmt makes the router match the OLT management port of the site: with a port set, its address and rules
-// (added when missing, replaced when they differ); with none, whatever "ftn: oltm ..." rows are left are removed. It is
+// (added when missing, replaced when they differ); with none, whatever "odin: oltm ..." rows are left are removed. It is
 // safe to call every few minutes.
 func (m *Manager) EnsureOLTMgmt(ctx context.Context, siteID, by string) error {
 	e := m.cport.entry(siteID)
@@ -469,7 +470,7 @@ func writeFail(err error) error {
 	return fmt.Errorf("%w: %v", ErrRouterUnreachable, shortErr(err))
 }
 
-// anchorForward is the id of the row the new forward rules go above: "ftn: wg no forward in", else the first static
+// anchorForward is the id of the row the new forward rules go above: "odin: wg no forward in", else the first static
 // forward rule; "" appends.
 func anchorForward(rows []routeros.Row) string {
 	first := ""
@@ -477,7 +478,7 @@ func anchorForward(rows []routeros.Row) string {
 		if r["chain"] != "forward" || yes(r["dynamic"]) || r[routeros.RowID] == "" {
 			continue
 		}
-		if r["comment"] == "ftn: wg no forward in" {
+		if r["comment"] == objname.Comment+"wg no forward in" {
 			return r[routeros.RowID]
 		}
 		if first == "" {
@@ -527,7 +528,7 @@ func checkOLTMgmtPort(eff store.Site, p OLTAdoptPlan, r oltmRows) error {
 	return nil
 }
 
-// removeOLTMgmtRows removes every "ftn: oltm ..." row of the router: exactly what EnsureOLTMgmt added.
+// removeOLTMgmtRows removes every "odin: oltm ..." row of the router: exactly what EnsureOLTMgmt added.
 func (m *Manager) removeOLTMgmtRows(ctx context.Context, rt routeros.Client, rows oltmRows, plan *OLTAdoptPlan, eff store.Site, by string) error {
 	w := newOLTMWriter(rt, plan)
 	w.stop = m.oltmStop(eff.ID, by)

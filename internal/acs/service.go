@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"ispbill/internal/objname"
 	"log/slog"
 	"net"
 	"net/http"
@@ -161,7 +162,7 @@ func (s *Service) EnsureCredentials() error {
 			}
 			s.log.Warn("ACS: the stored ACS login could not be opened; a new one is made because ACS_RESET_CREDENTIALS is set")
 		}
-		return s.writeCreds(d, "ftn-"+randHex(3), randAlnum(20))
+		return s.writeCreds(d, objname.Name+randHex(3), randAlnum(20))
 	})
 	if errors.Is(err, ErrCredsUnreadable) {
 		s.log.Error("ACS: " + err.Error())
@@ -207,7 +208,7 @@ func (s *Service) RotateCredentials(by, ip string) error {
 	return s.st.Update(func(d *store.Data) error {
 		u := d.Settings[KeyUser].Value
 		if u == "" {
-			u = "ftn-" + randHex(3)
+			u = objname.Name + randHex(3)
 		}
 		if err := s.writeCreds(d, u, randAlnum(20)); err != nil {
 			return err

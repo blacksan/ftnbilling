@@ -87,7 +87,7 @@ func (o *oltRig) alertText() string {
 }
 
 const (
-	oltACSUser = "ftn-web-acs"
+	oltACSUser = "odin-web-acs"
 	oltACSPass = "web-acs-pass-77"
 )
 

@@ -36,7 +36,7 @@ func (m *Mock) SimpleQueues(context.Context) ([]SimpleQueue, error) {
 		return nil, m.fail
 	}
 	var out []SimpleQueue
-	// Queues written through the row API (the reconciler's ftn-<code>).
+	// Queues written through the row API (the reconciler's odin-<code>).
 	for _, r := range m.tables["/queue/simple"] {
 		q := SimpleQueue{Name: r["name"], Target: r["target"], Comment: r["comment"]}
 		q.MaxA, q.MaxB = splitPair(r["max-limit"])

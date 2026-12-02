@@ -37,7 +37,7 @@ func TestSetupScriptAndResetStubDelivery(t *testing.T) {
 		t.Fatalf("stub before setup: %v", err)
 	}
 	script, id, err := f.m.ConsumeJoin(tok, mt+"/7.25.1 (fetch)", "1.2.3.4", false)
-	if err != nil || id != s.ID || !strings.Contains(string(script), "ftn: ") {
+	if err != nil || id != s.ID || !strings.Contains(string(script), "odin: ") {
 		t.Fatalf("%v %s", err, id)
 	}
 	// the token is single use for the setup script
@@ -170,8 +170,8 @@ func checkRig(t *testing.T) (*fixture, store.Site, *routeros.Mock) {
 
 func seedHealthy(t *testing.T, f *fixture, s store.Site, m *routeros.Mock) {
 	m.SeedOne("/system/resource", R{"version": "7.25.1 (stable)", "board-name": "RB5009UG+S+"})
-	m.SeedRow("/ip/dhcp-server", R{"name": "ftn-dhcp", "interface": "br-customers", "disabled": "false"})
-	m.SeedRow("/interface/bridge", R{"name": "br-customers", "comment": "ftn: customer bridge"})
+	m.SeedRow("/ip/dhcp-server", R{"name": "odin-dhcp", "interface": "br-customers", "disabled": "false"})
+	m.SeedRow("/interface/bridge", R{"name": "br-customers", "comment": "odin: customer bridge"})
 	m.SeedRow("/ip/route", R{"dst-address": "0.0.0.0/0", "gateway": "192.168.1.1", "active": "true", "disabled": "false"})
 	w, err := f.m.walledSet(f.m.Effective(s))
 	if err != nil {
@@ -206,7 +206,7 @@ func TestWalledRulesCheckAndRepair(t *testing.T) {
 	rows := m.Table("/ip/firewall/filter")
 	var del, chg R
 	for _, r := range rows {
-		if strings.HasPrefix(r["comment"], "ftn: ipoe") {
+		if strings.HasPrefix(r["comment"], "odin: ipoe") {
 			if del == nil {
 				del = r
 			} else if chg == nil {
@@ -219,7 +219,7 @@ func TestWalledRulesCheckAndRepair(t *testing.T) {
 	}
 	m.RemoveRow(context.Background(), "/ip/firewall/filter", del[".id"])
 	m.SetRow(context.Background(), "/ip/firewall/filter", chg[".id"], map[string]string{"action": "accept"})
-	m.SeedRow("/ip/firewall/nat", R{"chain": "dstnat", "comment": "ftn: ipoe old rule", "action": "accept"})
+	m.SeedRow("/ip/firewall/nat", R{"chain": "dstnat", "comment": "odin: ipoe old rule", "action": "accept"})
 	it := checkItem(t, f, s.ID, CheckWalled)
 	if it.Status != StatusFail || it.Fix.Kind != FixAuto {
 		t.Fatalf("broken: %+v", it)
@@ -231,7 +231,7 @@ func TestWalledRulesCheckAndRepair(t *testing.T) {
 	if res.Item.Status != StatusOK || len(res.Applied) == 0 {
 		t.Fatalf("%+v", res)
 	}
-	if hasTable(m, "/ip/firewall/nat", "comment", "ftn: ipoe old rule") {
+	if hasTable(m, "/ip/firewall/nat", "comment", "odin: ipoe old rule") {
 		t.Fatal("stale rule left")
 	}
 }
@@ -325,10 +325,10 @@ func TestFixWriterIsAnAllowlist(t *testing.T) {
 	for _, p := range []string{"/user", "/user/group", "/ip/service", "/system/scheduler", "/system/script", "/system/identity",
 		"/interface/wireguard", "/interface/wireguard/peers", "/ip/route", "/ip/address", "/ip/firewall/address-list",
 		"/interface/list/member", "/ip/dhcp-server", "/system/reset-configuration"} {
-		if err := w.addRow(ctx, p, R{"name": "x", "comment": "ftn: netflow"}); !errors.Is(err, ErrFixNotAllowed) {
+		if err := w.addRow(ctx, p, R{"name": "x", "comment": "odin: netflow"}); !errors.Is(err, ErrFixNotAllowed) {
 			t.Errorf("addRow %s: %v", p, err)
 		}
-		if err := w.setRow(ctx, p, R{".id": "*1", "comment": "ftn: netflow"}, R{"disabled": "yes"}); !errors.Is(err, ErrFixNotAllowed) {
+		if err := w.setRow(ctx, p, R{".id": "*1", "comment": "odin: netflow"}, R{"disabled": "yes"}); !errors.Is(err, ErrFixNotAllowed) {
 			t.Errorf("setRow %s: %v", p, err)
 		}
 		if err := w.call(ctx, p+"/set", R{"x": "y"}); !errors.Is(err, ErrFixNotAllowed) {
@@ -496,9 +496,9 @@ func TestFixWalledOrderRepairLeavesNoGap(t *testing.T) {
 	rows := m.Table("/ip/firewall/filter")
 	var a, b R
 	for _, r := range rows {
-		if strings.HasPrefix(r["comment"], "ftn: ipoe") && a == nil {
+		if strings.HasPrefix(r["comment"], "odin: ipoe") && a == nil {
 			a = r
-		} else if strings.HasPrefix(r["comment"], "ftn: ipoe") && b == nil {
+		} else if strings.HasPrefix(r["comment"], "odin: ipoe") && b == nil {
 			b = r
 		}
 	}

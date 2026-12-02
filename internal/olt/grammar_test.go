@@ -263,7 +263,7 @@ func TestGrammarConverter(t *testing.T) {
 func TestDialectLinesInBenchGrammar(t *testing.T) {
 	g := loadGrammar(t)
 	d := VSOL()
-	acs := &ACS{URL: "https://acs.example.net:7547/cwmp", User: "ftn-a1b2c3", Pass: "Pa55word99ZZ", InformSeconds: 300}
+	acs := &ACS{URL: "https://acs.example.net:7547/cwmp", User: "odin-a1b2c3", Pass: "Pa55word99ZZ", InformSeconds: 300}
 	want := Desired{InternetVLAN: 100, TR069VLAN: 99, MgmtVLAN: 98, MgmtIP: "10.7.3.2", MgmtMask: "255.255.255.248", MgmtGateway: "10.7.3.1",
 		Uplink: "0/1", DBA: d.DefaultDBA, DBAMax: DefaultMaximum, LineProfile: d.DefaultLine, SrvProfile: d.DefaultSrv, PriProfile: d.DefaultPri,
 		ONUProfile: d.DefaultONUProfile, ACS: acs, Provisioning: true,

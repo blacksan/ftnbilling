@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"ispbill/internal/objname"
 	"net/http"
 	"net/netip"
 	"strings"
@@ -52,7 +53,7 @@ func (ss *session) call(ctx context.Context, build func(id string) []byte) (*mes
 	ss.mu.Lock()
 	ss.n++
 	ss.seq++
-	id := fmt.Sprintf("ftn-%d", ss.seq)
+	id := fmt.Sprintf(objname.Name+"%d", ss.seq)
 	over := ss.n > maxRPCs+ss.extra
 	ss.mu.Unlock()
 	if over {

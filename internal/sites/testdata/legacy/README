@@ -1,0 +1,4 @@
+These are the bootstrap scripts the generator wrote before the rename of router objects from ftn to odin
+(the golden files of commit e53424d, unchanged). TestLegacyListIsWhatTheOldGeneratorWrote reads every
+"ftn" name and comment in them and requires the setup script's legacy-removal block to list exactly those.
+Do not regenerate them.

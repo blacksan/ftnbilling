@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
+	"ispbill/internal/objname"
 	"net/http"
 	"strconv"
 	"strings"
@@ -20,10 +21,10 @@ import (
 // The server side is stateless apart from a small replay table (nonce count per nonce).
 
 const (
-	realm      = "ftn-acs"
+	realm      = objname.Name + "acs"
 	nonceLife  = 5 * time.Minute
 	maxNonces  = 4096
-	opaqueText = "ftn"
+	opaqueText = objname.Tag
 )
 
 type digestAuth struct {

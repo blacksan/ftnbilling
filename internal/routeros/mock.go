@@ -3,6 +3,7 @@ package routeros
 import (
 	"context"
 	"fmt"
+	"ispbill/internal/objname"
 	"strings"
 	"sync"
 )
@@ -84,7 +85,7 @@ func (m *Mock) Execute(_ context.Context, cmd string) (string, error) {
 		b.WriteString("    sent=4 received=4 packet-loss=0% min-rtt=4ms388us avg-rtt=4ms612us max-rtt=5ms101us")
 		return b.String(), nil
 	case c == "ip address print":
-		return "0 address=10.5.50.1/24 interface=br-customers\n1 address=10.99.0.2/22 interface=wg-ftn", nil
+		return "0 address=10.5.50.1/24 interface=br-customers\n1 address=10.99.0.2/22 interface=wg-" + objname.Tag, nil
 	}
 	return "", nil
 }
@@ -317,22 +318,22 @@ func (m *Mock) SeedLive() {
 		{"name": "sfp-sfpplus1", "type": "ether", "running": "true", "disabled": "false", "mac-address": "78:9A:18:00:00:02", "mtu": "1500", "rx-byte": "300000", "tx-byte": "2000000", "comment": "OLT"},
 		{"name": "ether5", "type": "ether", "running": "false", "disabled": "false", "mac-address": "78:9A:18:00:00:06", "mtu": "1500", "rx-byte": "0", "tx-byte": "0"},
 		{"name": "br-customers", "type": "bridge", "running": "true", "disabled": "false", "mac-address": "78:9A:18:00:00:07", "mtu": "1500", "rx-byte": "300000", "tx-byte": "2000000"},
-		{"name": "wg-ftn", "type": "wg", "running": "true", "disabled": "false", "mtu": "1380", "rx-byte": "5000", "tx-byte": "9000"},
+		{"name": "wg-" + objname.Tag, "type": "wg", "running": "true", "disabled": "false", "mtu": "1380", "rx-byte": "5000", "tx-byte": "9000"},
 	} {
 		m.SeedRow("/interface", r)
 	}
 	m.SeedRow("/ip/address", Row{"address": "10.5.50.1/24", "network": "10.5.50.0", "interface": "br-customers", "disabled": "false"})
 	m.SeedRow("/ip/address", Row{"address": "192.168.100.2/24", "network": "192.168.100.0", "interface": "ether1", "disabled": "false"})
-	m.SeedRow("/ip/address", Row{"address": "10.99.0.2/22", "network": "10.99.0.0", "interface": "wg-ftn", "disabled": "false"})
-	m.SeedRow("/ip/dhcp-server/lease", Row{"address": "10.5.50.60", "mac-address": "AA:BB:CC:DD:EE:01", "host-name": "Brians-iPhone", "status": "bound", "server": "ftn-dhcp", "last-seen": "12s", "comment": "ftn:acct:K7Q2MX Flat 3B"})
-	m.SeedRow("/ip/dhcp-server/lease", Row{"address": "10.5.50.61", "mac-address": "AA:BB:CC:DD:EE:02", "status": "waiting", "server": "ftn-dhcp", "comment": "ftn:acct:P4R8TN Flat 10A"})
-	m.SeedRow("/ip/dhcp-server/lease", Row{"address": "10.5.50.15", "mac-address": "3C:07:54:00:00:09", "host-name": "guest-laptop", "status": "bound", "server": "ftn-dhcp", "dynamic": "true", "last-seen": "40s"})
+	m.SeedRow("/ip/address", Row{"address": "10.99.0.2/22", "network": "10.99.0.0", "interface": "wg-" + objname.Tag, "disabled": "false"})
+	m.SeedRow("/ip/dhcp-server/lease", Row{"address": "10.5.50.60", "mac-address": "AA:BB:CC:DD:EE:01", "host-name": "Brians-iPhone", "status": "bound", "server": objname.Name + "dhcp", "last-seen": "12s", "comment": objname.Acct + "K7Q2MX Flat 3B"})
+	m.SeedRow("/ip/dhcp-server/lease", Row{"address": "10.5.50.61", "mac-address": "AA:BB:CC:DD:EE:02", "status": "waiting", "server": objname.Name + "dhcp", "comment": objname.Acct + "P4R8TN Flat 10A"})
+	m.SeedRow("/ip/dhcp-server/lease", Row{"address": "10.5.50.15", "mac-address": "3C:07:54:00:00:09", "host-name": "guest-laptop", "status": "bound", "server": objname.Name + "dhcp", "dynamic": "true", "last-seen": "40s"})
 	m.SeedRow("/ip/arp", Row{"address": "10.5.50.60", "mac-address": "AA:BB:CC:DD:EE:01", "interface": "br-customers", "complete": "true", "dynamic": "false"})
 	m.SeedRow("/ip/arp", Row{"address": "10.5.50.15", "mac-address": "3C:07:54:00:00:09", "interface": "br-customers", "complete": "true", "dynamic": "true"})
 	m.SeedRow("/interface/bridge/host", Row{"mac-address": "AA:BB:CC:DD:EE:01", "on-interface": "sfp-sfpplus1", "bridge": "br-customers", "local": "false"})
 	m.SeedRow("/interface/bridge/host", Row{"mac-address": "3C:07:54:00:00:09", "on-interface": "sfp-sfpplus1", "bridge": "br-customers", "local": "false"})
-	m.SeedRow("/queue/simple", Row{"name": "ftn-K7Q2MX", "target": "10.5.50.60/32", "max-limit": "20000000/20000000", "bytes": "1000/5000", "rate": "0/0", "comment": "ftn:acct:K7Q2MX Flat 3B"})
-	m.SeedRow("/queue/simple", Row{"name": "ftn-P4R8TN", "target": "10.5.50.61/32", "max-limit": "2000000/2000000", "bytes": "0/0", "rate": "0/0", "comment": "ftn:acct:P4R8TN Flat 10A"})
+	m.SeedRow("/queue/simple", Row{"name": objname.Name + "K7Q2MX", "target": "10.5.50.60/32", "max-limit": "20000000/20000000", "bytes": "1000/5000", "rate": "0/0", "comment": objname.Acct + "K7Q2MX Flat 3B"})
+	m.SeedRow("/queue/simple", Row{"name": objname.Name + "P4R8TN", "target": "10.5.50.61/32", "max-limit": "2000000/2000000", "bytes": "0/0", "rate": "0/0", "comment": objname.Acct + "P4R8TN Flat 10A"})
 }
 
 // LastQuery is the query of the last Rows call on path (tests: was a proplist asked for).

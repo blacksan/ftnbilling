@@ -157,7 +157,7 @@ func TestDenylistBlocksBeforeSending(t *testing.T) {
 	// Every line the dialect itself builds passes the denylist, in the context it is sent in.
 	d := VSOL()
 	sx := &Session{d: d}
-	acs := ACS{URL: "http://10.99.0.1:7547/", User: "ftn-a1b2c3", Pass: "Pa55word99", InformSeconds: 300}
+	acs := ACS{URL: "http://10.99.0.1:7547/", User: "odin-a1b2c3", Pass: "Pa55word99", InformSeconds: 300}
 	var gen []string
 	gen = append(gen, d.VLANLines(100)...)
 	gen = append(gen, d.UplinkLines("0/1", []int{99, 98}, 100)...)
@@ -168,7 +168,7 @@ func TestDenylistBlocksBeforeSending(t *testing.T) {
 	gen = append(gen, d.PriProfileLines(d.DefaultPri, 100, 99, &acs)...)
 	gen = append(gen, d.PONEnter(1)...)
 	gen = append(gen, d.ONUAddLine(1, d.DefaultONUProfile, "ABCD12345678"), d.ONURemoveLine(1), d.ONUBindLine(1, "line", "line_hgu"),
-		d.ONUBindLine(1, "srv", "srv_hgu"), d.ONUBindLine(1, "pri", "ftn_pri"), d.ONUDescLine(1, "Maple Gardens A1"))
+		d.ONUBindLine(1, "srv", "srv_hgu"), d.ONUBindLine(1, "pri", "odin_pri"), d.ONUDescLine(1, "Maple Gardens A1"))
 	gen = append(gen, d.ONUWANLines(1, 2, 99, acs)...)
 	gen = append(gen, d.PONExit()...)
 	gen = append(gen, d.AutoLearnOffLines(1)...)
@@ -253,7 +253,7 @@ func TestDenylistBenchGrammar(t *testing.T) {
 	for _, c := range []string{
 		"terminal length 0", "configure terminal", "interface gpon 0/1", "interface gigabitEthernet 0/1", "interface vlan 98", "profile line name x", "exit", "end", "write",
 		"show version", "show running-config", "show onu info", "show onu state", "show onu optical-info", "show onu distance", "show onu auto-find", "show onu auto-find detail-info",
-		"show running-config onu 1", "onu add 3 profile default sn VSOL00127E0F", "no onu 3", "onu 3 desc A1", "onu 3 profile line name line_hgu", "onu 3 profile pri name ftn_pri",
+		"show running-config onu 1", "onu add 3 profile default sn VSOL00127E0F", "no onu 3", "onu 3 desc A1", "onu 3 profile line name line_hgu", "onu 3 profile pri name odin_pri",
 		"onu 1,2 desc x", "ip address 10.7.1.2/29", "ip route 0.0.0.0/0 10.7.1.1", "no onu auto-learn", "plug_and_play disable",
 		"onu 3 pri wan_adv add route", "onu 3 pri wan_adv commit", "onu 3 pri tr069_mng enable acs_server url http://10.99.0.1:7547/ username u password p certificate disable inform enable inform_interval 300 reverse_connection username u password p",
 		"onu add 1 profile default sn VSOL00127e0f", "onu 3 pri onu_mode status enable mode hgu",
@@ -307,9 +307,9 @@ func TestErrorAbortsBatch(t *testing.T) {
 }
 
 func TestRedact(t *testing.T) {
-	in := "onu 1 pri tr069_mng enable acs_server url http://10.99.0.1:7547/ username ftn-abc password Pa55w0rd certificate disable inform enable inform_interval 300 reverse_connection username ftn-abc password Pa55w0rd\nusername admin password s3cr3t\nsnmp community public\nenable password 7 abcdef\nradius-server key rad1us\ntacacs-server key 7 tac4cs\nvlan 5"
+	in := "onu 1 pri tr069_mng enable acs_server url http://10.99.0.1:7547/ username odin-abc password Pa55w0rd certificate disable inform enable inform_interval 300 reverse_connection username odin-abc password Pa55w0rd\nusername admin password s3cr3t\nsnmp community public\nenable password 7 abcdef\nradius-server key rad1us\ntacacs-server key 7 tac4cs\nvlan 5"
 	out := Redact(in)
-	for _, w := range []string{"Pa55w0rd", "ftn-abc", "s3cr3t", "public", "abcdef", "rad1us", "tac4cs"} {
+	for _, w := range []string{"Pa55w0rd", "odin-abc", "s3cr3t", "public", "abcdef", "rad1us", "tac4cs"} {
 		if strings.Contains(out, w) {
 			t.Fatalf("%q survived: %s", w, out)
 		}

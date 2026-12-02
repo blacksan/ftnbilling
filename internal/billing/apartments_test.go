@@ -341,7 +341,7 @@ func TestMoveCustomerHereReprovisionsAndRecordsHistory(t *testing.T) {
 			static = append(static, r)
 		}
 	}
-	if len(static) != 1 || len(rowsBy(rtB.Table("/queue/simple"), "name", "ftn-"+f1.Code)) != 1 {
+	if len(static) != 1 || len(rowsBy(rtB.Table("/queue/simple"), "name", "odin-"+f1.Code)) != 1 {
 		t.Fatalf("new router: %v %v", static, rtB.Table("/queue/simple"))
 	}
 	// The device is no longer a "belongs to" row.

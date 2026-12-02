@@ -60,7 +60,7 @@ const (
 )
 
 // ipoe is kept so the tests read the same: every building is IPoE and addSite
-// already gave its router the ftn-dhcp server.
+// already gave its router the odin-dhcp server.
 func (e *env) ipoe(t *testing.T, _ string) { t.Helper() }
 
 func (e *env) reconcile(t *testing.T) ProvisionRun {
@@ -123,10 +123,10 @@ func TestIPoEConvergesFromEmptyRouterAndIsIdempotent(t *testing.T) {
 		t.Fatalf("leases %v queues %v", leases, queues)
 	}
 	l1 := find(t, leases, "mac-address", macA)
-	if l1["address"] != "10.5.50.60" || l1["server"] != DHCPServerName || !strings.HasPrefix(l1["comment"], "ftn:acct:"+a1.Code) {
+	if l1["address"] != "10.5.50.60" || l1["server"] != DHCPServerName || !strings.HasPrefix(l1["comment"], "odin:acct:"+a1.Code) {
 		t.Fatalf("%v", l1)
 	}
-	q1 := find(t, queues, "name", "ftn-"+a1.Code)
+	q1 := find(t, queues, "name", "odin-"+a1.Code)
 	pk := e.pkg("1 Day")
 	if q1["target"] != "10.5.50.60/32" || q1["max-limit"] != pk.RateLimit() {
 		t.Fatalf("%v want %s", q1, pk.RateLimit())
@@ -140,11 +140,11 @@ func TestIPoEConvergesFromEmptyRouterAndIsIdempotent(t *testing.T) {
 			t.Fatalf("%v", r)
 		}
 	}
-	// Every object we created carries an ftn: comment.
+	// Every object we created carries an odin: comment.
 	for _, tbl := range [][]routeros.Row{leases, queues, list} {
 		for _, r := range tbl {
-			if !strings.HasPrefix(r["comment"], "ftn:") {
-				t.Fatalf("row without an ftn: comment: %v", r)
+			if !strings.HasPrefix(r["comment"], "odin:") {
+				t.Fatalf("row without an odin: comment: %v", r)
 			}
 		}
 	}
@@ -176,12 +176,12 @@ func TestIPoEDriftRepair(t *testing.T) {
 	// delete a lease, edit a queue, drop a suspended entry's owner, add stray ftn rows.
 	l2 := find(t, e.rt.Table("/ip/dhcp-server/lease"), "mac-address", macB2)
 	e.rt.RemoveRow(ctx, "/ip/dhcp-server/lease", l2[".id"])
-	q1 := find(t, e.rt.Table("/queue/simple"), "name", "ftn-"+a1.Code)
+	q1 := find(t, e.rt.Table("/queue/simple"), "name", "odin-"+a1.Code)
 	e.rt.SetRow(ctx, "/queue/simple", q1[".id"], map[string]string{"max-limit": "1M/1M", "target": "10.5.50.99/32"})
-	e.rt.AddRow(ctx, "/ip/dhcp-server/lease", map[string]string{"mac-address": "AA:BB:CC:00:00:99", "address": "10.5.50.90", "server": DHCPServerName, "comment": "ftn:acct:GONE99 Flat 9"})
-	e.rt.AddRow(ctx, "/queue/simple", map[string]string{"name": "ftn-GONE99", "target": "10.5.50.90/32", "comment": "ftn:acct:GONE99 Flat 9"})
-	e.rt.AddRow(ctx, "/ip/firewall/address-list", map[string]string{"list": SuspendedList, "address": "10.5.50.90", "comment": "ftn:acct:GONE99 Flat 9"})
-	e.rt.AddRow(ctx, "/ip/firewall/address-list", map[string]string{"list": SuspendedList, "address": e.get(a1).IP, "comment": "ftn:acct:" + a1.Code + " Flat 1"}) // paid flat wrongly suspended
+	e.rt.AddRow(ctx, "/ip/dhcp-server/lease", map[string]string{"mac-address": "AA:BB:CC:00:00:99", "address": "10.5.50.90", "server": DHCPServerName, "comment": "odin:acct:GONE99 Flat 9"})
+	e.rt.AddRow(ctx, "/queue/simple", map[string]string{"name": "odin-GONE99", "target": "10.5.50.90/32", "comment": "odin:acct:GONE99 Flat 9"})
+	e.rt.AddRow(ctx, "/ip/firewall/address-list", map[string]string{"list": SuspendedList, "address": "10.5.50.90", "comment": "odin:acct:GONE99 Flat 9"})
+	e.rt.AddRow(ctx, "/ip/firewall/address-list", map[string]string{"list": SuspendedList, "address": e.get(a1).IP, "comment": "odin:acct:" + a1.Code + " Flat 1"}) // paid flat wrongly suspended
 	e.rt.ResetWrites()
 	run := e.reconcile(t)
 	if run.Failed != 0 {
@@ -191,7 +191,7 @@ func TestIPoEDriftRepair(t *testing.T) {
 	if len(leases) != 2 || len(rowsBy(leases, "mac-address", macB2)) != 1 || len(rowsBy(leases, "mac-address", "AA:BB:CC:00:00:99")) != 0 {
 		t.Fatalf("leases not repaired: %v", leases)
 	}
-	if q := find(t, e.rt.Table("/queue/simple"), "name", "ftn-"+a1.Code); q["max-limit"] != e.pkg("1 Day").RateLimit() || q["target"] != "10.5.50.60/32" {
+	if q := find(t, e.rt.Table("/queue/simple"), "name", "odin-"+a1.Code); q["max-limit"] != e.pkg("1 Day").RateLimit() || q["target"] != "10.5.50.60/32" {
 		t.Fatalf("queue not repaired: %v", q)
 	}
 	if len(e.rt.Table("/queue/simple")) != 2 || len(e.rt.Table("/ip/firewall/address-list")) != 0 {
@@ -210,7 +210,7 @@ func TestIPoEForeignRowsAreReportedAndNeverTouched(t *testing.T) {
 	// Someone's own static lease on flat 1's MAC, a queue named like flat 2's, an unrelated row, and a foreign suspended entry.
 	e.rt.SeedRow("/ip/dhcp-server/lease", routeros.Row{"mac-address": macA, "address": "10.5.50.200", "server": "other", "comment": "manual"})
 	e.rt.SeedRow("/ip/dhcp-server/lease", routeros.Row{"mac-address": "00:11:22:33:44:55", "address": "10.5.50.201", "comment": "printer"})
-	e.rt.SeedRow("/queue/simple", routeros.Row{"name": "ftn-" + a2.Code, "target": "10.5.50.77/32", "max-limit": "3M/3M", "comment": "hand made"})
+	e.rt.SeedRow("/queue/simple", routeros.Row{"name": "odin-" + a2.Code, "target": "10.5.50.77/32", "max-limit": "3M/3M", "comment": "hand made"})
 	e.rt.SeedRow("/queue/simple", routeros.Row{"name": "guests", "target": "10.5.50.0/24", "max-limit": "1M/1M"})
 	e.rt.ResetWrites()
 	run := e.reconcile(t)
@@ -291,7 +291,7 @@ func TestIPoEConflictFlaggedAccountsAreSkipped(t *testing.T) {
 	if got := e.rt.Table("/ip/dhcp-server/lease"); len(got) != 1 || got[0]["mac-address"] != macA {
 		t.Fatalf("%v", got)
 	}
-	if got := e.rt.Table("/queue/simple"); len(got) != 1 || got[0]["name"] != "ftn-"+a1.Code {
+	if got := e.rt.Table("/queue/simple"); len(got) != 1 || got[0]["name"] != "odin-"+a1.Code {
 		t.Fatalf("%v", got)
 	}
 	if ps := e.svc.ProvisionStatus(e.site); ps.InSync || len(ps.ForeignConflicts) != 1 {
@@ -374,7 +374,7 @@ func TestIPoEEventsReachTheRouterInOneTaskRun(t *testing.T) {
 	if err := e.svc.ChangePackage(ctx, b.ID, pk.ID, true); err != nil {
 		t.Fatal(err)
 	}
-	if q := find(t, e.rt.Table("/queue/simple"), "name", "ftn-"+b.Code); q["max-limit"] != pk.RateLimit() {
+	if q := find(t, e.rt.Table("/queue/simple"), "name", "odin-"+b.Code); q["max-limit"] != pk.RateLimit() {
 		t.Fatalf("%v", q)
 	}
 	// MAC change: the lease follows
@@ -394,7 +394,7 @@ func TestIPoEEventsReachTheRouterInOneTaskRun(t *testing.T) {
 	if err := e.svc.DeleteAccount(ctx, a.ID, a.Code); err != nil {
 		t.Fatal(err)
 	}
-	if len(rowsBy(e.rt.Table("/ip/dhcp-server/lease"), "mac-address", macA)) != 0 || len(rowsBy(e.rt.Table("/queue/simple"), "name", "ftn-"+a.Code)) != 0 {
+	if len(rowsBy(e.rt.Table("/ip/dhcp-server/lease"), "mac-address", macA)) != 0 || len(rowsBy(e.rt.Table("/queue/simple"), "name", "odin-"+a.Code)) != 0 {
 		t.Fatal("deleted flat's rows must go")
 	}
 	c := e.flat(t, "Flat 3", macC)
@@ -471,7 +471,7 @@ func TestEnsureIPsReallocatesAddressesOutsideTheStaticRange(t *testing.T) {
 func TestFreeIPAvoidsForeignStaticLeaseAddresses(t *testing.T) {
 	e := newEnv(t)
 	e.ipoe(t, store.AccessIPoE)
-	e.rt.SeedRow("/ip/dhcp-server/lease", routeros.Row{"mac-address": "00:11:22:33:44:99", "address": "10.5.50.60", "dynamic": "false", "server": "ftn-dhcp"})
+	e.rt.SeedRow("/ip/dhcp-server/lease", routeros.Row{"mac-address": "00:11:22:33:44:99", "address": "10.5.50.60", "dynamic": "false", "server": "odin-dhcp"})
 	e.reconcile(t)
 	a := e.flat(t, "Flat 1", macA)
 	if a.IP == "10.5.50.60" {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"ispbill/internal/objname"
 	"strings"
 
 	"ispbill/internal/billing"
@@ -18,16 +19,16 @@ import (
 //	/ip/dns                      one property (allow-remote-requests)
 //	/ip/traffic-flow             enabled and interfaces
 //	/ip/traffic-flow/target      the row aimed at the server's tunnel address (targets take no comment)
-//	/interface/bridge/port       the building's customer ports in br-customers (horizon=1, comment "ftn: customer port"),
+//	/interface/bridge/port       the building's customer ports in br-customers (horizon=1, comment "odin: customer port"),
 //	                             the server's own old membership of a dropped port, the OLT port's rows (fixOLT)
-//	/interface/bridge/port       also br-lan membership rows the server made (comment "ftn: LAN port")
+//	/interface/bridge/port       also br-lan membership rows the server made (comment "odin: LAN port")
 //	/interface                   disabled=yes|no on non-WAN physical ports (ether, sfp, combo, wlan), nothing else
-//	/interface/vlan              the customer VLAN interface ("ftn: customer VLAN"): added, or moved to the OLT port
+//	/interface/vlan              the customer VLAN interface ("odin: customer VLAN"): added, or moved to the OLT port
 //	/ip/firewall/filter, /nat    the customer DNS accepts, and the walled-garden rules
-//	/ip/firewall/filter          also the three "ftn: admin ... no internet" rules, and /ip/firewall/address-list
-//	                             the rows of the admin allow list (list ftn-admin-allow, comment "ftn: admin allow ...")
-//	/ip/dhcp-server              enabling ftn-dhcp
-//	/file                        removing ftn-setup.rsc and ftn-reset.rsc
+//	/ip/firewall/filter          also the three "odin: admin ... no internet" rules, and /ip/firewall/address-list
+//	                             the rows of the admin allow list (list odin-admin-allow, comment "odin: admin allow ...")
+//	/ip/dhcp-server              enabling odin-dhcp
+//	/file                        removing odin-setup.rsc and odin-reset.rsc
 //
 // and nothing else: never /user, /ip/service, /system/*, /interface/wireguard,
 // routes, the WAN or any other firewall rule. Each fix re-reads what it depends
@@ -86,8 +87,8 @@ type fixWriter struct {
 	insp      routeros.Inspector
 	ifaces    map[string]bool // the OLT port of this building (fixOLT) and the customer bridge
 	custPorts map[string]bool // ports (and the customer VLAN interface) the server may put in br-customers
-	stale     map[string]bool // ports whose "ftn: customer port" membership of br-customers the server may remove
-	lanPorts  map[string]bool // ports the server may put in br-lan (comment "ftn: LAN port")
+	stale     map[string]bool // ports whose objname.Comment + "customer port" membership of br-customers the server may remove
+	lanPorts  map[string]bool // ports the server may put in br-lan (comment objname.Comment + "LAN port")
 	staleLAN  map[string]bool // ports whose server-made br-lan membership may be removed
 	lanSafe   bool            // a wanted admin LAN port is a member of br-lan: old members may leave
 	uplink    map[string]bool // interfaces that carry the uplink (read from the router): never switched
@@ -176,7 +177,7 @@ func (w *fixWriter) allowedRow(path string, row routeros.Row) error {
 		if path == "/ip/firewall/filter" && (w.adminRules[row["comment"]] || w.onuRules[row["comment"]]) {
 			break
 		}
-		if !w.walled[row["comment"]] && !strings.HasPrefix(row["comment"], "ftn: ipoe") {
+		if !w.walled[row["comment"]] && !strings.HasPrefix(row["comment"], objname.Comment+"ipoe") {
 			return forbid("a firewall rule that is not part of the walled garden")
 		}
 	case "/ip/firewall/address-list":

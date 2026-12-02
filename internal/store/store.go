@@ -75,7 +75,7 @@ type Site struct {
 	// WireGuard / REST (Mode=wg)
 	TunnelIP    string    `json:"tunnel_ip,omitempty"` // 10.99.0.x
 	WGPublicKey string    `json:"wg_pub,omitempty"`
-	RESTUser    string    `json:"rest_user,omitempty"` // "ftn-api"
+	RESTUser    string    `json:"rest_user,omitempty"` // "odin-api" (routers set up before the rename: "ftn-api")
 	RESTPass    string    `json:"rest_pass,omitempty"` // 32 alphanumeric
 	RESTPort    int       `json:"rest_port,omitempty"` // 8081
 	Join        JoinToken `json:"join"`

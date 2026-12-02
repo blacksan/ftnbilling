@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"ispbill/internal/objname"
 	"sort"
 	"strings"
 	"sync"
@@ -16,12 +17,12 @@ import (
 // IPoE provisioning. The accounts table is the truth; the reconciler makes a
 // building's router match it through the RouterOS REST row API:
 //
-//   - one static DHCP lease per flat (MAC -> the flat's fixed IP) on ftn-dhcp,
-//   - one simple queue "ftn-<code>" per flat at the package speed,
-//   - the "ftn-suspended" address-list holds the IP of every flat that has no
+//   - one static DHCP lease per flat (MAC -> the flat's fixed IP) on odin-dhcp,
+//   - one simple queue "odin-<code>" per flat at the package speed,
+//   - the "odin-suspended" address-list holds the IP of every flat that has no
 //     paid time .
 //
-// It only ever changes rows whose comment starts "ftn:acct:". A row that is
+// It only ever changes rows whose comment starts "odin:acct:". A row that is
 // not ours but clashes with a flat (same MAC, IP or queue name) is reported
 // and left alone. Un-suspends are written first, so a payment restores the
 // flat before anything else happens. A second pass over an unchanged router
@@ -29,17 +30,17 @@ import (
 
 // Names the join script and the reconciler share.
 const (
-	AcctPrefix     = "ftn:acct:"
-	DHCPServerName = "ftn-dhcp"
+	AcctPrefix     = objname.Acct
+	DHCPServerName = objname.Name + "dhcp"
 
 	// The v5 layout marker: the bootstrap script creates the customer bridge
 	// with this name and comment, and nothing else does. A router without it
 	// was not built by the v5 script, so nothing is written to it.
 	CustomerBridgeName    = "br-customers"
-	CustomerBridgeComment = "ftn: customer bridge"
-	SuspendedList         = "ftn-suspended"
-	UnregList             = "ftn-unreg"
-	unregComment          = "ftn: unregistered range"
+	CustomerBridgeComment = objname.Comment + "customer bridge"
+	SuspendedList         = objname.Name + "suspended"
+	UnregList             = objname.Name + "unreg"
+	unregComment          = objname.Comment + "unregistered range"
 
 	pathBridge = "/interface/bridge"
 	pathLease  = "/ip/dhcp-server/lease"
@@ -66,7 +67,7 @@ func AcctComment(code, flat string) string {
 }
 
 // QueueName is the simple queue of a flat.
-func QueueName(code string) string { return "ftn-" + code }
+func QueueName(code string) string { return objname.Name + code }
 
 // QueueLimit is the queue's max-limit for a package: "up/down", both the
 // package speed. A flat with no package gets a small walled rate.
@@ -162,7 +163,7 @@ type provState struct {
 	ports   map[string]string // account code -> the customer port its MAC sits on (bridge host table)
 	started time.Time         // first pass, the baseline of "not seen for 24 h"
 	foreign map[string]bool   // addresses of the router's own static leases, from the last pass
-	sawOn   bool              // ftn-dhcp has been seen enabled by this server
+	sawOn   bool              // the customer DHCP server has been seen enabled by this server
 	run     sync.Mutex        // one pass at a time per building
 }
 
@@ -263,7 +264,7 @@ type ProvisionRun struct {
 	Ops       int // rows changed (or that would be changed in a dry run)
 	Failed    int
 	Conflicts []string
-	Waiting   bool // the router has no ftn-dhcp yet: nothing was written
+	Waiting   bool // the router has no customer DHCP server (odin-dhcp) yet: nothing was written
 }
 
 type wantAcct struct {
@@ -282,6 +283,18 @@ var ErrNotSetUp = errors.New("router not set up: it does not have the v5 layout,
 func HasV5Layout(bridges []routeros.Row) bool {
 	for _, r := range bridges {
 		if r["name"] == CustomerBridgeName && r["comment"] == CustomerBridgeComment {
+			return true
+		}
+	}
+	return false
+}
+
+// HasLegacyLayout reports whether the router was built by the set-up script of before the rename to Odin
+// names (its customer bridge carries the "odin: customer bridge" comment). The server writes nothing to such a
+// router (it has no v5 layout under the current names) until its setup is run again.
+func HasLegacyLayout(bridges []routeros.Row) bool {
+	for _, r := range bridges {
+		if r["name"] == CustomerBridgeName && r["comment"] == objname.LegacyComment+"customer bridge" {
 			return true
 		}
 	}
@@ -389,17 +402,17 @@ func (s *Service) reconcileSite(ctx context.Context, site store.Site, ps *provSt
 	// Device list and swap detection never depend on the writes below.
 	s.collectDevicesX(site, pl, true, arpErr == nil && facts.hostsOK, wants, leases, arp, facts, ps)
 
-	var ftn routeros.Row
+	var dhcpRow routeros.Row
 	for _, r := range servers {
 		if r["name"] == DHCPServerName {
-			ftn = r
+			dhcpRow = r
 		}
 	}
 
 	snap := map[string]acctSnap{}
 	ifc := ""
-	if ftn != nil {
-		ifc = ftn["interface"]
+	if dhcpRow != nil {
+		ifc = dhcpRow["interface"]
 	}
 	pd := planOps(site, wants, flagged, leases, queues, suspended, snap, now, planExtra{unreg: unreg, arp: arp, ifc: ifc, flaggedEntitled: flaggedEntitled, blocked: blockedSet(blocked)})
 	ps.mu.Lock()
@@ -423,11 +436,11 @@ func (s *Service) reconcileSite(ctx context.Context, site store.Site, ps *provSt
 	run.Ops = len(pd.ops)
 
 	// The one gate: a router without the v5 layout (the customer bridge the
-	// script makes, and its ftn-dhcp server) has not been set up by the v5
+	// script makes, and its odin-dhcp server) has not been set up by the v5
 	// script, so nothing is written. The caller gets ErrNotSetUp and keeps its
 	// tasks queued.
 	note := ""
-	if ftn == nil || !HasV5Layout(bridges) {
+	if dhcpRow == nil || !HasV5Layout(bridges) {
 		run.Waiting, note = true, "router not set up: rebuild required (reset the router and paste a new line), nothing was written"
 		pd.ops = nil
 	} else {
@@ -512,7 +525,7 @@ func (s *Service) reconcileSite(ctx context.Context, site store.Site, ps *provSt
 // planExtra is the rest of what planOps reads.
 type planExtra struct {
 	unreg, arp      []routeros.Row
-	ifc             string          // the customer interface (ftn-dhcp's)
+	ifc             string          // the customer interface (the customer DHCP server's)
 	flaggedEntitled map[string]bool // flagged flats that have paid time
 	// blocked: accounts that must not be provisioned on this router (provisionBlock). They stay
 	// flagged, and the lease, queue and ARP row we wrote for them earlier are removed, so a
@@ -549,7 +562,7 @@ func planOps(site store.Site, wants []wantAcct, flagged map[string]bool, leases,
 				m[codeOfComment(r["comment"])] = append(m[codeOfComment(r["comment"])], r)
 			case isDynamic(r):
 				dyn = append(dyn, r)
-			case strings.HasPrefix(r["comment"], "ftn:"):
+			case strings.HasPrefix(r["comment"], objname.Tag+":"):
 				// made by the join script (not a flat's row): not ours to judge, not a clash
 			default:
 				foreign = append(foreign, r)

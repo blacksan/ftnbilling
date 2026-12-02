@@ -66,10 +66,10 @@ func TestOLTMgmtRulesOnlyTheServerReaches(t *testing.T) {
 		}
 		return false
 	}
-	if !has(nat, OLTDstNatComment, "src-address=10.99.0.1") || !has(nat, OLTDstNatComment, "dst-address=10.99.0.2 dst-port=22002 to-addresses=10.7.3.2 to-ports=22") || !has(nat, OLTDstNatComment, "in-interface=wg-ftn") {
+	if !has(nat, OLTDstNatComment, "src-address=10.99.0.1") || !has(nat, OLTDstNatComment, "dst-address=10.99.0.2 dst-port=22002 to-addresses=10.7.3.2 to-ports=22") || !has(nat, OLTDstNatComment, "in-interface=wg-odin") {
 		t.Fatalf("dst-nat: %+v", nat)
 	}
-	if !has(fwd, OLTServerInComment, "src-address=10.99.0.1 dst-address=10.7.3.2 dst-port=22") || !has(fwd, OLTServerInComment, "in-interface=wg-ftn out-interface=vlan98-olt") {
+	if !has(fwd, OLTServerInComment, "src-address=10.99.0.1 dst-address=10.7.3.2 dst-port=22") || !has(fwd, OLTServerInComment, "in-interface=wg-odin out-interface=vlan98-olt") {
 		t.Fatalf("server accept: %+v", fwd)
 	}
 	if !has(fwd, OLTReplyComment, "connection-state=established,related") {
@@ -98,13 +98,13 @@ func TestOLTMgmtSnippet(t *testing.T) {
 	p, _ := PlanOLTMgmt(oltSite(), 0, "10.99.0.1", []OLTTarget{{IP: "10.7.3.2", Proto: "ssh", Port: 22}})
 	s := p.Snippet("ether3")
 	for _, want := range []string{
-		`/interface/vlan add name=vlan98-olt vlan-id=98 interface=ether3 arp=enabled comment="ftn: olt mgmt VLAN"`,
-		`/ip/address add address=10.7.3.1/29 interface=vlan98-olt comment="ftn: olt mgmt gateway"`,
-		`place-before=[find where comment="ftn: wg no forward in"]`,
-		`/ip/firewall/nat add chain=dstnat action=dst-nat protocol=tcp in-interface=wg-ftn src-address=10.99.0.1 dst-address=10.99.0.2 dst-port=22002 to-addresses=10.7.3.2 to-ports=22`,
-		`place-before=0 comment="ftn: olt mgmt input drop"`,
-		`/ip/firewall/filter remove [find where comment~"^ftn: olt "]`,
-		`/ip/firewall/nat remove [find where comment~"^ftn: olt "]`,
+		`/interface/vlan add name=vlan98-olt vlan-id=98 interface=ether3 arp=enabled comment="odin: olt mgmt VLAN"`,
+		`/ip/address add address=10.7.3.1/29 interface=vlan98-olt comment="odin: olt mgmt gateway"`,
+		`place-before=[find where comment="odin: wg no forward in"]`,
+		`/ip/firewall/nat add chain=dstnat action=dst-nat protocol=tcp in-interface=wg-odin src-address=10.99.0.1 dst-address=10.99.0.2 dst-port=22002 to-addresses=10.7.3.2 to-ports=22`,
+		`place-before=0 comment="odin: olt mgmt input drop"`,
+		`/ip/firewall/filter remove [find where comment~"^(odin|ftn): olt "]`,
+		`/ip/firewall/nat remove [find where comment~"^(odin|ftn): olt "]`,
 	} {
 		if !strings.Contains(s, want) {
 			t.Errorf("snippet lacks %q:\n%s", want, s)
@@ -119,9 +119,9 @@ func TestOLTMgmtSnippet(t *testing.T) {
 }
 
 // The VLAN 98 snippet removes its own firewall rows by a comment pattern; it must never take the OLT management port's
-// rows ("ftn: oltm ..."), or a paste would leave that port with its address and without its drop rules.
+// rows ("odin: oltm ..."), or a paste would leave that port with its address and without its drop rules.
 func TestOLTMgmtSnippetSparesOLTMRows(t *testing.T) {
-	re := regexp.MustCompile(`^ftn: olt `)
+	re := regexp.MustCompile(`^odin: olt `)
 	for c := range oltmComments {
 		if re.MatchString(c) {
 			t.Errorf("the snippet's remove pattern matches %q", c)

@@ -50,14 +50,14 @@ Saving `customer_ports`, `lan_ports`, `olt_interface` or `vlan_id` (web, app or 
 (the PATCH answer does not wait for the router), on a router with the v5 layout; any other router is not written to and shows
 "Rebuild required: reset the router and paste a new line". Over REST, through the `fixWriter` allowlist:
 
-- the customer port is made a member of `br-customers` with `horizon=1` and the comment `ftn: customer port`; a device plugged in gets a customer address from
-  `ftn-dhcp`, shows as unregistered and is walled until attached to a paid account;
-- when a port leaves `customer_ports`, the server's own `ftn: customer port` (or older `ftn: bench port`) membership of the old port is removed (rows it did not make are left alone);
-- the OLT port: without a VLAN it is a member of `br-customers` the same way; with a VLAN the `vlan<N>-customers` interface (comment `ftn: customer VLAN`) is added or moved to the new port;
+- the customer port is made a member of `br-customers` with `horizon=1` and the comment `odin: customer port`; a device plugged in gets a customer address from
+  `odin-dhcp`, shows as unregistered and is walled until attached to a paid account;
+- when a port leaves `customer_ports`, the server's own `odin: customer port` (or older `odin: bench port`) membership of the old port is removed (rows it did not make are left alone);
+- the OLT port: without a VLAN it is a member of `br-customers` the same way; with a VLAN the `vlan<N>-customers` interface (comment `odin: customer VLAN`) is added or moved to the new port;
 - a port is refused, in words, when it is the WAN port or in the `WAN` list, an admin LAN port or in the `LAN` list, the OLT port, a port of any other bridge (the admin LAN bridge `br-lan` is named), or has its own address or DHCP. The server never moves a port out of another bridge.
 
 Order matters for customers: everything new is written first (the customer VLAN, then the memberships) and nothing old is removed until the replacement is in place;
-when anything is wrong (an unknown port, a port in another bridge) nothing is removed at all. A VLAN interface the server made (`ftn: customer VLAN`) that is no longer wanted
+when anything is wrong (an unknown port, a port in another bridge) nothing is removed at all. A VLAN interface the server made (`odin: customer VLAN`) that is no longer wanted
 (the VLAN id changed or was set to 0) is removed last. On a router that is set up, `olt_interface` and `vlan_id` changes need `{"confirm": true}` in the PATCH body, else 409
 `confirm_required` ("Customers on the OLT lose service until the OLT uses the new setting."); a customer port change needs none. When the router answers, a new `olt_interface` or
 `bench_port` that is not one of its ports is a 400 on that field.
@@ -128,10 +128,10 @@ voids the old one; the router's keys are made when the router fetches the script
 anchors are wrong). The same object is `join` in the POST /routers answer.
 
 The line does, in order: check `device-mode` allows `fetch` (if not, it prints the button instruction, runs
-`/system/device-mode/update fetch=yes` and stops); turn trust anchors on; remove stale `ftn-setup.rsc` / `ftn-reset.rsc`;
-fetch `/j/<token>` as `ftn-setup.rsc` and `/j/<token>/reset` as `ftn-reset.rsc`; `/import ftn-reset.rsc`, which checks the
+`/system/device-mode/update fetch=yes` and stops); turn trust anchors on; remove stale `odin-setup.rsc` / `odin-reset.rsc`;
+fetch `/j/<token>` as `odin-setup.rsc` and `/j/<token>/reset` as `odin-reset.rsc`; `/import odin-reset.rsc`, which checks the
 setup file is present and runs `/system/reset-configuration no-defaults=yes skip-backup=yes keep-users=yes
-run-after-reset=ftn-setup.rsc`. The router erases itself and builds the whole configuration (including WireGuard and the
+run-after-reset=odin-setup.rsc`. The router erases itself and builds the whole configuration (including WireGuard and the
 REST user), posts its report and removes the files. A second paste is harmless: the token is single use, so the fetch fails
 and nothing is reset.
 
@@ -141,13 +141,13 @@ Public endpoints (no session; the token is the credential):
 - `POST /j/<token>/report` (and the existing report path): the script's run report. Unchanged.
 
 `POST /routers/{id}/script` (owner, API only: the web admin has no button for it), body `{"confirm_name": "<router name>", "force": false}`.
-`Content-Disposition: attachment; filename=ftn-setup.rsc`, `no-store`, never replayed from the Idempotency-Key cache. Line B, for a router that cannot take
+`Content-Disposition: attachment; filename=odin-setup.rsc`, `no-store`, never replayed from the Idempotency-Key cache. Line B, for a router that cannot take
 the paste line: mints a token, consumes it server-side and returns the same script. The owner drags it into WinBox Files
-and runs `/import ftn-setup.rsc` on a blank router. 400 `bad_request` without a body, 422 `validation_failed` (field `confirm_name`) on a wrong
+and runs `/import odin-setup.rsc` on a blank router. 400 `bad_request` without a body, 422 `validation_failed` (field `confirm_name`) on a wrong
 name, 409 `bad_state` when the router is not set up on the server side, **and 409 when the router is joined and its tunnel is
 fresh** (a new script makes new keys and would cut a live router off) unless `force` is `true`. Every download makes new
 keys; the previous script stops working. The script runs only on a blank router: its first section refuses (and changes nothing) when it
-finds any object with an `ftn:` comment (an earlier run) or any address, bridge, DHCP server or firewall rule that is not ours. A
+finds any object with an `odin:` comment (an earlier run) or any address, bridge, DHCP server or firewall rule that is not ours. A
 rebuild always goes through the paste line (which resets the router first).
 
 ## Actions
@@ -165,9 +165,9 @@ router (Line A erases it when the new line is pasted).
 `GET /routers/{id}/checks[?fresh=1]`, `POST /routers/{id}/checks/{check_id}/fix`: unchanged shape. Cached 60 s; `fresh=1`
 re-reads. Checks kept: `router.version`, `api_user.policy`, `device_mode.fetch`, `dns.remote_requests`,
 `customer.dns_input`, `customer.interface`, `olt.bridge_conflict`, `bench.port`, `traffic_flow`, `service.www`, `ipv6`,
-`server.public_ip`, `router.script_hooks`. New: `router.layout` (the router has the v5 layout: the `br-customers` bridge with the comment `ftn: customer bridge` that only the script makes; on a router without it every fix is off, nothing is written, and the item says "Rebuild required: reset the router and paste a new line"), `walled.rules` (fix rewrites the walled-garden rules), `dhcp.ftn` (fix
-enables `ftn-dhcp`), `wan.internet` (the router can reach the internet; no fix), `bootstrap.file` (a leftover
-`ftn-setup.rsc`/`ftn-reset.rsc`; the fix removes exactly those files). Checks never carry a command to copy: each either has an auto fix (the server issues it) or explains in words (most say to paste a new line, which rebuilds the item). The fix object has no `command` field. The checks JSON has `layout` (`v5`, `old` or `unknown`) and no cutover fields (`blocks_cutover`, `cutover_ready` and `override` are gone). Removed: `device_mode.scheduler`, `device_mode.hotspot`,
+`server.public_ip`, `router.script_hooks`. New: `router.layout` (the router has the v5 layout: the `br-customers` bridge with the comment `odin: customer bridge` that only the script makes; on a router without it every fix is off, nothing is written, and the item says "Rebuild required: reset the router and paste a new line"), `walled.rules` (fix rewrites the walled-garden rules), `dhcp.ftn` (fix
+enables `odin-dhcp`), `wan.internet` (the router can reach the internet; no fix), `bootstrap.file` (a leftover
+`odin-setup.rsc`/`odin-reset.rsc`; the fix removes exactly those files). Checks never carry a command to copy: each either has an auto fix (the server issues it) or explains in words (most say to paste a new line, which rebuilds the item). The fix object has no `command` field. The checks JSON has `layout` (`v5`, `old` or `unknown`) and no cutover fields (`blocks_cutover`, `cutover_ready` and `override` are gone). Removed: `device_mode.scheduler`, `device_mode.hotspot`,
 `kit.installed`, `hotspot.orphan_users`, `containers`, `unmanaged.devices`, `flats.unseen`.
 
 ## Bench
@@ -201,9 +201,9 @@ allowlist and the sweep heals them. Nothing is typed on the router.
 | Role (`role`) | Label | Stored in |
 |---|---|---|
 | `wan` | Internet uplink (WAN) | `wan_interface`. **Locked**: no action, the server never writes the WAN interface |
-| `lan` | Admin LAN | `lan_ports` (members of `br-lan`, comment `ftn: LAN port`) |
+| `lan` | Admin LAN | `lan_ports` (members of `br-lan`, comment `odin: LAN port`) |
 | `olt` | OLT uplink | `olt_interface` (with `vlan_id`: the `vlan<N>-customers` interface on it) |
-| `customer` | Customer port | `customer_ports` (members of `br-customers`, comment `ftn: customer port`) |
+| `customer` | Customer port | `customer_ports` (members of `br-customers`, comment `odin: customer port`) |
 | `unused` | Unused | none |
 
 One role per port; WAN, Admin LAN, OLT and customer ports can never overlap (checked on every save, `PATCH /routers/{id}` too).
@@ -249,10 +249,10 @@ The sweep never switches off any interface that carries the uplink, read from th
 
 Ports are off by default. A router built by the current script has every port except the uplink and the Admin LAN port switched off, the OLT and customer ports included, and `ports_policy` `off`. A port is on only when the owner enabled it (`PATCH` with `disabled: false`; the server switches it on and records it in `enabled_ports`); the sweep switches off any other port that is on, never switches one on, and never touches the uplink or the Admin LAN port. Each port row carries `owner_enabled`, a `note` (the Admin LAN port: "Admin — router management and the billing site only") and a `warning` ("Up with no role — disable it if you don't use it" for a port that is up with no role). A router from before the policy (`ports_policy` empty) gets it at its first sweep: every port that is on and has a role or a link is recorded as enabled, so nothing in service goes down.
 
-The Admin LAN has no internet: three forward rules at the top of the filter (`ftn: admin allow billing site`, `ftn: admin no internet`, `ftn: admin net no internet`) let it reach only tcp 80 and 443 to the address list `ftn-admin-allow` (the server's `DOMAIN`, `WEBFIG_DOMAIN` and public IP); the router itself stays reachable from the Admin LAN. The checklist item `admin.no_internet` is fixed automatically.
+The Admin LAN has no internet: three forward rules at the top of the filter (`odin: admin allow billing site`, `odin: admin no internet`, `odin: admin net no internet`) let it reach only tcp 80 and 443 to the address list `odin-admin-allow` (the server's `DOMAIN`, `WEBFIG_DOMAIN` and public IP); the router itself stays reachable from the Admin LAN. The checklist item `admin.no_internet` is fixed automatically.
 
 Allowlist (`fixWriter`) additions: `disabled=yes|no` on `/interface` rows of non-WAN physical ports the pass named (nothing else on `/interface`); `br-lan` membership rows the server made
-(`ftn: LAN port`), new members first and an old one only when another wanted member is in; the existing `br-customers` and customer VLAN rows. The server still never writes `/user`, `/ip/service`,
+(`odin: LAN port`), new members first and an old one only when another wanted member is in; the existing `br-customers` and customer VLAN rows. The server still never writes `/user`, `/ip/service`,
 `/system` (except reboot), WireGuard, routes or the WAN.
 
 Web: `GET /admin/routers/ports.json?id=` (same body) and `POST /admin/routers/ports/update` (form `id`, `port`, `role`, `disabled=1|0`, `confirm_name`, session and CSRF).
