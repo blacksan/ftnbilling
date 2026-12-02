@@ -90,7 +90,7 @@
 </section>
 
 {{else if eq $tab "plans"}}
-<section class="panel"><h2>Plans at this router</h2><p class="muted u-sub">Hide a plan or set a different price here. Prices must stay unique within the router.</p>
+<section class="panel"><h2>Plans at this router</h2><p class="muted u-sub12">Hide a plan or set a different price here. Prices must stay unique within the router.</p>
 <form method="post" action="/admin/routers/packages" class="f f-wide"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}">
 <div class="tw u-m0"><table><thead><tr><th>Plan</th><th class="n">Shared price</th><th>Hidden here</th><th>Price here (KES, 0 = shared)</th></tr></thead><tbody>
 {{range .Data.Pkgs}}{{$o := index $s.PkgOverrides .ID}}<tr><td>{{.Name}}</td><td class="n">{{num .PriceKES}}</td><td><input type="checkbox" name="hidden_{{.ID}}" value="1"{{if $o.Hidden}} checked{{end}} aria-label="Hide {{.Name}}"></td><td><input name="price_{{.ID}}" type="number" min="0" value="{{if $o.PriceKES}}{{$o.PriceKES}}{{else}}0{{end}}" class="num" aria-label="Price for {{.Name}}"></td></tr>{{end}}</tbody></table></div>

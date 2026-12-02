@@ -156,7 +156,7 @@ func TestEquipmentTabCounts(t *testing.T) {
 	// one more switch moves only Other
 	a.adminPost(t, "/admin/equipment/save", url.Values{"kind": {"switch"}, "serial": {"SWTAB002"}})
 	h = a.adminGet(t, "/admin/equipment?tab=olt")
-	if !regexp.MustCompile(`tab=other"[^>]*>Other<span class="n">3</span>`).MatchString(h) {
+	if !regexp.MustCompile(`tab=other"[^>]*>Other <span class="n">3</span>`).MatchString(h) {
 		t.Error("Other did not count the new switch")
 	}
 }

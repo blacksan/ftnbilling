@@ -11,7 +11,7 @@
 <div class="card"><b>Where alerts go</b>
 <p class="muted u-sub2">Switch a channel on or off, and test it.</p>
 <table>{{range .Data.Channels}}<tr><td><b>{{.Label}}</b></td><td class="nw">{{if .Configured}}{{.To}}{{else}}<span class="muted">not set up: {{.To}}</span>{{end}}</td>
-<td><form method="post" action="/admin/alerts/test" class="i"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="channel" value="{{.Name}}"><button class="u-off"{{if not .Configured}} disabled{{end}}>Send test</button></form></td></tr>{{end}}</table>
+<td><form method="post" action="/admin/alerts/test" class="i"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="channel" value="{{.Name}}"><button{{if not .Configured}} class="u-off" disabled{{end}}>Send test</button></form></td></tr>{{end}}</table>
 <p class="mt-2 muted">The WhatsApp test sends the approved <code>ftn_admin_alert</code> template to every number in <code>WA_ADMIN_NUMBERS</code>.</p></div>
 <div class="card"><b>Mute a router</b>
 <p class="muted u-sub2">For planned work. Alerts still show; no messages go out.</p>

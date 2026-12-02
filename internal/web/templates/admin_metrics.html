@@ -13,7 +13,7 @@
 <div class="tile {{if gt $R.PeakUtilPct 85.0}}warn{{end}}">Peak WAN utilisation<b>{{if $R.WAN.T}}{{f1 $R.PeakUtilPct}}%{{else}}no data yet{{end}}</b><small>highest 30 s average in this period</small></div>
 <div class="tile {{if gt $R.AvgLossPct 1.0}}warn{{end}}">Latency and loss<b>{{if $R.HasPing}}{{f1 $R.AvgLatencyMs}} ms{{else}}no data yet{{end}}</b><small>{{if $R.HasPing}}average loss {{f1 $R.AvgLossPct}}%{{else}}ping to {{range .Data.Cfg.PingTargets}}{{.}} {{end}}{{end}}</small></div>
 <div class="tile">Router<b>{{if $R.HasSys}}CPU {{$R.CPU}}%{{else}}no data yet{{end}}</b><small>{{if $R.HasTemp}}temperature {{f1 $R.TempC}} &deg;C{{else if $R.HasSys}}no temperature sensor reported{{end}}</small></div>
-<div class="tile good">Active houses now<b>{{$R.ActiveFlats}} <small class="u-inline">of {{$R.TotalFlats}}</small></b><small>houses with a live session</small></div>
+<div class="tile">Active houses now<b>{{$R.ActiveFlats}} <small class="u-inline">of {{$R.TotalFlats}}</small></b><small>houses with a live session</small></div>
 </div>
 
 <h3>Throughput over time</h3>

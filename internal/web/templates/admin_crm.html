@@ -24,7 +24,7 @@
 <div class="card"><b>National ID</b>
 {{if not .Data.NatID}}<p class="muted">Not enabled. Set DATA_KEY on the server (openssl rand -base64 32) to store IDs encrypted.</p>
 {{else}}<p class="muted u-my1">Stored encrypted. {{if $C.NationalIDLast4}}On file{{if .Data.SeeID4}}, ending <b>{{$C.NationalIDLast4}}</b>{{end}}.{{else}}None on file.{{end}} Reveals are logged.</p>
-{{if .Data.Revealed}}<div class="banner u-warnbox">National ID: <b class="u-big">{{.Data.Revealed}}</b> <span class="muted">shown once; this reveal was logged</span></div>{{end}}
+{{if .Data.Revealed}}<div class="note warn">National ID: <b class="u-fs18">{{.Data.Revealed}}</b> <span class="muted">shown once; this reveal was logged</span></div>{{end}}
 <form method="post" action="/admin/customers/natid" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$C.ID}}"><label>{{if $C.NationalIDLast4}}Replace (blank removes){{else}}ID number{{end}}<input name="national_id" autocomplete="off"></label><button>Save</button></form>
 {{if $C.NationalIDLast4}}<form class="f mt-2" method="post" action="/admin/customers/natid/reveal"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$C.ID}}"><button>Reveal the ID (logged)</button></form>{{end}}{{end}}</div></div>{{end}}
 <h3>Houses</h3>

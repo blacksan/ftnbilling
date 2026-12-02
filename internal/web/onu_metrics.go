@@ -72,6 +72,7 @@ func (s *Server) onuMetricsPage(w http.ResponseWriter, r *http.Request) {
 	p := s.page(r, "onus")
 	p.eqCrumb(eqTabONU)
 	p.Detail = "Metrics of ONU " + v.Serial
+	p.Lead = "" // a detail page shows its own description, not the list page's
 	d := p.Data
 	d["V"], d["Range"], d["Ranges"] = v, rangeKey, dashRanges
 	d["ONUID"] = id

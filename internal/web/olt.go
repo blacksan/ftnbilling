@@ -118,6 +118,7 @@ func (s *Server) oltForm(w http.ResponseWriter, r *http.Request, e store.Equipme
 		title = store.OLTLabel(e)
 	}
 	p.Detail = title
+	p.Lead = "" // a detail page shows its own description, not the list page's
 	p.H1a, p.H1b = "OLT", title
 	if !existing {
 		p.H1a, p.H1b = "Add an", "OLT"

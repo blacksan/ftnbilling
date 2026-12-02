@@ -4,13 +4,13 @@
 {{$c := .Data.Counts}}
 <div class="tiles">
 <div class="tile {{if index $c "queued"}}warn{{end}}">Waiting<b>{{index $c "queued"}}</b><small>queued or retrying</small></div>
-<div class="tile good">Sent<b>{{index $c "sent"}}</b><small>kept for 60 days</small></div>
+<div class="tile">Sent<b>{{index $c "sent"}}</b><small>kept for 60 days</small></div>
 <div class="tile {{if index $c "failed"}}bad{{end}}">Failed<b>{{index $c "failed"}}</b><small>gave up, or refused for good</small></div>
 <div class="tile">Skipped or cancelled<b>{{index $c "skipped"}} / {{index $c "cancelled"}}</b><small>no longer applied, or cancelled by you</small></div>
 <div class="tile">WhatsApp to tenants today<b>{{.Data.WAToday}} <small class="u-inline">of {{.Data.WALimit}}</small></b><small>daily cap; admin alerts are not counted</small></div>
 </div>
-<form method="get" class="filter"><label>Status<select name="status">{{range .Data.Statuses}}<option value="{{.}}"{{if eq . $.Data.Status}} selected{{end}}>{{if .}}{{.}}{{else}}any{{end}}</option>{{end}}</select></label>
-<label>Channel<select name="channel">{{range .Data.Channels}}<option value="{{.}}"{{if eq . $.Data.Channel}} selected{{end}}>{{if .}}{{.}}{{else}}any{{end}}</option>{{end}}</select></label><button class="ghost">Filter</button></form>
+<form method="get" class="filter"><label>Status<select name="status">{{range .Data.Statuses}}<option value="{{.}}"{{if eq . $.Data.Status}} selected{{end}}>{{if .}}{{label .}}{{else}}Any{{end}}</option>{{end}}</select></label>
+<label>Channel<select name="channel">{{range .Data.Channels}}<option value="{{.}}"{{if eq . $.Data.Channel}} selected{{end}}>{{if .}}{{label .}}{{else}}Any{{end}}</option>{{end}}</select></label><button class="ghost">Filter</button></form>
 {{if .Data.Rows}}<div class="mt-3 tw msgs"><table><tr><th>Created (EAT)</th><th>What</th>{{if .Data.ShowSite}}<th>Router</th>{{end}}<th>To</th><th>Status</th><th>Note</th><th></th></tr>
 {{range .Data.Rows}}<tr><td>{{.Created}}</td><td>{{.M.Kind}}<br><span class="muted">{{.M.Channel}}{{if .M.Template}} <code>{{.M.Template}}</code>{{end}}</span></td>{{if $.Data.ShowSite}}<td class="bld">{{.Building}}</td>{{end}}<td>{{.Who}}</td>
 <td><span class="pill {{.M.Status}}">{{label .M.Status}}</span>{{if and (eq .M.Status "sent") .M.Delivery (ne .M.Delivery "sent")}} <span class="pill {{.M.Delivery}}">{{label .M.Delivery}}</span>{{end}}</td><td class="nw muted">{{if gt .M.Attempts 1}}{{.M.Attempts}} tries. {{end}}{{.Info}}</td>

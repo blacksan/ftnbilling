@@ -327,6 +327,7 @@ func (s *Server) adminOLTRevealLogin(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Pragma", "no-cache")
 	p := s.eqPage(r, "equipment", eqTabOLT)
 	p.Detail = store.OLTLabel(e) + " login"
+	p.Lead = "" // a detail page shows its own description, not the list page's
 	p.H1a, p.H1b = "OLT login", store.OLTLabel(e)
 	p.Data["E"], p.Data["User"], p.Data["Login"], p.Data["Enable"] = e, user, login, enable
 	s.render(w, "admin_olt_reveal", p)

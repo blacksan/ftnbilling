@@ -53,7 +53,7 @@
 {{template "stat" (dict "K" "At risk" "V" .Data.AtRisk "S" "active, unseen for 7 days" "Icon" "risk" "Tone" (cond (gt .Data.AtRisk 0) "bad" ""))}}
 </div>
 <nav class="tabs" aria-label="Filter subscribers">
-{{range $t := (seq "all|All" "active|Active" "expired|Expired" "suspended|Suspended" "new|New" "conflict|MAC conflict")}}{{$k := index (split $t "|") 0}}{{$l := index (split $t "|") 1}}<a class="tab" href="/admin/accounts?tab={{$k}}{{if $d.Data.Q}}&amp;q={{$d.Data.Q}}{{end}}"{{if eq $k $d.Data.Tab}} aria-current="page"{{end}}>{{$l}}<span class="n">{{index $c $k}}</span></a>{{end}}
+{{range $t := (seq "all|All" "active|Active" "expired|Expired" "suspended|Suspended" "new|New" "conflict|MAC conflict")}}{{$k := index (split $t "|") 0}}{{$l := index (split $t "|") 1}}<a class="tab" href="/admin/accounts?tab={{$k}}{{if $d.Data.Q}}&amp;q={{$d.Data.Q}}{{end}}"{{if eq $k $d.Data.Tab}} aria-current="page"{{end}}>{{$l}} <span class="n">{{index $c $k}}</span></a>{{end}}
 </nav>
 <form class="filter" method="get" action="/admin/accounts" role="search"><input type="hidden" name="tab" value="{{.Data.Tab}}"><input name="q" type="search" value="{{.Data.Q}}" placeholder="Search name, house, phone, MAC" aria-label="Search subscribers"><button class="ghost" type="submit">Search</button></form>
 {{if .Data.Rows}}<div class="tw tall"><table class="rs"><thead><tr><th>Customer</th><th>Contact</th><th>Plan</th><th>Expires</th><th>Last seen</th>{{if .Data.ShowSite}}<th>Router</th>{{end}}<th>On router</th><th>Status</th></tr></thead><tbody>
@@ -159,7 +159,7 @@
 {{if $g.GuessMAC}}<p class="muted u-m0">Likely: the only device first seen within 10 minutes of the request. Check before approving.</p>{{end}}
 </form>{{end}}
 <div class="btns mt-2"><button form="rf-{{$g.ID}}">{{if $g.Unassigned}}Assign{{else}}Approve{{end}}</button><form method="post" action="/admin/registrations/reject" data-confirm="Reject this registration? The details are erased."><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="id" value="{{$g.ID}}"><button class="ghost">Reject</button></form></div>{{else}}<span class="muted">Only an owner or operator can decide.</span>{{end}}</td></tr>{{end}}</tbody></table></div></section>{{end}}
-<nav class="tabs" aria-label="Which devices"><a class="tab" href="/admin/devices?online=1"{{if .Data.OnlineOnly}} aria-current="page"{{end}}>Online</a><a class="tab" href="/admin/devices"{{if not .Data.OnlineOnly}} aria-current="page"{{end}}>All<span class="n">{{.Data.Count}}</span></a></nav>
+<nav class="tabs" aria-label="Which devices"><a class="tab" href="/admin/devices?online=1"{{if .Data.OnlineOnly}} aria-current="page"{{end}}>Online</a><a class="tab" href="/admin/devices"{{if not .Data.OnlineOnly}} aria-current="page"{{end}}>All <span class="n">{{.Data.Count}}</span></a></nav>
 {{if .Data.Rows}}<div class="tw tall"><table class="rs"><thead><tr><th>MAC</th><th>Vendor and host</th><th>IP</th>{{if .Data.ShowSite}}<th>Router</th>{{end}}<th>Source</th><th>Last seen</th><th>Actions</th></tr></thead><tbody>
 {{range $i, $r := .Data.Rows}}<tr>
 <td class="who"><b class="mono mono">{{$r.MAC}}</b>{{if not $r.Online}}<span><span class="pill offline">Offline</span></span>{{end}}</td>
@@ -170,7 +170,7 @@
 <td data-label="Last seen">{{eats $r.LastSeen}}</td>
 <td class="pact act-wrap" data-label="Actions">{{if $r.BelongsTo}}{{$b := $r.BelongsTo}}<p class="belongs"><b>Belongs to {{$b.Customer}} ({{$b.Apartment}}, {{house $b.Unit}})</b></p>
 <div class="row u-gap2"><button type="button" class="sm" disabled title="This MAC belongs to a customer of another apartment">Create customer</button><button type="button" class="ghost sm" disabled title="This MAC belongs to a customer of another apartment">Attach</button>
-{{if $d.CanWrite}}<details class="u-rel"><summary class="btn sm u-inflex">Move customer here</summary><div class="card u-pop">
+{{if $d.CanWrite}}<details class="u-rel"><summary class="btn sm u-inflex">Move customer here</summary><div class="card u-pop300">
 <form method="post" action="/admin/devices/move" class="f"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="site" value="{{$r.SiteID}}"><input type="hidden" name="mac" value="{{$r.MAC}}">
 <p class="u-m0">Move <b>{{$b.Customer}}</b> from {{$b.Apartment}} ({{$b.SiteName}}) to this router{{if $b.SameApartment}}, same apartment{{end}}. Their lease and queue move here from {{$b.SiteName}}; kept in their history.</p>
 {{if not $b.SameApartment}}<label class="field">Into apartment<select name="apartment_id" required>{{range $b.ApartmentChoices}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>{{end}}
@@ -198,12 +198,12 @@
 {{template "stat" (dict "K" "Unmatched" "V" (index $c "unmatched") "S" "need a house" "Icon" "unmatched" "Tone" (cond (gt (index $c "unmatched") 0) "warn" "") "Href" "/admin/unmatched")}}
 </div>
 <nav class="tabs" aria-label="Payment filter">
-<a class="tab" href="/admin/payments"{{if eq .Data.PTab "all"}} aria-current="page"{{end}}>All<span class="n">{{index $c "all"}}</span></a>
-<a class="tab" href="/admin/payments?method=mpesa"{{if eq .Data.PTab "mpesa"}} aria-current="page"{{end}}>M-Pesa<span class="n">{{index $c "mpesa"}}</span></a>
-<a class="tab" href="/admin/payments?method=cash"{{if eq .Data.PTab "cash"}} aria-current="page"{{end}}>Cash<span class="n">{{index $c "cash"}}</span></a>
-<a class="tab" href="/admin/payments?method=voucher"{{if eq .Data.PTab "voucher"}} aria-current="page"{{end}}>Voucher<span class="n">{{index $c "voucher"}}</span></a>
-<a class="tab" href="/admin/payments?status=unmatched"{{if eq .Data.PTab "unmatched"}} aria-current="page"{{end}}>Unmatched<span class="n">{{index $c "unmatched"}}</span></a>
-<a class="tab" href="/admin/payments?status=refunded"{{if eq .Data.PTab "refunded"}} aria-current="page"{{end}}>Refunded<span class="n">{{index $c "refunded"}}</span></a></nav>
+<a class="tab" href="/admin/payments"{{if eq .Data.PTab "all"}} aria-current="page"{{end}}>All <span class="n">{{index $c "all"}}</span></a>
+<a class="tab" href="/admin/payments?method=mpesa"{{if eq .Data.PTab "mpesa"}} aria-current="page"{{end}}>M-Pesa <span class="n">{{index $c "mpesa"}}</span></a>
+<a class="tab" href="/admin/payments?method=cash"{{if eq .Data.PTab "cash"}} aria-current="page"{{end}}>Cash <span class="n">{{index $c "cash"}}</span></a>
+<a class="tab" href="/admin/payments?method=voucher"{{if eq .Data.PTab "voucher"}} aria-current="page"{{end}}>Voucher <span class="n">{{index $c "voucher"}}</span></a>
+<a class="tab" href="/admin/payments?status=unmatched"{{if eq .Data.PTab "unmatched"}} aria-current="page"{{end}}>Unmatched <span class="n">{{index $c "unmatched"}}</span></a>
+<a class="tab" href="/admin/payments?status=refunded"{{if eq .Data.PTab "refunded"}} aria-current="page"{{end}}>Refunded <span class="n">{{index $c "refunded"}}</span></a></nav>
 {{if or (eq .Data.PTab "voucher") (eq .Data.F.Method "voucher")}}<p class="muted u-measure">Voucher redemptions. The KES shown is the plan's price and is not counted in "Money in" or revenue.</p>{{end}}
 <details class="panel u-pad"><summary>Filter by date, method or text</summary>
 <form method="get" action="/admin/payments" class="mt-3 f">
@@ -283,8 +283,8 @@
 {{template "stat" (dict "K" "Disabled" "V" .Data.PDisabled "S" "hidden from tenants" "Icon" "disabled" "Tone" (cond (gt .Data.PDisabled 0) "warn" ""))}}
 {{template "stat" (dict "K" "Subscribers" "V" .Data.PSubs "S" "on a plan now" "Icon" "accounts" "Tone" "info")}}
 </div>
-<nav class="tabs" aria-label="Plan filter">{{range $t := (seq "all|All" "quick|Quick passes" "monthly|Monthly" "disabled|Disabled")}}{{$k := index (split $t "|") 0}}{{$l := index (split $t "|") 1}}<a class="tab" href="/admin/packages?tab={{$k}}"{{if eq $k $d.Data.Tab}} aria-current="page"{{end}}>{{$l}}<span class="n">{{index $d.Data.Cnt $k}}</span></a>{{end}}</nav>
-<p class="muted u-measure">Disabled plans are hidden from the payment page; houses on one keep it. Delete only when no house has time left and no unused voucher exists.</p>
+<nav class="tabs" aria-label="Plan filter">{{range $t := (seq "all|All" "quick|Quick passes" "monthly|Monthly" "disabled|Disabled")}}{{$k := index (split $t "|") 0}}{{$l := index (split $t "|") 1}}<a class="tab" href="/admin/packages?tab={{$k}}"{{if eq $k $d.Data.Tab}} aria-current="page"{{end}}>{{$l}} <span class="n">{{index $d.Data.Cnt $k}}</span></a>{{end}}</nav>
+<p class="muted u-measure76">Disabled plans are hidden from the payment page; houses on one keep it. Delete only when no house has time left and no unused voucher exists.</p>
 <div class="tw"><table class="rs"><thead><tr><th>Name</th><th>Minutes</th><th>Mbps</th><th>Price KES</th><th class="n">Subscribers</th><th>Disabled</th><th></th></tr></thead><tbody>
 {{range .Data.Pkgs}}{{$f := printf "f%s" .ID}}<tr>
 <td data-label="Name"><input class="u-full240" form="{{$f}}" name="name" value="{{.Name}}" aria-label="Name" title="{{.Name}}"></td><td data-label="Minutes"><input form="{{$f}}" name="duration" type="number" min="1" value="{{.DurationMin}}" class="num" aria-label="Minutes"></td>
