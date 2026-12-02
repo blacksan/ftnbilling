@@ -1,7 +1,6 @@
 package web
 
 import (
-	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -29,22 +28,6 @@ func (s *Server) mainHost() string {
 		return ""
 	}
 	return h
-}
-
-// wantsLanding reports whether a root visit is an ordinary visit to the main site.
-func (s *Server) wantsLanding(r *http.Request) bool {
-	main := s.mainHost()
-	if main == "" {
-		return false
-	}
-	h := r.Host
-	if hh, _, err := net.SplitHostPort(h); err == nil {
-		h = hh
-	}
-	if !strings.EqualFold(strings.TrimSuffix(h, "."), main) {
-		return false
-	}
-	return len(s.sitesByAddr(realIP(r))) == 0
 }
 
 type landingPage struct {

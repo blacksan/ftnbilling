@@ -10,11 +10,9 @@ import (
 	"fmt"
 	"html/template"
 	"log/slog"
-	"net"
 	"net/http"
 	"net/netip"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -222,67 +220,6 @@ func (s *Server) live() config.Config {
 	return s.cfg
 }
 
-func itoa(n int) string { b, _ := json.Marshal(n); return string(b) }
-
-// groupInt writes n with thousands separators: 115448 -> "115,448".
-func groupInt(n int) string {
-	s := strconv.Itoa(n)
-	neg := strings.HasPrefix(s, "-")
-	if neg {
-		s = s[1:]
-	}
-	for i := len(s) - 3; i > 0; i -= 3 {
-		s = s[:i] + "," + s[i:]
-	}
-	if neg {
-		s = "-" + s
-	}
-	return s
-}
-
-// displayPhone shows a Kenyan number as "0712 345 678" whatever way it is
-// stored (254712345678, +254712345678, 0712345678). Anything else comes back
-// unchanged. Stored values are never rewritten.
-func displayPhone(p string) string {
-	d := strings.Map(func(r rune) rune {
-		if r >= '0' && r <= '9' {
-			return r
-		}
-		return -1
-	}, p)
-	switch {
-	case len(d) == 12 && strings.HasPrefix(d, "254"):
-		d = "0" + d[3:]
-	case len(d) == 9 && (d[0] == '7' || d[0] == '1'):
-		d = "0" + d
-	}
-	if len(d) != 10 || d[0] != '0' {
-		return p
-	}
-	return d[:4] + " " + d[4:7] + " " + d[7:]
-}
-
-// payMethodName turns a payment method code into the words the team uses.
-func payMethodName(m string) string {
-	switch m {
-	case "mpesa-c2b":
-		return "M-Pesa Paybill"
-	case "mpesa-stk":
-		return "M-Pesa prompt"
-	case "mpesa-manual":
-		return "M-Pesa (recorded by hand)"
-	case "mpesa":
-		return "M-Pesa"
-	case "cash":
-		return "Cash"
-	case "voucher":
-		return "Voucher"
-	case "":
-		return ""
-	}
-	return strings.ToUpper(m[:1]) + strings.ReplaceAll(m[1:], "-", " ")
-}
-
 // Handler returns the full HTTP handler with middleware applied.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
@@ -413,81 +350,6 @@ func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// redactPath hides secrets in a request path before it is logged: a join token
-// is a credential.
-func redactPath(p string) string {
-	if strings.HasPrefix(p, "/j/") {
-		return "/j/[redacted]"
-	}
-	// An API path may carry a device id or payment key, never a token, but the
-	// sign-in endpoints are kept out of the log entirely beyond their name.
-	if strings.HasPrefix(p, "/api/v1/auth/") {
-		if rest := strings.TrimPrefix(p, "/api/v1/auth/"); strings.HasPrefix(rest, "devices/") {
-			return "/api/v1/auth/devices/[id]"
-		}
-	}
-	// /pay/cb/t/<token>/stk: the token is a credential.
-	if rest, ok := strings.CutPrefix(p, "/pay/cb/t/"); ok {
-		if i := strings.Index(rest, "/"); i >= 0 {
-			return "/pay/cb/t/[redacted]" + rest[i:]
-		}
-		return "/pay/cb/t/[redacted]"
-	}
-	return p
-}
-
-// realIP is the address of the client: the connection's, unless it comes from
-// the local reverse proxy, which appends the real one to X-Forwarded-For.
-func realIP(r *http.Request) string {
-	ip := clientIP(r)
-	if a, err := netip.ParseAddr(ip); err == nil && a.IsLoopback() {
-		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-			parts := strings.Split(xff, ",")
-			if last := strings.TrimSpace(parts[len(parts)-1]); last != "" {
-				return last
-			}
-		}
-	}
-	return ip
-}
-
-// ---- middleware ---------------------------------------------------------
-
-type statusWriter struct {
-	http.ResponseWriter
-	code int
-}
-
-func (w *statusWriter) WriteHeader(c int) { w.code = c; w.ResponseWriter.WriteHeader(c) }
-
-func (s *Server) middleware(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		start := time.Now()
-		sw := &statusWriter{ResponseWriter: w, code: 200}
-		s.securityHeaders(sw.Header(), r)
-		defer func() {
-			if rec := recover(); rec != nil {
-				s.log.Error("panic in handler", "path", redactPath(r.URL.Path), "panic", rec)
-				http.Error(sw, "internal error", 500)
-			}
-			if r.URL.Path != "/healthz" {
-				// Query strings, headers and bodies are deliberately not logged:
-				// they carry passwords, codes and tokens.
-				s.log.Info("http", "method", r.Method, "path", redactPath(r.URL.Path), "status", sw.code, "ms", time.Since(start).Milliseconds())
-			}
-		}()
-		if s.fromTunnel(r) && (r.URL.Path == "/admin" || strings.HasPrefix(r.URL.Path, "/admin/") || strings.HasPrefix(r.URL.Path, "/api/v1/") || r.URL.Path == "/api/v1") {
-			// Routers reach the server over their tunnel and must never see the
-			// admin pages or the API. (The customer portal's /api/orders/ poll
-			// is not part of the API and stays.)
-			http.NotFound(sw, r)
-			return
-		}
-		r.Body = http.MaxBytesReader(sw, r.Body, 1<<20)
-		next.ServeHTTP(sw, r)
-	})
-}
-
 // render executes a template into a buffer first so errors never produce half pages.
 func (s *Server) render(w http.ResponseWriter, name string, data any) {
 	var buf bytes.Buffer
@@ -500,80 +362,7 @@ func (s *Server) render(w http.ResponseWriter, name string, data any) {
 	w.Write(buf.Bytes())
 }
 
-// ---- helpers ------------------------------------------------------------
-
-func clientIP(r *http.Request) string {
-	h, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-	return h
-}
-
 func safeEq(a, b string) bool { return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1 }
-
-// limiter is a small per-key sliding-window rate limiter.
-type limiter struct {
-	mu   sync.Mutex
-	n    int
-	win  time.Duration
-	hits map[string][]time.Time
-}
-
-const limiterCap = 5000
-
-// evictLocked drops the keys that were quiet the longest (never all of them,
-// which would hand every busy client a fresh allowance).
-func (l *limiter) evictLocked(now time.Time) {
-	type kv struct {
-		k string
-		t time.Time
-	}
-	all := make([]kv, 0, len(l.hits))
-	for k, ts := range l.hits {
-		last := time.Time{}
-		if len(ts) > 0 {
-			last = ts[len(ts)-1]
-		}
-		if now.Sub(last) >= l.win {
-			delete(l.hits, k)
-			continue
-		}
-		all = append(all, kv{k, last})
-	}
-	if len(l.hits) <= limiterCap {
-		return
-	}
-	sort.Slice(all, func(i, j int) bool { return all[i].t.Before(all[j].t) })
-	for _, x := range all[:len(all)-limiterCap*9/10] {
-		delete(l.hits, x.k)
-	}
-}
-
-func newLimiter(n int, win time.Duration) *limiter {
-	return &limiter{n: n, win: win, hits: map[string][]time.Time{}}
-}
-
-func (l *limiter) allow(key string) bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	now := time.Now()
-	keep := l.hits[key][:0]
-	for _, t := range l.hits[key] {
-		if now.Sub(t) < l.win {
-			keep = append(keep, t)
-		}
-	}
-	if len(keep) >= l.n {
-		l.hits[key] = keep
-		return false
-	}
-	l.hits[key] = append(keep, now)
-	if len(l.hits) > limiterCap {
-		l.evictLocked(now)
-	}
-	return true
-}
 
 // packageGroups splits the plans on sale (store.Data.SellablePackages) into
 // short-term passes and monthly plans, each cheapest first.
@@ -607,17 +396,6 @@ func packageGroups(all []store.Package) []packageGroup {
 }
 
 func jsonMarshal(v any) ([]byte, error) { return json.Marshal(v) }
-
-// fromTunnel reports whether the request came from inside the WireGuard
-// subnet (a router, not a person). The admin pages and the API are refused
-// there (404, as if they did not exist).
-func (s *Server) fromTunnel(r *http.Request) bool {
-	if !s.wgNet.IsValid() {
-		return false
-	}
-	a, err := netip.ParseAddr(realIP(r))
-	return err == nil && s.wgNet.Contains(a.Unmap())
-}
 
 // Auth is the sign-in service (users, sessions, devices): the one main passes
 // to New. Only the tests read it through this.

@@ -8,7 +8,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"html/template"
-	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -271,38 +270,6 @@ func (s *Server) siteByAddr(ip string) (store.Site, bool) {
 		return hit[0], true
 	}
 	return store.Site{}, false
-}
-
-// sitesByAddr lists the live routers whose WireGuard peer endpoint has this address: the routers a request
-// from this address may come from. Walled devices leave through their router's masquerade, so this is the
-// router's public WAN address, and every router behind the same public (carrier-grade NAT) address matches.
-func (s *Server) sitesByAddr(ip string) []store.Site {
-	if ip == "" {
-		return nil
-	}
-	var cands []store.Site
-	s.st.View(func(d *store.Data) {
-		for _, st := range d.SiteList() {
-			if !st.Removed && !st.Disabled && st.WGPublicKey != "" {
-				cands = append(cands, st)
-			}
-		}
-	})
-	var hit []store.Site
-	for _, st := range cands {
-		ps, found, _ := s.mgr.PeerStatus(st.ID)
-		if !found || ps.Endpoint == "" {
-			continue
-		}
-		host, _, err := net.SplitHostPort(ps.Endpoint)
-		if err != nil {
-			host = ps.Endpoint
-		}
-		if host == ip {
-			hit = append(hit, st)
-		}
-	}
-	return hit
 }
 
 func (s *Server) payBase(r *http.Request) payPage {
