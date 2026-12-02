@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Backups of the Fast Tech Net billing server: local database dumps every 6
+# Backups of the ISP billing server: local database dumps every 6
 # hours, a monthly restore drill, and a weekly encrypted upload to Google Drive.
 # Installed as /usr/local/sbin/ftnbilling-backup by deploy/install.sh.
 #

@@ -179,7 +179,7 @@ func (p OLTMgmtPlan) Rules() (forward, input, nat []ipoeRule) {
 // comment) first, so it can be pasted again after an OLT is added.
 func (p OLTMgmtPlan) Snippet(parent string) string {
 	var b strings.Builder
-	b.WriteString("# Fast Tech Net: OLT management network " + p.Subnet + " (VLAN " + fmt.Sprint(p.VLAN) + "). Paste in the router terminal.\n")
+	b.WriteString("# ISP billing: OLT management network " + p.Subnet + " (VLAN " + fmt.Sprint(p.VLAN) + "). Paste in the router terminal.\n")
 	for _, l := range p.SetupLines(parent) {
 		b.WriteString(l + "\n")
 	}

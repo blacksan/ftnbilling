@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fast Tech Net billing server: one-command install / upgrade on a brand-new
+# ISP billing server: one-command install / upgrade on a brand-new
 # minimal Ubuntu 22.04 / 24.04 or Debian 12 VPS (1 vCPU, 2 GB RAM, 60 GB disk).
 # It installs EVERY dependency itself. Safe to run again: a re-run is an upgrade
 # that keeps your data, settings and keys.
@@ -1233,7 +1233,7 @@ app_and_caddy() {
   fi
   writef 644 root:root /etc/systemd/system/$APP.service <<EOF
 [Unit]
-Description=Fast Tech Net billing server
+Description=ISP billing server
 After=$after
 Wants=network-online.target wg-quick@$WG_IF.service${pgdep:+ $pgdep}
 

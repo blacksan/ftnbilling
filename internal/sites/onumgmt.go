@@ -193,7 +193,7 @@ func (p ONUMgmtPlan) Rules() (forward, input []ipoeRule) {
 // rebuild and touches nothing that is not ours.
 func (p ONUMgmtPlan) Snippet(oltIface string) string {
 	var b strings.Builder
-	b.WriteString("# Fast Tech Net: ONU management network " + p.Subnet + " (VLAN " + fmt.Sprint(p.VLAN) + "). Paste in the router terminal.\n")
+	b.WriteString("# ISP billing: ONU management network " + p.Subnet + " (VLAN " + fmt.Sprint(p.VLAN) + "). Paste in the router terminal.\n")
 	for _, l := range p.SetupLines(oltIface) {
 		b.WriteString(strings.TrimPrefix(l, "  ") + "\n")
 	}

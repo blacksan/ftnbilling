@@ -1,5 +1,5 @@
 [Unit]
-Description=Fast Tech Net restore drill (newest dump into a scratch database, compared with production)
+Description=ISP billing restore drill (newest dump into a scratch database, compared with production)
 After=postgresql.service
 
 [Service]

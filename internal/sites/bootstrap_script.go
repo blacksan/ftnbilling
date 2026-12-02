@@ -398,7 +398,7 @@ var bootstrapTmpl = parseScript("bootstrap", bootstrapTmplSrc)
 // ResetStubScript is the fixed text of ftn-reset.rsc, the second file of the
 // paste line. It runs through /import, so the reset command asks nothing.
 // BENCH-CHECK: run-after-reset, keep-users and the non-interactive reset on 7.25.1.
-const ResetStubScript = `# Fast Tech Net: reset stub. It erases the router and runs ftn-setup.rsc, which builds it again.
+const ResetStubScript = `# ISP billing: reset stub. It erases the router and runs ftn-setup.rsc, which builds it again.
 :if ([:len [/file/find where name="ftn-setup.rsc"]] = 0) do={ :error "ftn: ftn-setup.rsc is missing, nothing was reset" }
 :if ([/file/get [/file/find where name="ftn-setup.rsc"] size] < 1000) do={ :error "ftn: ftn-setup.rsc is empty or cut short, nothing was reset" }
 :put "ftn: erasing the router; it restarts and builds itself from ftn-setup.rsc"

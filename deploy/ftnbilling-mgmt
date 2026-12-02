@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Remote WinBox devices of the Fast Tech Net billing server.
+# Remote WinBox devices of the ISP billing server.
 # Installed as /usr/local/sbin/ftnbilling-mgmt by deploy/install.sh.
 #
 #   sudo ftnbilling-mgmt add <name>      make a WireGuard profile for a laptop or phone and

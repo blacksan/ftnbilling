@@ -397,7 +397,7 @@ func TestBootstrapRefusesToRunTwiceAndHasNoPlaceBeforeZero(t *testing.T) {
 		if !strings.Contains(script, "place-before=[:pick $fst 0]") {
 			t.Errorf("%s: no guarded place-before", name)
 		}
-		refuse := strings.Index(script, "has already been set up by a Fast Tech Net script")
+		refuse := strings.Index(script, "has already been set up by an ISP billing script")
 		sec1 := strings.Index(script, `:put "ftn 1/12`)
 		if refuse < 0 || refuse > sec1 || !strings.Contains(script, `/interface/bridge/find where comment~"^ftn:"`) || !strings.Contains(script, "/system/reset-configuration no-defaults=yes keep-users=yes") {
 			t.Errorf("%s: the script does not refuse a second run before it changes anything", name)

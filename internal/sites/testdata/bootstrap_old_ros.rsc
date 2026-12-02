@@ -1,4 +1,4 @@
-# Fast Tech Net: bootstrap script for Block A (s1), generated 2026-11-18 09:00 UTC
+# ISP billing: bootstrap script for Block A (s1), generated 2026-11-18 09:00 UTC
 # Builds this router from nothing: WAN, admin LAN, customer network, DHCP,
 # firewall, services, the WireGuard tunnel to the billing server and the API
 # user. Single use. It holds this router's WireGuard private key and API
@@ -49,7 +49,7 @@
   :if ([:len [/ip/firewall/filter/find where comment~"^ftn:"]] > 0) do={ :set ours ($ours . " firewall rule;") }
   :if ([:len [/ip/firewall/nat/find where comment~"^ftn:"]] > 0) do={ :set ours ($ours . " nat rule;") }
   :if ([:len [/interface/wireguard/find where comment~"^ftn:"]] > 0) do={ :set ours ($ours . " wireguard;") }
-  :if ([:len $ours] > 0) do={ :error ("this router has already been set up by a Fast Tech Net script:" . $ours . " Nothing was changed. To rebuild it, run /system/reset-configuration no-defaults=yes keep-users=yes on the router (or press the router reset button), then paste a new line from the billing admin (running this script again on a built router is refused)") }
+  :if ([:len $ours] > 0) do={ :error ("this router has already been set up by an ISP billing script:" . $ours . " Nothing was changed. To rebuild it, run /system/reset-configuration no-defaults=yes keep-users=yes on the router (or press the router reset button), then paste a new line from the billing admin (running this script again on a built router is refused)") }
   # Foreign settings: not ours either, nothing is replaced. (After the reset of the paste line the router is empty.)
   :local foreign ""
   :foreach i in=[/ip/address/find where dynamic=no] do={ :if (!([/ip/address/get $i comment] ~ "^ftn:")) do={ :set foreign ($foreign . " address " . [/ip/address/get $i address] . ";") } }

@@ -1,5 +1,5 @@
 [Unit]
-Description=Fast Tech Net weekly encrypted backup to Google Drive
+Description=ISP billing weekly encrypted backup to Google Drive
 After=network-online.target
 Wants=network-online.target
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start fresh: delete all business data of the Fast Tech Net billing server.
+# Start fresh: delete all business data of the ISP billing server.
 # Installed as /usr/local/sbin/ftnbilling-wipe by deploy/install.sh.
 #
 #   sudo ftnbilling-wipe           show what would be deleted, ask you to type
