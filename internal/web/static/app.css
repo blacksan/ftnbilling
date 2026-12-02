@@ -715,6 +715,32 @@ body.vprint{background:#fff;color:#000;padding:16px;font:14px var(--f-sans)}
    because this only matches direct children of the content column. */
 main#main>.panel:has(>form.f):not(:has(table,.tw,.chartbox,.pkgs,.grid,.grid2,.stats,.netgrid,.f-wide,.devlist,.copyline,.cmdbox,pre)),
 main#main>.card:has(>form.f):not(:has(table,.tw,.chartbox,.pkgs,.grid,.grid2,.stats,.netgrid,.f-wide,.devlist,.copyline,.cmdbox,pre)){max-width:calc(var(--form-w) + 2*var(--sp-5) + 2px)}
+/* Form-width blocks sit in the middle of the content column, not marooned on its left edge: a stand-alone form,
+   a form card, or a card that only wraps one form. Forms inside a grid, a wider card or a dialog are placed by
+   their container and are not affected. The line of help text and the notices that introduce such a form are
+   centred with it. */
+main#main>.f,main#main>.f.panel,main#main>.f.card,
+main#main>.panel:has(>form.f):not(:has(table,.tw,.chartbox,.pkgs,.grid,.grid2,.stats,.netgrid,.f-wide,.devlist,.copyline,.cmdbox,pre)),
+main#main>.card:has(>form.f):not(:has(table,.tw,.chartbox,.pkgs,.grid,.grid2,.stats,.netgrid,.f-wide,.devlist,.copyline,.cmdbox,pre)){margin-inline:auto}
+main#main:has(>.f,>.card>form.f:only-of-type,>.panel>form.f:only-of-type)>:is(p.muted,.flash,.note,.banner){max-width:calc(var(--form-w) + 2*var(--sp-5) + 2px);margin-inline:auto}
+/* Forms read down a centre line, like the sign-in card: labels, help text, legends, the text typed into a field,
+   checkbox rows and the buttons are all centred. This covers every admin .f form (stand-alone, in a card, in a
+   grid column or in a dialog) and the lines that introduce a centred form. Notes keep their own left-aligned
+   layout (they carry an icon), monospace blocks and tables stay left-aligned so codes and columns line up, and
+   the compact filter rows and in-table forms are not .f forms. */
+.f,.f fieldset,.f legend,.card:has(>form.f)>:is(b,h2,h3,p),.panel:has(>form.f)>:is(b,h2,h3,p){text-align:center}
+main#main:has(>.f,>.card>form.f:only-of-type,>.panel>form.f:only-of-type)>p.muted{text-align:center}
+.f :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),select){text-align:center;text-align-last:center}
+.f textarea{text-align:center}
+.f :is(pre,table,.tw,.mono.u-pre,.cmdbox,.copyline,.note,.flash,.banner,.flag,.chartbox,.pkgs){text-align:left}
+.f label.ck,.f .chk-list label,.f label:has(>input[type=checkbox]:only-of-type),.f label:has(>input[type=radio]:only-of-type){justify-content:center}
+.f .chk-list{justify-items:center}
+.f legend{margin-inline:auto}
+.f details>summary{justify-content:center}
+:is(.f,.f .row)>button:not(.lnk):only-of-type{justify-self:center}
+:is(.card,.panel)>form.f{margin-inline:auto}
+/* On a page that has forms, the plain cards beside them (a heading and a few lines of text) follow the same centre line. */
+main#main:has(form.f) :is(.card,.panel):not(:has(table,.tw,pre,.chartbox,.kv,dl,ul,ol))>:is(h2,h3,p,b:first-child){text-align:center}
 .f fieldset{border:0;padding:0;margin:0}
 .f fieldset.panel{border:0;background:var(--surface-2);padding:var(--sp-4)}
 .f legend{padding:0 var(--sp-1);font-weight:600}
@@ -728,6 +754,8 @@ main#main>.card:has(>form.f):not(:has(table,.tw,.chartbox,.pkgs,.grid,.grid2,.st
 .f label>textarea[rows="2"]{min-height:60px}
 .f label.ck.half{padding:2px 0;font-size:var(--fs-13);line-height:1.3;align-items:center}
 .f .half{grid-column:span 1}
+/* A half-width field with no partner beside it sits in the middle of the form instead of hanging in the left column. */
+.f :is(label,.field).half:not(.half+.half):not(:has(+.half)){grid-column:1/-1;justify-self:center;width:calc(50% - var(--sp-3)/2)}
 .f p,.f .muted{margin:0}
 .f :is(.row,.two,.two3)>:is(input,select,textarea):not([type=hidden]):not([type=checkbox]):not([type=radio]){display:block;width:100%}
 :is(.f,.f .row)>button:not(.lnk){grid-column:1/-1;justify-self:stretch;width:100%;min-width:0;min-height:var(--ctl-h);padding:0 var(--sp-5);font-size:var(--fs-14);line-height:1.2;white-space:normal;text-align:center;border-radius:var(--r-pill)}
@@ -830,7 +858,7 @@ a.back::before{content:"";width:7px;height:7px;border:solid currentColor;border-
 /* W4: a card's leading bold line is its heading: the same overline label as panel headings */
 .card>b:first-child{display:block;margin:0 0 var(--sp-3);font:600 12px/1.3 var(--f-sans);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
 /* W1: a form's only button sits at the start at a comfortable width instead of spanning the form */
-:is(.f,.f .row)>button:not(.lnk):only-of-type{justify-self:start;width:auto;min-width:160px}
+:is(.f,.f .row)>button:not(.lnk):only-of-type{justify-self:center;width:auto;min-width:160px}
 .btns>:only-child{justify-self:start;width:auto;min-width:160px}
 .btns>:only-child:is(button,.btn){width:auto}
 /* a heading that carries data (a customer's name, an item, a house) is a title, not a section label */

@@ -111,6 +111,7 @@
 <label class="field">House number<input name="unit" value="{{$A.Unit}}" required autocomplete="off"></label></div>
 <label class="field" data-router-field>Router<select name="site" data-router-select><option value="">Automatic (the apartment's only router)</option>{{range .Sites}}<option value="{{.ID}}"{{if eq .ID $A.SiteID}} selected{{end}}>{{.Name}}</option>{{end}}</select><span class="hint" data-router-hint>Only routers serving the chosen apartment.</span></label>
 <button>Save apartment and house number</button></form>{{end}}</section>
+{{template "acct_cards_top" .}}
 </div>
 {{template "acct_cards" .}}
 <section class="panel danger"><h2 class="bad">Delete account</h2><p class="muted u-sub">Removes the house and its router entries. Payments stay in the ledger. Type the account code <b>{{$A.Code}}</b> to confirm.</p>
