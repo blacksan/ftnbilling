@@ -49,6 +49,3 @@ fun Throwable.isMissingEndpoint(): Boolean {
 
 /** The server's catch-all message for an unknown `/api/v1/` call (internal/web/api.go). */
 const val NO_SUCH_CALL = "No such call."
-
-/** Router page uptime periods (the server's `period` values) and their chip labels. */
-val UPTIME_PERIODS = listOf("today" to "Today", "7d" to "7 days", "30d" to "30 days")

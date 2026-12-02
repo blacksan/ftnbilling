@@ -97,7 +97,7 @@ class UptimeHistoryTest {
                 pct = listOf(100.0, null, 80.0), overallPct = 99.8, upNow = 1, total = 1,
             )
         }
-        vm.setPeriod("7d")
+        vm.setPeriod(Period.Week)
         runCurrent()
         val h = (vm.state.value.history as Loadable.Ready).value!!
         assertEquals(listOf(100.0, 80.0), h.pct)
@@ -108,13 +108,13 @@ class UptimeHistoryTest {
         vm.refresh()
         runCurrent()
         assertTrue(vm.state.value.history is Loadable.Ready)
-        vm.setPeriod("30d")
+        vm.setPeriod(Period.Month)
         runCurrent()
         assertTrue(vm.state.value.history is Loadable.Failed)
 
         // A removed router (the API's own not_found) is an error too, not "no history".
         answer = { throw ApiError(404, ErrorCode.NOT_FOUND, "No such router.") }
-        vm.setPeriod("today")
+        vm.setPeriod(Period.Today)
         runCurrent()
         assertTrue(vm.state.value.history is Loadable.Failed)
     }

@@ -1,5 +1,6 @@
 package ke.co.ftw.ftnadmin.ui.routers
 
+import ke.co.ftw.ftnadmin.domain.network.Period
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -24,7 +25,6 @@ import ke.co.ftw.ftnadmin.ui.designsystem.component.LoadingSpinner
 import ke.co.ftw.ftnadmin.ui.app.LocalContainer
 import ke.co.ftw.ftnadmin.ui.designsystem.component.PillChip
 import ke.co.ftw.ftnadmin.ui.designsystem.component.SectionCard
-import ke.co.ftw.ftnadmin.domain.network.UPTIME_PERIODS
 import ke.co.ftw.ftnadmin.ui.designsystem.chart.UptimeChart
 import ke.co.ftw.ftnadmin.domain.network.UptimeHistory
 import ke.co.ftw.ftnadmin.core.result.apiResult
@@ -58,7 +58,7 @@ fun RouterUptimeSection(vm: RouterUptimeViewModel, modifier: Modifier = Modifier
     val ui by vm.state.collectAsStateWithLifecycle()
     SectionCard(stringResource(R.string.ui_uptime), modifier) {
         ChipRow(horizontalPadding = 0.dp, exclusive = true) {
-            UPTIME_PERIODS.forEach { (p, label) -> PillChip(selected = ui.period == p, onClick = { vm.setPeriod(p) }, label = { ChipLabel(label) }, role = Role.RadioButton) }
+            Period.entries.forEach { p -> PillChip(selected = ui.period == p, onClick = { vm.setPeriod(p) }, label = { ChipLabel(stringResource(p.label)) }, role = Role.RadioButton) }
         }
         when (val h = ui.history) {
             Loadable.Loading -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { LoadingSpinner() }

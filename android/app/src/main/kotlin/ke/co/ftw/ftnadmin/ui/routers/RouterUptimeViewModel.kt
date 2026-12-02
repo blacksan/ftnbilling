@@ -1,5 +1,6 @@
 package ke.co.ftw.ftnadmin.ui.routers
 
+import ke.co.ftw.ftnadmin.domain.network.Period
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ke.co.ftw.ftnadmin.data.routers.Availability
@@ -17,7 +18,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class RouterUptimeUiState(
-    val period: String = "today",
+    val period: Period = Period.Today,
     /** Ready(null) means the server has no history to draw (no API yet, or the monitor is off). */
     val history: Loadable<UptimeHistory?> = Loadable.Loading,
 )
@@ -38,7 +39,7 @@ class RouterUptimeViewModel(
         fetch()
     }
 
-    fun setPeriod(p: String) {
+    fun setPeriod(p: Period) {
         if (p == _state.value.period) return
         _state.update { it.copy(period = p, history = Loadable.Loading) }
         fetch()
@@ -50,7 +51,7 @@ class RouterUptimeViewModel(
         job?.cancel()
         val period = _state.value.period
         job = viewModelScope.launch {
-            val r = apiResult { load(routerId, period) }
+            val r = apiResult { load(routerId, period.availabilityWire) }
             _state.update { cur ->
                 if (cur.period != period) return@update cur
                 r.fold(
