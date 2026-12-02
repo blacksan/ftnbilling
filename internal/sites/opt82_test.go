@@ -4,6 +4,8 @@ import (
 	"reflect"
 	"testing"
 	"time"
+
+	"ispbill/internal/store"
 )
 
 func TestNormOpt82(t *testing.T) {
@@ -50,11 +52,14 @@ func TestCircuitIDCollisions(t *testing.T) {
 
 func TestMergeClientsCapturesCircuitID(t *testing.T) {
 	now := time.Now().UTC()
+	// Lease MACs are canonicalised by the real lease-parser; mirror that so the
+	// account's canonical MAC matches the lease key in MergeClients.
+	mac, _ := store.CanonMAC("68:22:9f:12:7e:10")
 	tb := LiveTables{Leases: []LiveLease{
-		{IP: "10.5.50.10", MAC: "68:22:9f:12:7e:10", Status: "bound", CircuitID: "000000000111", RemoteID: "000000000111"},
+		{IP: "10.5.50.10", MAC: mac, Status: "bound", CircuitID: "000000000111", RemoteID: "000000000111"},
 	}}
 	all := MergeClients(ClientInput{Now: now, Tables: tb,
-		Accounts: []ClientAccount{{ID: "a1", Code: "AAA", Flat: "Flat 1", MAC: "68:22:9f:12:7e:10", InSync: true}},
+		Accounts: []ClientAccount{{ID: "a1", Code: "AAA", Flat: "Flat 1", MAC: mac, InSync: true}},
 	})
 	if len(all) != 1 {
 		t.Fatalf("got %d clients, want 1", len(all))
