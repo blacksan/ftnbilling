@@ -1,5 +1,6 @@
 package ke.co.ftw.ftnadmin.ui.routers
 
+import ke.co.ftw.ftnadmin.ui.common.labelRes
 import ke.co.ftw.ftnadmin.domain.network.Period
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -345,7 +346,7 @@ private fun SiteSummary(s: Site) {
 private fun QoeSection(qoe: Loadable<Qoe>, period: Period, onPeriod: (Period) -> Unit) {
     SectionCard(stringResource(R.string.ui_quality_of_experience)) {
         ChipRow(horizontalPadding = 0.dp, exclusive = true) {
-            Period.entries.forEach { p -> PillChip(selected = period == p, onClick = { onPeriod(p) }, label = { ChipLabel(stringResource(p.label)) }, role = Role.RadioButton) }
+            Period.entries.forEach { p -> PillChip(selected = period == p, onClick = { onPeriod(p) }, label = { ChipLabel(stringResource(p.labelRes)) }, role = Role.RadioButton) }
         }
         when (qoe) {
             Loadable.Loading -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { LoadingSpinner() }

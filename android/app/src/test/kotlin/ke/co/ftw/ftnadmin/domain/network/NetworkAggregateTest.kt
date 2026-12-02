@@ -1,5 +1,7 @@
 package ke.co.ftw.ftnadmin.domain.network
 
+import ke.co.ftw.ftnadmin.data.routers.NetworkSeries
+import ke.co.ftw.ftnadmin.data.routers.NetworkSeriesNow
 import ke.co.ftw.ftnadmin.data.routers.RouterSystem
 import ke.co.ftw.ftnadmin.domain.Qoe
 import ke.co.ftw.ftnadmin.domain.QoeSeries
@@ -106,7 +108,8 @@ class NetworkAggregateTest {
         assertEquals(listOf(15_000_000L, 25_000_000L), p.aggregate.throughput.map { it.downBps })
         assertEquals(25_000_000L, p.nowDownBps)
         assertEquals(2_500_000L, p.nowUpBps)
-        assertEquals(30.0, p.nowLatencyMs!!, 1e-9) // the latest aggregated sample: (20 + 40) / 2
+        assertNull("QoE has no current latency reading", p.nowLatencyMs)
+        assertEquals(30.0, p.aggregate.latency.last().ms, 1e-9) // the latest aggregated sample: (20 + 40) / 2
         // Uptime counts every router in scope, the offline one as down.
         assertEquals(5, p.visible)
         assertEquals(4, p.up)
@@ -123,9 +126,9 @@ class NetworkAggregateTest {
         assertEquals(0, p.up)
     }
 
-    @Test fun latencyFallsBackToThePeriodAverageWithoutSamples() {
+    @Test fun latencyNowIsUnknownWithoutACurrentReading() {
         val p = networkPerf(listOf(Site(id = "a", online = true)), mapOf("a" to qoe(emptyList(), emptyList(), emptyList(), emptyList(), nowDown = 0, lat = 17.5)))
-        assertEquals(17.5, p.nowLatencyMs!!, 1e-9)
+        assertNull("not the period average", p.nowLatencyMs)
         assertEquals("a real 0 reading counts as now", 0L, p.nowDownBps)
     }
 
@@ -181,5 +184,36 @@ class NetworkAggregateTest {
         val live = ke.co.ftw.ftnadmin.data.routers.RouterLive(system = RouterSystem(uptimeS = 2 * 86_400 + 3 * 3600))
         assertEquals("22 houses · up 2d 3h", routerFootLine(site, live))
         assertEquals("1 house", routerFootLine(Site(id = "b", online = false, accounts = SiteAccounts(total = 1)), live))
+    }
+
+    @Test fun theSeriesLeavesOutTheThroughputBucketStillFillingAtTheServersTo() {
+        val series = NetworkSeries(
+            period = "today", bucketS = 300, to = "2026-12-02T15:12:00Z",
+            t = listOf("2026-12-02T15:00:00Z", "2026-12-02T15:05:00Z", "2026-12-02T15:10:00Z"),
+            downBps = listOf(40_000_000, 50_000_000, 9_000_000),
+            upBps = listOf(4_000_000, 5_000_000, 900_000),
+            latencyMs = listOf(18.0, 19.0, 21.0),
+            routersTotal = 2, routersIncluded = 2,
+            now = NetworkSeriesNow(downBps = 55_000_000, upBps = 6_000_000, latencyMs = null),
+        )
+        val p = networkPerf(listOf(Site(id = "a", online = true), Site(id = "b", online = true)), series)
+        // 15:10 + 300 s ends at 15:15, after the server's 15:12: still filling, so no false dip at the end.
+        assertEquals(listOf(40_000_000L, 50_000_000L), p.aggregate.throughput.map { it.downBps })
+        // Latency is an average, so the filling bucket stays.
+        assertEquals(listOf(18.0, 19.0, 21.0), p.aggregate.latency.map { it.ms })
+        // "Now" is the server's reading only: no current latency is "-", not the last bucket.
+        assertEquals(55_000_000L, p.nowDownBps)
+        assertNull(p.nowLatencyMs)
+        assertNull(p.inclusion.note)
+    }
+
+    @Test fun aBucketEndingExactlyAtTheServersToIsComplete() {
+        val series = NetworkSeries(
+            bucketS = 300, to = "2026-12-02T15:10:00Z",
+            t = listOf("2026-12-02T15:00:00Z", "2026-12-02T15:05:00Z"),
+            downBps = listOf(1, 2), upBps = listOf(1, 1), latencyMs = listOf(null, null),
+            routersTotal = 1, routersIncluded = 1,
+        )
+        assertEquals(2, networkPerf(listOf(Site(id = "a", online = true)), series).aggregate.throughput.size)
     }
 }

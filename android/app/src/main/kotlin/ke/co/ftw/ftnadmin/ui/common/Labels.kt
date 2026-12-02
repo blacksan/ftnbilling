@@ -1,5 +1,9 @@
 package ke.co.ftw.ftnadmin.ui.common
 
+import ke.co.ftw.ftnadmin.domain.network.Period
+import ke.co.ftw.ftnadmin.R
+import androidx.annotation.StringRes
+
 /**
  * Plain-words labels for raw server values, in one place so the screens never show "mpesa" or "owner" as is.
  * They are pure functions: the unit tests call them without a Context.
@@ -69,3 +73,11 @@ fun leaseLabel(raw: String): String = when (raw) {
     "none", "" -> "None"
     else -> words(raw)
 }
+
+/** The chip label of a chart period. */
+val Period.labelRes: Int
+    @StringRes get() = when (this) {
+        Period.Today -> R.string.period_today
+        Period.Week -> R.string.period_7d
+        Period.Month -> R.string.period_30d
+    }

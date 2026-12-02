@@ -368,7 +368,7 @@ private fun ThroughputCard(p: NetworkPerf, all: Boolean) {
             p.inclusion.none -> Muted("No routers reachable")
             else -> {
                 BigFigure(
-                    formatMbps(bpsToMbps(p.nowDownBps ?: 0)),
+                    p.nowDownBps?.let { formatMbps(bpsToMbps(it)) } ?: "-",
                     "Mbps down",
                     p.nowUpBps?.let { "${formatMbps(bpsToMbps(it))} up" },
                 )

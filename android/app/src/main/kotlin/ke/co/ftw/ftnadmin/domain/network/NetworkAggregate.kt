@@ -109,7 +109,7 @@ data class NetworkPerf(
     /** Current download/upload: the sum of the contributing routers' WAN now; null when none contributed. */
     val nowDownBps: Long?,
     val nowUpBps: Long?,
-    /** Latest aggregated latency sample, else the mean of the routers' period averages; null without ping data. */
+    /** Current latency (the server's `now`); null, shown as "-", when there is no current reading. */
     val nowLatencyMs: Double?,
     /** Share of routers up through today, from `GET /availability`; null when the server has none (or no such API yet). */
     val uptime: UptimeHistory? = null,
@@ -126,7 +126,6 @@ data class NetworkPerf(
 fun networkPerf(scope: List<Site>, answers: Map<String, Qoe>, now: Instant? = null): NetworkPerf {
     val qs = scope.mapNotNull { answers[it.key] }.filter { it.hasData() }
     val agg = aggregate(qs.map { it.toSeries() }, now)
-    val periodLatency = qs.mapNotNull { it.latencyMs }.takeIf { it.isNotEmpty() }?.average()
     val downs = qs.mapNotNull { it.wan.downBps }
     val ups = qs.mapNotNull { it.wan.upBps }
     return NetworkPerf(
@@ -137,20 +136,27 @@ fun networkPerf(scope: List<Site>, answers: Map<String, Qoe>, now: Instant? = nu
         // Only routers with a current reading add to "now"; none means no figure rather than a made-up 0.
         nowDownBps = downs.takeIf { it.isNotEmpty() }?.sum(),
         nowUpBps = ups.takeIf { it.isNotEmpty() }?.sum(),
-        nowLatencyMs = agg.latency.lastOrNull()?.ms ?: periodLatency,
+        // QoE has no current latency reading: "-" rather than an older bucket or the period average (as with the series).
+        nowLatencyMs = null,
     )
 }
 
 /**
  * [NetworkPerf] from the server's network series (`GET /network/series`): the throughput and latency curves are the
  * server's per-bucket sums and averages, a null bucket is left out so the chart shows a gap, and the inclusion note is
- * the server's routers included out of routers total. Up and visible still count the routers in [scope]. "Now" is the
- * server's current reading; without a current latency, the last latency bucket.
+ * the server's routers included out of routers total. A throughput bucket still filling at the server's `to` is left
+ * out (latency is an average, so its bucket stays). Up and visible still count the routers in [scope]. "Now" is only the
+ * server's current reading: null (shown as "-") when there is none, never an older bucket.
  */
 fun networkPerf(scope: List<Site>, series: NetworkSeries): NetworkPerf {
     val times = series.t.map(::parseInstant)
+    val bucket = series.bucketS.takeIf { it > 0 } ?: BUCKET_S
+    // The server's `to` (now on the server, not the phone clock): a bucket that ends after it is still filling. Its
+    // rate is bytes so far over the whole bucket length, so it would draw a false dip; the throughput curve leaves it out.
+    val end = parseInstant(series.to)
     val throughput = times.indices.mapNotNull { i ->
         val at = times[i] ?: return@mapNotNull null
+        if (end != null && at.plusSeconds(bucket) > end) return@mapNotNull null
         val down = series.downBps.getOrNull(i) ?: return@mapNotNull null
         ThroughputPoint(at, down, series.upBps.getOrNull(i) ?: 0L)
     }
@@ -166,6 +172,6 @@ fun networkPerf(scope: List<Site>, series: NetworkSeries): NetworkPerf {
         aggregate = NetworkAggregate(throughput, latency),
         nowDownBps = series.now.downBps,
         nowUpBps = series.now.upBps,
-        nowLatencyMs = series.now.latencyMs ?: latency.lastOrNull()?.ms,
+        nowLatencyMs = series.now.latencyMs,
     )
 }
