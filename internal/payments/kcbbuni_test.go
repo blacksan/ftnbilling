@@ -66,7 +66,8 @@ func newBuni(t *testing.T, r *rig, fb *fakeBuni) *payments.KCBBuni {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	k := payments.NewKCBBuni(payments.KCBBuniConfig{
 		Enabled:         true,
-		BaseURL:         srv.URL, // token endpoint derived as {BaseURL}/token
+		BaseURL:         srv.URL,
+		TokenURL:        srv.URL + "/token", // point the token call at the fake server
 		ConsumerKey:     "ckey",
 		ConsumerSecret:  "csecret",
 		OrgShortCode:    "522533",

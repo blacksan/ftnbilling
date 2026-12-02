@@ -382,7 +382,10 @@ func buildRegistry() []Def {
 		Help: "Only with your own (non-shared) short code. Leave blank for the shared code.", Norm: plain(200, "the pass key")}, g, s)
 	g, s = str(func(c *config.Config) *string { return &c.KCBBuniBaseURL })
 	add(Def{Key: "kcb.base_url", Env: "KCB_BUNI_BASE_URL", Section: SecKCB, Label: "API base URL", Kind: KText, Placeholder: "https://uat.buni.kcbgroup.com",
-		Help: "KCB Buni API host. UAT: https://uat.buni.kcbgroup.com. Blank uses UAT; use the production host KCB gives you at go-live.", Norm: plain(120, "the base URL")}, g, s)
+		Help: "KCB Buni API host, for the STK push. UAT: https://uat.buni.kcbgroup.com. Blank uses UAT; use the production host KCB gives you at go-live.", Norm: plain(120, "the base URL")}, g, s)
+	g, s = str(func(c *config.Config) *string { return &c.KCBBuniTokenURL })
+	add(Def{Key: "kcb.token_url", Env: "KCB_BUNI_TOKEN_URL", Section: SecKCB, Label: "Token URL", Kind: KText, Placeholder: "https://accounts.buni.kcbgroup.com/oauth2/token",
+		Help: "OAuth2 token endpoint, shown on your app's key page in the Buni portal as the Token Endpoint. A different host from the API base URL. Blank uses KCB's shared endpoint (accounts.buni.kcbgroup.com).", Norm: plain(160, "the token URL")}, g, s)
 
 	return r
 }

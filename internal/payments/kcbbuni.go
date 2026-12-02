@@ -142,12 +142,13 @@ func (k *KCBBuni) fetchToken(ctx context.Context, keep bool) (string, time.Durat
 	if c.ConsumerKey == "" || c.ConsumerSecret == "" {
 		return "", 0, errors.New("kcb buni oauth: the consumer key and secret are not set")
 	}
-	// The token endpoint lives on the same host as the API: {base}/token, with
-	// grant_type in both the query string and the form body, Basic-authed with
-	// the consumer key/secret (per KCB's spec).
+	// The token endpoint is issued by the identity server, not the API gateway,
+	// so it is a different host from the API base URL (see DefaultBuniTokenURL).
+	// grant_type goes in both the query string and the form body, Basic-authed
+	// with the consumer key/secret (per KCB's spec).
 	tokenURL := c.TokenURL
 	if tokenURL == "" {
-		tokenURL = strings.TrimRight(c.BaseURL, "/") + "/token"
+		tokenURL = DefaultBuniTokenURL
 	}
 	if !strings.Contains(tokenURL, "grant_type=") {
 		if strings.Contains(tokenURL, "?") {
@@ -346,9 +347,18 @@ func firstNonEmpty(ss ...string) string {
 	return ""
 }
 
-// Default Buni endpoints. The token endpoint is shared across environments; the
-// API host differs (UAT vs the production host KCB issues at go-live).
-// DefaultBuniBaseURLUAT is KCB Buni's UAT API host. The token endpoint is
-// {base}/token and STK push is {base}/mm/api/request/1.0.0/stkpush; the
-// production host is issued by KCB at go-live.
+// Default Buni endpoints. The token endpoint is issued by the identity server
+// and shared across environments; the API host differs (UAT vs the production
+// host KCB issues at go-live).
+//
+// DefaultBuniBaseURLUAT is KCB Buni's UAT API host. STK push is POSTed to
+// {base}/mm/api/request/1.0.0/stkpush; the production host is issued by KCB at
+// go-live.
 const DefaultBuniBaseURLUAT = "https://uat.buni.kcbgroup.com"
+
+// DefaultBuniTokenURL is KCB Buni's OAuth2 token endpoint. It lives on the
+// identity server, a different host from the API base URL, and is shared across
+// UAT and production — the key type (sandbox vs production) decides the
+// environment, not the host. The Buni portal shows it on the application's key
+// page as "Token Endpoint". Overridable via the Token URL setting / KCB_BUNI_TOKEN_URL.
+const DefaultBuniTokenURL = "https://accounts.buni.kcbgroup.com/oauth2/token"
