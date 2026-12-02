@@ -305,12 +305,9 @@ func (s *Server) apiDashboard(w http.ResponseWriter, r *http.Request, c *apiCtx)
 	}
 	has := func(id string) bool { return site == "" || id == site }
 	now := s.svc.Now()
-	nowE := now.In(billing.EAT)
-	dayStart := time.Date(nowE.Year(), nowE.Month(), nowE.Day(), 0, 0, 0, 0, billing.EAT)
-	monthStart := time.Date(nowE.Year(), nowE.Month(), 1, 0, 0, 0, 0, billing.EAT)
-	lastMonth := monthStart.AddDate(0, -1, 0)
 	acc := map[string]int{"active": 0, "expired": 0, "suspended": 0, "new": 0, "mac_conflict": 0}
-	var today, month, last, unmatched, unreg, tasks int
+	var rev billing.Revenue
+	var unmatched, unreg, tasks int
 	var siteIDs []store.Site
 	s.st.View(func(d *store.Data) {
 		for _, st := range d.SiteList() {
@@ -327,21 +324,10 @@ func (s *Server) apiDashboard(w http.ResponseWriter, r *http.Request, c *apiCtx)
 				acc["mac_conflict"]++
 			}
 		}
+		rev = billing.RevenueSummary(d, has, now)
 		for _, p := range d.Payments {
 			if p.Status == store.PayUnmatched && (p.SiteID == "" || has(p.SiteID)) {
 				unmatched++
-			}
-			if !billing.CountsAsRevenue(p) || !has(p.SiteID) {
-				continue
-			}
-			switch {
-			case !p.PaidAt.Before(monthStart):
-				month += p.AmountKES
-				if !p.PaidAt.Before(dayStart) {
-					today += p.AmountKES
-				}
-			case !p.PaidAt.Before(lastMonth):
-				last += p.AmountKES
 			}
 		}
 		for _, dv := range d.Devices {
@@ -369,7 +355,7 @@ func (s *Server) apiDashboard(w http.ResponseWriter, r *http.Request, c *apiCtx)
 		open = s.ops.Alerts.OpenCount(site)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"sites_total": len(siteIDs), "sites_online": online, "accounts": acc,
-		"revenue":            map[string]any{"today_kes": today, "month_kes": month, "last_month_kes": last},
+		"revenue":            map[string]any{"today_kes": rev.TodayKES, "month_kes": rev.MonthKES, "last_month_kes": rev.LastMonthKES},
 		"unmatched_payments": unmatched, "unregistered_devices": unreg, "open_alerts": open, "pending_router_tasks": tasks,
 		"generated_at": now.UTC().Format(time.RFC3339)})
 }

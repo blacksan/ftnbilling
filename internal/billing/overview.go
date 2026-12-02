@@ -168,16 +168,15 @@ func (s *Service) Overview(in OverviewInput) Overview {
 	var pkgs map[string]store.Package
 	var feed []OverviewFeedItem
 	var pays []store.Payment
+	var rev Revenue
 	unmatched, macConflicts, newAccts, pendingTasks, packages, anyAccount := 0, 0, 0, 0, 0, false
 	joined := false
 	s.st.View(func(d *store.Data) {
 		pkgs = make(map[string]store.Package, len(d.Packages))
 		for k, p := range d.Packages {
 			pkgs[k] = p
-			if !p.Deleted && !p.Disabled {
-				packages++
-			}
 		}
+		packages = sellableAnywhere(d)
 		for _, st := range d.SiteList() {
 			if has(st.ID) {
 				sitesIn = append(sitesIn, st)
@@ -192,6 +191,7 @@ func (s *Service) Overview(in OverviewInput) Overview {
 				accts = append(accts, a)
 			}
 		}
+		rev = RevenueSummary(d, has, now)
 		for _, p := range d.Payments {
 			if p.Status == store.PayUnmatched && (p.SiteID == "" || has(p.SiteID)) {
 				unmatched++
@@ -222,8 +222,8 @@ func (s *Service) Overview(in OverviewInput) Overview {
 	})
 
 	o := Overview{GreetingPeriod: GreetingPeriod(now)}
-	// revenue, feed of payments
-	o.Revenue.Spark7d = make([]int, 7)
+	// revenue (RevenueSummary), feed of payments
+	o.Revenue = OverviewRevenue{TodayKES: rev.TodayKES, YesterdayKES: rev.YesterdayKES, MonthKES: rev.MonthKES, Spark7d: rev.Spark7d[:]}
 	acctFlat := map[string]store.Account{}
 	for _, a := range accts {
 		acctFlat[a.ID] = a
@@ -232,21 +232,8 @@ func (s *Service) Overview(in OverviewInput) Overview {
 		if p.Status == store.PayUnmatched && !p.PaidAt.Before(dayStart) {
 			feed = append(feed, OverviewFeedItem{Time: p.PaidAt.UTC().Format(time.RFC3339), Kind: "unmatched", Text: kes(p.AmountKES) + " received, not matched to a house yet", RouterID: p.SiteID})
 		}
-		if !CountsAsRevenue(p) {
+		if !CountsAsRevenueAt(p, now) { // the same rule as the tiles: a future-dated payment is not listed
 			continue
-		}
-		if !p.PaidAt.Before(monthStart) {
-			o.Revenue.MonthKES += p.AmountKES
-		}
-		switch days := int(dayStart.Sub(time.Date(p.PaidAt.In(EAT).Year(), p.PaidAt.In(EAT).Month(), p.PaidAt.In(EAT).Day(), 0, 0, 0, 0, EAT)).Hours() / 24); {
-		case days == 0 && !p.PaidAt.After(now.Add(time.Hour)):
-			o.Revenue.TodayKES += p.AmountKES
-			o.Revenue.Spark7d[6] += p.AmountKES
-		case days >= 1 && days <= 6:
-			o.Revenue.Spark7d[6-days] += p.AmountKES
-			if days == 1 {
-				o.Revenue.YesterdayKES += p.AmountKES
-			}
 		}
 		if !p.PaidAt.Before(dayStart) {
 			who := "a house"
@@ -381,6 +368,22 @@ func (s *Service) Overview(in OverviewInput) Overview {
 	return o
 }
 
+// sellableAnywhere counts the plans on sale at the shared price or at some
+// router (its override price): the setup step "Create your first plan" is
+// done once anything can be bought somewhere.
+func sellableAnywhere(d *store.Data) int {
+	ids := map[string]bool{}
+	for _, p := range d.SellablePackages("") {
+		ids[p.ID] = true
+	}
+	for _, st := range d.SiteList() { // routers that are not removed
+		for _, p := range d.SellablePackages(st.ID) {
+			ids[p.ID] = true
+		}
+	}
+	return len(ids)
+}
+
 func countText(n int, one, many string) string {
 	if n == 1 {
 		return "1 " + one
@@ -398,9 +401,6 @@ type SiteCountsLive struct {
 // LiveFacts reads the store-side facts of one router for the live view.
 func (s *Service) LiveFacts(siteID string) SiteCountsLive {
 	now := s.now()
-	ne := now.In(EAT)
-	dayStart := time.Date(ne.Year(), ne.Month(), ne.Day(), 0, 0, 0, 0, EAT)
-	monthStart := time.Date(ne.Year(), ne.Month(), 1, 0, 0, 0, 0, EAT)
 	var out SiteCountsLive
 	s.st.View(func(d *store.Data) {
 		for _, a := range d.Accounts {
@@ -420,15 +420,8 @@ func (s *Service) LiveFacts(siteID string) SiteCountsLive {
 				out.Suspended++
 			}
 		}
-		for _, p := range d.Payments {
-			if p.SiteID != siteID || !CountsAsRevenue(p) || p.PaidAt.Before(monthStart) {
-				continue
-			}
-			out.MonthKES += p.AmountKES
-			if !p.PaidAt.Before(dayStart) {
-				out.TodayKES += p.AmountKES
-			}
-		}
+		rev := RevenueSummary(d, func(id string) bool { return id == siteID }, now)
+		out.TodayKES, out.MonthKES = rev.TodayKES, rev.MonthKES
 		for _, e := range d.Equipment {
 			if e.SiteID != siteID || e.Status == store.EqRetired {
 				continue

@@ -10,7 +10,7 @@ Nothing new is stored. Each router's metrics collector already keeps its WAN por
 
 - **Throughput** (`down_bps`, `up_bps`): the sum of the routers' WAN rates. A router with no reading in the bucket adds nothing. The bucket is `null` only when no router has a reading. The rate is the bytes moved in the bucket divided by its length, in bit/s: the average, not the peak. "Down" is the WAN's receive side (from the internet to the customers).
 - **Latency** (`latency_ms`): the average round trip over **every ping reply** in the bucket, from all routers and all ping targets. A router that got many replies weighs more than one that got few. This is not the mean of the router averages. `null` when no reply came back in the bucket. Two decimals.
-- **Buckets** are the union of every router's buckets: the whole window, the same grid for every router. `t` lists every bucket start, oldest first, RFC 3339 UTC; `down_bps`, `up_bps` and `latency_ms` always have the same length as `t`.
+- **Buckets** are the same bucket grid for every router: the whole window, whether or not a router has data in it. `t` lists every bucket start, oldest first, RFC 3339 UTC; `down_bps`, `up_bps` and `latency_ms` always have the same length as `t`.
 
 `now` holds the readings of right now, by the same rules: the sum of the live WAN rates of the routers sampled in the last 5 minutes, and the average of the latest round trip of every ping target that answered in the last 5 minutes. Each field is `null` when there is no such reading.
 
@@ -40,4 +40,4 @@ Nothing new is stored. Each router's metrics collector already keeps its WAN por
 }
 ```
 
-Rates are whole bit/s. The response is never cached by the server: each call reads the collectors' current series.
+Rates are whole bit/s, rounded to the nearest. The response is never cached by the server: each call reads the collectors' current series.

@@ -18,7 +18,16 @@ type NetSeries struct {
 }
 
 // NetSeries builds the series for a period (Window decides the buckets).
-func (c *Collector) NetSeries(p Period, now time.Time) NetSeries {
+func (c *Collector) NetSeries(p Period, now time.Time) NetSeries { return c.netSeries(p, now, true) }
+
+// NetSeriesWANPing is NetSeries without the houses online (OnMin stays zero,
+// OnKnown false): it does not walk every house under the collector's lock, for
+// callers that only need throughput and latency.
+func (c *Collector) NetSeriesWANPing(p Period, now time.Time) NetSeries {
+	return c.netSeries(p, now, false)
+}
+
+func (c *Collector) netSeries(p Period, now time.Time, houses bool) NetSeries {
 	from, to, tier := Window(p, now)
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -32,6 +41,9 @@ func (c *Collector) NetSeries(p Period, now time.Time) NetSeries {
 				out.RTTN[i] += pt.C.RTTN
 			}
 		}
+	}
+	if !houses {
+		return out
 	}
 	for _, s := range c.D.Accts {
 		for i, pt := range fillBuckets(s, tier, from, to) {

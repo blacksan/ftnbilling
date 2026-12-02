@@ -1056,11 +1056,11 @@ func (m *Mpesa) HandleC2BValidation(body []byte) C2BResponse {
 	return C2BAccept
 }
 
-// cheapest is the price of the cheapest enabled package at a building.
+// cheapest is the price of the cheapest plan on sale at a building.
 func (m *Mpesa) cheapest(siteID string) (low int, ok bool) {
 	m.st.View(func(d *store.Data) {
-		for _, p := range d.EffectivePackages(siteID) {
-			if !p.Disabled && !p.Deleted && p.PriceKES > 0 && (!ok || p.PriceKES < low) {
+		for _, p := range d.SellablePackages(siteID) {
+			if !ok || p.PriceKES < low {
 				low, ok = p.PriceKES, true
 			}
 		}

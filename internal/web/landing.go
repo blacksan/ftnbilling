@@ -60,7 +60,7 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 	}
 	p := landingPage{Brand: s.cfg.BrandName, Contacts: s.contacts("")}
 	// the same plans, and the same rule, as the payment page offers a customer: enabled ones, by price
-	s.st.View(func(d *store.Data) { p.Groups = packageGroups(d.EffectivePackages("")) })
+	s.st.View(func(d *store.Data) { p.Groups = packageGroups(d.SellablePackages("")) })
 	w.Header().Set("Cache-Control", "no-cache")
 	s.render(w, "landing", p)
 }

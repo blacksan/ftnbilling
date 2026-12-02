@@ -118,15 +118,8 @@ type BuildingReport struct {
 func (s *Service) Building(siteID string) (BuildingReport, bool) {
 	var r BuildingReport
 	now := s.now()
-	ne := now.In(EAT)
-	cur := time.Date(ne.Year(), ne.Month(), 1, 0, 0, 0, 0, EAT)
-	months := make([]MonthRevenue, 12)
-	idx := map[string]int{}
-	for i := range months {
-		m := cur.AddDate(0, -i, 0)
-		months[i].Month = m.Format("2006-01")
-		idx[months[i].Month] = i
-	}
+	empty := newRevenue(newRevenueClock(now))
+	r.Months = empty.Months[:] // the last 12 months, empty until counted
 	r.ByStatus = map[string]int{}
 	ok := false
 	s.st.View(func(d *store.Data) {
@@ -170,18 +163,10 @@ func (s *Service) Building(siteID string) (BuildingReport, bool) {
 				r.Vacant++
 			}
 		}
-		for _, p := range d.Payments {
-			if p.SiteID != siteID || !CountsAsRevenue(p) {
-				continue
-			}
-			if i, in := idx[p.PaidAt.In(EAT).Format("2006-01")]; in {
-				months[i].Payments++
-				months[i].KES += p.AmountKES
-			}
-		}
+		rev := RevenueSummary(d, func(id string) bool { return id == siteID }, now) // newest month first
+		r.Months = rev.Months[:]
 	})
-	r.Months = months
-	r.ThisMonth, r.LastMonth = months[0].KES, months[1].KES
+	r.ThisMonth, r.LastMonth = r.Months[0].KES, r.Months[1].KES
 	return r, ok
 }
 
