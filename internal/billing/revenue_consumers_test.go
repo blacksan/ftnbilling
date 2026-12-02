@@ -1,6 +1,7 @@
 package billing
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -80,7 +81,20 @@ func TestFutureDatedPaymentsCountNowhere(t *testing.T) {
 		pay("F2", 90000, now.Add(FutureSlack+time.Second)),         // beyond: nowhere
 		pay("F3", 90000, time.Date(2026, 12, 20, 9, 0, 0, 0, EAT)), // later this month: nowhere
 	)
-	r := e.svc.Overview(OverviewInput{SiteID: e.site}).Revenue
+	ov := e.svc.Overview(OverviewInput{SiteID: e.site})
+	payments := 0
+	for _, it := range ov.Today {
+		if it.Kind == "payment" {
+			payments++
+			if strings.Contains(it.Text, "90,000") {
+				t.Errorf("today's feed lists a future-dated payment: %+v", it)
+			}
+		}
+	}
+	if payments != 3 { // R2, R3 and F1 (at the limit)
+		t.Errorf("today's feed: %d payments, %+v", payments, ov.Today)
+	}
+	r := ov.Revenue
 	if r.TodayKES != 650 || r.MonthKES != 650 || !equalInts(r.Spark7d, []int{800, 0, 0, 0, 0, 100, 650}) {
 		t.Errorf("overview: %+v", r)
 	}

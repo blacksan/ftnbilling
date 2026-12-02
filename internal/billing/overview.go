@@ -176,7 +176,7 @@ func (s *Service) Overview(in OverviewInput) Overview {
 		for k, p := range d.Packages {
 			pkgs[k] = p
 		}
-		packages = len(d.SellablePackages(""))
+		packages = sellableAnywhere(d)
 		for _, st := range d.SiteList() {
 			if has(st.ID) {
 				sitesIn = append(sitesIn, st)
@@ -232,7 +232,7 @@ func (s *Service) Overview(in OverviewInput) Overview {
 		if p.Status == store.PayUnmatched && !p.PaidAt.Before(dayStart) {
 			feed = append(feed, OverviewFeedItem{Time: p.PaidAt.UTC().Format(time.RFC3339), Kind: "unmatched", Text: kes(p.AmountKES) + " received, not matched to a house yet", RouterID: p.SiteID})
 		}
-		if !CountsAsRevenue(p) {
+		if !CountsAsRevenueAt(p, now) { // the same rule as the tiles: a future-dated payment is not listed
 			continue
 		}
 		if !p.PaidAt.Before(dayStart) {
@@ -366,6 +366,22 @@ func (s *Service) Overview(in OverviewInput) Overview {
 	add("no_plan", countText(newAccts, "house has", "houses have")+" no plan yet", newAccts, "/admin/subscribers?tab=new")
 	add("router_tasks", countText(pendingTasks, "change is", "changes are")+" waiting to reach a router", pendingTasks, "/admin/routers")
 	return o
+}
+
+// sellableAnywhere counts the plans on sale at the shared price or at some
+// router (its override price): the setup step "Create your first plan" is
+// done once anything can be bought somewhere.
+func sellableAnywhere(d *store.Data) int {
+	ids := map[string]bool{}
+	for _, p := range d.SellablePackages("") {
+		ids[p.ID] = true
+	}
+	for _, st := range d.SiteList() { // routers that are not removed
+		for _, p := range d.SellablePackages(st.ID) {
+			ids[p.ID] = true
+		}
+	}
+	return len(ids)
 }
 
 func countText(n int, one, many string) string {

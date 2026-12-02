@@ -144,7 +144,7 @@ func (s *Server) apiPaymentCreate(w http.ResponseWriter, r *http.Request, c *api
 		t, err := time.Parse(time.RFC3339, req.PaidAt)
 		if err != nil {
 			fields["paid_at"] = "must be an RFC 3339 time like 2026-11-18T09:30:00Z"
-		} else if t.After(s.svc.Now().Add(time.Hour)) {
+		} else if t.After(s.svc.Now().Add(billing.FutureSlack)) {
 			fields["paid_at"] = "cannot be in the future"
 		}
 		paidAt = t

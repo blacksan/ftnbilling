@@ -1,10 +1,12 @@
 package web_test
 
 import (
+	"net/url"
 	"strings"
 	"testing"
 	"time"
 
+	"ispbill/internal/billing"
 	"ispbill/internal/store"
 )
 
@@ -47,4 +49,21 @@ func TestFutureDatedPaymentCountsNowhere(t *testing.T) {
 	if tiles := html[i : i+j]; strings.Count(tiles, "KES 1,234") != 3 || strings.Contains(tiles, "99,999") {
 		t.Errorf("payments page tiles: %s", tiles)
 	}
+}
+
+// The admin form refuses a payment dated in the future (beyond the hour of slack) with a clear error
+// and records nothing.
+func TestRecordPaymentFormRefusesAFutureDate(t *testing.T) {
+	a := newApp(t, false)
+	acct := a.flat(t)
+	tomorrow := time.Now().Add(24 * time.Hour).In(billing.EAT).Format("2006-01-02T15:04")
+	loc := a.adminPost(t, "/admin/payments/record", url.Values{"account": {acct.Code}, "trans": {"FUT1ABCDEF"}, "amount": {"50"}, "date": {tomorrow}})
+	if !strings.Contains(loc, "Error: the payment time is in the future") {
+		t.Fatalf("redirect %s", loc)
+	}
+	a.st.View(func(d *store.Data) {
+		if _, ok := d.Payments["FUT1ABCDEF"]; ok {
+			t.Error("the payment was recorded")
+		}
+	})
 }

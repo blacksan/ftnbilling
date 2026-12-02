@@ -61,6 +61,10 @@ const (
 // package. Downgrades wait for the end of the current plan.
 var ErrLowerPlan = errors.New("lower plan while active")
 
+// ErrPaidInFuture refuses a hand-recorded payment dated more than FutureSlack
+// ahead: it would count in no money figure until that time.
+var ErrPaidInFuture = errors.New("the payment time is in the future")
+
 // lowerWhileActive reports whether buying pkg would downgrade an account that
 // still has time left on a faster package. Expired and suspended accounts may
 // buy anything.
@@ -495,6 +499,9 @@ func (s *Service) RecordManual(ctx context.Context, in ManualInput) (store.Payme
 	if in.AmountKES <= 0 {
 		return store.Payment{}, errors.New("enter the amount paid")
 	}
+	if in.PaidAt.After(s.now().Add(FutureSlack)) {
+		return store.Payment{}, ErrPaidInFuture
+	}
 	phone, err := normPhone(in.Phone)
 	if err != nil {
 		return store.Payment{}, err
@@ -585,6 +592,11 @@ func (s *Service) CreateOrder(in OrderInput) (store.Order, error) {
 			voucherOK = vok && !v.Used && v.PackageID == p.ID
 		}
 		if !ok || p.Deleted || (p.Disabled && !voucherOK) {
+			return errors.New("that package is not available")
+		}
+		// A KES 0 plan is never on sale (store.Data.SellablePackages): only a
+		// voucher (or an admin grant, which is no order) gives it.
+		if p.PriceKES <= 0 && in.Method != "voucher" {
 			return errors.New("that package is not available")
 		}
 		if lowerWhileActive(d, a, p, s.now()) {
