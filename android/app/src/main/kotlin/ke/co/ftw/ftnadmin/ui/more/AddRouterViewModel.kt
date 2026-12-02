@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ke.co.ftw.ftnadmin.data.routers.CreatedRouter
 import ke.co.ftw.ftnadmin.data.routers.RouterLiveRepository
-import ke.co.ftw.ftnadmin.ui.common.apiResult
+import ke.co.ftw.ftnadmin.core.result.apiResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

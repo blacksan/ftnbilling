@@ -15,9 +15,9 @@ import ke.co.ftw.ftnadmin.domain.Account
 import ke.co.ftw.ftnadmin.domain.NewDevice
 import ke.co.ftw.ftnadmin.domain.PendingRegistration
 import ke.co.ftw.ftnadmin.domain.ServicePackage
-import ke.co.ftw.ftnadmin.ui.common.Loadable
-import ke.co.ftw.ftnadmin.ui.common.apiResult
-import ke.co.ftw.ftnadmin.ui.common.userMessage
+import ke.co.ftw.ftnadmin.core.result.Loadable
+import ke.co.ftw.ftnadmin.core.result.apiResult
+import ke.co.ftw.ftnadmin.core.result.userMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

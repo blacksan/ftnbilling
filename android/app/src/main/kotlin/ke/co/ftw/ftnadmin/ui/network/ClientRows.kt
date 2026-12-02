@@ -1,6 +1,6 @@
 package ke.co.ftw.ftnadmin.ui.network
 
-import ke.co.ftw.ftnadmin.ui.common.DangerButton
+import ke.co.ftw.ftnadmin.ui.designsystem.component.DangerButton
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,7 +14,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
-import ke.co.ftw.ftnadmin.ui.common.Card
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -28,15 +28,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ke.co.ftw.ftnadmin.R
-import ke.co.ftw.ftnadmin.ui.common.CardPadding
+import ke.co.ftw.ftnadmin.ui.designsystem.component.CardPadding
 import ke.co.ftw.ftnadmin.data.routers.Client
 import ke.co.ftw.ftnadmin.data.routers.NetInterface
-import ke.co.ftw.ftnadmin.ui.common.ChipRow
-import ke.co.ftw.ftnadmin.ui.common.LabeledValue
-import ke.co.ftw.ftnadmin.ui.common.MonoText
-import ke.co.ftw.ftnadmin.ui.common.StatusChip
-import ke.co.ftw.ftnadmin.ui.common.StatusDot
-import ke.co.ftw.ftnadmin.ui.common.Tone
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ChipRow
+import ke.co.ftw.ftnadmin.ui.designsystem.component.LabeledValue
+import ke.co.ftw.ftnadmin.ui.designsystem.component.MonoText
+import ke.co.ftw.ftnadmin.ui.designsystem.component.StatusChip
+import ke.co.ftw.ftnadmin.ui.components.StatusDot
+import ke.co.ftw.ftnadmin.ui.designsystem.component.Tone
 import ke.co.ftw.ftnadmin.ui.common.ageText
 import ke.co.ftw.ftnadmin.ui.common.formatBps
 import ke.co.ftw.ftnadmin.ui.common.formatBytes
@@ -57,7 +57,7 @@ internal fun ClientRow(
     onCreate: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Card(
+    OdinCard(
         onClick = onToggle,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -121,7 +121,7 @@ internal fun ClientRow(
 
 @Composable
 internal fun InterfaceRow(i: NetInterface, expanded: Boolean, onToggle: () -> Unit) {
-    Card(
+    OdinCard(
         onClick = onToggle,
         modifier = Modifier.fillMaxWidth(),
     ) {

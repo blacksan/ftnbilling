@@ -1,6 +1,6 @@
 package ke.co.ftw.ftnadmin.ui.onu
 
-import ke.co.ftw.ftnadmin.ui.common.DangerButton
+import ke.co.ftw.ftnadmin.ui.designsystem.component.DangerButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -36,25 +36,25 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import ke.co.ftw.ftnadmin.R
-import ke.co.ftw.ftnadmin.ui.common.OdinIcons
-import ke.co.ftw.ftnadmin.ui.common.EmptyState
+import ke.co.ftw.ftnadmin.ui.designsystem.icon.OdinIcons
+import ke.co.ftw.ftnadmin.ui.designsystem.component.EmptyState
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ke.co.ftw.ftnadmin.core.network.UserInfo
 import ke.co.ftw.ftnadmin.data.onu.Onu
-import ke.co.ftw.ftnadmin.ui.common.AccountPicker
-import ke.co.ftw.ftnadmin.ui.common.AppTopBar
-import ke.co.ftw.ftnadmin.ui.common.CenteredLoading
-import ke.co.ftw.ftnadmin.ui.common.ErrorState
-import ke.co.ftw.ftnadmin.ui.common.LabeledValue
-import ke.co.ftw.ftnadmin.ui.common.Loadable
-import ke.co.ftw.ftnadmin.ui.common.LocalContainer
-import ke.co.ftw.ftnadmin.ui.common.SectionCard
-import ke.co.ftw.ftnadmin.ui.common.FormSheet
-import ke.co.ftw.ftnadmin.ui.common.StatusChip
-import ke.co.ftw.ftnadmin.ui.common.Tone
-import ke.co.ftw.ftnadmin.ui.common.vmFactory
+import ke.co.ftw.ftnadmin.ui.components.AccountPicker
+import ke.co.ftw.ftnadmin.ui.designsystem.component.AppTopBar
+import ke.co.ftw.ftnadmin.ui.designsystem.component.CenteredLoading
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ErrorState
+import ke.co.ftw.ftnadmin.ui.designsystem.component.LabeledValue
+import ke.co.ftw.ftnadmin.core.result.Loadable
+import ke.co.ftw.ftnadmin.ui.app.LocalContainer
+import ke.co.ftw.ftnadmin.ui.designsystem.component.SectionCard
+import ke.co.ftw.ftnadmin.ui.designsystem.component.FormSheet
+import ke.co.ftw.ftnadmin.ui.designsystem.component.StatusChip
+import ke.co.ftw.ftnadmin.ui.designsystem.component.Tone
+import ke.co.ftw.ftnadmin.ui.app.vmFactory
 
 /** The ONUs of one router: who they are, which house each is linked to, link and unlink, and the register warnings. */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)

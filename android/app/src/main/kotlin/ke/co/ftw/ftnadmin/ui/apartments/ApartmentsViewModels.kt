@@ -12,9 +12,9 @@ import ke.co.ftw.ftnadmin.domain.ApartmentForm
 import ke.co.ftw.ftnadmin.domain.Gps
 import ke.co.ftw.ftnadmin.domain.GpsPoint
 import ke.co.ftw.ftnadmin.domain.Site
-import ke.co.ftw.ftnadmin.ui.common.Loadable
-import ke.co.ftw.ftnadmin.ui.common.apiResult
-import ke.co.ftw.ftnadmin.ui.common.userMessage
+import ke.co.ftw.ftnadmin.core.result.Loadable
+import ke.co.ftw.ftnadmin.core.result.apiResult
+import ke.co.ftw.ftnadmin.core.result.userMessage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow

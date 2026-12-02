@@ -713,4 +713,7 @@
     <string name="ui_last_seen">last seen %1$s</string>
     <string name="ui_seen">seen %1$s</string>
     <string name="ui_looks_like">looks like %1$s</string>
+    <string name="period_today">Today</string>
+    <string name="period_7d">7 days</string>
+    <string name="period_30d">30 days</string>
 </resources>

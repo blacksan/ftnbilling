@@ -10,9 +10,9 @@ import ke.co.ftw.ftnadmin.data.routers.ClientsResponse
 import ke.co.ftw.ftnadmin.data.routers.NetInterface
 import ke.co.ftw.ftnadmin.data.routers.RouterLiveRepository
 import ke.co.ftw.ftnadmin.data.sites.NewDevicesRepository
-import ke.co.ftw.ftnadmin.ui.common.Loadable
-import ke.co.ftw.ftnadmin.ui.common.apiResult
-import ke.co.ftw.ftnadmin.ui.common.userMessage
+import ke.co.ftw.ftnadmin.core.result.Loadable
+import ke.co.ftw.ftnadmin.core.result.apiResult
+import ke.co.ftw.ftnadmin.core.result.userMessage
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job

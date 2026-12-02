@@ -3,9 +3,9 @@ package ke.co.ftw.ftnadmin.ui.customers.add
 import androidx.compose.ui.semantics.Role
 import ke.co.ftw.ftnadmin.R
 import androidx.compose.ui.res.stringResource
-import ke.co.ftw.ftnadmin.ui.common.CardPadding
-import ke.co.ftw.ftnadmin.ui.theme.GeistMono
-import ke.co.ftw.ftnadmin.ui.common.OdinIcons
+import ke.co.ftw.ftnadmin.ui.designsystem.component.CardPadding
+import ke.co.ftw.ftnadmin.ui.designsystem.theme.GeistMono
+import ke.co.ftw.ftnadmin.ui.designsystem.icon.OdinIcons
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,14 +25,14 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Button
-import ke.co.ftw.ftnadmin.ui.common.Card
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinCard
 import androidx.compose.material3.CardDefaults
-import ke.co.ftw.ftnadmin.ui.common.PillChip
+import ke.co.ftw.ftnadmin.ui.designsystem.component.PillChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import ke.co.ftw.ftnadmin.ui.common.OdinTextField
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -55,22 +55,22 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ke.co.ftw.ftnadmin.data.routers.Client
 import ke.co.ftw.ftnadmin.domain.ServicePackage
-import ke.co.ftw.ftnadmin.ui.common.ApartmentField
-import ke.co.ftw.ftnadmin.ui.common.ApartmentPickerSheet
-import ke.co.ftw.ftnadmin.ui.common.AppTopBar
-import ke.co.ftw.ftnadmin.ui.common.ChipLabel
-import ke.co.ftw.ftnadmin.ui.common.ChipRow
-import ke.co.ftw.ftnadmin.ui.common.LabeledValue
-import ke.co.ftw.ftnadmin.ui.common.Loadable
-import ke.co.ftw.ftnadmin.ui.common.LoadingSpinner
-import ke.co.ftw.ftnadmin.ui.common.LocalContainer
-import ke.co.ftw.ftnadmin.ui.common.StatusChip
-import ke.co.ftw.ftnadmin.ui.common.SwitchRow
-import ke.co.ftw.ftnadmin.ui.common.StatusDot
-import ke.co.ftw.ftnadmin.ui.common.Tone
-import ke.co.ftw.ftnadmin.ui.common.formatDuration
+import ke.co.ftw.ftnadmin.ui.components.ApartmentField
+import ke.co.ftw.ftnadmin.ui.components.ApartmentPickerSheet
+import ke.co.ftw.ftnadmin.ui.designsystem.component.AppTopBar
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ChipLabel
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ChipRow
+import ke.co.ftw.ftnadmin.ui.designsystem.component.LabeledValue
+import ke.co.ftw.ftnadmin.core.result.Loadable
+import ke.co.ftw.ftnadmin.ui.designsystem.component.LoadingSpinner
+import ke.co.ftw.ftnadmin.ui.app.LocalContainer
+import ke.co.ftw.ftnadmin.ui.designsystem.component.StatusChip
+import ke.co.ftw.ftnadmin.ui.designsystem.component.SwitchRow
+import ke.co.ftw.ftnadmin.ui.components.StatusDot
+import ke.co.ftw.ftnadmin.ui.designsystem.component.Tone
+import ke.co.ftw.ftnadmin.ui.components.formatDuration
 import ke.co.ftw.ftnadmin.ui.common.formatKes
-import ke.co.ftw.ftnadmin.ui.common.vmFactory
+import ke.co.ftw.ftnadmin.ui.app.vmFactory
 import ke.co.ftw.ftnadmin.ui.customers.macConflictText
 
 @Composable
@@ -130,7 +130,7 @@ fun AddCustomerScreen(routerId: String?, mac: String?, onBack: () -> Unit, onOpe
 
 @Composable
 private fun StepCard(number: Int, title: String, content: @Composable () -> Unit) {
-    Card(
+    OdinCard(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -282,7 +282,7 @@ private fun Form(ui: AddCustomerUiState, vm: AddCustomerViewModel) {
             }
         }
     }
-    Card(modifier = Modifier.fillMaxWidth()) {
+    OdinCard(modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 SwitchRow(checked = ui.activate, onChange = vm::onActivate, label = stringResource(R.string.ui_activate_now))
@@ -300,7 +300,7 @@ private fun Form(ui: AddCustomerUiState, vm: AddCustomerViewModel) {
 @Composable
 private fun PackageCard(p: ServicePackage, selected: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Card(
+    OdinCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -323,7 +323,7 @@ private fun PackageCard(p: ServicePackage, selected: Boolean, onClick: () -> Uni
 @Composable
 private fun DeviceCard(c: Client, selected: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Card(
+    OdinCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -352,11 +352,11 @@ private fun DeviceCard(c: Client, selected: Boolean, onClick: () -> Unit) {
 private fun ResultCard(a: AddedCustomer, onOpen: () -> Unit, onAnother: () -> Unit, onRecheck: () -> Unit, onDone: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val (container, content) = when (a.status) {
-        ProvisionStatus.Provisioned -> ke.co.ftw.ftnadmin.ui.theme.AppTheme.extended.let { it.successContainer to it.onSuccessContainer }
-        ProvisionStatus.Queued, ProvisionStatus.Working -> ke.co.ftw.ftnadmin.ui.theme.AppTheme.extended.let { it.warningContainer to it.onWarningContainer }
+        ProvisionStatus.Provisioned -> ke.co.ftw.ftnadmin.ui.designsystem.theme.AppTheme.extended.let { it.successContainer to it.onSuccessContainer }
+        ProvisionStatus.Queued, ProvisionStatus.Working -> ke.co.ftw.ftnadmin.ui.designsystem.theme.AppTheme.extended.let { it.warningContainer to it.onWarningContainer }
         is ProvisionStatus.Failed -> scheme.errorContainer to scheme.onErrorContainer
     }
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = container, contentColor = content)) {
+    OdinCard(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = container, contentColor = content)) {
         Column(Modifier.padding(CardPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 when (a.status) {
@@ -375,7 +375,7 @@ private fun ResultCard(a: AddedCustomer, onOpen: () -> Unit, onAnother: () -> Un
             }
         }
     }
-    Card(Modifier.fillMaxWidth()) {
+    OdinCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(stringResource(R.string.ui_customer_created), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
             LabeledValue(stringResource(R.string.apartment), a.account.apartment?.name.orEmpty())

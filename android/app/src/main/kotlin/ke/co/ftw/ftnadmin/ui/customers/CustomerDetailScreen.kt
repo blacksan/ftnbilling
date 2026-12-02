@@ -10,17 +10,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import ke.co.ftw.ftnadmin.ui.common.Card
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import ke.co.ftw.ftnadmin.ui.common.PillChip
-import ke.co.ftw.ftnadmin.ui.common.LoadingSpinner
+import ke.co.ftw.ftnadmin.ui.designsystem.component.PillChip
+import ke.co.ftw.ftnadmin.ui.designsystem.component.LoadingSpinner
 import androidx.compose.foundation.layout.Column
-import ke.co.ftw.ftnadmin.ui.common.OdinTextField
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -43,40 +43,40 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ke.co.ftw.ftnadmin.R
-import ke.co.ftw.ftnadmin.ui.common.CardPadding
+import ke.co.ftw.ftnadmin.ui.designsystem.component.CardPadding
 import ke.co.ftw.ftnadmin.core.network.MacOwner
 import ke.co.ftw.ftnadmin.core.network.UserInfo
 import ke.co.ftw.ftnadmin.domain.Account
-import ke.co.ftw.ftnadmin.ui.common.ApartmentField
-import ke.co.ftw.ftnadmin.ui.common.ApartmentPickerSheet
-import ke.co.ftw.ftnadmin.ui.common.AppTopBar
-import ke.co.ftw.ftnadmin.ui.common.CenteredLoading
-import ke.co.ftw.ftnadmin.ui.common.CheckRow
-import ke.co.ftw.ftnadmin.ui.common.FormSheet
-import ke.co.ftw.ftnadmin.ui.common.MonoText
-import ke.co.ftw.ftnadmin.ui.common.SwitchRow
+import ke.co.ftw.ftnadmin.ui.components.ApartmentField
+import ke.co.ftw.ftnadmin.ui.components.ApartmentPickerSheet
+import ke.co.ftw.ftnadmin.ui.designsystem.component.AppTopBar
+import ke.co.ftw.ftnadmin.ui.designsystem.component.CenteredLoading
+import ke.co.ftw.ftnadmin.ui.designsystem.component.CheckRow
+import ke.co.ftw.ftnadmin.ui.designsystem.component.FormSheet
+import ke.co.ftw.ftnadmin.ui.designsystem.component.MonoText
+import ke.co.ftw.ftnadmin.ui.designsystem.component.SwitchRow
 import ke.co.ftw.ftnadmin.ui.common.accountCardTitle
 import ke.co.ftw.ftnadmin.ui.common.customerBarTitle
 import ke.co.ftw.ftnadmin.ui.common.formatPhone
 import ke.co.ftw.ftnadmin.ui.common.leaseLabel
-import ke.co.ftw.ftnadmin.ui.common.onlineStateRes
+import ke.co.ftw.ftnadmin.ui.components.onlineStateRes
 import ke.co.ftw.ftnadmin.ui.common.paymentMethodLabel
 import ke.co.ftw.ftnadmin.ui.equipment.onuStatusLabel
-import ke.co.ftw.ftnadmin.ui.theme.GeistMono
-import ke.co.ftw.ftnadmin.ui.common.ErrorState
-import ke.co.ftw.ftnadmin.ui.common.LabeledValue
-import ke.co.ftw.ftnadmin.ui.common.Loadable
-import ke.co.ftw.ftnadmin.ui.common.LocalContainer
-import ke.co.ftw.ftnadmin.ui.common.PackagePicker
-import ke.co.ftw.ftnadmin.ui.common.SectionCard
-import ke.co.ftw.ftnadmin.ui.common.StatusChip
-import ke.co.ftw.ftnadmin.ui.common.Tone
+import ke.co.ftw.ftnadmin.ui.designsystem.theme.GeistMono
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ErrorState
+import ke.co.ftw.ftnadmin.ui.designsystem.component.LabeledValue
+import ke.co.ftw.ftnadmin.core.result.Loadable
+import ke.co.ftw.ftnadmin.ui.app.LocalContainer
+import ke.co.ftw.ftnadmin.ui.components.PackagePicker
+import ke.co.ftw.ftnadmin.ui.designsystem.component.SectionCard
+import ke.co.ftw.ftnadmin.ui.designsystem.component.StatusChip
+import ke.co.ftw.ftnadmin.ui.designsystem.component.Tone
 import ke.co.ftw.ftnadmin.ui.common.ageText
 import ke.co.ftw.ftnadmin.ui.common.formatBytes
 import ke.co.ftw.ftnadmin.ui.common.formatDateTime
 import ke.co.ftw.ftnadmin.ui.common.expiryText
 import ke.co.ftw.ftnadmin.ui.common.formatKes
-import ke.co.ftw.ftnadmin.ui.common.vmFactory
+import ke.co.ftw.ftnadmin.ui.app.vmFactory
 import ke.co.ftw.ftnadmin.ui.onu.WifiCard
 import ke.co.ftw.ftnadmin.ui.onu.WifiViewModel
 
@@ -441,7 +441,7 @@ private fun MacSheet(account: Account, ui: DetailUiState, vm: CustomerDetailView
 /** Shown for a 409 mac_in_use: says exactly which house and building already own the MAC. */
 @Composable
 fun MacConflictNotice(owner: MacOwner, onOpen: ((String) -> Unit)? = null) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer)) {
+    OdinCard(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer)) {
         Column(Modifier.padding(CardPadding), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.mac_in_use), style = MaterialTheme.typography.titleSmall)
             Text(macConflictText(owner), style = MaterialTheme.typography.bodyMedium)

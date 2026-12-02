@@ -1,7 +1,7 @@
 package ke.co.ftw.ftnadmin.ui.payments
 
 import androidx.compose.foundation.layout.Arrangement
-import ke.co.ftw.ftnadmin.ui.common.OdinIcons
+import ke.co.ftw.ftnadmin.ui.designsystem.icon.OdinIcons
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -18,13 +18,13 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.LocalTextStyle
-import ke.co.ftw.ftnadmin.ui.common.Card
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import ke.co.ftw.ftnadmin.ui.common.PillChip
+import ke.co.ftw.ftnadmin.ui.designsystem.component.PillChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import ke.co.ftw.ftnadmin.ui.common.OdinTextField
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -51,31 +51,31 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ke.co.ftw.ftnadmin.R
-import ke.co.ftw.ftnadmin.ui.common.EmptyState
-import ke.co.ftw.ftnadmin.ui.common.ListGap
-import ke.co.ftw.ftnadmin.ui.common.CardPadding
+import ke.co.ftw.ftnadmin.ui.designsystem.component.EmptyState
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ListGap
+import ke.co.ftw.ftnadmin.ui.designsystem.component.CardPadding
 import ke.co.ftw.ftnadmin.core.network.UserInfo
-import ke.co.ftw.ftnadmin.ui.common.FormSheet
-import ke.co.ftw.ftnadmin.ui.common.MonoText
+import ke.co.ftw.ftnadmin.ui.designsystem.component.FormSheet
+import ke.co.ftw.ftnadmin.ui.designsystem.component.MonoText
 import ke.co.ftw.ftnadmin.ui.common.formatPhone
 import ke.co.ftw.ftnadmin.ui.common.houseText
 import ke.co.ftw.ftnadmin.ui.common.paymentMethodLabel
-import ke.co.ftw.ftnadmin.ui.theme.GeistMono
+import ke.co.ftw.ftnadmin.ui.designsystem.theme.GeistMono
 import ke.co.ftw.ftnadmin.domain.Payment
-import ke.co.ftw.ftnadmin.ui.common.AccountPicker
-import ke.co.ftw.ftnadmin.ui.common.CardTone
-import ke.co.ftw.ftnadmin.ui.common.StatCard
-import ke.co.ftw.ftnadmin.ui.common.TabScaffold
-import ke.co.ftw.ftnadmin.ui.common.ChipLabel
-import ke.co.ftw.ftnadmin.ui.common.ChipRow
-import ke.co.ftw.ftnadmin.ui.common.LoadingSpinner
-import ke.co.ftw.ftnadmin.ui.common.LocalContainer
-import ke.co.ftw.ftnadmin.ui.common.PackagePicker
-import ke.co.ftw.ftnadmin.ui.common.StatusChip
-import ke.co.ftw.ftnadmin.ui.common.Tone
+import ke.co.ftw.ftnadmin.ui.components.AccountPicker
+import ke.co.ftw.ftnadmin.ui.designsystem.component.CardTone
+import ke.co.ftw.ftnadmin.ui.designsystem.component.StatCard
+import ke.co.ftw.ftnadmin.ui.components.TabScaffold
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ChipLabel
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ChipRow
+import ke.co.ftw.ftnadmin.ui.designsystem.component.LoadingSpinner
+import ke.co.ftw.ftnadmin.ui.app.LocalContainer
+import ke.co.ftw.ftnadmin.ui.components.PackagePicker
+import ke.co.ftw.ftnadmin.ui.designsystem.component.StatusChip
+import ke.co.ftw.ftnadmin.ui.designsystem.component.Tone
 import ke.co.ftw.ftnadmin.ui.common.formatDateTime
 import ke.co.ftw.ftnadmin.ui.common.formatKes
-import ke.co.ftw.ftnadmin.ui.common.vmFactory
+import ke.co.ftw.ftnadmin.ui.app.vmFactory
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -213,7 +213,7 @@ internal fun summaryColumns(widthDp: Float, fontScale: Float): Int {
 
 @Composable
 private fun PaymentRow(p: Payment, canAssign: Boolean, onAssign: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    OdinCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(CardPadding), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                 Text(formatKes(p.amountKes), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, modifier = Modifier.weight(1f))

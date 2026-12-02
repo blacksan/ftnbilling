@@ -1,5 +1,7 @@
 package ke.co.ftw.ftnadmin.ui.routers
 
+import ke.co.ftw.ftnadmin.ui.common.labelRes
+import ke.co.ftw.ftnadmin.domain.network.Period
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -16,22 +18,21 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ke.co.ftw.ftnadmin.R
 import ke.co.ftw.ftnadmin.data.routers.Availability
-import ke.co.ftw.ftnadmin.ui.common.ChipLabel
-import ke.co.ftw.ftnadmin.ui.common.ChipRow
-import ke.co.ftw.ftnadmin.ui.common.LabeledValue
-import ke.co.ftw.ftnadmin.ui.common.Loadable
-import ke.co.ftw.ftnadmin.ui.common.LoadingSpinner
-import ke.co.ftw.ftnadmin.ui.common.LocalContainer
-import ke.co.ftw.ftnadmin.ui.common.PillChip
-import ke.co.ftw.ftnadmin.ui.common.SectionCard
-import ke.co.ftw.ftnadmin.ui.common.UPTIME_PERIODS
-import ke.co.ftw.ftnadmin.ui.common.UptimeChart
-import ke.co.ftw.ftnadmin.ui.common.UptimeHistory
-import ke.co.ftw.ftnadmin.ui.common.apiResult
-import ke.co.ftw.ftnadmin.ui.common.isMissingEndpoint
-import ke.co.ftw.ftnadmin.ui.common.toHistory
-import ke.co.ftw.ftnadmin.ui.common.userMessage
-import ke.co.ftw.ftnadmin.ui.common.vmFactory
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ChipLabel
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ChipRow
+import ke.co.ftw.ftnadmin.ui.designsystem.component.LabeledValue
+import ke.co.ftw.ftnadmin.core.result.Loadable
+import ke.co.ftw.ftnadmin.ui.designsystem.component.LoadingSpinner
+import ke.co.ftw.ftnadmin.ui.app.LocalContainer
+import ke.co.ftw.ftnadmin.ui.designsystem.component.PillChip
+import ke.co.ftw.ftnadmin.ui.designsystem.component.SectionCard
+import ke.co.ftw.ftnadmin.ui.designsystem.chart.UptimeChart
+import ke.co.ftw.ftnadmin.domain.network.UptimeHistory
+import ke.co.ftw.ftnadmin.core.result.apiResult
+import ke.co.ftw.ftnadmin.domain.network.isMissingEndpoint
+import ke.co.ftw.ftnadmin.domain.network.toHistory
+import ke.co.ftw.ftnadmin.core.result.userMessage
+import ke.co.ftw.ftnadmin.ui.app.vmFactory
 import java.util.Locale
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,59 +42,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-
-data class RouterUptimeUiState(
-    val period: String = "today",
-    /** Ready(null) means the server has no history to draw (no API yet, or the monitor is off). */
-    val history: Loadable<UptimeHistory?> = Loadable.Loading,
-)
-
-/**
- * The router page's uptime chart: `GET /routers/{id}/availability?period=` for Today, 7 days or 30 days. One request at a
- * time (a new period or refresh cancels the one in flight); a 404 from a server without the API means "no history".
- */
-class RouterUptimeViewModel(
-    private val routerId: String,
-    private val load: suspend (routerId: String, period: String) -> Availability,
-) : ViewModel() {
-    private val _state = MutableStateFlow(RouterUptimeUiState())
-    val state: StateFlow<RouterUptimeUiState> = _state.asStateFlow()
-    private var job: Job? = null
-
-    init {
-        fetch()
-    }
-
-    fun setPeriod(p: String) {
-        if (p == _state.value.period) return
-        _state.update { it.copy(period = p, history = Loadable.Loading) }
-        fetch()
-    }
-
-    fun refresh() = fetch()
-
-    private fun fetch() {
-        job?.cancel()
-        val period = _state.value.period
-        job = viewModelScope.launch {
-            val r = apiResult { load(routerId, period) }
-            _state.update { cur ->
-                if (cur.period != period) return@update cur
-                r.fold(
-                    { a -> cur.copy(history = Loadable.Ready(a.toHistory())) },
-                    { e ->
-                        when {
-                            e.isMissingEndpoint() -> cur.copy(history = Loadable.Ready(null))
-                            // Keep a chart already shown; otherwise say what failed (with Retry), never spin.
-                            (cur.history as? Loadable.Ready)?.value != null -> cur
-                            else -> cur.copy(history = Loadable.Failed(e.userMessage()))
-                        }
-                    },
-                )
-            }
-        }
-    }
-}
 
 /** The router page's uptime view model (the page's pull to refresh also refreshes it). */
 @Composable
@@ -111,7 +59,7 @@ fun RouterUptimeSection(vm: RouterUptimeViewModel, modifier: Modifier = Modifier
     val ui by vm.state.collectAsStateWithLifecycle()
     SectionCard(stringResource(R.string.ui_uptime), modifier) {
         ChipRow(horizontalPadding = 0.dp, exclusive = true) {
-            UPTIME_PERIODS.forEach { (p, label) -> PillChip(selected = ui.period == p, onClick = { vm.setPeriod(p) }, label = { ChipLabel(label) }, role = Role.RadioButton) }
+            Period.entries.forEach { p -> PillChip(selected = ui.period == p, onClick = { vm.setPeriod(p) }, label = { ChipLabel(stringResource(p.labelRes)) }, role = Role.RadioButton) }
         }
         when (val h = ui.history) {
             Loadable.Loading -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { LoadingSpinner() }
@@ -125,7 +73,7 @@ fun RouterUptimeSection(vm: RouterUptimeViewModel, modifier: Modifier = Modifier
                     Text(stringResource(R.string.ui_history_not_available_yet), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     LabeledValue(stringResource(R.string.ui_up_for_the_period), v.overallPct?.let { String.format(Locale.US, "%.2f %%", it) } ?: "-")
-                    if (v.pct.size > 1) UptimeChart(v) else Text(stringResource(R.string.ui_no_samples_yet), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (v.pct.size > 1) UptimeChart(v.times, v.pct, v.bucketS, overallPct = v.overallPct, end = v.end) else Text(stringResource(R.string.ui_no_samples_yet), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

@@ -29,27 +29,27 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ke.co.ftw.ftnadmin.data.routers.RouterLive
-import ke.co.ftw.ftnadmin.ui.common.Card
-import ke.co.ftw.ftnadmin.ui.common.CardTone
-import ke.co.ftw.ftnadmin.ui.common.ChipRow
-import ke.co.ftw.ftnadmin.ui.common.Loadable
-import ke.co.ftw.ftnadmin.ui.common.LoadingSpinner
-import ke.co.ftw.ftnadmin.ui.common.LocalContainer
-import ke.co.ftw.ftnadmin.ui.common.OverlineLabel
-import ke.co.ftw.ftnadmin.ui.common.RingStatCard
-import ke.co.ftw.ftnadmin.ui.common.StatCard
-import ke.co.ftw.ftnadmin.ui.common.StatusChip
-import ke.co.ftw.ftnadmin.ui.common.ThroughputChart
-import ke.co.ftw.ftnadmin.ui.common.Tone
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinCard
+import ke.co.ftw.ftnadmin.ui.designsystem.component.CardTone
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ChipRow
+import ke.co.ftw.ftnadmin.core.result.Loadable
+import ke.co.ftw.ftnadmin.ui.designsystem.component.LoadingSpinner
+import ke.co.ftw.ftnadmin.ui.app.LocalContainer
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OverlineLabel
+import ke.co.ftw.ftnadmin.ui.designsystem.component.RingStatCard
+import ke.co.ftw.ftnadmin.ui.designsystem.component.StatCard
+import ke.co.ftw.ftnadmin.ui.designsystem.component.StatusChip
+import ke.co.ftw.ftnadmin.ui.designsystem.chart.ThroughputChart
+import ke.co.ftw.ftnadmin.ui.designsystem.component.Tone
 import ke.co.ftw.ftnadmin.ui.common.ageText
 import ke.co.ftw.ftnadmin.ui.common.formatKes
 import ke.co.ftw.ftnadmin.ui.common.formatPct
 import ke.co.ftw.ftnadmin.ui.common.formatUptime
-import ke.co.ftw.ftnadmin.ui.common.parseInstant
-import ke.co.ftw.ftnadmin.ui.common.sampleTimes
+import ke.co.ftw.ftnadmin.core.util.parseInstant
+import ke.co.ftw.ftnadmin.ui.designsystem.chart.sampleTimes
 import ke.co.ftw.ftnadmin.ui.common.splitBps
-import ke.co.ftw.ftnadmin.ui.common.tileColors
-import ke.co.ftw.ftnadmin.ui.common.vmFactory
+import ke.co.ftw.ftnadmin.ui.designsystem.component.tileColors
+import ke.co.ftw.ftnadmin.ui.app.vmFactory
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.Locale
 
@@ -196,7 +196,7 @@ private fun ThroughputHero(l: RouterLive) {
         if (l.wan.capMbps > 0) append(" of ").append(l.wan.capMbps).append(" Mbps")
     }
     val desc = "Throughput, down ${down.first} ${down.second}, up ${up.first} ${up.second}, $wanText, $wanLine"
-    Card(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = desc }) {
+    OdinCard(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = desc }) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 14.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 OverlineLabel(stringResource(R.string.ui_throughput), Modifier.weight(1f))

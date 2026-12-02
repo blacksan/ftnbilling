@@ -12,7 +12,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import ke.co.ftw.ftnadmin.ui.common.OdinTextField
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,12 +25,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ke.co.ftw.ftnadmin.data.sites.JoinCommand
 import ke.co.ftw.ftnadmin.data.sites.SetupState
-import ke.co.ftw.ftnadmin.ui.common.ChipRow
-import ke.co.ftw.ftnadmin.ui.common.Loadable
-import ke.co.ftw.ftnadmin.ui.common.LoadingSpinner
-import ke.co.ftw.ftnadmin.ui.common.SectionCard
-import ke.co.ftw.ftnadmin.ui.common.StatusChip
-import ke.co.ftw.ftnadmin.ui.common.Tone
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ChipRow
+import ke.co.ftw.ftnadmin.core.result.Loadable
+import ke.co.ftw.ftnadmin.ui.designsystem.component.LoadingSpinner
+import ke.co.ftw.ftnadmin.ui.designsystem.component.SectionCard
+import ke.co.ftw.ftnadmin.ui.designsystem.component.StatusChip
+import ke.co.ftw.ftnadmin.ui.designsystem.component.Tone
 
 /** The four setup steps (script fetched, tunnel up, server login, checks green) and what to do next. */
 @Composable

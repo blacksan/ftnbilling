@@ -1,9 +1,9 @@
 package ke.co.ftw.ftnadmin.ui.newdevices
 
 import androidx.compose.foundation.layout.heightIn
-import ke.co.ftw.ftnadmin.ui.common.DangerButton
+import ke.co.ftw.ftnadmin.ui.designsystem.component.DangerButton
 import androidx.compose.foundation.background
-import ke.co.ftw.ftnadmin.ui.common.OdinIcons
+import ke.co.ftw.ftnadmin.ui.designsystem.icon.OdinIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,16 +23,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Button
-import ke.co.ftw.ftnadmin.ui.common.Card
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import ke.co.ftw.ftnadmin.ui.common.PillChip
+import ke.co.ftw.ftnadmin.ui.designsystem.component.PillChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import ke.co.ftw.ftnadmin.ui.common.OdinTextField
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -59,7 +59,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ke.co.ftw.ftnadmin.core.network.UserInfo
 import ke.co.ftw.ftnadmin.domain.NewDevice
 import ke.co.ftw.ftnadmin.domain.PendingRegistration
-import ke.co.ftw.ftnadmin.ui.common.AccountPicker
+import ke.co.ftw.ftnadmin.ui.components.AccountPicker
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.imePadding
@@ -74,30 +74,28 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import ke.co.ftw.ftnadmin.R
-import ke.co.ftw.ftnadmin.ui.common.ListGap
-import ke.co.ftw.ftnadmin.ui.common.CardPadding
-import ke.co.ftw.ftnadmin.ui.common.OdinSheet
-import ke.co.ftw.ftnadmin.ui.common.ChipRow
-import ke.co.ftw.ftnadmin.ui.common.ChipLabel
-import ke.co.ftw.ftnadmin.ui.common.ApartmentField
-import ke.co.ftw.ftnadmin.ui.common.ApartmentPickerSheet
-import ke.co.ftw.ftnadmin.ui.common.FormSheet
-import ke.co.ftw.ftnadmin.ui.common.MonoText
-import ke.co.ftw.ftnadmin.ui.common.RadioRow
-import ke.co.ftw.ftnadmin.ui.common.StatusDot
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ListGap
+import ke.co.ftw.ftnadmin.ui.designsystem.component.CardPadding
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinSheet
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ChipRow
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ChipLabel
+import ke.co.ftw.ftnadmin.ui.components.ApartmentField
+import ke.co.ftw.ftnadmin.ui.components.ApartmentPickerSheet
+import ke.co.ftw.ftnadmin.ui.designsystem.component.FormSheet
+import ke.co.ftw.ftnadmin.ui.designsystem.component.MonoText
+import ke.co.ftw.ftnadmin.ui.designsystem.component.RadioRow
+import ke.co.ftw.ftnadmin.ui.components.StatusDot
 import ke.co.ftw.ftnadmin.ui.common.houseText
-import ke.co.ftw.ftnadmin.ui.theme.GeistMono
-import ke.co.ftw.ftnadmin.ui.common.AppTopBar
-import ke.co.ftw.ftnadmin.ui.common.CenteredLoading
-import ke.co.ftw.ftnadmin.ui.common.ChipLabel
-import ke.co.ftw.ftnadmin.ui.common.ChipRow
-import ke.co.ftw.ftnadmin.ui.common.EmptyState
-import ke.co.ftw.ftnadmin.ui.common.ErrorState
-import ke.co.ftw.ftnadmin.ui.common.Loadable
-import ke.co.ftw.ftnadmin.ui.common.LocalContainer
-import ke.co.ftw.ftnadmin.ui.common.PackagePicker
+import ke.co.ftw.ftnadmin.ui.designsystem.theme.GeistMono
+import ke.co.ftw.ftnadmin.ui.designsystem.component.AppTopBar
+import ke.co.ftw.ftnadmin.ui.designsystem.component.CenteredLoading
+import ke.co.ftw.ftnadmin.ui.designsystem.component.EmptyState
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ErrorState
+import ke.co.ftw.ftnadmin.core.result.Loadable
+import ke.co.ftw.ftnadmin.ui.app.LocalContainer
+import ke.co.ftw.ftnadmin.ui.components.PackagePicker
 import ke.co.ftw.ftnadmin.ui.common.ageText
-import ke.co.ftw.ftnadmin.ui.common.vmFactory
+import ke.co.ftw.ftnadmin.ui.app.vmFactory
 import ke.co.ftw.ftnadmin.ui.customers.MacConflictNotice
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -207,7 +205,7 @@ fun NewDevicesScreen(siteId: String?, user: UserInfo, onBack: () -> Unit, onOpen
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RegistrationRow(r: PendingRegistration, canDecide: Boolean, onApprove: () -> Unit, onReject: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+    OdinCard(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Column(Modifier.padding(CardPadding), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(r.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
             Text(
@@ -305,7 +303,7 @@ private fun ApproveDialog(r: PendingRegistration, mac: String, busy: Boolean, vm
 @Composable
 private fun DeviceRow(d: NewDevice, onClick: () -> Unit) {
     val clipboard = LocalClipboardManager.current
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    OdinCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(CardPadding), verticalAlignment = Alignment.CenterVertically) {
             // The same dot as everywhere else (green online); the line below says "online" or when it was last seen.
             StatusDot(if (d.online) true else null, describe = false)
@@ -481,7 +479,7 @@ private fun DeviceSheetContent(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BelongsToSection(sheet: DeviceSheet, b: ke.co.ftw.ftnadmin.domain.BelongsTo, vm: NewDevicesViewModel) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer)) {
+    OdinCard(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer)) {
         Column(Modifier.padding(CardPadding), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(b.text, style = MaterialTheme.typography.titleSmall)
             Text(

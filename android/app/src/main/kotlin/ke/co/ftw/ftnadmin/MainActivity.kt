@@ -15,10 +15,10 @@ import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import ke.co.ftw.ftnadmin.core.prefs.ThemeMode
-import ke.co.ftw.ftnadmin.ui.common.LocalContainer
+import ke.co.ftw.ftnadmin.ui.app.LocalContainer
 import ke.co.ftw.ftnadmin.ui.nav.AppNav
-import ke.co.ftw.ftnadmin.ui.theme.AppTheme
-import ke.co.ftw.ftnadmin.ui.theme.supportsDynamicTheming
+import ke.co.ftw.ftnadmin.ui.designsystem.theme.AppTheme
+import ke.co.ftw.ftnadmin.ui.designsystem.theme.supportsDynamicTheming
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -29,7 +29,7 @@ class MainActivity : AppCompatActivity() {
         installSplashScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        val container = (application as FtnApp).container
+        val container = (application as OdinApp).container
 
         // Secure by default until settings are known, so nothing leaks into the recents screenshot.
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)

@@ -1,8 +1,9 @@
 package ke.co.ftw.ftnadmin.ui.equipment
 
+import ke.co.ftw.ftnadmin.ui.designsystem.theme.AppTheme
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
-import ke.co.ftw.ftnadmin.ui.common.OdinIcons
+import ke.co.ftw.ftnadmin.ui.designsystem.icon.OdinIcons
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -14,14 +15,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import ke.co.ftw.ftnadmin.ui.common.Card
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
-import ke.co.ftw.ftnadmin.ui.common.PillChip
+import ke.co.ftw.ftnadmin.ui.designsystem.component.PillChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import ke.co.ftw.ftnadmin.ui.common.OdinTextField
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -41,22 +42,21 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.res.pluralStringResource
 import ke.co.ftw.ftnadmin.R
-import ke.co.ftw.ftnadmin.ui.common.ListGap
-import ke.co.ftw.ftnadmin.ui.common.ChipRow
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ListGap
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ChipRow
 import ke.co.ftw.ftnadmin.core.network.UserInfo
-import ke.co.ftw.ftnadmin.ui.common.MonoText
+import ke.co.ftw.ftnadmin.ui.designsystem.component.MonoText
 import ke.co.ftw.ftnadmin.data.onu.RegisterItem
-import ke.co.ftw.ftnadmin.ui.common.AppTopBar
-import ke.co.ftw.ftnadmin.ui.common.CenteredLoading
-import ke.co.ftw.ftnadmin.ui.common.ChipLabel
-import ke.co.ftw.ftnadmin.ui.common.ChipRow
-import ke.co.ftw.ftnadmin.ui.common.EmptyState
-import ke.co.ftw.ftnadmin.ui.common.ErrorState
-import ke.co.ftw.ftnadmin.ui.common.Loadable
-import ke.co.ftw.ftnadmin.ui.common.LocalContainer
-import ke.co.ftw.ftnadmin.ui.common.StatusChip
-import ke.co.ftw.ftnadmin.ui.common.Tone
-import ke.co.ftw.ftnadmin.ui.common.vmFactory
+import ke.co.ftw.ftnadmin.ui.designsystem.component.AppTopBar
+import ke.co.ftw.ftnadmin.ui.designsystem.component.CenteredLoading
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ChipLabel
+import ke.co.ftw.ftnadmin.ui.designsystem.component.EmptyState
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ErrorState
+import ke.co.ftw.ftnadmin.core.result.Loadable
+import ke.co.ftw.ftnadmin.ui.app.LocalContainer
+import ke.co.ftw.ftnadmin.ui.designsystem.component.StatusChip
+import ke.co.ftw.ftnadmin.ui.designsystem.component.Tone
+import ke.co.ftw.ftnadmin.ui.app.vmFactory
 import ke.co.ftw.ftnadmin.ui.routers.RoutersTab
 import ke.co.ftw.ftnadmin.ui.routers.RoutersViewModel
 
@@ -225,7 +225,7 @@ private fun TreeBacked(
 @Composable
 private fun OltTabRow(r: OltRow, onClick: () -> Unit) {
     val o = r.olt
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    OdinCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(o.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             if (o.model.isNotBlank()) Text(o.model, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -246,7 +246,7 @@ private fun OltTabRow(r: OltRow, onClick: () -> Unit) {
 
 @Composable
 private fun OtherRow(i: RegisterItem) {
-    Card(Modifier.fillMaxWidth()) {
+    OdinCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             MonoText(i.serial.ifBlank { i.mac.ifBlank { stringResource(R.string.no_serial) } }, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             Text(
@@ -269,3 +269,18 @@ internal fun EquipmentTabChips(selected: EquipmentTab, counts: EquipmentTabCount
         }
     }
 }
+
+@Composable
+private fun EquipmentTabsSample() {
+    androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.background) {
+        EquipmentTabChips(EquipmentTab.Onu, EquipmentTabCounts(routers = 3, olts = 1, onus = 24, other = 5)) {}
+    }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(name = "Equipment tabs, 360 dp, dark", widthDp = 360)
+@Composable
+private fun EquipmentTabsDark() = AppTheme(darkTheme = true) { EquipmentTabsSample() }
+
+@androidx.compose.ui.tooling.preview.Preview(name = "Equipment tabs, 360 dp, light", widthDp = 360)
+@Composable
+private fun EquipmentTabsLight() = AppTheme(darkTheme = false) { EquipmentTabsSample() }

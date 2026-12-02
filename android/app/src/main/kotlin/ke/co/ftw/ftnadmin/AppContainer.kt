@@ -42,7 +42,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Hand-written dependency graph (single module, no Hilt); one instance for the process, owned by [FtnApp]. */
+/** Hand-written dependency graph (single module, no Hilt); one instance for the process, owned by [OdinApp]. */
 class AppContainer(app: Application) {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 

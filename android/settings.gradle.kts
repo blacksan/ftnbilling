@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ftn-admin"
+rootProject.name = "odin-admin"
 include(":app")

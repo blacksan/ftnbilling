@@ -310,3 +310,32 @@ data class Availability(
     val name: String = "",
     val status: String = "",
 )
+
+/** Readings of right now in a [NetworkSeries]: live WAN rates and the latest round trip; null when there is none. */
+@Serializable
+data class NetworkSeriesNow(
+    @SerialName("down_bps") val downBps: Long? = null,
+    @SerialName("up_bps") val upBps: Long? = null,
+    @SerialName("latency_ms") val latencyMs: Double? = null,
+)
+
+/**
+ * `GET /network/series?period=&site=` (docs/api/v11-network.md): WAN throughput summed and ping latency averaged over
+ * every router in scope, per bucket, oldest first, computed on the server as the web Overview draws it. The three series
+ * have the length of [t]; a null is a bucket without a reading (a gap). [routersIncluded] of [routersTotal] routers
+ * contributed a sample to the period.
+ */
+@Serializable
+data class NetworkSeries(
+    val period: String = "",
+    val from: String = "",
+    val to: String = "",
+    @SerialName("bucket_s") val bucketS: Long = 0,
+    val t: List<String> = emptyList(),
+    @SerialName("down_bps") val downBps: List<Long?> = emptyList(),
+    @SerialName("up_bps") val upBps: List<Long?> = emptyList(),
+    @SerialName("latency_ms") val latencyMs: List<Double?> = emptyList(),
+    @SerialName("routers_total") val routersTotal: Int = 0,
+    @SerialName("routers_included") val routersIncluded: Int = 0,
+    val now: NetworkSeriesNow = NetworkSeriesNow(),
+)

@@ -2,9 +2,9 @@ package ke.co.ftw.ftnadmin.ui.network
 
 import ke.co.ftw.ftnadmin.R
 import androidx.compose.ui.res.stringResource
-import ke.co.ftw.ftnadmin.ui.common.ListGap
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ListGap
 import androidx.compose.foundation.layout.Arrangement
-import ke.co.ftw.ftnadmin.ui.common.OdinIcons
+import ke.co.ftw.ftnadmin.ui.designsystem.icon.OdinIcons
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -22,7 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Place
-import ke.co.ftw.ftnadmin.ui.common.Card
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -69,12 +69,12 @@ import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
 import ke.co.ftw.ftnadmin.data.networkmap.NetApartment
 import ke.co.ftw.ftnadmin.ui.apartments.openMap
-import ke.co.ftw.ftnadmin.ui.common.CenteredLoading
-import ke.co.ftw.ftnadmin.ui.common.EmptyState
-import ke.co.ftw.ftnadmin.ui.common.ErrorState
-import ke.co.ftw.ftnadmin.ui.common.Loadable
-import ke.co.ftw.ftnadmin.ui.common.StatusChip
-import ke.co.ftw.ftnadmin.ui.common.OdinSheet
+import ke.co.ftw.ftnadmin.ui.designsystem.component.CenteredLoading
+import ke.co.ftw.ftnadmin.ui.designsystem.component.EmptyState
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ErrorState
+import ke.co.ftw.ftnadmin.core.result.Loadable
+import ke.co.ftw.ftnadmin.ui.designsystem.component.StatusChip
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinSheet
 
 /** Where a tap on the sheet's rows goes: the existing screens. */
 data class NetworkLinks(
@@ -310,7 +310,7 @@ fun LazyListScope.apartmentItems(ui: NetworkMapUiState, vm: NetworkMapViewModel,
     }
     items(sortedForList(ui.apartments), key = { it.id }) { a ->
         val context = LocalContext.current
-        Card(
+        OdinCard(
             onClick = { vm.select(a.id) },
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -342,7 +342,7 @@ fun LazyListScope.apartmentItems(ui: NetworkMapUiState, vm: NetworkMapViewModel,
 @Composable
 private fun NoLocationPanel(unlocated: List<NetApartment>, canWrite: Boolean, links: NetworkLinks, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
-    Card(modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+    OdinCard(modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("No location yet (${unlocated.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))

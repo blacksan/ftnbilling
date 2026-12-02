@@ -56,7 +56,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ke.co.ftw.ftnadmin.R
-import ke.co.ftw.ftnadmin.ui.common.ListGap
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ListGap
 import ke.co.ftw.ftnadmin.core.network.UserInfo
 import ke.co.ftw.ftnadmin.data.routers.NextItem
 import ke.co.ftw.ftnadmin.data.routers.Overview
@@ -65,32 +65,32 @@ import ke.co.ftw.ftnadmin.domain.Qoe
 import ke.co.ftw.ftnadmin.domain.QoeSeries
 import ke.co.ftw.ftnadmin.domain.Site
 import ke.co.ftw.ftnadmin.domain.WanStats
-import ke.co.ftw.ftnadmin.ui.common.BUCKET_S
-import ke.co.ftw.ftnadmin.ui.common.SERVER_ZONE
-import ke.co.ftw.ftnadmin.ui.common.Card
-import ke.co.ftw.ftnadmin.ui.common.Inclusion
-import ke.co.ftw.ftnadmin.ui.common.LatencyChart
-import ke.co.ftw.ftnadmin.ui.common.Loadable
-import ke.co.ftw.ftnadmin.ui.common.LoadingSpinner
-import ke.co.ftw.ftnadmin.ui.common.LocalContainer
-import ke.co.ftw.ftnadmin.ui.common.NetworkPerf
-import ke.co.ftw.ftnadmin.ui.common.OdinIcons
-import ke.co.ftw.ftnadmin.ui.common.OverlineLabel
-import ke.co.ftw.ftnadmin.ui.common.StatusChip
-import ke.co.ftw.ftnadmin.ui.common.TabScaffold
-import ke.co.ftw.ftnadmin.ui.common.ThroughputChart
-import ke.co.ftw.ftnadmin.ui.common.UptimeChart
-import ke.co.ftw.ftnadmin.ui.common.Tone
-import ke.co.ftw.ftnadmin.ui.common.bpsToMbps
-import ke.co.ftw.ftnadmin.ui.common.color
+import ke.co.ftw.ftnadmin.domain.network.BUCKET_S
+import ke.co.ftw.ftnadmin.ui.designsystem.chart.SERVER_ZONE
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinCard
+import ke.co.ftw.ftnadmin.domain.network.Inclusion
+import ke.co.ftw.ftnadmin.ui.designsystem.chart.LatencyChart
+import ke.co.ftw.ftnadmin.core.result.Loadable
+import ke.co.ftw.ftnadmin.ui.designsystem.component.LoadingSpinner
+import ke.co.ftw.ftnadmin.ui.app.LocalContainer
+import ke.co.ftw.ftnadmin.domain.network.NetworkPerf
+import ke.co.ftw.ftnadmin.ui.designsystem.icon.OdinIcons
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OverlineLabel
+import ke.co.ftw.ftnadmin.ui.designsystem.component.StatusChip
+import ke.co.ftw.ftnadmin.ui.components.TabScaffold
+import ke.co.ftw.ftnadmin.ui.designsystem.chart.ThroughputChart
+import ke.co.ftw.ftnadmin.ui.designsystem.chart.UptimeChart
+import ke.co.ftw.ftnadmin.ui.designsystem.component.Tone
+import ke.co.ftw.ftnadmin.core.util.bpsToMbps
+import ke.co.ftw.ftnadmin.ui.designsystem.component.color
 import ke.co.ftw.ftnadmin.ui.common.formatKes
-import ke.co.ftw.ftnadmin.ui.common.formatMbps
-import ke.co.ftw.ftnadmin.ui.common.networkPerf
-import ke.co.ftw.ftnadmin.ui.common.networkSummary
-import ke.co.ftw.ftnadmin.ui.common.revenueSummary
-import ke.co.ftw.ftnadmin.ui.common.tileColors
-import ke.co.ftw.ftnadmin.ui.common.vmFactory
-import ke.co.ftw.ftnadmin.ui.theme.AppTheme
+import ke.co.ftw.ftnadmin.core.util.formatMbps
+import ke.co.ftw.ftnadmin.domain.network.networkPerf
+import ke.co.ftw.ftnadmin.ui.home.networkSummary
+import ke.co.ftw.ftnadmin.ui.home.revenueSummary
+import ke.co.ftw.ftnadmin.ui.designsystem.component.tileColors
+import ke.co.ftw.ftnadmin.ui.app.vmFactory
+import ke.co.ftw.ftnadmin.ui.designsystem.theme.AppTheme
 import ke.co.ftw.ftnadmin.ui.update.UpdateCard
 import java.time.Instant
 import java.util.Locale
@@ -300,7 +300,7 @@ private fun RevenueCards(r: OverviewRevenue) {
 private fun RevenueCard(label: String, kes: Long, sub: String?, modifier: Modifier) {
     val amount = formatKes(kes).removePrefix("KES ")
     val desc = listOfNotNull(label, "KES $amount", sub).joinToString(", ")
-    Card(modifier.heightIn(min = 112.dp).semantics(mergeDescendants = true) { contentDescription = desc }) {
+    OdinCard(modifier.heightIn(min = 112.dp).semantics(mergeDescendants = true) { contentDescription = desc }) {
         Column(Modifier.padding(16.dp)) {
             OverlineLabel(label)
             Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.Bottom) {
@@ -317,7 +317,7 @@ private fun RevenueCard(label: String, kes: Long, sub: String?, modifier: Modifi
 /** A Network performance card: label row (with an optional pill), the inclusion note, then [content]. */
 @Composable
 private fun PerfCard(label: String, inclusion: Inclusion?, pill: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
+    OdinCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 OverlineLabel(label, Modifier.weight(1f))
@@ -368,7 +368,7 @@ private fun ThroughputCard(p: NetworkPerf, all: Boolean) {
             p.inclusion.none -> Muted("No routers reachable")
             else -> {
                 BigFigure(
-                    formatMbps(bpsToMbps(p.nowDownBps ?: 0)),
+                    p.nowDownBps?.let { formatMbps(bpsToMbps(it)) } ?: "-",
                     "Mbps down",
                     p.nowUpBps?.let { "${formatMbps(bpsToMbps(it))} up" },
                 )
@@ -402,7 +402,7 @@ private fun UptimeCard(p: NetworkPerf, all: Boolean) {
             pill = { if (h.total > 0) StatusChip("${h.upNow} of ${h.total} up", tone) },
         ) {
             BigFigure(h.overallPct?.let { String.format(Locale.US, "%.1f", it) } ?: "-", "% today")
-            if (h.pct.size > 1) UptimeChart(h, plotHeight = 80.dp) else Muted("No samples yet today.")
+            if (h.pct.size > 1) UptimeChart(h.times, h.pct, h.bucketS, overallPct = h.overallPct, end = h.end, plotHeight = 80.dp) else Muted("No samples yet today.")
         }
         return
     }
@@ -430,7 +430,7 @@ private fun LatencyCard(p: NetworkPerf, all: Boolean) {
             p.inclusion.none -> Muted("No routers reachable")
             else -> {
                 BigFigure(p.nowLatencyMs?.let { String.format(Locale.US, "%.0f", it) } ?: "-", "ms")
-                if (p.aggregate.latency.size > 1) LatencyChart(p.aggregate.latency, plotHeight = 80.dp, gapS = BUCKET_S) else Muted("No ping samples yet today.")
+                if (p.aggregate.latency.size > 1) LatencyChart(p.aggregate.latencyTimes, p.aggregate.latency.map { it.ms }, plotHeight = 80.dp, gapS = BUCKET_S) else Muted("No ping samples yet today.")
             }
         }
     }
@@ -449,7 +449,7 @@ private fun AttentionHeader(count: Int) {
 
 @Composable
 private fun AttentionList(next: List<NextItem>, actions: HomeActions) {
-    Card(Modifier.fillMaxWidth()) {
+    OdinCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
             next.forEachIndexed { i, n ->
                 val action: (() -> Unit)? = when {

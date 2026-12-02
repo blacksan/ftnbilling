@@ -1,5 +1,9 @@
 package ke.co.ftw.ftnadmin.ui.home
 
+import ke.co.ftw.ftnadmin.domain.network.isMissingEndpoint
+import ke.co.ftw.ftnadmin.domain.network.Period
+import ke.co.ftw.ftnadmin.data.routers.NetworkSeries
+import ke.co.ftw.ftnadmin.data.routers.ROUTER_REQUEST_PARALLELISM
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ke.co.ftw.ftnadmin.core.prefs.Settings
@@ -10,14 +14,14 @@ import ke.co.ftw.ftnadmin.data.routers.RouterLiveRepository
 import ke.co.ftw.ftnadmin.data.sites.SitesRepository
 import ke.co.ftw.ftnadmin.domain.Qoe
 import ke.co.ftw.ftnadmin.domain.Site
-import ke.co.ftw.ftnadmin.ui.common.Loadable
-import ke.co.ftw.ftnadmin.ui.common.NetworkPerf
-import ke.co.ftw.ftnadmin.ui.common.apiResult
-import ke.co.ftw.ftnadmin.ui.common.homeScope
-import ke.co.ftw.ftnadmin.ui.common.networkPerf
-import ke.co.ftw.ftnadmin.ui.common.reachableRouters
-import ke.co.ftw.ftnadmin.ui.common.toHistory
-import ke.co.ftw.ftnadmin.ui.common.userMessage
+import ke.co.ftw.ftnadmin.core.result.Loadable
+import ke.co.ftw.ftnadmin.domain.network.NetworkPerf
+import ke.co.ftw.ftnadmin.core.result.apiResult
+import ke.co.ftw.ftnadmin.domain.network.homeScope
+import ke.co.ftw.ftnadmin.domain.network.networkPerf
+import ke.co.ftw.ftnadmin.domain.network.reachableRouters
+import ke.co.ftw.ftnadmin.domain.network.toHistory
+import ke.co.ftw.ftnadmin.core.result.userMessage
 import java.time.Instant
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -34,9 +38,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
-/** At most this many per-router requests at once (QoE on Home, live on Network > Routers). */
-const val ROUTER_REQUEST_PARALLELISM = 4
-
 /** What Home reads; [of] wires the real repositories, tests pass fakes. */
 interface HomeSource {
     suspend fun overview(routerId: String?): Overview
@@ -50,12 +51,16 @@ interface HomeSource {
     /** Share of routers up through today (all routers, or the one picked); 404 from a server without the API. */
     suspend fun availabilityToday(routerId: String?): Availability
 
+    /** Throughput and latency for today aggregated on the server (all routers, or the one picked); 404 from an older server. */
+    suspend fun networkSeriesToday(routerId: String?): NetworkSeries
+
     companion object {
         fun of(live: RouterLiveRepository, sites: SitesRepository, ctx: RouterContext): HomeSource = object : HomeSource {
             override suspend fun overview(routerId: String?) = live.overview(routerId)
-            override suspend fun qoeToday(routerId: String) = sites.qoe(routerId, "24h")
+            override suspend fun qoeToday(routerId: String) = sites.qoe(routerId, Period.Today.qoeWire)
             override suspend fun routers(): List<Site> = ctx.reload().getOrThrow()
-            override suspend fun availabilityToday(routerId: String?) = live.availability("today", routerId)
+            override suspend fun availabilityToday(routerId: String?) = live.availability(Period.Today.availabilityWire, routerId)
+            override suspend fun networkSeriesToday(routerId: String?) = live.networkSeries(Period.Today.availabilityWire, routerId)
         }
     }
 }
@@ -74,10 +79,12 @@ data class HomeUiState(
 
 /**
  * Home: revenue and "needs attention" from `GET /overview` (scoped to the picked router), and the Network performance
- * cards from each reachable router's QoE for today. Each performance run first reloads the router list (so online states
- * and which routers are asked are current), skips offline routers, asks at most [ROUTER_REQUEST_PARALLELISM] at once, and
- * drops a router whose request fails from that run. Only one run is in flight: a new one cancels the old. Nothing is
- * fetched while Home is not resumed ([startPolling] / [stopPolling]); the open or closed sections are kept in settings.
+ * cards from `GET /network/series` for today (one request, aggregated on the server as the web Overview does). Each
+ * performance run first reloads the router list (for the up and visible counts). Against a server without the series
+ * API (404, see isMissingEndpoint) the cards fall back to the app's own aggregate: each reachable router's QoE for
+ * today, at most [ROUTER_REQUEST_PARALLELISM] at once, a router whose request fails dropped from that run. Only one run
+ * is in flight: a new one cancels the old. Nothing is fetched while Home is not resumed ([startPolling] /
+ * [stopPolling]); the open or closed sections are kept in settings.
  */
 class HomeViewModel(
     private val source: HomeSource,
@@ -195,18 +202,37 @@ class HomeViewModel(
             return
         }
         val scope = homeScope(list, id)
-        // QoE per reachable router and one availability request, all in this run (cancelled with it).
-        val (answers, uptime) = coroutineScope {
+        // The series (or the per-router fallback) and one availability request, all in this run (cancelled with it).
+        val result: Result<NetworkPerf> = coroutineScope {
             val history = async {
                 // A server without the API (404), the monitor off or any failure: the card keeps its "now" figures.
                 permits.withPermit { apiResult { source.availabilityToday(id) }.getOrNull()?.toHistory() }
             }
-            val qoe = reachableRouters(scope).map { s ->
-                async { s.key to permits.withPermit { apiResult { source.qoeToday(s.key) }.getOrNull() } }
-            }.awaitAll()
-            qoe.mapNotNull { (k, q) -> q?.let { k to it } }.toMap<String, Qoe>() to history.await()
+            val series = apiResult { source.networkSeriesToday(id) }
+            val perf = series.fold(
+                { s -> Result.success(networkPerf(scope, s)) },
+                { e -> if (e.isMissingEndpoint()) Result.success(fallbackPerf(scope)) else Result.failure(e) },
+            )
+            perf.map { it.copy(uptime = history.await()) }
         }
-        val perf = networkPerf(scope, answers, clock()).copy(uptime = uptime)
+        val perf = result.getOrElse { e ->
+            _state.update { cur ->
+                when {
+                    cur.routerId != id -> cur
+                    cur.perf is Loadable.Ready -> cur.copy(staleError = e.userMessage())
+                    else -> cur.copy(perf = Loadable.Failed(e.userMessage()))
+                }
+            }
+            return
+        }
         _state.update { cur -> if (cur.routerId != id) cur else cur.copy(perf = Loadable.Ready(perf)) }
+    }
+
+    /** The app's own aggregate, for a server without `GET /network/series`: QoE per reachable router, then [networkPerf]. */
+    private suspend fun fallbackPerf(scope: List<Site>): NetworkPerf = coroutineScope {
+        val answers = reachableRouters(scope).map { s ->
+            async { s.key to permits.withPermit { apiResult { source.qoeToday(s.key) }.getOrNull() } }
+        }.awaitAll().mapNotNull { (k, q) -> q?.let { k to it } }.toMap<String, Qoe>()
+        networkPerf(scope, answers, clock())
     }
 }

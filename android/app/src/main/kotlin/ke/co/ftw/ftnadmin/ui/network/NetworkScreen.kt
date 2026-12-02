@@ -15,10 +15,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
-import ke.co.ftw.ftnadmin.ui.common.Card
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import ke.co.ftw.ftnadmin.ui.common.PillChip
+import ke.co.ftw.ftnadmin.ui.designsystem.component.PillChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,22 +40,22 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ke.co.ftw.ftnadmin.R
-import ke.co.ftw.ftnadmin.ui.common.OdinIcons
-import ke.co.ftw.ftnadmin.ui.common.EmptyState
-import ke.co.ftw.ftnadmin.ui.common.SectionHeader
-import ke.co.ftw.ftnadmin.ui.common.ListGap
+import ke.co.ftw.ftnadmin.ui.designsystem.icon.OdinIcons
+import ke.co.ftw.ftnadmin.ui.designsystem.component.EmptyState
+import ke.co.ftw.ftnadmin.ui.designsystem.component.SectionHeader
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ListGap
 import ke.co.ftw.ftnadmin.core.network.UserInfo
-import ke.co.ftw.ftnadmin.ui.common.ChipLabel
-import ke.co.ftw.ftnadmin.ui.common.ChipRow
-import ke.co.ftw.ftnadmin.ui.common.Loadable
-import ke.co.ftw.ftnadmin.ui.common.LoadingSpinner
-import ke.co.ftw.ftnadmin.ui.common.LocalContainer
-import ke.co.ftw.ftnadmin.ui.common.StatusDot
-import ke.co.ftw.ftnadmin.ui.common.TabScaffold
-import ke.co.ftw.ftnadmin.ui.common.OverlineLabel
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ChipLabel
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ChipRow
+import ke.co.ftw.ftnadmin.core.result.Loadable
+import ke.co.ftw.ftnadmin.ui.designsystem.component.LoadingSpinner
+import ke.co.ftw.ftnadmin.ui.app.LocalContainer
+import ke.co.ftw.ftnadmin.ui.components.StatusDot
+import ke.co.ftw.ftnadmin.ui.components.TabScaffold
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OverlineLabel
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import ke.co.ftw.ftnadmin.ui.common.onlineStateRes
-import ke.co.ftw.ftnadmin.ui.common.vmFactory
+import ke.co.ftw.ftnadmin.ui.components.onlineStateRes
+import ke.co.ftw.ftnadmin.ui.app.vmFactory
 
 /**
  * The Network screen: Map (MapLibre on OpenFreeMap, one pin per apartment, clustered), List (the same data as cards, with Open in Google Maps)
@@ -227,7 +227,7 @@ private fun PickRouter(modifier: Modifier) {
             }
         }
         items(list, key = { it.key }) { r ->
-            Card(
+            OdinCard(
                 onClick = { ctx.select(r.key) },
                 modifier = Modifier.fillMaxWidth(),
             ) {

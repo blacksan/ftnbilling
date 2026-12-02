@@ -14,8 +14,8 @@ import ke.co.ftw.ftnadmin.domain.Dashboard
 import ke.co.ftw.ftnadmin.domain.Payment
 import ke.co.ftw.ftnadmin.domain.PaymentTotals
 import ke.co.ftw.ftnadmin.domain.ServicePackage
-import ke.co.ftw.ftnadmin.ui.common.apiResult
-import ke.co.ftw.ftnadmin.ui.common.userMessage
+import ke.co.ftw.ftnadmin.core.result.apiResult
+import ke.co.ftw.ftnadmin.core.result.userMessage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

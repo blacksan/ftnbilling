@@ -1,5 +1,7 @@
 package ke.co.ftw.ftnadmin.ui.routers
 
+import ke.co.ftw.ftnadmin.ui.common.labelRes
+import ke.co.ftw.ftnadmin.domain.network.Period
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -19,10 +21,10 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
-import ke.co.ftw.ftnadmin.ui.common.Card
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import ke.co.ftw.ftnadmin.ui.common.PillChip
+import ke.co.ftw.ftnadmin.ui.designsystem.component.PillChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -47,15 +49,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ke.co.ftw.ftnadmin.R
-import ke.co.ftw.ftnadmin.ui.common.SectionHeader
-import ke.co.ftw.ftnadmin.ui.common.OdinIcons
-import ke.co.ftw.ftnadmin.ui.common.ListGap
-import ke.co.ftw.ftnadmin.ui.common.CardPadding
+import ke.co.ftw.ftnadmin.ui.designsystem.component.SectionHeader
+import ke.co.ftw.ftnadmin.ui.designsystem.icon.OdinIcons
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ListGap
+import ke.co.ftw.ftnadmin.ui.designsystem.component.CardPadding
 import ke.co.ftw.ftnadmin.data.sites.SetupState
-import ke.co.ftw.ftnadmin.ui.common.MonoText
+import ke.co.ftw.ftnadmin.ui.designsystem.component.MonoText
 import ke.co.ftw.ftnadmin.ui.common.houseText
 import ke.co.ftw.ftnadmin.ui.common.leaseLabel
-import ke.co.ftw.ftnadmin.ui.common.onlineStateRes
+import ke.co.ftw.ftnadmin.ui.components.onlineStateRes
 import ke.co.ftw.ftnadmin.ui.routers.setup.BootstrapLineCard
 import ke.co.ftw.ftnadmin.ui.routers.setup.CopyButton
 import ke.co.ftw.ftnadmin.ui.routers.setup.ResetRouterCard
@@ -73,29 +75,29 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import ke.co.ftw.ftnadmin.domain.Ont
 import ke.co.ftw.ftnadmin.domain.Qoe
 import ke.co.ftw.ftnadmin.domain.Site
-import ke.co.ftw.ftnadmin.ui.common.AppTopBar
-import ke.co.ftw.ftnadmin.ui.common.CenteredLoading
-import ke.co.ftw.ftnadmin.ui.common.ChipLabel
-import ke.co.ftw.ftnadmin.ui.common.ChipRow
-import ke.co.ftw.ftnadmin.ui.common.EmptyState
-import ke.co.ftw.ftnadmin.ui.common.ErrorState
-import ke.co.ftw.ftnadmin.ui.common.LabeledValue
-import ke.co.ftw.ftnadmin.ui.common.Loadable
-import ke.co.ftw.ftnadmin.ui.common.LoadingSpinner
-import ke.co.ftw.ftnadmin.ui.common.LocalContainer
-import ke.co.ftw.ftnadmin.ui.common.SectionCard
-import ke.co.ftw.ftnadmin.ui.common.Sparkline
-import ke.co.ftw.ftnadmin.ui.common.ThroughputChart
-import ke.co.ftw.ftnadmin.ui.common.LatencyChart
-import ke.co.ftw.ftnadmin.ui.common.SERVER_ZONE
-import ke.co.ftw.ftnadmin.ui.common.aggregate
-import ke.co.ftw.ftnadmin.ui.common.toSeries
+import ke.co.ftw.ftnadmin.ui.designsystem.component.AppTopBar
+import ke.co.ftw.ftnadmin.ui.designsystem.component.CenteredLoading
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ChipLabel
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ChipRow
+import ke.co.ftw.ftnadmin.ui.designsystem.component.EmptyState
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ErrorState
+import ke.co.ftw.ftnadmin.ui.designsystem.component.LabeledValue
+import ke.co.ftw.ftnadmin.core.result.Loadable
+import ke.co.ftw.ftnadmin.ui.designsystem.component.LoadingSpinner
+import ke.co.ftw.ftnadmin.ui.app.LocalContainer
+import ke.co.ftw.ftnadmin.ui.designsystem.component.SectionCard
+import ke.co.ftw.ftnadmin.ui.designsystem.chart.Sparkline
+import ke.co.ftw.ftnadmin.ui.designsystem.chart.ThroughputChart
+import ke.co.ftw.ftnadmin.ui.designsystem.chart.LatencyChart
+import ke.co.ftw.ftnadmin.ui.designsystem.chart.SERVER_ZONE
+import ke.co.ftw.ftnadmin.domain.network.aggregate
+import ke.co.ftw.ftnadmin.domain.network.toSeries
 import ke.co.ftw.ftnadmin.core.network.UserInfo
-import ke.co.ftw.ftnadmin.ui.common.StatusChip
-import ke.co.ftw.ftnadmin.ui.common.Tone
+import ke.co.ftw.ftnadmin.ui.designsystem.component.StatusChip
+import ke.co.ftw.ftnadmin.ui.designsystem.component.Tone
 import ke.co.ftw.ftnadmin.ui.common.ageText
 import ke.co.ftw.ftnadmin.ui.common.formatBps
-import ke.co.ftw.ftnadmin.ui.common.vmFactory
+import ke.co.ftw.ftnadmin.ui.app.vmFactory
 import java.util.Locale
 
 /**
@@ -127,7 +129,7 @@ fun RoutersTab(vm: RoutersViewModel, onOpen: (String) -> Unit, modifier: Modifie
 
 @Composable
 private fun RouterRow(s: Site, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    OdinCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(CardPadding), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 // The chip says Online or Offline in words, so there is no separate status dot here.
@@ -228,7 +230,7 @@ fun RouterDetailScreen(
                     // Where to go from here: list rows with a chevron, not a stack of filled buttons. The one entry to the
                     // checks is "Open checks" inside the Setup card above.
                     item {
-                        Card {
+                        OdinCard {
                             Column {
                                 NavRow(stringResource(R.string.new_devices_on_router), stringResource(R.string.new_devices_on_router_sub)) { onNewDevices(id) }
                                 NavRow(stringResource(R.string.ports), stringResource(R.string.ports_sub)) { onPorts(id, s.value.label) }
@@ -341,10 +343,10 @@ private fun SiteSummary(s: Site) {
 }
 
 @Composable
-private fun QoeSection(qoe: Loadable<Qoe>, period: String, onPeriod: (String) -> Unit) {
+private fun QoeSection(qoe: Loadable<Qoe>, period: Period, onPeriod: (Period) -> Unit) {
     SectionCard(stringResource(R.string.ui_quality_of_experience)) {
         ChipRow(horizontalPadding = 0.dp, exclusive = true) {
-            QOE_PERIODS.forEach { p -> PillChip(selected = period == p, onClick = { onPeriod(p) }, label = { ChipLabel(qoePeriodLabel(p)) }, role = Role.RadioButton) }
+            Period.entries.forEach { p -> PillChip(selected = period == p, onClick = { onPeriod(p) }, label = { ChipLabel(stringResource(p.labelRes)) }, role = Role.RadioButton) }
         }
         when (qoe) {
             Loadable.Loading -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { LoadingSpinner() }
@@ -371,7 +373,7 @@ private fun QoeSection(qoe: Loadable<Qoe>, period: String, onPeriod: (String) ->
                 }
                 if (agg.latency.size > 1) {
                     Text(stringResource(R.string.ui_latency), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    LatencyChart(agg.latency)
+                    LatencyChart(agg.latencyTimes, agg.latency.map { it.ms })
                 }
                 q.flags.forEach { f ->
                     Text(f.text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
@@ -384,7 +386,7 @@ private fun QoeSection(qoe: Loadable<Qoe>, period: String, onPeriod: (String) ->
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OntRow(o: Ont, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    OdinCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(CardPadding), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                 Text(

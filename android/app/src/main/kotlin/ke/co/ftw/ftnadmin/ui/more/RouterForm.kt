@@ -7,9 +7,9 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.TextButton
-import ke.co.ftw.ftnadmin.ui.common.PillChip
+import ke.co.ftw.ftnadmin.ui.designsystem.component.PillChip
 import androidx.compose.material3.MaterialTheme
-import ke.co.ftw.ftnadmin.ui.common.OdinTextField
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
@@ -24,10 +24,10 @@ import ke.co.ftw.ftnadmin.data.routers.RouterInput
 import ke.co.ftw.ftnadmin.data.routers.WanMode
 import ke.co.ftw.ftnadmin.domain.Site
 import ke.co.ftw.ftnadmin.R
-import ke.co.ftw.ftnadmin.ui.common.CheckRow
-import ke.co.ftw.ftnadmin.ui.common.LabeledValue
-import ke.co.ftw.ftnadmin.ui.common.SectionCard
-import ke.co.ftw.ftnadmin.ui.common.userMessage
+import ke.co.ftw.ftnadmin.ui.designsystem.component.CheckRow
+import ke.co.ftw.ftnadmin.ui.designsystem.component.LabeledValue
+import ke.co.ftw.ftnadmin.ui.designsystem.component.SectionCard
+import ke.co.ftw.ftnadmin.core.result.userMessage
 
 /** Server field names (`details.fields` keys) used to show a validation message under the right input. */
 object RouterField {

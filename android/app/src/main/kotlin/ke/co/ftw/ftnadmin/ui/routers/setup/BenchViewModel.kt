@@ -11,8 +11,8 @@ import ke.co.ftw.ftnadmin.domain.MacAddress
 import ke.co.ftw.ftnadmin.domain.MacResult
 import ke.co.ftw.ftnadmin.domain.NewDevice
 import ke.co.ftw.ftnadmin.domain.ServicePackage
-import ke.co.ftw.ftnadmin.ui.common.apiResult
-import ke.co.ftw.ftnadmin.ui.common.userMessage
+import ke.co.ftw.ftnadmin.core.result.apiResult
+import ke.co.ftw.ftnadmin.core.result.userMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

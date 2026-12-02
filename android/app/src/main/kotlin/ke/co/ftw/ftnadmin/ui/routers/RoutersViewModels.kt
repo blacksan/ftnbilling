@@ -1,14 +1,15 @@
 package ke.co.ftw.ftnadmin.ui.routers
 
+import ke.co.ftw.ftnadmin.domain.network.Period
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ke.co.ftw.ftnadmin.data.sites.SitesRepository
 import ke.co.ftw.ftnadmin.domain.Ont
 import ke.co.ftw.ftnadmin.domain.Qoe
 import ke.co.ftw.ftnadmin.domain.Site
-import ke.co.ftw.ftnadmin.ui.common.Loadable
-import ke.co.ftw.ftnadmin.ui.common.apiResult
-import ke.co.ftw.ftnadmin.ui.common.userMessage
+import ke.co.ftw.ftnadmin.core.result.Loadable
+import ke.co.ftw.ftnadmin.core.result.apiResult
+import ke.co.ftw.ftnadmin.core.result.userMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,21 +47,11 @@ class RoutersViewModel(private val repo: SitesRepository) : ViewModel() {
     }
 }
 
-val QOE_PERIODS = listOf("24h", "7d", "30d")
-
-/** The words for a QoE period chip: "24h" is the server's day so far (since midnight EAT), so "Today". */
-fun qoePeriodLabel(code: String): String = when (code) {
-    "24h" -> "Today"
-    "7d" -> "7 days"
-    "30d" -> "30 days"
-    else -> code
-}
-
 data class RouterDetailUiState(
     val site: Loadable<Site> = Loadable.Loading,
     val onts: Loadable<List<Ont>> = Loadable.Loading,
     val qoe: Loadable<Qoe> = Loadable.Loading,
-    val period: String = "24h",
+    val period: Period = Period.Today,
     val refreshing: Boolean = false,
 )
 
@@ -76,7 +67,7 @@ class RouterDetailViewModel(private val id: String, private val repo: SitesRepos
 
     fun refresh() = loadAll(initial = false)
 
-    fun setPeriod(p: String) {
+    fun setPeriod(p: Period) {
         if (p == _state.value.period) return
         _state.update { it.copy(period = p) }
         loadQoe()
@@ -107,7 +98,7 @@ class RouterDetailViewModel(private val id: String, private val repo: SitesRepos
         val p = _state.value.period
         _state.update { it.copy(qoe = Loadable.Loading) }
         viewModelScope.launch {
-            val r = apiResult { repo.qoe(id, p) }
+            val r = apiResult { repo.qoe(id, p.qoeWire) }
             _state.update { if (it.period != p) it else it.copy(qoe = r.fold({ q -> Loadable.Ready(q) }, { e -> Loadable.Failed(e.userMessage()) })) }
         }
     }
