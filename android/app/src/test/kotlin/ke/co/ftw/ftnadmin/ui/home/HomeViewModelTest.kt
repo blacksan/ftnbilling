@@ -1,5 +1,7 @@
 package ke.co.ftw.ftnadmin.ui.home
 
+import ke.co.ftw.ftnadmin.data.routers.NetworkSeriesNow
+import ke.co.ftw.ftnadmin.data.routers.NetworkSeries
 import ke.co.ftw.ftnadmin.testing.MainDispatcherRule
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import ke.co.ftw.ftnadmin.core.prefs.Settings
@@ -103,6 +105,17 @@ class HomeViewModelTest {
             availabilityCalls += routerId
             return availability ?: throw ApiError(404, ErrorCode.NOT_FOUND, ke.co.ftw.ftnadmin.domain.network.NO_SUCH_CALL)
         }
+
+        /** Null: the server has no network series API yet (404), so Home falls back to per-router QoE. */
+        var series: NetworkSeries? = null
+        var seriesError: Throwable? = null
+        val seriesCalls = mutableListOf<String?>()
+
+        override suspend fun networkSeriesToday(routerId: String?): NetworkSeries {
+            seriesCalls += routerId
+            seriesError?.let { throw it }
+            return series ?: throw ApiError(404, ErrorCode.NOT_FOUND, ke.co.ftw.ftnadmin.domain.network.NO_SUCH_CALL)
+        }
     }
 
     private fun vm(source: HomeSource, sel: MutableStateFlow<String?> = MutableStateFlow(null)) =
@@ -200,5 +213,76 @@ class HomeViewModelTest {
         runCurrent()
         assertTrue(src.qoeCalls.isEmpty())
         assertTrue(src.overviewCalls.isEmpty())
+    }
+
+    private val serverSeries = NetworkSeries(
+        period = "today", bucketS = 300,
+        t = listOf("2026-12-02T15:00:00Z", "2026-12-02T15:05:00Z", "2026-12-02T15:10:00Z"),
+        downBps = listOf(40_000_000, null, 60_000_000),
+        upBps = listOf(4_000_000, null, 6_000_000),
+        latencyMs = listOf(18.5, 20.0, null),
+        routersTotal = 3, routersIncluded = 2,
+        now = NetworkSeriesNow(downBps = 63_500_000, upBps = 8_200_000, latencyMs = 17.9),
+    )
+
+    @Test fun theServerSeriesFeedsTheCardsWithOneRequest() = runTest(main.dispatcher) {
+        val src = FakeSource().apply {
+            routerList = listOf(Site(id = "a", online = true), Site(id = "b", online = true), Site(id = "c", online = false))
+            series = serverSeries
+        }
+        val vm = vm(src)
+        vm.startPolling()
+        runCurrent()
+        assertEquals("no per-router QoE when the server aggregates", emptyList<String>(), src.qoeCalls)
+        assertEquals(listOf<String?>(null), src.seriesCalls)
+        val p = (vm.state.value.perf as Loadable.Ready).value
+        // Nulls are gaps: the middle throughput bucket and the last latency bucket are left out.
+        assertEquals(listOf(40_000_000L, 60_000_000L), p.aggregate.throughput.map { it.downBps })
+        assertEquals(listOf(18.5, 20.0), p.aggregate.latency.map { it.ms })
+        assertEquals("2/3 routers in aggregate", p.inclusion.note)
+        assertEquals(63_500_000L, p.nowDownBps)
+        assertEquals(17.9, p.nowLatencyMs!!, 0.0)
+        assertEquals(2, p.up)
+        assertEquals(3, p.visible)
+        vm.stopPolling()
+    }
+
+    @Test fun thePickedRouterScopesTheSeries() = runTest(main.dispatcher) {
+        val src = FakeSource().apply {
+            routerList = listOf(Site(id = "a", online = true), Site(id = "b", online = true))
+            series = serverSeries.copy(routersTotal = 1, routersIncluded = 1)
+        }
+        val vm = vm(src, MutableStateFlow("b"))
+        vm.startPolling()
+        runCurrent()
+        assertEquals(listOf<String?>("b"), src.seriesCalls)
+        assertEquals(null, (vm.state.value.perf as Loadable.Ready).value.inclusion.note)
+        vm.stopPolling()
+    }
+
+    @Test fun aServerWithoutTheSeriesApiFallsBackToPerRouterQoe() = runTest(main.dispatcher) {
+        val src = FakeSource().apply { routerList = listOf(Site(id = "a", online = true), Site(id = "b", online = true)) }
+        val vm = vm(src)
+        vm.startPolling()
+        runCurrent()
+        assertEquals(listOf<String?>(null), src.seriesCalls)
+        assertEquals(listOf("a", "b"), src.qoeCalls.sorted())
+        val p = (vm.state.value.perf as Loadable.Ready).value
+        assertEquals(Inclusion(2, 2), p.inclusion)
+        assertEquals(20_000_000L, p.nowDownBps)
+        vm.stopPolling()
+    }
+
+    @Test fun anotherSeriesErrorIsAnErrorNotTheFallback() = runTest(main.dispatcher) {
+        val src = FakeSource().apply {
+            routerList = listOf(Site(id = "a", online = true))
+            seriesError = ApiError(503, ErrorCode.DB_UNAVAILABLE, "down")
+        }
+        val vm = vm(src)
+        vm.startPolling()
+        runCurrent()
+        assertTrue("perf is ${vm.state.value.perf}", vm.state.value.perf is Loadable.Failed)
+        assertTrue(src.qoeCalls.isEmpty())
+        vm.stopPolling()
     }
 }

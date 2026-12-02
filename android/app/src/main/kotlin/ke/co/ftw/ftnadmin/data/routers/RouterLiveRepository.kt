@@ -49,6 +49,13 @@ class RouterLiveRepository(private val api: ApiClient) {
     suspend fun availability(period: String, routerId: String? = null): Availability =
         api.get("availability", query = mapOf("period" to period, "site" to routerId))
 
+    /**
+     * The fleet's (or with [routerId] one router's) WAN throughput and latency per bucket for [period] ("today", "7d" or
+     * "30d"), aggregated on the server. A server from before docs/api/v11-network.md answers 404 (see isMissingEndpoint).
+     */
+    suspend fun networkSeries(period: String, routerId: String? = null): NetworkSeries =
+        api.get("network", "series", query = mapOf("period" to period, "site" to routerId))
+
     /** One router's availability over time. */
     suspend fun routerAvailability(routerId: String, period: String): Availability =
         api.get("routers", routerId, "availability", query = mapOf("period" to period))

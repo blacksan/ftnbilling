@@ -3,6 +3,7 @@ package ke.co.ftw.ftnadmin.domain.network
 import ke.co.ftw.ftnadmin.core.util.parseInstant
 import ke.co.ftw.ftnadmin.core.util.bpsToMbps
 import ke.co.ftw.ftnadmin.core.util.formatMbps
+import ke.co.ftw.ftnadmin.data.routers.NetworkSeries
 import ke.co.ftw.ftnadmin.domain.Qoe
 import ke.co.ftw.ftnadmin.domain.Site
 import java.time.Instant
@@ -137,5 +138,34 @@ fun networkPerf(scope: List<Site>, answers: Map<String, Qoe>, now: Instant? = nu
         nowDownBps = downs.takeIf { it.isNotEmpty() }?.sum(),
         nowUpBps = ups.takeIf { it.isNotEmpty() }?.sum(),
         nowLatencyMs = agg.latency.lastOrNull()?.ms ?: periodLatency,
+    )
+}
+
+/**
+ * [NetworkPerf] from the server's network series (`GET /network/series`): the throughput and latency curves are the
+ * server's per-bucket sums and averages, a null bucket is left out so the chart shows a gap, and the inclusion note is
+ * the server's routers included out of routers total. Up and visible still count the routers in [scope]. "Now" is the
+ * server's current reading; without a current latency, the last latency bucket.
+ */
+fun networkPerf(scope: List<Site>, series: NetworkSeries): NetworkPerf {
+    val times = series.t.map(::parseInstant)
+    val throughput = times.indices.mapNotNull { i ->
+        val at = times[i] ?: return@mapNotNull null
+        val down = series.downBps.getOrNull(i) ?: return@mapNotNull null
+        ThroughputPoint(at, down, series.upBps.getOrNull(i) ?: 0L)
+    }
+    val latency = times.indices.mapNotNull { i ->
+        val at = times[i] ?: return@mapNotNull null
+        val ms = series.latencyMs.getOrNull(i) ?: return@mapNotNull null
+        LatencyPoint(at, ms)
+    }
+    return NetworkPerf(
+        visible = scope.size,
+        up = scope.count { it.online },
+        inclusion = Inclusion(series.routersIncluded, series.routersTotal),
+        aggregate = NetworkAggregate(throughput, latency),
+        nowDownBps = series.now.downBps,
+        nowUpBps = series.now.upBps,
+        nowLatencyMs = series.now.latencyMs ?: latency.lastOrNull()?.ms,
     )
 }
