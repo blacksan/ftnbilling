@@ -117,7 +117,7 @@ func barsV(bars []VBar, w, h int, label, unit string) template.HTML {
 		max = math.Max(max, v.Value)
 	}
 	top := niceMax(max)
-	tick := fmtTick
+	tick := func(v float64) string { return tickText(v, top/2) } // the gridlines are at top and top/2
 	left, bottom, topPad := 26.0, 22.0, 14.0
 	if unit != "" {
 		tick = Grouped
