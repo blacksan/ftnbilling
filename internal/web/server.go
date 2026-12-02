@@ -619,6 +619,6 @@ func (s *Server) fromTunnel(r *http.Request) bool {
 	return err == nil && s.wgNet.Contains(a.Unmap())
 }
 
-// Auth is the sign-in service (users, sessions, devices); only the tests use
-// it (main seeds the owner through its own authn service).
+// Auth is the sign-in service (users, sessions, devices): the one main passes
+// to New. Only the tests read it through this.
 func (s *Server) Auth() *authn.Service { return s.authn }

@@ -35,12 +35,12 @@ type apiNetSeries struct {
 	Now             apiNetNow  `json:"now"`
 }
 
-// bpsOf turns Mbps into whole bit/s; nil for NaN.
+// bpsOf turns Mbps into whole bit/s, rounded; nil for NaN.
 func bpsOf(mbps float64) *int64 {
 	if math.IsNaN(mbps) || math.IsInf(mbps, 0) {
 		return nil
 	}
-	v := int64(mbps * 1e6)
+	v := int64(math.Round(mbps * 1e6))
 	return &v
 }
 
@@ -75,7 +75,7 @@ func (s *Server) apiNetworkSeries(w http.ResponseWriter, r *http.Request, c *api
 		if col == nil {
 			continue
 		}
-		ns := col.NetSeries(p, now)
+		ns := col.NetSeriesWANPing(p, now) // houses online is not part of this answer
 		if ns.HasData() {
 			out.RoutersIncluded++
 		}

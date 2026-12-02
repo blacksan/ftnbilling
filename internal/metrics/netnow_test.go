@@ -41,3 +41,27 @@ func TestNetNowFreshnessAndSum(t *testing.T) {
 		t.Errorf("buckets %d vs series %d", len(b), len(ns.T))
 	}
 }
+
+// NetSeriesWANPing is NetSeries without the houses: the same throughput and pings, no houses online.
+func TestNetSeriesWANPingSkipsTheHouses(t *testing.T) {
+	c := newCol(t)
+	now := time.Date(2026, 12, 2, 10, 30, 0, 0, EAT)
+	c.SamplePorts(now.Add(-time.Minute), []routeros.Iface{{Name: c.cfg.WAN}})
+	c.SamplePorts(now, []routeros.Iface{{Name: c.cfg.WAN, RxBytes: 750_000, TxBytes: 75_000}})
+	c.SamplePing(now, routeros.PingResult{Target: "a", Sent: 1, Received: 1, AvgRTT: 10 * time.Millisecond})
+	getSeries(c.D.Accts, "K7Q2MX").Add(now, func(cell *Cell) { cell.N++; cell.OnMin += 5 }) // a house online
+	full, lite := c.NetSeries(Period7d, now), c.NetSeriesWANPing(Period7d, now)
+	known := false
+	for i := range full.T {
+		known = known || full.OnKnown[i]
+		if !lite.T[i].Equal(full.T[i]) || !same(lite.Down[i], full.Down[i]) || !same(lite.Up[i], full.Up[i]) ||
+			lite.RTTSum[i] != full.RTTSum[i] || lite.RTTN[i] != full.RTTN[i] || lite.OnKnown[i] || lite.OnMin[i] != 0 {
+			t.Fatalf("bucket %d differs: %+v", i, lite)
+		}
+	}
+	if !known {
+		t.Fatal("the full series should know the houses (test data)")
+	}
+}
+
+func same(a, b float64) bool { return a == b || (math.IsNaN(a) && math.IsNaN(b)) }

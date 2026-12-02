@@ -41,8 +41,9 @@ var forceACS bool
 
 type multi struct {
 	*app
-	mocks map[string]*routeros.Mock
-	logs  *syncBuf
+	mockMu sync.Mutex
+	mocks  map[string]*routeros.Mock
+	logs   *syncBuf
 
 	alertMu sync.Mutex
 	alerts  []string // security alerts the owners would have got
@@ -92,13 +93,12 @@ func newMultiOps(t *testing.T, mut func(*config.Config), mkOps func(cfg config.C
 	})
 	log := slog.New(slog.NewTextHandler(logs, nil))
 	m := &multi{mocks: map[string]*routeros.Mock{}, logs: logs}
-	var mu sync.Mutex
 	var svc *billing.Service
 	mgr := sites.New(sites.Options{Cfg: cfg, Store: st, Log: log, DataKey: cfg.DataKey,
 		Dir: func(id string) metrics.Directory { return svc.Directory(id) },
 		NewClient: func(s store.Site) routeros.Client {
-			mu.Lock()
-			defer mu.Unlock()
+			m.mockMu.Lock()
+			defer m.mockMu.Unlock()
 			if m.mocks[s.ID] == nil {
 				m.mocks[s.ID] = routeros.NewMock()
 			}
@@ -141,10 +141,16 @@ func newMultiOps(t *testing.T, mut func(*config.Config), mkOps func(cfg config.C
 }
 
 func (m *multi) mock(id string) *routeros.Mock {
-	for i := 0; i < 50 && m.mocks[id] == nil; i++ {
-		time.Sleep(10 * time.Millisecond)
+	// The manager makes a router's client when it starts the router, in the background: wait for it
+	// (generously, for slow runners).
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		m.mockMu.Lock()
+		mk := m.mocks[id]
+		m.mockMu.Unlock()
+		if mk != nil || time.Now().After(deadline) {
+			return mk
+		}
 	}
-	return m.mocks[id]
 }
 
 func (m *multi) selectSite(t *testing.T, id string) {
