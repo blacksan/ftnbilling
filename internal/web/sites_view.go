@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"ispbill/internal/billing"
-	"ispbill/internal/metrics"
+	"ispbill/internal/chart"
 	"ispbill/internal/routeros"
 	"ispbill/internal/sites"
 	"ispbill/internal/store"
@@ -468,4 +468,4 @@ func (s *Server) adminSiteFix(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "applied": res.Applied, "item": res.Item})
 }
 
-var _ = metrics.ColDown
+var _ = chart.ColDown

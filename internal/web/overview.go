@@ -12,7 +12,7 @@ import (
 	"unicode/utf8"
 
 	"ispbill/internal/billing"
-	"ispbill/internal/metrics"
+	"ispbill/internal/chart"
 	"ispbill/internal/store"
 )
 
@@ -91,7 +91,7 @@ func (s *Server) adminDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	// A week with no money draws nothing: a flat line on the card reads as a stray rule.
 	if paid {
-		o.Spark = metrics.Spark(spark, 120, 32, "Revenue, last 7 days")
+		o.Spark = chart.Spark(spark, 120, 32, "Revenue, last 7 days")
 	}
 	modal := map[string]string{"router_joined": "addrouter", "first_customer": "addcustomer"}
 	for _, st := range ov.Setup.Steps {
@@ -140,17 +140,17 @@ func (s *Server) adminDashboard(w http.ResponseWriter, r *http.Request) {
 	for _, b := range ov.BusiestRouters {
 		o.Busiest = append(o.Busiest, ovBusy{ID: b.RouterID, Name: b.Name, Rate: fmtBps(float64(b.DownBps)), Pct: clampPct(b.UtilPct), Online: b.Online})
 	}
-	var bars []metrics.VBar
+	var bars []chart.VBar
 	for i, e := range ov.ExpiriesPerDay {
 		label := e.Date
 		hint := e.Date
 		if d, err := time.ParseInLocation("2006-01-02", e.Date, billing.EAT); err == nil {
 			label, hint = strconv.Itoa(d.Day()), d.Format("Mon 2 Jan")
 		}
-		bars = append(bars, metrics.VBar{Label: label, Value: float64(e.Count), Soon: i == 0,
+		bars = append(bars, chart.VBar{Label: label, Value: float64(e.Count), Soon: i == 0,
 			Hint: fmt.Sprintf("%s: %d plan%s end", hint, e.Count, plural(e.Count))})
 	}
-	o.Expiries = metrics.BarsV(bars, 560, 170, "Plans ending per day over the next 14 days")
+	o.Expiries = chart.BarsV(bars, 560, 170, "Plans ending per day over the next 14 days")
 
 	// the only thing the overview reads beyond billing.Overview: the router
 	// actions waiting to apply, listed in full.

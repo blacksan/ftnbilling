@@ -1,4 +1,4 @@
-package metrics
+package chart
 
 import (
 	"fmt"
@@ -12,20 +12,13 @@ import (
 // can sit anywhere (dBm values are negative). It is drawn as inline SVG: no script, and every text in it is escaped.
 // It is used for the ONU dashboards (internal/web/onu_metrics.go).
 
-// TimeLine is one line of a TimeChart. Vals is parallel to TimeChartOpts.T; NaN is "no reading" and breaks the line.
-type TimeLine struct {
-	Name   string
-	Color  string
-	Vals   []float64
-	Area   bool // a soft fill down to the base line (throughput)
-	Dotted bool // a dotted line instead of the series' own dash pattern
-}
+// TimeLine is one line of a TimeChart: a LineSeries. Vals is parallel to TimeChartOpts.T; NaN is "no reading"
+// and breaks the line. Area fills down to the base line (throughput); Step is not used by TimeChart.
+type TimeLine = LineSeries
 
 // SpeedLines is SpeedSeries for a TimeChart: values in Mbps, download solid teal with a soft fill,
 // upload dotted gold without fill.
-func SpeedLines(down, up []float64) []TimeLine {
-	return []TimeLine{{Name: "Download", Color: ColTeal, Vals: down, Area: true}, {Name: "Upload", Color: ColGold, Vals: up, Dotted: true}}
-}
+func SpeedLines(down, up []float64) []TimeLine { return SpeedSeries(down, up) }
 
 // Band is a shaded range of the y axis (the normal operating range of a reading).
 type Band struct {

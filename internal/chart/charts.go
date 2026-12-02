@@ -1,4 +1,4 @@
-package metrics
+package chart
 
 import (
 	"fmt"
@@ -110,16 +110,6 @@ func speedAxis(top, peak float64, n int) (step, max float64) {
 		step, max = zeroAxis(top*1.05, n)
 	}
 	return step, max
-}
-
-func fmtTick(v float64) string {
-	switch {
-	case v >= 100 || v == math.Trunc(v):
-		return fmt.Sprintf("%.0f", v)
-	case v >= 10:
-		return fmt.Sprintf("%.0f", v)
-	}
-	return fmt.Sprintf("%.1f", v)
 }
 
 // chartBox wraps a chart so that on a narrow screen it scrolls sideways instead of
@@ -406,14 +396,6 @@ func BarsH(rows []BarRow, color, empty string) template.HTML {
 	return chartBox(b.String())
 }
 
-// barTick formats a y tick; steps under 1 keep two decimals so 0.25 does not read as 0.2.
-func barTick(v, step float64) string {
-	if step >= 1 {
-		return fmtTick(v)
-	}
-	return strings.TrimRight(strings.TrimRight(fmt.Sprintf("%.2f", v), "0"), ".")
-}
-
 // HourBars draws a 24-bar chart (EAT hour of day on x, average WAN use as % of capacity on y).
 // NaN hours have no bar. The y axis runs from 0 to a round value above the observed peak, with
 // a floor of 1% so an all-near-zero day still draws a flat, readable chart without dividing by zero.
@@ -438,7 +420,7 @@ func HourBars(vals [24]float64) template.HTML {
 	fmt.Fprintf(b, `<rect x="0.5" y="0.5" width="%d" height="%d" rx="6" class="cbg" fill="#ffffff" stroke="%s"/>`, W-1, H-1, colGrid)
 	for v := 0.0; v <= yMax+step/2; v += step {
 		fmt.Fprintf(b, `<line x1="%d" x2="%d" y1="%.1f" y2="%.1f" class="cg" stroke="%s" stroke-width="1"/>`, L, W-R, y(v), y(v), colGrid)
-		fmt.Fprintf(b, `<text x="%d" y="%.1f" text-anchor="end" font-size="11.5" class="cm" fill="%s">%s</text>`, L-6, y(v)+4, colMuted, barTick(v, step))
+		fmt.Fprintf(b, `<text x="%d" y="%.1f" text-anchor="end" font-size="11.5" class="cm" fill="%s">%s</text>`, L-6, y(v)+4, colMuted, tickText(v, step))
 	}
 	fmt.Fprintf(b, `<text x="8" y="14" font-size="11.5" class="cm" fill="%s">%% of capacity</text>`, colMuted)
 	slot := pw / 24
@@ -460,15 +442,4 @@ func HourBars(vals [24]float64) template.HTML {
 	fmt.Fprintf(b, `<text x="%d" y="%d" text-anchor="middle" font-size="11" class="cm" fill="%s">Hour of day (EAT)</text>`, L+int(pw)/2, H-3, colMuted)
 	b.WriteString(`</svg>`)
 	return chartBox(b.String())
-}
-
-// XLayout picks the x label layout for a tier and period.
-func XLayout(t Tier, p Period) string {
-	switch {
-	case t == T5:
-		return "15:04"
-	case t == TH:
-		return "Mon 15:04"
-	}
-	return "2 Jan"
 }
