@@ -11,6 +11,7 @@
 | `v7-webfig.md` | remote WebFig: `webfig_url` on router JSON, the admin step-up pages, the WebFig host |
 | `v9-olt.md` | OLT management: status, auto-found ONUs, saved configurations, provisioning switch, plan and apply |
 | `v10-availability.md` | router availability over time: per router and for the fleet, today / 7 d / 30 d |
+| `v11-network.md` | fleet network series: WAN throughput and ping latency of all routers per bucket, today / 7 d / 30 d |
 | `v6-apartments.md` | apartments (buildings), units, caretaker and landlord, the MAC-in-another-apartment rule |
 
 What belongs in a notes file: the exact request and response shapes as built (field names, nullability, error codes and statuses), role needed, limits and caching, and anything that differs from addendum L of `api-v1.md`.

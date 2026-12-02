@@ -109,3 +109,74 @@ func zeroNaN(v float64) float64 {
 	}
 	return v
 }
+
+// LiveFresh is how old a live reading may be and still count as "now" (the report's rule for the
+// live WAN rate).
+const LiveFresh = 5 * time.Minute
+
+// NetNow is a router's fresh readings right now: the live WAN rate and the latest ping of each
+// target that answered.
+type NetNow struct {
+	DownBps, UpBps float64
+	HasWAN         bool
+	RTTSum         float64 // sum of the latest round trips (ms) of the targets that answered
+	RTTN           int
+}
+
+// NetNow reads the live view: the WAN rate when sampled within LiveFresh, and each ping target's
+// latest result when it is that fresh and got a reply.
+func (c *Collector) NetNow(now time.Time) NetNow {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var out NetNow
+	if lp, ok := c.L.Ports[c.cfg.WAN]; ok && now.Sub(lp.At) < LiveFresh {
+		out.DownBps, out.UpBps, out.HasWAN = lp.RxBps, lp.TxBps, true
+	}
+	for _, p := range c.L.Ping {
+		if now.Sub(p.At) < LiveFresh && p.LossPct < 100 {
+			out.RTTSum += p.RTTms
+			out.RTTN++
+		}
+	}
+	return out
+}
+
+// SumNetNow adds up NetNow over routers by SumNet's rules: rates summed over the routers with a
+// fresh WAN reading, latency averaged over every fresh reply. NaN where nothing is fresh.
+func SumNetNow(parts []NetNow) (downBps, upBps, latencyMs float64) {
+	downBps, upBps, latencyMs = math.NaN(), math.NaN(), math.NaN()
+	var rs float64
+	var rn int
+	for _, p := range parts {
+		if p.HasWAN {
+			downBps, upBps = zeroNaN(downBps)+p.DownBps, zeroNaN(upBps)+p.UpBps
+		}
+		rs += p.RTTSum
+		rn += p.RTTN
+	}
+	if rn > 0 {
+		latencyMs = rs / float64(rn)
+	}
+	return
+}
+
+// HasData reports whether the series has at least one throughput or ping sample.
+func (s NetSeries) HasData() bool {
+	for i := range s.T {
+		if (i < len(s.Down) && !math.IsNaN(s.Down[i])) || (i < len(s.Up) && !math.IsNaN(s.Up[i])) || (i < len(s.RTTN) && s.RTTN[i] > 0) {
+			return true
+		}
+	}
+	return false
+}
+
+// PeriodBuckets lists the bucket starts of a period's window, oldest first: the grid NetSeries and
+// BuildReport use.
+func PeriodBuckets(p Period, now time.Time) []time.Time {
+	from, to, tier := Window(p, now)
+	var out []time.Time
+	for _, pt := range fillBuckets(nil, tier, from, to) {
+		out = append(out, pt.T)
+	}
+	return out
+}
