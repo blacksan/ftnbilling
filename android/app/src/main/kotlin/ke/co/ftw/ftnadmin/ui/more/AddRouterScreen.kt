@@ -144,7 +144,7 @@ fun EditRouterScreen(routerId: String, onBack: () -> Unit, onOpenPorts: ((router
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(RouterFormCopy.LAN_CONFIRM + if (ui.autoFixesPaused) " " + RouterFormCopy.PAUSED_NOTE else "")
                                 Text("Type the router name (${ui.original?.name.orEmpty()}) to confirm.", style = MaterialTheme.typography.bodySmall)
-                                androidx.compose.material3.OdinTextField(
+                                OdinTextField(
                                     value = ui.typedName,
                                     onValueChange = vm::setTypedName,
                                     singleLine = true,
