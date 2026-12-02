@@ -21,7 +21,9 @@ import (
 	"ispbill/internal/billing"
 	"ispbill/internal/config"
 	"ispbill/internal/metrics"
+	"ispbill/internal/notify"
 	"ispbill/internal/olt"
+	"ispbill/internal/oui"
 	"ispbill/internal/payments"
 	"ispbill/internal/secretbox"
 	"ispbill/internal/settings"
@@ -154,8 +156,8 @@ func run(log *slog.Logger) error {
 	svc.ResyncAll()
 	if cfg.MACVendorLookup == "online" {
 		// Vendors the bundled table lacks are asked of api.macvendors.com by this one worker, OUI only, never from a request.
-		vl := billing.NewVendorLookup(st, log, billing.VendorOptions{Daily: cfg.MACVendorDaily})
-		billing.SetVendorLookup(vl)
+		vl := oui.NewVendorLookup(st, log, oui.VendorOptions{Daily: cfg.MACVendorDaily})
+		oui.SetVendorLookup(vl)
 		wg.Add(1)
 		go func() { defer wg.Done(); vl.Run(ctx) }()
 	}
@@ -171,9 +173,14 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	errc := make(chan error, 3)
+	// Owner alerts (payments, sign-in, ONU and OLT events) go through the outbox to the live targets.
+	ops.Owner = notify.NewOwnerAlerter(ops.Box, cfg.BrandName, func() notify.OwnerTargets {
+		live := setm.Effective()
+		return notify.OwnerTargets{WhatsApp: live.WAAdminNumbers, Lang: live.WALang, Email: live.AlertEmailTo}
+	})
 	webSrv := web.New(cfg, st, au, svc, providers, mp, mgr, log)
 	webSrv.SetSettings(setm)
-	mp.SetAlert(webSrv.PaymentAlert)
+	mp.SetAlert(ops.Owner.Payment)
 	webSrv.SetOps(ops)
 	var acsSvc *acs.Service
 	if cfg.ACSEnabled() && len(cfg.DataKey) == 0 {
@@ -183,7 +190,7 @@ func run(log *slog.Logger) error {
 		// The built-in TR-069 ACS (ONU management). It listens on the tunnel address only.
 		var err error
 		acsSvc, err = acs.New(acs.Options{Store: st, Cfg: cfg, Log: log, DataKey: cfg.DataKey, Lease: svc.ONUMgmtLease,
-			Alert: webSrv.ONUAlert})
+			Alert: ops.Owner.Alert})
 		if err != nil {
 			// Billing keeps running; only ONU management stays off (the message says why and what to do).
 			log.Error("ONU management (TR-069 ACS) is off", "err", err)
@@ -205,7 +212,7 @@ func run(log *slog.Logger) error {
 		if box, err := secretbox.New(cfg.DataKey); err != nil {
 			log.Error("OLT management is off", "err", err)
 		} else {
-			oltSvc := olt.New(olt.Options{Store: st, Box: box, Reach: mgr.OLTReach, SSHSource: mgr.OLTSSHSource, Alert: webSrv.OLTAlert, Log: log,
+			oltSvc := olt.New(olt.Options{Store: st, Box: box, Reach: mgr.OLTReach, SSHSource: mgr.OLTSSHSource, Alert: ops.Owner.Alert, Log: log,
 				// The router's OLT management port: what is on it, and the rules that let only the server reach the OLT.
 				PortSeen: func(ctx context.Context, siteID string) (olt.PortSeen, error) {
 					v, err := mgr.OLTMgmtSeen(ctx, siteID)
@@ -216,7 +223,7 @@ func run(log *slog.Logger) error {
 					return out, err
 				},
 				EnsurePort: mgr.EnsureOLTMgmt,
-				Vendor:     billing.Vendor,
+				Vendor:     oui.Vendor,
 				ACS: func() *olt.ACS {
 					// The ACS address and the shared first-contact login the ONUs are given (a Pri profile on the OLT). Nil when the
 					// ACS is off or has no login yet.

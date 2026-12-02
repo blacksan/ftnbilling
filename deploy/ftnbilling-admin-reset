@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Recover access to the admin of the Fast Tech Net billing server.
+# Recover access to the admin of the ISP billing server.
 # Installed as /usr/local/sbin/ftnbilling-admin-reset by deploy/install.sh.
 #
 #   sudo ftnbilling-admin-reset                remove the password saved in Settings,

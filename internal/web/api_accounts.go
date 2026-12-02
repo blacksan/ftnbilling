@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"ispbill/internal/billing"
+	"ispbill/internal/oui"
 	"ispbill/internal/store"
 )
 
@@ -98,7 +99,7 @@ func (s *Server) accountsJSON(accts []store.Account) []apiAccount {
 		out = append(out, apiAccount{
 			ID: a.ID, Code: a.Code, SiteID: a.SiteID, SiteName: siteNames[a.SiteID], Flat: a.Flat, Floor: a.Floor,
 			Apartment: aptRefs[a.ApartmentID], Unit: a.Unit, Problem: s.svc.AccountProblem(a.ID),
-			MAC: a.MAC, MACConflict: a.MACConflict, MACVendor: billing.Vendor(a.MAC), IP: a.IP, Tenant: a.Tenant, Phone: a.Phone, WhatsApp: a.WhatsApp, WASamePhone: a.WASamePhone, Notes: a.Notes,
+			MAC: a.MAC, MACConflict: a.MACConflict, MACVendor: oui.Vendor(a.MAC), IP: a.IP, Tenant: a.Tenant, Phone: a.Phone, WhatsApp: a.WhatsApp, WASamePhone: a.WASamePhone, Notes: a.Notes,
 			State: billing.AccountState(a, now), Suspended: a.Suspended, Package: pkgs[a.SiteID+"|"+a.PackageID], ExpiresAt: tp(a.ExpiresAt),
 			Router: apiRouterState{InSync: rs.InSync, SuspendedOnRouter: rs.SuspendedOnRouter, LeaseStatus: leaseStatus(rs.LeaseStatus),
 				LastSeen: tp(rs.LastSeen), Port: rs.Port, PendingTask: rs.PendingTask, LastError: rs.LastError},

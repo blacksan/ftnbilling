@@ -13,40 +13,24 @@ import (
 // leaves the audit trail the caller already wrote.
 func (s *Server) securityAlert(msg string) { s.ownerAlert("Admin sign-in", msg) }
 
-// PaymentAlert tells the owners about a payment that needs a person (it was not
-// credited, and nothing else will say so).
-func (s *Server) PaymentAlert(msg string) { s.ownerAlert("Payment needs attention", msg) }
-
-// ONUAlert tells the owners about the ONU management service (a box checked in from an unexpected place). The
-// message never carries a secret.
-func (s *Server) ONUAlert(subject, msg string) { s.ownerAlert(subject, msg) }
-
+// ownerAlert sends through the owner alerter main built (Ops.Owner), the one payments, the ACS and OLT
+// management use too. Test rigs that install only an outbox get one built on it.
 func (s *Server) ownerAlert(subject, msg string) {
 	if s.alertSink != nil { // tests
 		s.alertSink(msg)
 		return
 	}
-	box := s.ops.Box
-	if box == nil {
-		return
+	a := s.ops.Owner
+	if a == nil {
+		a = notify.NewOwnerAlerter(s.ops.Box, s.cfg.BrandName, s.ownerTargets)
 	}
+	a.Alert(subject, msg)
+}
+
+// ownerTargets are the live owner alert targets (Settings over the environment file).
+func (s *Server) ownerTargets() notify.OwnerTargets {
 	live := s.live()
-	now := time.Now()
-	stamp := now.In(time.FixedZone("EAT", 3*3600)).Format("2 Jan 15:04") + " EAT"
-	base := notify.Message{Kind: notify.KindAdminAlert, Priority: 10}
-	for _, to := range live.WAAdminNumbers {
-		m := base
-		m.Channel, m.To, m.Template, m.Lang = notify.ChanWhatsApp, to, notify.TplAdminAlert, live.WALang
-		m.Params = []string{"PROBLEM", subject, s.cfg.BrandName, msg, stamp}
-		m.Text = "PROBLEM: " + subject + "\n" + msg + "\nTime: " + stamp
-		box.Enqueue(m)
-	}
-	for _, to := range live.AlertEmailTo {
-		m := base
-		m.Channel, m.To, m.Subject = notify.ChanEmail, to, "["+s.cfg.BrandName+"] "+subject+": "+msg
-		m.Text = msg + "\nTime: " + stamp
-		box.Enqueue(m)
-	}
+	return notify.OwnerTargets{WhatsApp: live.WAAdminNumbers, Lang: live.WALang, Email: live.AlertEmailTo}
 }
 
 // passwordAccepted records that a stranger got the password right and now has

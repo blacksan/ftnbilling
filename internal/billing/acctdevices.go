@@ -2,6 +2,8 @@ package billing
 
 import (
 	"time"
+
+	"ispbill/internal/oui"
 )
 
 // AccountDevice is the MAC an account is bound to, as the "Devices on this account" card shows it: the
@@ -31,7 +33,7 @@ func (s *Service) AccountDevice(accountID string) (AccountDevice, bool) {
 	}
 	ps.mu.Unlock()
 	return AccountDevice{
-		MAC: a.MAC, Vendor: Vendor(a.MAC), LastSeen: last, Port: rs.Port, Lease: rs.LeaseStatus,
+		MAC: a.MAC, Vendor: oui.Vendor(a.MAC), LastSeen: last, Port: rs.Port, Lease: rs.LeaseStatus,
 		Online: !last.IsZero() && s.now().Sub(last) <= OnlineWindow,
 	}, true
 }

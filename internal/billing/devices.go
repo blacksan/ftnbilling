@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"ispbill/internal/netplan"
+	"ispbill/internal/oui"
 	"ispbill/internal/routeros"
 	"ispbill/internal/store"
 )
@@ -271,7 +272,7 @@ func (s *Service) noteDevices(siteID string, obs []devObs, complete bool) {
 			if o.host != "" {
 				dev.HostName = o.host
 			}
-			dev.Vendor = Vendor(o.mac)
+			dev.Vendor = oui.Vendor(o.mac)
 			if o.port != "" {
 				dev.Port = o.port
 			}
@@ -437,7 +438,7 @@ func (s *Service) Unregistered(siteID string, onlineOnly bool) []UnregDevice {
 			continue
 		}
 		if dv.Vendor == "" {
-			dv.Vendor = Vendor(dv.MAC)
+			dv.Vendor = oui.Vendor(dv.MAC)
 		}
 		out = append(out, UnregDevice{Device: dv, SiteName: names[dv.SiteID], Online: online, BelongsTo: belongs[store.DeviceKey(dv.SiteID, dv.MAC)], Class: classes[store.DeviceKey(dv.SiteID, dv.MAC)]})
 	}
@@ -623,7 +624,7 @@ func (s *Service) suggest(list []UnregDevice) {
 			} else if v := realVendor(dv.Vendor); v != "" && vendorCount[v] == 1 {
 				var match []int
 				for k, a := range stale {
-					if realVendor(Vendor(a.MAC)) == v {
+					if realVendor(oui.Vendor(a.MAC)) == v {
 						match = append(match, k)
 					}
 				}
@@ -639,7 +640,7 @@ func (s *Service) suggest(list []UnregDevice) {
 }
 
 func realVendor(v string) string {
-	if v == PrivateAddress {
+	if v == oui.PrivateAddress {
 		return ""
 	}
 	return v

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Health check for a Fast Tech Net billing server.
+# Health check for an ISP billing server.
 # Installed as /usr/local/sbin/ftnbilling-doctor by deploy/install.sh.
 #
 #   sudo ftnbilling-doctor        every check, PASS / WARN / FAIL

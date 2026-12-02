@@ -235,7 +235,7 @@ func (s *Service) Overview(in OverviewInput) Overview {
 		if !CountsAsRevenueAt(p, now) { // the same rule as the tiles: a future-dated payment is not listed
 			continue
 		}
-		if !p.PaidAt.Before(dayStart) {
+		if !p.PaidAt.Before(dayStart) && p.PaidAt.Before(dayStart.AddDate(0, 0, 1)) { // today's EAT day, as the tiles count it
 			who := "a house"
 			if a, ok := acctFlat[p.AccountID]; ok {
 				who = a.Flat
