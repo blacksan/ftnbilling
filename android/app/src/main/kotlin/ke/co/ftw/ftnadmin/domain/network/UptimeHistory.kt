@@ -1,6 +1,6 @@
 package ke.co.ftw.ftnadmin.domain.network
 
-import ke.co.ftw.ftnadmin.ui.common.parseInstant
+import ke.co.ftw.ftnadmin.core.util.parseInstant
 import ke.co.ftw.ftnadmin.core.network.ApiError
 import ke.co.ftw.ftnadmin.core.network.ErrorCode
 import ke.co.ftw.ftnadmin.data.routers.Availability

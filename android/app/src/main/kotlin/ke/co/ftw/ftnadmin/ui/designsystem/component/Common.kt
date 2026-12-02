@@ -1,8 +1,6 @@
 package ke.co.ftw.ftnadmin.ui.designsystem.component
 
 import ke.co.ftw.ftnadmin.ui.designsystem.icon.OdinIcons
-import android.app.KeyguardManager
-import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -26,8 +24,6 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -45,22 +41,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import ke.co.ftw.ftnadmin.AppContainer
 import ke.co.ftw.ftnadmin.R
 import ke.co.ftw.ftnadmin.ui.designsystem.theme.AppTheme
 import ke.co.ftw.ftnadmin.ui.designsystem.theme.GeistMono
-
-val LocalContainer = compositionLocalOf<AppContainer> { error("AppContainer not provided") }
-
-/** Keeps FLAG_SECURE on while this screen is shown, whatever the user setting says. */
-@Composable
-fun SecureScreen() {
-    val security = LocalContainer.current.windowSecurity
-    DisposableEffect(security) {
-        security.acquire()
-        onDispose { security.release() }
-    }
-}
 
 /** Expressive indeterminate indicator for loading states. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -319,8 +302,6 @@ fun PillChip(
         ),
     )
 }
-
-fun Context.isDeviceSecure(): Boolean = getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
 
 /**
  * Top bar of the detail screens: the floating pill header with the back button on the left (or the brand mark when there is

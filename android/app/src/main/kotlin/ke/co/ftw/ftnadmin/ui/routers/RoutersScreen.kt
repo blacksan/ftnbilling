@@ -82,7 +82,7 @@ import ke.co.ftw.ftnadmin.ui.designsystem.component.ErrorState
 import ke.co.ftw.ftnadmin.ui.designsystem.component.LabeledValue
 import ke.co.ftw.ftnadmin.core.result.Loadable
 import ke.co.ftw.ftnadmin.ui.designsystem.component.LoadingSpinner
-import ke.co.ftw.ftnadmin.ui.designsystem.component.LocalContainer
+import ke.co.ftw.ftnadmin.ui.app.LocalContainer
 import ke.co.ftw.ftnadmin.ui.designsystem.component.SectionCard
 import ke.co.ftw.ftnadmin.ui.designsystem.chart.Sparkline
 import ke.co.ftw.ftnadmin.ui.designsystem.chart.ThroughputChart
@@ -95,7 +95,7 @@ import ke.co.ftw.ftnadmin.ui.designsystem.component.StatusChip
 import ke.co.ftw.ftnadmin.ui.designsystem.component.Tone
 import ke.co.ftw.ftnadmin.ui.common.ageText
 import ke.co.ftw.ftnadmin.ui.common.formatBps
-import ke.co.ftw.ftnadmin.core.result.vmFactory
+import ke.co.ftw.ftnadmin.ui.app.vmFactory
 import java.util.Locale
 
 /**
@@ -371,7 +371,7 @@ private fun QoeSection(qoe: Loadable<Qoe>, period: String, onPeriod: (String) ->
                 }
                 if (agg.latency.size > 1) {
                     Text(stringResource(R.string.ui_latency), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    LatencyChart(agg.latency)
+                    LatencyChart(agg.latencyTimes, agg.latency.map { it.ms })
                 }
                 q.flags.forEach { f ->
                     Text(f.text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)

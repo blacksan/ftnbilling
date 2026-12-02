@@ -12,7 +12,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ke.co.ftw.ftnadmin.auth.LockState
 import ke.co.ftw.ftnadmin.core.network.AuthState
 import ke.co.ftw.ftnadmin.ui.designsystem.component.LoadingSpinner
-import ke.co.ftw.ftnadmin.ui.designsystem.component.LocalContainer
+import ke.co.ftw.ftnadmin.ui.app.LocalContainer
 import ke.co.ftw.ftnadmin.ui.lock.LockScreen
 import ke.co.ftw.ftnadmin.ui.login.LoginScreen
 

@@ -1,9 +1,8 @@
 package ke.co.ftw.ftnadmin.domain.network
 
-import ke.co.ftw.ftnadmin.ui.common.formatKes
-import ke.co.ftw.ftnadmin.ui.common.parseInstant
-import ke.co.ftw.ftnadmin.ui.designsystem.chart.bpsToMbps
-import ke.co.ftw.ftnadmin.ui.designsystem.chart.formatMbps
+import ke.co.ftw.ftnadmin.core.util.parseInstant
+import ke.co.ftw.ftnadmin.core.util.bpsToMbps
+import ke.co.ftw.ftnadmin.core.util.formatMbps
 import ke.co.ftw.ftnadmin.domain.Qoe
 import ke.co.ftw.ftnadmin.domain.Site
 import java.time.Instant
@@ -94,15 +93,6 @@ data class Inclusion(val included: Int, val visible: Int) {
     /** No router could be asked or answered: the cards show "No routers reachable" instead of a chart. */
     val none: Boolean get() = visible > 0 && included == 0
 }
-
-/** Collapsed Revenue header: "KES 4,500 today"; empty before the numbers load. */
-fun revenueSummary(todayKes: Long?): String = todayKes?.let { "${formatKes(it)} today" }.orEmpty()
-
-/** Collapsed Network performance header: "105 Mbps · 18 ms", with whichever part is known. */
-fun networkSummary(downBps: Long?, latencyMs: Double?): String = listOfNotNull(
-    downBps?.let { "${formatMbps(bpsToMbps(it))} Mbps" },
-    latencyMs?.let { "${String.format(Locale.US, "%.0f", it)} ms" },
-).joinToString(" · ")
 
 /** The routers Home covers: every router the user can see, or only the one picked in the top-bar switcher. */
 fun homeScope(all: List<Site>, selection: String?): List<Site> = if (selection == null) all else all.filter { it.key == selection }

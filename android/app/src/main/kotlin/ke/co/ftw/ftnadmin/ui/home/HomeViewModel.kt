@@ -1,5 +1,6 @@
 package ke.co.ftw.ftnadmin.ui.home
 
+import ke.co.ftw.ftnadmin.data.routers.ROUTER_REQUEST_PARALLELISM
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ke.co.ftw.ftnadmin.core.prefs.Settings
@@ -33,9 +34,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-
-/** At most this many per-router requests at once (QoE on Home, live on Network > Routers). */
-const val ROUTER_REQUEST_PARALLELISM = 4
 
 /** What Home reads; [of] wires the real repositories, tests pass fakes. */
 interface HomeSource {

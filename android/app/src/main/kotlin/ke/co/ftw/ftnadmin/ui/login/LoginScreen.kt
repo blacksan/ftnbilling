@@ -44,11 +44,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ke.co.ftw.ftnadmin.BuildConfig
 import ke.co.ftw.ftnadmin.R
-import ke.co.ftw.ftnadmin.ui.designsystem.component.LocalContainer
+import ke.co.ftw.ftnadmin.ui.app.LocalContainer
 import ke.co.ftw.ftnadmin.ui.designsystem.mark.OdinLiveMark
 import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinTextField
-import ke.co.ftw.ftnadmin.ui.designsystem.component.SecureScreen
-import ke.co.ftw.ftnadmin.core.result.vmFactory
+import ke.co.ftw.ftnadmin.ui.app.SecureScreen
+import ke.co.ftw.ftnadmin.ui.app.vmFactory
 import ke.co.ftw.ftnadmin.ui.designsystem.theme.FieldShape
 import java.net.URI
 

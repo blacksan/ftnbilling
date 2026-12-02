@@ -88,11 +88,11 @@ import ke.co.ftw.ftnadmin.ui.designsystem.component.EmptyState
 import ke.co.ftw.ftnadmin.ui.designsystem.component.ErrorState
 import ke.co.ftw.ftnadmin.ui.designsystem.component.LabeledValue
 import ke.co.ftw.ftnadmin.core.result.Loadable
-import ke.co.ftw.ftnadmin.ui.designsystem.component.LocalContainer
+import ke.co.ftw.ftnadmin.ui.app.LocalContainer
 import ke.co.ftw.ftnadmin.ui.designsystem.component.SectionCard
 import ke.co.ftw.ftnadmin.ui.designsystem.component.StatusChip
 import ke.co.ftw.ftnadmin.ui.designsystem.component.Tone
-import ke.co.ftw.ftnadmin.core.result.vmFactory
+import ke.co.ftw.ftnadmin.ui.app.vmFactory
 import ke.co.ftw.ftnadmin.ui.customers.AccountRow
 
 // ---- list ---------------------------------------------------------------------------------------

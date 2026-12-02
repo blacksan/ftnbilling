@@ -36,9 +36,9 @@ import ke.co.ftw.ftnadmin.ui.designsystem.component.CenteredLoading
 import ke.co.ftw.ftnadmin.R
 import ke.co.ftw.ftnadmin.ui.designsystem.component.CheckRow
 import ke.co.ftw.ftnadmin.ui.designsystem.theme.GeistMono
-import ke.co.ftw.ftnadmin.ui.designsystem.component.LocalContainer
+import ke.co.ftw.ftnadmin.ui.app.LocalContainer
 import ke.co.ftw.ftnadmin.ui.designsystem.component.SectionCard
-import ke.co.ftw.ftnadmin.core.result.vmFactory
+import ke.co.ftw.ftnadmin.ui.app.vmFactory
 
 /** Add or edit an OLT. The password field is write-only: blank keeps the stored one, and it is never filled in. */
 @OptIn(ExperimentalLayoutApi::class)

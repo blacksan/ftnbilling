@@ -99,21 +99,3 @@ private fun EmptyStateDark() = AppTheme(darkTheme = true) { EmptyStateSample() }
 @Preview(name = "Empty state, 360 dp, light", widthDp = 360)
 @Composable
 private fun EmptyStateLight() = AppTheme(darkTheme = false) { EmptyStateSample() }
-
-@Composable
-private fun EquipmentTabsSample() {
-    Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
-        ke.co.ftw.ftnadmin.ui.equipment.EquipmentTabChips(
-            ke.co.ftw.ftnadmin.ui.equipment.EquipmentTab.Onu,
-            ke.co.ftw.ftnadmin.ui.equipment.EquipmentTabCounts(routers = 3, olts = 1, onus = 24, other = 5),
-        ) {}
-    }
-}
-
-@Preview(name = "Equipment tabs, 360 dp, dark", widthDp = 360)
-@Composable
-private fun EquipmentTabsDark() = AppTheme(darkTheme = true) { EquipmentTabsSample() }
-
-@Preview(name = "Equipment tabs, 360 dp, light", widthDp = 360)
-@Composable
-private fun EquipmentTabsLight() = AppTheme(darkTheme = false) { EquipmentTabsSample() }

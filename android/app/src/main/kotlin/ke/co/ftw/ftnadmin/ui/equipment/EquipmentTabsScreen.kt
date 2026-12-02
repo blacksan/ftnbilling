@@ -1,5 +1,6 @@
 package ke.co.ftw.ftnadmin.ui.equipment
 
+import ke.co.ftw.ftnadmin.ui.designsystem.theme.AppTheme
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import ke.co.ftw.ftnadmin.ui.designsystem.icon.OdinIcons
@@ -52,10 +53,10 @@ import ke.co.ftw.ftnadmin.ui.designsystem.component.ChipLabel
 import ke.co.ftw.ftnadmin.ui.designsystem.component.EmptyState
 import ke.co.ftw.ftnadmin.ui.designsystem.component.ErrorState
 import ke.co.ftw.ftnadmin.core.result.Loadable
-import ke.co.ftw.ftnadmin.ui.designsystem.component.LocalContainer
+import ke.co.ftw.ftnadmin.ui.app.LocalContainer
 import ke.co.ftw.ftnadmin.ui.designsystem.component.StatusChip
 import ke.co.ftw.ftnadmin.ui.designsystem.component.Tone
-import ke.co.ftw.ftnadmin.core.result.vmFactory
+import ke.co.ftw.ftnadmin.ui.app.vmFactory
 import ke.co.ftw.ftnadmin.ui.routers.RoutersTab
 import ke.co.ftw.ftnadmin.ui.routers.RoutersViewModel
 
@@ -268,3 +269,18 @@ internal fun EquipmentTabChips(selected: EquipmentTab, counts: EquipmentTabCount
         }
     }
 }
+
+@Composable
+private fun EquipmentTabsSample() {
+    androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.background) {
+        EquipmentTabChips(EquipmentTab.Onu, EquipmentTabCounts(routers = 3, olts = 1, onus = 24, other = 5)) {}
+    }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(name = "Equipment tabs, 360 dp, dark", widthDp = 360)
+@Composable
+private fun EquipmentTabsDark() = AppTheme(darkTheme = true) { EquipmentTabsSample() }
+
+@androidx.compose.ui.tooling.preview.Preview(name = "Equipment tabs, 360 dp, light", widthDp = 360)
+@Composable
+private fun EquipmentTabsLight() = AppTheme(darkTheme = false) { EquipmentTabsSample() }

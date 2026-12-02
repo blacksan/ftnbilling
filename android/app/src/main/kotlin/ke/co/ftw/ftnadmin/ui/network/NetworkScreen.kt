@@ -49,13 +49,13 @@ import ke.co.ftw.ftnadmin.ui.designsystem.component.ChipLabel
 import ke.co.ftw.ftnadmin.ui.designsystem.component.ChipRow
 import ke.co.ftw.ftnadmin.core.result.Loadable
 import ke.co.ftw.ftnadmin.ui.designsystem.component.LoadingSpinner
-import ke.co.ftw.ftnadmin.ui.designsystem.component.LocalContainer
+import ke.co.ftw.ftnadmin.ui.app.LocalContainer
 import ke.co.ftw.ftnadmin.ui.components.StatusDot
 import ke.co.ftw.ftnadmin.ui.components.TabScaffold
 import ke.co.ftw.ftnadmin.ui.designsystem.component.OverlineLabel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import ke.co.ftw.ftnadmin.ui.components.onlineStateRes
-import ke.co.ftw.ftnadmin.core.result.vmFactory
+import ke.co.ftw.ftnadmin.ui.app.vmFactory
 
 /**
  * The Network screen: Map (MapLibre on OpenFreeMap, one pin per apartment, clustered), List (the same data as cards, with Open in Google Maps)

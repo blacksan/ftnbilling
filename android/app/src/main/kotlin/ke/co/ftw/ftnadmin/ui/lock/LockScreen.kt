@@ -34,8 +34,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import ke.co.ftw.ftnadmin.auth.AuthResult
-import ke.co.ftw.ftnadmin.ui.designsystem.component.LocalContainer
-import ke.co.ftw.ftnadmin.ui.designsystem.component.SecureScreen
+import ke.co.ftw.ftnadmin.ui.app.LocalContainer
+import ke.co.ftw.ftnadmin.ui.app.SecureScreen
 import kotlinx.coroutines.launch
 
 private const val FAILURES_BEFORE_WIPE_OFFER = 3

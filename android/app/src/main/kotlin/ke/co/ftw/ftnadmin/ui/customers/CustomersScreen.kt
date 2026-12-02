@@ -62,11 +62,11 @@ import ke.co.ftw.ftnadmin.ui.components.TabScaffold
 import ke.co.ftw.ftnadmin.ui.designsystem.component.ChipLabel
 import ke.co.ftw.ftnadmin.ui.designsystem.component.ChipRow
 import ke.co.ftw.ftnadmin.ui.designsystem.component.LoadingSpinner
-import ke.co.ftw.ftnadmin.ui.designsystem.component.LocalContainer
+import ke.co.ftw.ftnadmin.ui.app.LocalContainer
 import ke.co.ftw.ftnadmin.ui.designsystem.component.StatusChip
 import ke.co.ftw.ftnadmin.ui.designsystem.component.Tone
 import ke.co.ftw.ftnadmin.ui.common.expiryText
-import ke.co.ftw.ftnadmin.core.result.vmFactory
+import ke.co.ftw.ftnadmin.ui.app.vmFactory
 
 fun accountTone(a: Account): Tone = when {
     a.macConflict -> Tone.Bad

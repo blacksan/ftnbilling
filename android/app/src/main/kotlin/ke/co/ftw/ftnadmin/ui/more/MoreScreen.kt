@@ -43,7 +43,7 @@ import ke.co.ftw.ftnadmin.core.network.UserInfo
 import ke.co.ftw.ftnadmin.ui.designsystem.component.ChipLabel
 import ke.co.ftw.ftnadmin.ui.designsystem.component.ChipRow
 import ke.co.ftw.ftnadmin.core.result.Loadable
-import ke.co.ftw.ftnadmin.ui.designsystem.component.LocalContainer
+import ke.co.ftw.ftnadmin.ui.app.LocalContainer
 import ke.co.ftw.ftnadmin.ui.components.StatusDot
 import ke.co.ftw.ftnadmin.ui.components.TabScaffold
 import ke.co.ftw.ftnadmin.ui.designsystem.component.IconRow
@@ -51,7 +51,7 @@ import ke.co.ftw.ftnadmin.ui.designsystem.icon.OdinIcons
 import ke.co.ftw.ftnadmin.ui.designsystem.component.OverlineLabel
 import ke.co.ftw.ftnadmin.ui.designsystem.component.RowGroup
 import ke.co.ftw.ftnadmin.ui.designsystem.component.RowTone
-import ke.co.ftw.ftnadmin.core.result.vmFactory
+import ke.co.ftw.ftnadmin.ui.app.vmFactory
 import ke.co.ftw.ftnadmin.ui.designsystem.theme.AppTheme
 
 @OptIn(ExperimentalLayoutApi::class)

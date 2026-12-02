@@ -66,7 +66,7 @@ import ke.co.ftw.ftnadmin.ui.designsystem.theme.GeistMono
 import ke.co.ftw.ftnadmin.ui.designsystem.component.ErrorState
 import ke.co.ftw.ftnadmin.ui.designsystem.component.LabeledValue
 import ke.co.ftw.ftnadmin.core.result.Loadable
-import ke.co.ftw.ftnadmin.ui.designsystem.component.LocalContainer
+import ke.co.ftw.ftnadmin.ui.app.LocalContainer
 import ke.co.ftw.ftnadmin.ui.components.PackagePicker
 import ke.co.ftw.ftnadmin.ui.designsystem.component.SectionCard
 import ke.co.ftw.ftnadmin.ui.designsystem.component.StatusChip
@@ -76,7 +76,7 @@ import ke.co.ftw.ftnadmin.ui.common.formatBytes
 import ke.co.ftw.ftnadmin.ui.common.formatDateTime
 import ke.co.ftw.ftnadmin.ui.common.expiryText
 import ke.co.ftw.ftnadmin.ui.common.formatKes
-import ke.co.ftw.ftnadmin.core.result.vmFactory
+import ke.co.ftw.ftnadmin.ui.app.vmFactory
 import ke.co.ftw.ftnadmin.ui.onu.WifiCard
 import ke.co.ftw.ftnadmin.ui.onu.WifiViewModel
 

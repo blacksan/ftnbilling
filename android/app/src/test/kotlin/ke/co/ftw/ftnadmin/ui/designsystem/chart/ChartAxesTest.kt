@@ -1,9 +1,9 @@
 package ke.co.ftw.ftnadmin.ui.designsystem.chart
 
 import ke.co.ftw.ftnadmin.ui.designsystem.chart.TimeTick
-import ke.co.ftw.ftnadmin.ui.designsystem.chart.bpsToMbps
+import ke.co.ftw.ftnadmin.core.util.bpsToMbps
 import ke.co.ftw.ftnadmin.ui.designsystem.chart.clockTicks
-import ke.co.ftw.ftnadmin.ui.designsystem.chart.formatMbps
+import ke.co.ftw.ftnadmin.core.util.formatMbps
 import ke.co.ftw.ftnadmin.ui.designsystem.chart.formatTick
 import ke.co.ftw.ftnadmin.ui.designsystem.chart.niceStep
 import ke.co.ftw.ftnadmin.ui.designsystem.chart.relativeLabel

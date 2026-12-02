@@ -63,14 +63,14 @@ import ke.co.ftw.ftnadmin.ui.designsystem.component.ChipRow
 import ke.co.ftw.ftnadmin.ui.designsystem.component.LabeledValue
 import ke.co.ftw.ftnadmin.core.result.Loadable
 import ke.co.ftw.ftnadmin.ui.designsystem.component.LoadingSpinner
-import ke.co.ftw.ftnadmin.ui.designsystem.component.LocalContainer
+import ke.co.ftw.ftnadmin.ui.app.LocalContainer
 import ke.co.ftw.ftnadmin.ui.designsystem.component.StatusChip
 import ke.co.ftw.ftnadmin.ui.designsystem.component.SwitchRow
 import ke.co.ftw.ftnadmin.ui.components.StatusDot
 import ke.co.ftw.ftnadmin.ui.designsystem.component.Tone
 import ke.co.ftw.ftnadmin.ui.components.formatDuration
 import ke.co.ftw.ftnadmin.ui.common.formatKes
-import ke.co.ftw.ftnadmin.core.result.vmFactory
+import ke.co.ftw.ftnadmin.ui.app.vmFactory
 import ke.co.ftw.ftnadmin.ui.customers.macConflictText
 
 @Composable

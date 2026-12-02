@@ -1,7 +1,7 @@
 package ke.co.ftw.ftnadmin.ui.components
 
 import ke.co.ftw.ftnadmin.core.result.Loadable
-import ke.co.ftw.ftnadmin.ui.designsystem.component.LocalContainer
+import ke.co.ftw.ftnadmin.ui.app.LocalContainer
 import ke.co.ftw.ftnadmin.ui.designsystem.component.LocalFloatingBarInsets
 import ke.co.ftw.ftnadmin.ui.designsystem.component.PillIconButton
 import ke.co.ftw.ftnadmin.ui.designsystem.component.PillTitleText

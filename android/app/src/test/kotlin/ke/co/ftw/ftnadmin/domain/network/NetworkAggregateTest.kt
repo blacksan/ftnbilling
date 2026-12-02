@@ -12,10 +12,10 @@ import ke.co.ftw.ftnadmin.domain.network.aggregate
 import ke.co.ftw.ftnadmin.domain.network.bucketStart
 import ke.co.ftw.ftnadmin.domain.network.homeScope
 import ke.co.ftw.ftnadmin.domain.network.networkPerf
-import ke.co.ftw.ftnadmin.domain.network.networkSummary
+import ke.co.ftw.ftnadmin.ui.home.networkSummary
 import ke.co.ftw.ftnadmin.domain.network.percentUp
 import ke.co.ftw.ftnadmin.domain.network.reachableRouters
-import ke.co.ftw.ftnadmin.domain.network.revenueSummary
+import ke.co.ftw.ftnadmin.ui.home.revenueSummary
 import ke.co.ftw.ftnadmin.ui.customers.CUSTOMER_FILTERS
 import ke.co.ftw.ftnadmin.ui.network.routerFootLine
 import ke.co.ftw.ftnadmin.ui.network.routerModelLine

@@ -1,7 +1,7 @@
 package ke.co.ftw.ftnadmin.ui.designsystem.chart
 
-import ke.co.ftw.ftnadmin.domain.network.LatencyPoint
-import ke.co.ftw.ftnadmin.domain.network.UptimeHistory
+import ke.co.ftw.ftnadmin.core.util.bpsToMbps
+import ke.co.ftw.ftnadmin.core.util.formatMbps
 import ke.co.ftw.ftnadmin.ui.designsystem.component.color
 import ke.co.ftw.ftnadmin.R
 import androidx.compose.ui.res.stringResource
@@ -259,15 +259,21 @@ private fun LegendItem(label: String, color: Color, dottedLine: Boolean, style: 
 
 /** Latency chart in ms (solid primary line with a soft fill) over the points' own timestamps. */
 @Composable
-fun LatencyChart(points: List<LatencyPoint>, modifier: Modifier = Modifier, plotHeight: Dp = 64.dp, gapS: Long? = null, zone: ZoneId = SERVER_ZONE) {
-    if (points.size < 2) return
-    val ms = points.map { it.ms }
+fun LatencyChart(
+    times: List<Instant>,
+    ms: List<Double>,
+    modifier: Modifier = Modifier,
+    plotHeight: Dp = 64.dp,
+    gapS: Long? = null,
+    zone: ZoneId = SERVER_ZONE,
+) {
+    if (ms.size < 2) return
     AxisLineChart(
         lines = listOf(ChartLine(ms, MaterialTheme.colorScheme.primary, fill = true)),
         unit = "ms",
         summary = "Latency chart. Now ${String.format(java.util.Locale.US, "%.0f", ms.last())} ms, peak ${String.format(java.util.Locale.US, "%.0f", ms.max())} ms.",
         modifier = modifier,
-        times = points.map { it.t },
+        times = times,
         plotHeight = plotHeight,
         gapS = gapS,
         zone = zone,
@@ -276,27 +282,35 @@ fun LatencyChart(points: List<LatencyPoint>, modifier: Modifier = Modifier, plot
 
 /**
  * Uptime chart: percent of probes answered per bucket as a stepped line in the success colour with a soft fill, 0-100 %.
- * Buckets with no probe are left out by [UptimeHistory] and show as gaps.
+ * Buckets with no probe are left out of [times] and [pct] and show as gaps.
  */
 @Composable
-fun UptimeChart(h: UptimeHistory, modifier: Modifier = Modifier, plotHeight: Dp = 72.dp) {
-    if (h.pct.isEmpty()) return
+fun UptimeChart(
+    times: List<Instant>,
+    pct: List<Double>,
+    bucketS: Long,
+    modifier: Modifier = Modifier,
+    overallPct: Double? = null,
+    end: Instant? = null,
+    plotHeight: Dp = 72.dp,
+) {
+    if (pct.isEmpty()) return
     val summary = buildString {
-        append("Uptime chart, ${h.pct.size} points. ")
-        h.overallPct?.let { append("Overall ${String.format(java.util.Locale.US, "%.1f", it)} percent. ") }
-        append("Lowest ${String.format(java.util.Locale.US, "%.0f", h.pct.min())} percent.")
+        append("Uptime chart, ${pct.size} points. ")
+        overallPct?.let { append("Overall ${String.format(java.util.Locale.US, "%.1f", it)} percent. ") }
+        append("Lowest ${String.format(java.util.Locale.US, "%.0f", pct.min())} percent.")
     }
     AxisLineChart(
-        lines = listOf(ChartLine(h.pct, ke.co.ftw.ftnadmin.ui.designsystem.theme.AppTheme.extended.success, fill = true, stepped = true)),
+        lines = listOf(ChartLine(pct, ke.co.ftw.ftnadmin.ui.designsystem.theme.AppTheme.extended.success, fill = true, stepped = true)),
         unit = "%",
         summary = summary,
         modifier = modifier,
-        times = h.times,
+        times = times,
         plotHeight = plotHeight,
         fixedMax = 100.0,
-        gapS = h.bucketS,
-        timePattern = timePatternFor(h.bucketS),
+        gapS = bucketS,
+        timePattern = timePatternFor(bucketS),
         zone = SERVER_ZONE,
-        endAt = h.end,
+        endAt = end,
     )
 }

@@ -21,7 +21,7 @@ import ke.co.ftw.ftnadmin.ui.designsystem.component.ChipRow
 import ke.co.ftw.ftnadmin.ui.designsystem.component.LabeledValue
 import ke.co.ftw.ftnadmin.core.result.Loadable
 import ke.co.ftw.ftnadmin.ui.designsystem.component.LoadingSpinner
-import ke.co.ftw.ftnadmin.ui.designsystem.component.LocalContainer
+import ke.co.ftw.ftnadmin.ui.app.LocalContainer
 import ke.co.ftw.ftnadmin.ui.designsystem.component.PillChip
 import ke.co.ftw.ftnadmin.ui.designsystem.component.SectionCard
 import ke.co.ftw.ftnadmin.domain.network.UPTIME_PERIODS
@@ -31,7 +31,7 @@ import ke.co.ftw.ftnadmin.core.result.apiResult
 import ke.co.ftw.ftnadmin.domain.network.isMissingEndpoint
 import ke.co.ftw.ftnadmin.domain.network.toHistory
 import ke.co.ftw.ftnadmin.core.result.userMessage
-import ke.co.ftw.ftnadmin.core.result.vmFactory
+import ke.co.ftw.ftnadmin.ui.app.vmFactory
 import java.util.Locale
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -125,7 +125,7 @@ fun RouterUptimeSection(vm: RouterUptimeViewModel, modifier: Modifier = Modifier
                     Text(stringResource(R.string.ui_history_not_available_yet), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     LabeledValue(stringResource(R.string.ui_up_for_the_period), v.overallPct?.let { String.format(Locale.US, "%.2f %%", it) } ?: "-")
-                    if (v.pct.size > 1) UptimeChart(v) else Text(stringResource(R.string.ui_no_samples_yet), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (v.pct.size > 1) UptimeChart(v.times, v.pct, v.bucketS, overallPct = v.overallPct, end = v.end) else Text(stringResource(R.string.ui_no_samples_yet), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

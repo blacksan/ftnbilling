@@ -49,12 +49,12 @@ import ke.co.ftw.ftnadmin.ui.designsystem.component.CenteredLoading
 import ke.co.ftw.ftnadmin.ui.designsystem.component.ErrorState
 import ke.co.ftw.ftnadmin.ui.designsystem.component.LabeledValue
 import ke.co.ftw.ftnadmin.core.result.Loadable
-import ke.co.ftw.ftnadmin.ui.designsystem.component.LocalContainer
+import ke.co.ftw.ftnadmin.ui.app.LocalContainer
 import ke.co.ftw.ftnadmin.ui.designsystem.component.SectionCard
 import ke.co.ftw.ftnadmin.ui.designsystem.component.FormSheet
 import ke.co.ftw.ftnadmin.ui.designsystem.component.StatusChip
 import ke.co.ftw.ftnadmin.ui.designsystem.component.Tone
-import ke.co.ftw.ftnadmin.core.result.vmFactory
+import ke.co.ftw.ftnadmin.ui.app.vmFactory
 
 /** The ONUs of one router: who they are, which house each is linked to, link and unlink, and the register warnings. */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)

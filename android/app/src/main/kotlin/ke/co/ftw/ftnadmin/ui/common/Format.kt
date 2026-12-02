@@ -1,5 +1,6 @@
 package ke.co.ftw.ftnadmin.ui.common
 
+import ke.co.ftw.ftnadmin.core.util.parseInstant
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -31,16 +32,6 @@ fun formatBps(bps: Long): String {
 }
 
 fun formatKes(amount: Long): String = String.format(Locale.US, "KES %,d", amount)
-
-fun parseInstant(s: String?): Instant? = if (s.isNullOrBlank()) null else try {
-    Instant.parse(s)
-} catch (_: Exception) {
-    try {
-        java.time.OffsetDateTime.parse(s).toInstant()
-    } catch (_: Exception) {
-        null
-    }
-}
 
 /** The web's date-time: "2 Dec 2026, 07:54", 24-hour, Nairobi time. */
 private val DATE_TIME = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", Locale.ENGLISH).withZone(ZoneId.of("Africa/Nairobi"))

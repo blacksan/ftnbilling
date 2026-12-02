@@ -1,5 +1,6 @@
 package ke.co.ftw.ftnadmin.ui.network
 
+import ke.co.ftw.ftnadmin.data.routers.ROUTER_REQUEST_PARALLELISM
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -31,8 +32,8 @@ import ke.co.ftw.ftnadmin.ui.designsystem.component.StatusChip
 import ke.co.ftw.ftnadmin.ui.designsystem.component.TintedIcon
 import ke.co.ftw.ftnadmin.ui.designsystem.component.Tone
 import ke.co.ftw.ftnadmin.core.result.apiResult
-import ke.co.ftw.ftnadmin.ui.designsystem.chart.bpsToMbps
-import ke.co.ftw.ftnadmin.ui.designsystem.chart.formatMbps
+import ke.co.ftw.ftnadmin.core.util.bpsToMbps
+import ke.co.ftw.ftnadmin.core.util.formatMbps
 import ke.co.ftw.ftnadmin.ui.common.formatUptime
 import ke.co.ftw.ftnadmin.domain.network.reachableRouters
 import ke.co.ftw.ftnadmin.ui.designsystem.component.tileColors
@@ -64,7 +65,7 @@ fun routerFootLine(site: Site, live: RouterLive?): String = listOfNotNull(
 /**
  * Live numbers for the Network > Routers cards: each run reloads the router list ([reloadRouters], so the pills and which
  * routers are asked are current), then asks `GET /routers/{id}/live` for each online router, at most
- * [ke.co.ftw.ftnadmin.ui.home.ROUTER_REQUEST_PARALLELISM] at once. Runs only between [startPolling] and [stopPolling]
+ * [ROUTER_REQUEST_PARALLELISM] at once. Runs only between [startPolling] and [stopPolling]
  * (while the Routers sub-tab is on screen).
  */
 class RouterCardsViewModel(
@@ -76,7 +77,7 @@ class RouterCardsViewModel(
     val live: StateFlow<Map<String, RouterLive>> = _live.asStateFlow()
     private var pollJob: Job? = null
     private var runJob: Job? = null
-    private val permits = Semaphore(ke.co.ftw.ftnadmin.ui.home.ROUTER_REQUEST_PARALLELISM)
+    private val permits = Semaphore(ROUTER_REQUEST_PARALLELISM)
 
     /** Fetches at once, then every [pollMs]. */
     fun startPolling() {

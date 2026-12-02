@@ -34,7 +34,7 @@ import ke.co.ftw.ftnadmin.ui.designsystem.component.CardTone
 import ke.co.ftw.ftnadmin.ui.designsystem.component.ChipRow
 import ke.co.ftw.ftnadmin.core.result.Loadable
 import ke.co.ftw.ftnadmin.ui.designsystem.component.LoadingSpinner
-import ke.co.ftw.ftnadmin.ui.designsystem.component.LocalContainer
+import ke.co.ftw.ftnadmin.ui.app.LocalContainer
 import ke.co.ftw.ftnadmin.ui.designsystem.component.OverlineLabel
 import ke.co.ftw.ftnadmin.ui.designsystem.component.RingStatCard
 import ke.co.ftw.ftnadmin.ui.designsystem.component.StatCard
@@ -45,11 +45,11 @@ import ke.co.ftw.ftnadmin.ui.common.ageText
 import ke.co.ftw.ftnadmin.ui.common.formatKes
 import ke.co.ftw.ftnadmin.ui.common.formatPct
 import ke.co.ftw.ftnadmin.ui.common.formatUptime
-import ke.co.ftw.ftnadmin.ui.common.parseInstant
+import ke.co.ftw.ftnadmin.core.util.parseInstant
 import ke.co.ftw.ftnadmin.ui.designsystem.chart.sampleTimes
 import ke.co.ftw.ftnadmin.ui.common.splitBps
 import ke.co.ftw.ftnadmin.ui.designsystem.component.tileColors
-import ke.co.ftw.ftnadmin.core.result.vmFactory
+import ke.co.ftw.ftnadmin.ui.app.vmFactory
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.Locale
 

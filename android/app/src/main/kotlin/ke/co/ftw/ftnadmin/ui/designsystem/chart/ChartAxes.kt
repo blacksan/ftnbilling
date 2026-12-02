@@ -1,5 +1,6 @@
 package ke.co.ftw.ftnadmin.ui.designsystem.chart
 
+import ke.co.ftw.ftnadmin.core.util.formatMbps
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -11,13 +12,6 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /** Pure helpers for the throughput charts' axes (JVM-tested in ChartAxesTest). */
-
-/** Bits per second (what the server sends) to megabits per second (decimal, as RouterOS and ISPs count). */
-fun bpsToMbps(bps: Long): Double = bps / 1_000_000.0
-
-/** A speed in Mbps for labels: one decimal below 10 Mbps, whole numbers from 10. */
-fun formatMbps(mbps: Double): String =
-    if (mbps < 10) String.format(Locale.US, "%.1f", mbps) else String.format(Locale.US, "%.0f", mbps)
 
 /** An axis tick: whole numbers without a decimal ("0", "5", "20"), otherwise [formatMbps] ("2.5"). */
 fun formatTick(mbps: Double): String =

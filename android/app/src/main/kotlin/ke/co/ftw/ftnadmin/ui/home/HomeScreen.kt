@@ -72,7 +72,7 @@ import ke.co.ftw.ftnadmin.domain.network.Inclusion
 import ke.co.ftw.ftnadmin.ui.designsystem.chart.LatencyChart
 import ke.co.ftw.ftnadmin.core.result.Loadable
 import ke.co.ftw.ftnadmin.ui.designsystem.component.LoadingSpinner
-import ke.co.ftw.ftnadmin.ui.designsystem.component.LocalContainer
+import ke.co.ftw.ftnadmin.ui.app.LocalContainer
 import ke.co.ftw.ftnadmin.domain.network.NetworkPerf
 import ke.co.ftw.ftnadmin.ui.designsystem.icon.OdinIcons
 import ke.co.ftw.ftnadmin.ui.designsystem.component.OverlineLabel
@@ -81,15 +81,15 @@ import ke.co.ftw.ftnadmin.ui.components.TabScaffold
 import ke.co.ftw.ftnadmin.ui.designsystem.chart.ThroughputChart
 import ke.co.ftw.ftnadmin.ui.designsystem.chart.UptimeChart
 import ke.co.ftw.ftnadmin.ui.designsystem.component.Tone
-import ke.co.ftw.ftnadmin.ui.designsystem.chart.bpsToMbps
+import ke.co.ftw.ftnadmin.core.util.bpsToMbps
 import ke.co.ftw.ftnadmin.ui.designsystem.component.color
 import ke.co.ftw.ftnadmin.ui.common.formatKes
-import ke.co.ftw.ftnadmin.ui.designsystem.chart.formatMbps
+import ke.co.ftw.ftnadmin.core.util.formatMbps
 import ke.co.ftw.ftnadmin.domain.network.networkPerf
-import ke.co.ftw.ftnadmin.domain.network.networkSummary
-import ke.co.ftw.ftnadmin.domain.network.revenueSummary
+import ke.co.ftw.ftnadmin.ui.home.networkSummary
+import ke.co.ftw.ftnadmin.ui.home.revenueSummary
 import ke.co.ftw.ftnadmin.ui.designsystem.component.tileColors
-import ke.co.ftw.ftnadmin.core.result.vmFactory
+import ke.co.ftw.ftnadmin.ui.app.vmFactory
 import ke.co.ftw.ftnadmin.ui.designsystem.theme.AppTheme
 import ke.co.ftw.ftnadmin.ui.update.UpdateCard
 import java.time.Instant
@@ -402,7 +402,7 @@ private fun UptimeCard(p: NetworkPerf, all: Boolean) {
             pill = { if (h.total > 0) StatusChip("${h.upNow} of ${h.total} up", tone) },
         ) {
             BigFigure(h.overallPct?.let { String.format(Locale.US, "%.1f", it) } ?: "-", "% today")
-            if (h.pct.size > 1) UptimeChart(h, plotHeight = 80.dp) else Muted("No samples yet today.")
+            if (h.pct.size > 1) UptimeChart(h.times, h.pct, h.bucketS, overallPct = h.overallPct, end = h.end, plotHeight = 80.dp) else Muted("No samples yet today.")
         }
         return
     }
@@ -430,7 +430,7 @@ private fun LatencyCard(p: NetworkPerf, all: Boolean) {
             p.inclusion.none -> Muted("No routers reachable")
             else -> {
                 BigFigure(p.nowLatencyMs?.let { String.format(Locale.US, "%.0f", it) } ?: "-", "ms")
-                if (p.aggregate.latency.size > 1) LatencyChart(p.aggregate.latency, plotHeight = 80.dp, gapS = BUCKET_S) else Muted("No ping samples yet today.")
+                if (p.aggregate.latency.size > 1) LatencyChart(p.aggregate.latencyTimes, p.aggregate.latency.map { it.ms }, plotHeight = 80.dp, gapS = BUCKET_S) else Muted("No ping samples yet today.")
             }
         }
     }

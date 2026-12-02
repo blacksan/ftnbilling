@@ -79,7 +79,7 @@ import ke.co.ftw.ftnadmin.ui.apartments.ApartmentDetailScreen
 import ke.co.ftw.ftnadmin.ui.apartments.ApartmentFormScreen
 import ke.co.ftw.ftnadmin.ui.apartments.ApartmentsScreen
 import ke.co.ftw.ftnadmin.ui.designsystem.component.FloatingPill
-import ke.co.ftw.ftnadmin.ui.designsystem.component.LocalContainer
+import ke.co.ftw.ftnadmin.ui.app.LocalContainer
 import ke.co.ftw.ftnadmin.ui.designsystem.component.LocalFloatingBarInsets
 import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinEmphasizedEasing
 import ke.co.ftw.ftnadmin.ui.designsystem.icon.OdinIcons

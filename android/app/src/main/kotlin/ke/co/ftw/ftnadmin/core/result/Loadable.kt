@@ -43,7 +43,3 @@ fun Throwable.userMessage(): String {
         else -> e.fieldErrors.entries.firstOrNull()?.let { "${it.key}: ${it.value}" } ?: e.message
     }
 }
-
-/** ViewModel factory for the manual DI graph: `vmFactory { MyViewModel(container.repo) }`. */
-inline fun <reified VM : ViewModel> vmFactory(crossinline create: () -> VM): ViewModelProvider.Factory =
-    viewModelFactory { initializer { create() } }
