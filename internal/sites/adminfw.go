@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"ispbill/internal/objname"
 	"net"
 	"net/url"
 	"sort"
@@ -18,22 +19,22 @@ import (
 // billing site and the WebFig site of the server, and nothing else: in the forward chain, at the very top
 // (above every established/related accept and above the walled-garden rules), the router carries
 //
-//  1. ftn: admin allow billing site   accept br-lan -> WAN, tcp 80,443, to the address list ftn-admin-allow
+//  1. odin: admin allow billing site   accept br-lan -> WAN, tcp 80,443, to the address list odin-admin-allow
 //     (new, established, related)
-//  2. ftn: admin no internet          drop   br-lan -> WAN
-//  3. ftn: admin net no internet      drop   src <admin LAN subnet> -> WAN (belt and braces)
+//  2. odin: admin no internet          drop   br-lan -> WAN
+//  3. odin: admin net no internet      drop   src <admin LAN subnet> -> WAN (belt and braces)
 //
 // The address list holds the server's own names (DOMAIN = the host of PUBLIC_BASE_URL, WEBFIG_DOMAIN when
 // set) as FQDN entries, which RouterOS resolves and keeps current by itself, and the server's public IP as
-// a fallback. The masquerade of the admin LAN ("ftn: lan masquerade") stays: it only ever sees what rule 1
+// a fallback. The masquerade of the admin LAN ("odin: lan masquerade") stays: it only ever sees what rule 1
 // lets through, and without it that traffic could not come back. Customer and router-own traffic, the
 // WireGuard tunnel and remote WinBox do not match any of these rules.
 const (
-	AdminAllowList      = "ftn-admin-allow"
-	adminAllowPrefix    = "ftn: admin allow "
-	AdminAllowComment   = "ftn: admin allow billing site"
-	AdminDropComment    = "ftn: admin no internet"
-	AdminNetDropComment = "ftn: admin net no internet"
+	AdminAllowList      = objname.Name + "admin-allow"
+	adminAllowPrefix    = objname.Comment + "admin allow "
+	AdminAllowComment   = objname.Comment + "admin allow billing site"
+	AdminDropComment    = objname.Comment + "admin no internet"
+	AdminNetDropComment = objname.Comment + "admin net no internet"
 )
 
 // AdminAllowEntry is one address of the admin allow list.

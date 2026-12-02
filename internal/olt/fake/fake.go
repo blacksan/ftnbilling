@@ -71,7 +71,7 @@ type OLT struct {
 	// right after it (no line break).
 	WriteRedraw bool
 	// ProfilePrompt replaces the mode text of a profile's prompt: "{kind}" and "{name}" are filled in, e.g.
-	// "config-{kind}-profile:{name}" gives "gpon-olt(config-pri-profile:ftn_pri)# " (the bench's Pri profile prompt was not
+	// "config-{kind}-profile:{name}" gives "gpon-olt(config-pri-profile:odin_pri)# " (the bench's Pri profile prompt was not
 	// recognised; its text is not known).
 	ProfilePrompt string
 	// PromptRedraw draws every prompt after "\r ESC[K" (erase the line) with a blank in front.

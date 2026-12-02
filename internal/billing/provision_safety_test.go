@@ -11,7 +11,7 @@ import (
 	"ispbill/internal/store"
 )
 
-// B4: with ftn-dhcp disabled (not switched yet, or rolled back) the reconciler
+// B4: with odin-dhcp disabled (not switched yet, or rolled back) the reconciler
 // writes nothing and leaves the dynamic leases alone.
 func TestIPoEWritesNothingWhileFtnDHCPIsDisabled(t *testing.T) {
 	e := newEnv(t)
@@ -34,7 +34,7 @@ func TestIPoEWritesNothingWhileFtnDHCPIsDisabled(t *testing.T) {
 	}
 }
 
-// Only dynamic leases on ftn-dhcp are removed to make room for a static one.
+// Only dynamic leases on odin-dhcp are removed to make room for a static one.
 func TestIPoEOnlyRemovesDynamicLeasesOfFtnDHCP(t *testing.T) {
 	e := newEnv(t)
 	e.ipoe(t, store.AccessIPoE)
@@ -49,7 +49,7 @@ func TestIPoEOnlyRemovesDynamicLeasesOfFtnDHCP(t *testing.T) {
 	}
 	for _, r := range dyn {
 		if r["dynamic"] == "true" && r["server"] == DHCPServerName {
-			t.Fatalf("dynamic lease on ftn-dhcp still blocks the static one: %v", r)
+			t.Fatalf("dynamic lease on odin-dhcp still blocks the static one: %v", r)
 		}
 	}
 }
@@ -65,7 +65,7 @@ func TestIPoEFlaggedEntitledFlatIsUnsuspended(t *testing.T) {
 	e.flag(t, a2.ID, macA)
 	e.reconcile(t)
 	for _, r := range e.rt.Table("/ip/firewall/address-list") {
-		if strings.HasPrefix(r["comment"], "ftn:acct:"+a2.Code) {
+		if strings.HasPrefix(r["comment"], "odin:acct:"+a2.Code) {
 			t.Fatalf("a paid flat is still walled: %v", r)
 		}
 	}
@@ -234,7 +234,7 @@ func TestPausedSiteKeepsTasksQueuedWithoutAttempts(t *testing.T) {
 	}
 }
 
-// The gate is the v5 layout marker (the customer bridge the script makes): a router with an ftn-dhcp server but
+// The gate is the v5 layout marker (the customer bridge the script makes): a router with an odin-dhcp server but
 // no such bridge (an older build) gets no writes, the reconcile says so with ErrNotSetUp, and the queued tasks
 // stay queued instead of being deleted as done.
 func TestIPoEWritesNothingWithoutTheV5LayoutAndKeepsTasksQueued(t *testing.T) {

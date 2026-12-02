@@ -57,10 +57,10 @@ func TestBootstrapSwitchesEveryPortOffExceptUplinkAndAdmin(t *testing.T) {
 	}
 	off := idx(t, out, `/interface/set $i disabled=yes`)
 	// off before the WAN exists, so it is also in force if the script stops early
-	if off > idx(t, out, `/ip/dhcp-client enable`) || off > idx(t, out, "ftn 3/12") {
+	if off > idx(t, out, `/ip/dhcp-client enable`) || off > idx(t, out, "odin 3/12") {
 		t.Fatal("the ports are switched off too late")
 	}
-	if off < idx(t, out, `comment="ftn: hold"`) {
+	if off < idx(t, out, `comment="odin: hold"`) {
 		t.Fatal("the ports go off before the firewall hold")
 	}
 	// nothing later switches a port back on
@@ -83,19 +83,19 @@ func TestBootstrapKeepsTheConfiguredAdminPortsAndUplinkUp(t *testing.T) {
 	if !strings.Contains(out, `:local keepUp {"ether8";"ether2";"ether7"}`) {
 		t.Fatalf("keep-up list: %s", out[idx(t, out, ":local keepUp"):idx(t, out, ":local keepUp")+80])
 	}
-	if !strings.Contains(out, `src-address=10.7.0.0/24 out-interface-list=WAN comment="ftn: admin net no internet"`) {
+	if !strings.Contains(out, `src-address=10.7.0.0/24 out-interface-list=WAN comment="odin: admin net no internet"`) {
 		t.Fatal("the admin subnet rule does not use the configured subnet")
 	}
 }
 
 func TestBootstrapAdminRulesOrderAndNothingElseChanges(t *testing.T) {
 	out := renderOff(t, nil)
-	accept := idx(t, out, `comment="ftn: admin allow billing site"`)
-	drop := idx(t, out, `comment="ftn: admin no internet"`)
-	net := idx(t, out, `comment="ftn: admin net no internet"`)
-	est := idx(t, out, `comment="ftn: forward est/rel"`)
-	walled := idx(t, out, `comment="ftn: ipoe walled payment page`)
-	hold := idx(t, out, `comment="ftn: hold"`)
+	accept := idx(t, out, `comment="odin: admin allow billing site"`)
+	drop := idx(t, out, `comment="odin: admin no internet"`)
+	net := idx(t, out, `comment="odin: admin net no internet"`)
+	est := idx(t, out, `comment="odin: forward est/rel"`)
+	walled := idx(t, out, `comment="odin: ipoe walled payment page`)
+	hold := idx(t, out, `comment="odin: hold"`)
 	if !(hold < accept && accept < drop && drop < net && net < walled && net < est) {
 		t.Fatalf("order: hold %d accept %d drop %d net %d walled %d est %d", hold, accept, drop, net, walled, est)
 	}
@@ -103,24 +103,24 @@ func TestBootstrapAdminRulesOrderAndNothingElseChanges(t *testing.T) {
 		i := idx(t, out, `comment="`+c+`"`)
 		return out[strings.LastIndex(out[:i], "\n")+1 : i]
 	}
-	if l := line("ftn: admin allow billing site"); !strings.Contains(l, "chain=forward action=accept in-interface=br-lan out-interface-list=WAN protocol=tcp dst-port=80,443 dst-address-list=ftn-admin-allow connection-state=new,established,related") {
+	if l := line("odin: admin allow billing site"); !strings.Contains(l, "chain=forward action=accept in-interface=br-lan out-interface-list=WAN protocol=tcp dst-port=80,443 dst-address-list=odin-admin-allow connection-state=new,established,related") {
 		t.Fatalf("accept: %s", l)
 	}
-	if l := line("ftn: admin no internet"); !strings.Contains(l, "chain=forward action=drop in-interface=br-lan out-interface-list=WAN") {
+	if l := line("odin: admin no internet"); !strings.Contains(l, "chain=forward action=drop in-interface=br-lan out-interface-list=WAN") {
 		t.Fatalf("drop: %s", l)
 	}
 	// no earlier forward accept can let the admin LAN out: every forward rule above the drop is the hold or ours
 	for _, l := range strings.Split(out[:drop], "\n") {
-		if strings.Contains(l, "chain=forward action=accept") && !strings.Contains(l, "ftn: admin allow") {
+		if strings.Contains(l, "chain=forward action=accept") && !strings.Contains(l, "odin: admin allow") {
 			t.Fatalf("an accept above the admin drop: %s", l)
 		}
 	}
 	// the old "lan to wan" accept is gone; masquerade stays for what the accept lets through; input is untouched
-	if strings.Contains(out, "ftn: lan to wan") {
+	if strings.Contains(out, "odin: lan to wan") {
 		t.Fatal("the old lan-to-wan accept is still there")
 	}
-	for _, keep := range []string{`comment="ftn: lan masquerade"`, `comment="ftn: lan input"`, `comment="ftn: lan to customers"`, `comment="ftn: customers to wan"`,
-		`comment="ftn: mgmt winbox"`, `comment="ftn: wg rest"`, `comment="ftn: customer masquerade"`} {
+	for _, keep := range []string{`comment="odin: lan masquerade"`, `comment="odin: lan input"`, `comment="odin: lan to customers"`, `comment="odin: customers to wan"`,
+		`comment="odin: mgmt winbox"`, `comment="odin: wg rest"`, `comment="odin: customer masquerade"`} {
 		idx(t, out, keep)
 	}
 	// RouterOS 7.25 refuses a rule that names an interface that does not exist: bridge, list and tunnel come first
@@ -128,7 +128,7 @@ func TestBootstrapAdminRulesOrderAndNothingElseChanges(t *testing.T) {
 	if idx(t, out, "/interface/bridge add name=br-lan") > first || idx(t, out, `/interface/list add name=WAN`) > first {
 		t.Fatal("a rule names br-lan or the WAN list before they exist")
 	}
-	if idx(t, out, `/interface/wireguard add name=wg-ftn`) > idx(t, out, "in-interface=wg-ftn") {
+	if idx(t, out, `/interface/wireguard add name=wg-odin`) > idx(t, out, "in-interface=wg-odin") {
 		t.Fatal("a rule names the tunnel before it exists")
 	}
 }
@@ -136,8 +136,8 @@ func TestBootstrapAdminRulesOrderAndNothingElseChanges(t *testing.T) {
 func TestBootstrapAdminAllowListHoldsTheServersNames(t *testing.T) {
 	out := renderOff(t, nil)
 	for _, want := range []string{
-		`/ip/firewall/address-list add list=ftn-admin-allow address=billing.example.co.ke comment="ftn: admin allow billing.example.co.ke"`,
-		`/ip/firewall/address-list add list=ftn-admin-allow address=203.0.113.10 comment="ftn: admin allow 203.0.113.10"`,
+		`/ip/firewall/address-list add list=odin-admin-allow address=billing.example.co.ke comment="odin: admin allow billing.example.co.ke"`,
+		`/ip/firewall/address-list add list=odin-admin-allow address=203.0.113.10 comment="odin: admin allow 203.0.113.10"`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %s", want)
@@ -150,12 +150,12 @@ func TestBootstrapAdminAllowListHoldsTheServersNames(t *testing.T) {
 		in.PublicBase, in.WebFigDomain = "https://isp.ftw.co.ke", "Tech.FTW.co.ke"
 	})
 	for _, h := range []string{"isp.ftw.co.ke", "tech.ftw.co.ke", "203.0.113.10"} {
-		if !strings.Contains(out, "list=ftn-admin-allow address="+h+" ") {
+		if !strings.Contains(out, "list=odin-admin-allow address="+h+" ") {
 			t.Errorf("no entry for %s", h)
 		}
 	}
 	// the list is made before the accept that uses it
-	if idx(t, out, "address-list add list=ftn-admin-allow") > idx(t, out, `comment="ftn: admin allow billing site"`) {
+	if idx(t, out, "address-list add list=odin-admin-allow") > idx(t, out, `comment="odin: admin allow billing site"`) {
 		t.Fatal("the allow list comes after its rule")
 	}
 }
@@ -453,9 +453,9 @@ func listEntries(m *routeros.Mock) map[string]string {
 func TestAdminRulesAreAddedAtTheTopAndHealedOnTheSweep(t *testing.T) {
 	f, s, m := adminRig(t)
 	// the router as an older script left it: the old lan-to-wan accept and est/rel, no admin rules
-	m.SeedRow("/ip/firewall/filter", R{"chain": "forward", "action": "accept", "connection-state": "established,related", "comment": "ftn: forward est/rel"})
-	m.SeedRow("/ip/firewall/filter", R{"chain": "forward", "action": "accept", "in-interface-list": "LAN", "out-interface-list": "WAN", "comment": "ftn: lan to wan"})
-	m.SeedRow("/ip/firewall/filter", R{"chain": "input", "action": "accept", "in-interface-list": "LAN", "comment": "ftn: lan input"})
+	m.SeedRow("/ip/firewall/filter", R{"chain": "forward", "action": "accept", "connection-state": "established,related", "comment": "odin: forward est/rel"})
+	m.SeedRow("/ip/firewall/filter", R{"chain": "forward", "action": "accept", "in-interface-list": "LAN", "out-interface-list": "WAN", "comment": "odin: lan to wan"})
+	m.SeedRow("/ip/firewall/filter", R{"chain": "input", "action": "accept", "in-interface-list": "LAN", "comment": "odin: lan input"})
 	countInput := func() (n int) {
 		for _, r := range m.Table("/ip/firewall/filter") {
 			if r["chain"] == "input" {
@@ -486,7 +486,7 @@ func TestAdminRulesAreAddedAtTheTopAndHealedOnTheSweep(t *testing.T) {
 		t.Fatalf("allow list: %v", got)
 	}
 	for a := range want {
-		if got[a] != "ftn: admin allow "+a {
+		if got[a] != "odin: admin allow "+a {
 			t.Errorf("entry %s: %v", a, got)
 		}
 	}
@@ -519,7 +519,7 @@ func TestAdminRuleBypassAboveItIsMovedBack(t *testing.T) {
 	}
 	n := 0
 	for _, c := range fw {
-		if strings.HasPrefix(c, "ftn: admin") {
+		if strings.HasPrefix(c, "odin: admin") {
 			n++
 		}
 	}
@@ -565,7 +565,7 @@ func TestAdminAllowListFollowsTheServersNames(t *testing.T) {
 			m.RemoveRow(context.Background(), "/ip/firewall/address-list", r[".id"])
 		}
 	}
-	m.SeedRow("/ip/firewall/address-list", R{"list": AdminAllowList, "address": "evil.example.com", "comment": "ftn: admin allow evil.example.com"})
+	m.SeedRow("/ip/firewall/address-list", R{"list": AdminAllowList, "address": "evil.example.com", "comment": "odin: admin allow evil.example.com"})
 	heal(t, f, s)
 	got := listEntries(m)
 	if _, ok := got["tech.ftw.co.ke"]; !ok {
@@ -583,7 +583,7 @@ func TestAdminAllowListFollowsTheServersNames(t *testing.T) {
 		t.Fatalf("after the change: %v", got)
 	}
 	// an unrelated address list is not read or touched
-	m.SeedRow("/ip/firewall/address-list", R{"list": "ftn-unreg", "address": "10.5.50.10-10.5.50.59", "comment": "ftn: unregistered range"})
+	m.SeedRow("/ip/firewall/address-list", R{"list": "odin-unreg", "address": "10.5.50.10-10.5.50.59", "comment": "odin: unregistered range"})
 	heal(t, f, s)
 	if len(m.Table("/ip/firewall/address-list")) != 3 {
 		t.Fatalf("%v", m.Table("/ip/firewall/address-list"))
@@ -599,7 +599,7 @@ func TestAdminRulesNeedTheAdminBridge(t *testing.T) {
 	}
 	heal(t, f, s)
 	for _, c := range forwardOrder(m) {
-		if strings.HasPrefix(c, "ftn: admin") {
+		if strings.HasPrefix(c, "odin: admin") {
 			t.Fatalf("a rule naming a missing bridge was written: %v", forwardOrder(m))
 		}
 	}
@@ -615,7 +615,7 @@ func TestFixWriterAdminAllowlist(t *testing.T) {
 	}
 	for name, body := range map[string]map[string]string{
 		"input chain":   {"chain": "input", "action": "accept", "comment": AdminDropComment},
-		"other comment": {"chain": "forward", "action": "drop", "comment": "ftn: something"},
+		"other comment": {"chain": "forward", "action": "drop", "comment": "odin: something"},
 		"bad property":  {"chain": "forward", "action": "drop", "comment": AdminDropComment, "log": "yes"},
 	} {
 		if err := w.addRow(ctx, "/ip/firewall/filter", body); !errors.Is(err, ErrFixNotAllowed) {
@@ -625,10 +625,10 @@ func TestFixWriterAdminAllowlist(t *testing.T) {
 	if err := w.addRow(ctx, "/ip/firewall/nat", ok); !errors.Is(err, ErrFixNotAllowed) {
 		t.Errorf("nat: %v", err)
 	}
-	if err := w.addRow(ctx, "/ip/firewall/address-list", map[string]string{"list": "ftn-unreg", "address": "1.2.3.4", "comment": "ftn: admin allow x"}); !errors.Is(err, ErrFixNotAllowed) {
+	if err := w.addRow(ctx, "/ip/firewall/address-list", map[string]string{"list": "odin-unreg", "address": "1.2.3.4", "comment": "odin: admin allow x"}); !errors.Is(err, ErrFixNotAllowed) {
 		t.Errorf("another list: %v", err)
 	}
-	if err := w.addRow(ctx, "/ip/firewall/address-list", map[string]string{"list": AdminAllowList, "address": "1.2.3.4", "comment": "ftn: admin allow 1.2.3.4"}); err != nil {
+	if err := w.addRow(ctx, "/ip/firewall/address-list", map[string]string{"list": AdminAllowList, "address": "1.2.3.4", "comment": "odin: admin allow 1.2.3.4"}); err != nil {
 		t.Errorf("an allow entry: %v", err)
 	}
 	// the forbidden classes of writes

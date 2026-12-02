@@ -145,7 +145,7 @@ func TestLiveAnswersCarryNoSecrets(t *testing.T) {
 	// A router that puts secrets in the rows we read: they must never come out.
 	m.SeedRow("/interface", routeros.Row{"name": "wg-bad", "type": "wg", "private-key": "PRIVKEY-123", "password": "PW-HUNTER2", "rx-byte": "1", "tx-byte": "1"})
 	m.SeedRow("/ip/dhcp-server/lease", routeros.Row{"address": "10.5.50.90", "mac-address": "AA:AA:AA:00:00:01", "status": "bound", "password": "PW-HUNTER2", "comment": "token=TOK-999"})
-	m.SeedRow("/queue/simple", routeros.Row{"name": "ftn-ZZ", "target": "10.5.50.91/32", "max-limit": "1000000/1000000", "secret": "SEC-777"})
+	m.SeedRow("/queue/simple", routeros.Row{"name": "odin-ZZ", "target": "10.5.50.91/32", "max-limit": "1000000/1000000", "secret": "SEC-777"})
 	m.SeedOne("/system/resource", routeros.Row{"version": "7.25.1", "board-name": "RB5009", "uptime": "1h", "cpu-count": "4", "cpu-load": "1", "total-memory": "1000", "free-memory": "10", "secret": "SEC-777"})
 	ctx := context.Background()
 	lv, _ := f.m.LiveRouter(ctx, s.ID)
@@ -289,7 +289,7 @@ func TestLiveInterfaceRatesFromCounterDeltas(t *testing.T) {
 	if o := byName["sfp-sfpplus1"]; o.Role != RoleOLT || o.RxBps == nil || *o.RxBps != 0 {
 		t.Fatalf("%+v", o)
 	}
-	if byName["br-customers"].Role != RoleCustomer || len(byName["br-customers"].Addresses) != 1 || byName["wg-ftn"].Role != RoleTunnel {
+	if byName["br-customers"].Role != RoleCustomer || len(byName["br-customers"].Addresses) != 1 || byName["wg-odin"].Role != RoleTunnel {
 		t.Fatalf("%+v", byName)
 	}
 	// a counter that went back (reboot) gives null, not a huge number

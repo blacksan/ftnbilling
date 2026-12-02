@@ -3,6 +3,7 @@ package sites
 import (
 	"errors"
 	"fmt"
+	"ispbill/internal/objname"
 	"net"
 	"net/netip"
 	"strconv"
@@ -34,16 +35,16 @@ const (
 	// OLTMgmtSupernet is where the per-router OLT subnets come from.
 	OLTMgmtSupernet = "10.7.0.0/16"
 
-	oltPrefix = "ftn: olt "
+	oltPrefix = objname.Comment + "olt "
 	// OLTMgmtVLANComment and friends are the comments of the router objects.
-	OLTMgmtVLANComment    = "ftn: olt mgmt VLAN"
-	OLTMgmtGatewayComment = "ftn: olt mgmt gateway"
-	OLTDstNatComment      = "ftn: olt mgmt dst-nat"
-	OLTServerInComment    = "ftn: olt server to olt"
-	OLTReplyComment       = "ftn: olt replies"
-	OLTDropInComment      = "ftn: olt mgmt drop in"
-	OLTDropOutComment     = "ftn: olt mgmt drop out"
-	OLTInputDropComment   = "ftn: olt mgmt input drop"
+	OLTMgmtVLANComment    = objname.Comment + "olt mgmt VLAN"
+	OLTMgmtGatewayComment = objname.Comment + "olt mgmt gateway"
+	OLTDstNatComment      = objname.Comment + "olt mgmt dst-nat"
+	OLTServerInComment    = objname.Comment + "olt server to olt"
+	OLTReplyComment       = objname.Comment + "olt replies"
+	OLTDropInComment      = objname.Comment + "olt mgmt drop in"
+	OLTDropOutComment     = objname.Comment + "olt mgmt drop out"
+	OLTInputDropComment   = objname.Comment + "olt mgmt input drop"
 
 	oltSSHBase    = 22000
 	oltTelnetBase = 23000
@@ -152,7 +153,7 @@ func (p OLTMgmtPlan) SetupLines(parent string) []string {
 	}
 }
 
-// Rules are the firewall and NAT rules. Forward goes before "ftn: wg no forward in", Input at the very top, NAT at the end of
+// Rules are the firewall and NAT rules. Forward goes before "odin: wg no forward in", Input at the very top, NAT at the end of
 // dstnat.
 func (p OLTMgmtPlan) Rules() (forward, input, nat []ipoeRule) {
 	f := func(args, comment string) ipoeRule { return newIpoeRule("filter", args, comment) }
@@ -183,13 +184,15 @@ func (p OLTMgmtPlan) Snippet(parent string) string {
 	for _, l := range p.SetupLines(parent) {
 		b.WriteString(l + "\n")
 	}
-	// "^ftn: olt " with the space: the rows of the OLT management port ("ftn: oltm ...", oltadopt.go) are not this
+	// "^odin: olt " with the space: the rows of the OLT management port ("odin: oltm ...", oltadopt.go) are not this
 	// snippet's and must survive a paste (without them the port's address would stay and its drop rules would be gone).
-	b.WriteString(`/ip/firewall/filter remove [find where comment~"^ftn: olt "]` + "\n")
-	b.WriteString(`/ip/firewall/nat remove [find where comment~"^ftn: olt "]` + "\n")
+	// Its own earlier rows, of either name generation ("odin: olt ...", and "odin: olt ..." of routers set up
+	// before the rename).
+	fmt.Fprintf(&b, "/ip/firewall/filter remove [find where comment~\"^(%s|%s): olt \"]\n", objname.Tag, objname.LegacyTag)
+	fmt.Fprintf(&b, "/ip/firewall/nat remove [find where comment~\"^(%s|%s): olt \"]\n", objname.Tag, objname.LegacyTag)
 	fwd, in, nat := p.Rules()
 	for _, r := range fwd {
-		b.WriteString(fmt.Sprintf(`/ip/firewall/filter add %s place-before=[find where comment="ftn: wg no forward in"] comment="%s"`+"\n", r.Args(), rq(r.Comment)))
+		b.WriteString(fmt.Sprintf(`/ip/firewall/filter add %s place-before=[find where comment="%s"] comment="%s"`+"\n", r.Args(), wgNoFwdIn, rq(r.Comment)))
 	}
 	for _, r := range in {
 		b.WriteString(fmt.Sprintf(`/ip/firewall/filter add %s place-before=0 comment="%s"`+"\n", r.Args(), rq(r.Comment)))

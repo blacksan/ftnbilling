@@ -1231,9 +1231,11 @@ app_and_caddy() {
   if [ -n "$(envget DATABASE_URL)" ] || { [ "$DRY" = 1 ] && [ "${NO_POSTGRES:-0}" != 1 ]; }; then
     after="$after postgresql.service"; pgdep="postgresql.service"
   fi
+  # The unit is named after the install's brand (BRAND_NAME in the env file); % is a systemd specifier.
+  local brand; brand=$(envget BRAND_NAME | tr -d '\r\n%"'"'"'')
   writef 644 root:root /etc/systemd/system/$APP.service <<EOF
 [Unit]
-Description=ISP billing server
+Description=${brand:-ISP} billing server
 After=$after
 Wants=network-online.target wg-quick@$WG_IF.service${pgdep:+ $pgdep}
 

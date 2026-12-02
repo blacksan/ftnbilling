@@ -75,7 +75,7 @@ func TestCustomerFlow_MoveAwayOfflineOldIPReusedThenRouterReturns(t *testing.T) 
 		t.Fatalf("A leases %v", l)
 	}
 	q := e.tbl("/queue/simple")
-	if len(q) != 1 || q[0]["name"] != "ftn-"+y.Code {
+	if len(q) != 1 || q[0]["name"] != "odin-"+y.Code {
 		t.Fatalf("A queues %v", q)
 	}
 	if n := e.pass(t); n != 0 {

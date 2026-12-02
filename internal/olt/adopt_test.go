@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"regexp"
@@ -12,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"ispbill/internal/objname"
 	"ispbill/internal/olt/fake"
 	"ispbill/internal/store"
 )
@@ -838,5 +840,22 @@ func TestAdoptPassRefreshesCheckedAtOfAnAdoptedOLT(t *testing.T) {
 	after := a.adoptState()
 	if !after.CheckedAt.Equal(later) || after.Stage != before.Stage || !after.Adopted {
 		t.Fatalf("before %+v\nafter %+v", before, after)
+	}
+}
+
+// A router not yet set up again after the rename to Odin names: the router side refuses with ErrLegacyNames, the
+// pass stops, and the OLTs are not marked failed for it (the router, not the OLT, is waiting).
+func TestAdoptOnALegacyRouterDoesNotFailTheOLTs(t *testing.T) {
+	a := newAdoptEnv(t)
+	a.rebuild(func(o *Options) {
+		o.EnsurePort = func(ctx context.Context, siteID, by string) error {
+			return fmt.Errorf("%w (re-run setup)", objname.ErrLegacyNames)
+		}
+	})
+	if err := a.svc.AdoptSite(context.Background(), siteID, "system"); !errors.Is(err, objname.ErrLegacyNames) {
+		t.Fatalf("err %v", err)
+	}
+	if ad := a.adoptState(); ad.Stage == store.AdoptFailed || ad.Adopted {
+		t.Fatalf("adoption state: %+v", ad)
 	}
 }

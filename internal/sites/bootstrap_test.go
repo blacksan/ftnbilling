@@ -136,7 +136,7 @@ func TestBootstrapKeepsSecretsOutOfLogsAndReport(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(s, "ftn-setup.rsc") || !strings.Contains(s, "ftn-reset.rsc") {
+	if !strings.Contains(s, "odin-setup.rsc") || !strings.Contains(s, "odin-reset.rsc") {
 		t.Fatal("the script does not remove its files")
 	}
 }
@@ -165,15 +165,15 @@ func TestBootstrapRefusals(t *testing.T) {
 
 func TestBootstrapCommand(t *testing.T) {
 	c := BootstrapCommand("https://b.example/", "TOK", true)
-	for _, want := range []string{`/j/TOK"`, `/j/TOK/reset"`, "check-certificate=yes", "/import ftn-reset.rsc", "device-mode"} {
+	for _, want := range []string{`/j/TOK"`, `/j/TOK/reset"`, "check-certificate=yes", "/import odin-reset.rsc", "device-mode"} {
 		if !strings.Contains(c, want) {
 			t.Errorf("missing %q in %s", want, c)
 		}
 	}
 	// the fetches and the import are wrapped: a failure removes both files and says nothing was changed
 	wrap := strings.Index(c, ":do { /tool/fetch")
-	imp := strings.Index(c, "/import ftn-reset.rsc")
-	onErr := strings.Index(c, `on-error={ /file/remove [/file/find where name="ftn-setup.rsc"]; /file/remove [/file/find where name="ftn-reset.rsc"]; :put "ftn: setup failed, nothing was changed, files removed"; :if ($d = 1) do={ :do { /ip/dns/set servers="" } on-error={}; :put "ftn: the DNS servers this line set were put back to empty" } }`)
+	imp := strings.Index(c, "/import odin-reset.rsc")
+	onErr := strings.Index(c, `on-error={ /file/remove [/file/find where name="odin-setup.rsc"]; /file/remove [/file/find where name="odin-reset.rsc"]; :put "odin: setup failed, nothing was changed, files removed"; :if ($d = 1) do={ :do { /ip/dns/set servers="" } on-error={}; :put "odin: the DNS servers this line set were put back to empty" } }`)
 	if wrap < 0 || imp < wrap || onErr < imp || strings.Count(c, "/tool/fetch") != 2 || wrap > strings.Index(c, "/tool/fetch") {
 		t.Fatalf("fetch+fetch+import not wrapped in :do/on-error: %s", c)
 	}
@@ -264,16 +264,16 @@ func TestBootstrapFirewallIsNeverOpenOnRerun(t *testing.T) {
 		for i, l := range lines {
 			l = strings.TrimSpace(l)
 			switch {
-			case strings.Contains(l, "/ip/firewall/filter add") && strings.Contains(l, `comment="ftn: hold"`) && hold < 0:
+			case strings.Contains(l, "/ip/firewall/filter add") && strings.Contains(l, `comment="odin: hold"`) && hold < 0:
 				hold = i
-			case strings.HasPrefix(l, "/ip/firewall/filter remove") && strings.Contains(l, `comment~"^ftn:"`):
-				if !strings.Contains(l, `comment!="ftn: hold"`) {
+			case strings.HasPrefix(l, "/ip/firewall/filter remove") && strings.Contains(l, `comment~"^odin:"`):
+				if !strings.Contains(l, `comment!="odin: hold"`) {
 					t.Fatalf("%s: line %d removes every ftn rule, hold included: %s", name, i, l)
 				}
 				drop = i
-			case strings.HasPrefix(l, "/ip/firewall/filter add") && !strings.Contains(l, "ftn: hold"):
+			case strings.HasPrefix(l, "/ip/firewall/filter add") && !strings.Contains(l, "odin: hold"):
 				lastAdd = i
-			case l == `/ip/firewall/filter remove [find where comment="ftn: hold"]`:
+			case l == `/ip/firewall/filter remove [find where comment="odin: hold"]`:
 				release = i
 			}
 		}
@@ -331,7 +331,7 @@ func TestBootstrapHoldComesBeforeTheWANAndGoesLast(t *testing.T) {
 		lines := strings.Split(script, "\n")
 		has := func(sub string) func(string) bool { return func(l string) bool { return strings.Contains(l, sub) } }
 		holdAdd := lineIdx(lines, func(l string) bool {
-			return strings.Contains(l, "/ip/firewall/filter add") && strings.Contains(l, `comment="ftn: hold"`)
+			return strings.Contains(l, "/ip/firewall/filter add") && strings.Contains(l, `comment="odin: hold"`)
 		}, false)
 		wanLine := func(l string) bool {
 			t := strings.TrimSpace(l)
@@ -357,11 +357,11 @@ func TestBootstrapHoldComesBeforeTheWANAndGoesLast(t *testing.T) {
 			t.Errorf("%s: the hold must cover input and forward", name)
 		}
 		lastRuleAdd := lineIdx(lines, func(l string) bool {
-			return strings.Contains(l, "/ip/firewall/filter add") && !strings.Contains(l, `"ftn: hold"`)
+			return strings.Contains(l, "/ip/firewall/filter add") && !strings.Contains(l, `"odin: hold"`)
 		}, true)
 		lastNAT := lineIdx(lines, has("/ip/firewall/nat add"), true)
-		holdRemove := lineIdx(lines, has(`/ip/firewall/filter remove [find where comment="ftn: hold"]`), true)
-		enable := lineIdx(lines, func(l string) bool { return strings.Contains(l, " enable [find where comment=\"ftn: WAN") }, false)
+		holdRemove := lineIdx(lines, has(`/ip/firewall/filter remove [find where comment="odin: hold"]`), true)
+		enable := lineIdx(lines, func(l string) bool { return strings.Contains(l, " enable [find where comment=\"odin: WAN") }, false)
 		if enable < lastRuleAdd || enable < lastNAT {
 			t.Errorf("%s: the WAN is switched on (line %d) before the last rule (%d / nat %d)", name, enable, lastRuleAdd, lastNAT)
 		}
@@ -377,17 +377,17 @@ func TestBootstrapHoldComesBeforeTheWANAndGoesLast(t *testing.T) {
 		// the error path: the WAN is switched on behind the hold before the report is sent, and the hold is not removed there
 		stop := lineIdx(lines, has("the bootstrap script stopped early"), false)
 		rep := lineIdx(lines[stop:], has("/tool/fetch"), false) + stop
-		en2 := lineIdx(lines[stop:], func(l string) bool { return strings.Contains(l, " enable [find where comment=\"ftn: WAN") }, false) + stop
+		en2 := lineIdx(lines[stop:], func(l string) bool { return strings.Contains(l, " enable [find where comment=\"odin: WAN") }, false) + stop
 		if stop < 0 || en2 <= stop || en2 > rep {
 			t.Errorf("%s: the error path must switch the WAN on before the report (stop %d enable %d report %d)", name, stop, en2, rep)
 		}
-		if lineIdx(lines[stop:], has(`"ftn: hold"`), false) >= 0 {
+		if lineIdx(lines[stop:], has(`"odin: hold"`), false) >= 0 {
 			t.Errorf("%s: the error path must leave the hold in place", name)
 		}
 	}
 }
 
-// The script runs on a blank router only: ftn: objects of an earlier run are refused too, and the refusal says
+// The script runs on a blank router only: odin: objects of an earlier run are refused too, and the refusal says
 // how to rebuild. The old "place-before=0" is gone.
 func TestBootstrapRefusesToRunTwiceAndHasNoPlaceBeforeZero(t *testing.T) {
 	for name, script := range bootstrapVariants(t) {
@@ -397,13 +397,14 @@ func TestBootstrapRefusesToRunTwiceAndHasNoPlaceBeforeZero(t *testing.T) {
 		if !strings.Contains(script, "place-before=[:pick $fst 0]") {
 			t.Errorf("%s: no guarded place-before", name)
 		}
-		refuse := strings.Index(script, "has already been set up by an ISP billing script")
-		sec1 := strings.Index(script, `:put "ftn 1/12`)
-		if refuse < 0 || refuse > sec1 || !strings.Contains(script, `/interface/bridge/find where comment~"^ftn:"`) || !strings.Contains(script, "/system/reset-configuration no-defaults=yes keep-users=yes") {
+		refuse := strings.Index(script, "has already been set up by the ISP billing set-up script")
+		sec1 := strings.Index(script, `:put "odin 1/12`)
+		if refuse < 0 || refuse > sec1 || !strings.Contains(script, `/interface/bridge/find where comment~"^(odin|ftn):"`) || !strings.Contains(script, "/system/reset-configuration no-defaults=yes keep-users=yes") {
 			t.Errorf("%s: the script does not refuse a second run before it changes anything", name)
 		}
-		// nothing in the script tears down the admin LAN bridge any more
-		if strings.Contains(script, "/interface/bridge remove") {
+		// nothing in the script tears down the admin LAN bridge any more (the legacy block removes only bridges with
+		// a comment of the earlier generation, which the guard has already refused)
+		if strings.Contains(withoutLegacyBlock(t, script), "/interface/bridge remove") {
 			t.Errorf("%s: the script still removes bridges", name)
 		}
 	}
@@ -500,27 +501,27 @@ func TestBootstrapMgmtWinbox(t *testing.T) {
 			t.Fatalf("%s: no line with %q", c.name, sub)
 			return -1
 		}
-		accept := idx(`comment="ftn: mgmt winbox"`)
-		if l := lines[accept]; !strings.Contains(l, "chain=input action=accept protocol=tcp dst-port=8291 src-address="+c.want+" in-interface=wg-ftn") {
+		accept := idx(`comment="odin: mgmt winbox"`)
+		if l := lines[accept]; !strings.Contains(l, "chain=input action=accept protocol=tcp dst-port=8291 src-address="+c.want+" in-interface=wg-odin") {
 			t.Errorf("%s: mgmt accept rule is wrong: %s", c.name, l)
 		}
-		if drop := idx(`comment="ftn: input drop rest"`); accept >= drop {
+		if drop := idx(`comment="odin: input drop rest"`); accept >= drop {
 			t.Errorf("%s: the mgmt accept (line %d) must come before the final input drop (line %d)", c.name, accept, drop)
 		}
 		// It must also come before the rule that drops everything else from the tunnel, and after the hold stays at the top.
-		if wgdrop := idx(`comment="ftn: wg drop other input"`); accept >= wgdrop {
+		if wgdrop := idx(`comment="odin: wg drop other input"`); accept >= wgdrop {
 			t.Errorf("%s: the mgmt accept must precede 'wg drop other input'", c.name)
 		}
-		if hold := idx(`comment="ftn: hold"`); hold >= accept {
+		if hold := idx(`comment="odin: hold"`); hold >= accept {
 			t.Errorf("%s: the hold must stay ahead of the mgmt accept", c.name)
 		}
-		if peer := lines[idx(`peers add interface=wg-ftn`)]; !strings.Contains(peer, "allowed-address=10.99.0.1/32,"+c.want+" ") {
+		if peer := lines[idx(`peers add interface=wg-odin`)]; !strings.Contains(peer, "allowed-address=10.99.0.1/32,"+c.want+" ") {
 			t.Errorf("%s: peer allowed-address lacks the mgmt subnet: %s", c.name, peer)
 		}
 		if svc := lines[idx("/ip/service set winbox ")]; !strings.Contains(svc, "address=192.168.88.0/24,"+c.want+" ") {
 			t.Errorf("%s: winbox service address: %s", c.name, svc)
 		}
-		if route := lines[idx("/ip/route add dst-address=")]; !strings.Contains(route, "dst-address="+c.want+" gateway=wg-ftn") {
+		if route := lines[idx("/ip/route add dst-address=")]; !strings.Contains(route, "dst-address="+c.want+" gateway=wg-odin") {
 			t.Errorf("%s: mgmt route: %s", c.name, route)
 		}
 		// MAC-WinBox stays on the LAN list only.
@@ -680,7 +681,7 @@ func TestBootstrapCommandRestoresDNSOnFailure(t *testing.T) {
 	c := BootstrapCommand("https://isp.example.co.ke/", "TOK", true)
 	set, flag := strings.Index(c, ":set d 1"), strings.Index(c, ":local d 0")
 	onErr := strings.Index(c, `:if ($d = 1) do={ :do { /ip/dns/set servers="" } on-error={}`)
-	fail := strings.Index(c, "ftn: setup failed")
+	fail := strings.Index(c, "odin: setup failed")
 	_ = fail
 	dns := strings.Index(c, "/ip/dns/set servers="+PasteLineDNS)
 	if flag < 0 || set < 0 || onErr < 0 || !(flag < dns && dns < set && set < onErr && fail < onErr) {
@@ -695,7 +696,7 @@ func TestBootstrapCommandRestoresDNSOnFailure(t *testing.T) {
 }
 
 // The captive page works because of these rules, in this order: a walled flat (unregistered range, or expired and
-// on ftn-suspended) reaches only the router's DNS and the server on 80/443; its plain HTTP to any other host is
+// on odin-suspended) reaches only the router's DNS and the server on 80/443; its plain HTTP to any other host is
 // dst-nat'd to the server's port 80 (so the device's own probe lands on the payment page); everything else is
 // refused at once (tcp-reset), above established/related so a connection that was open when the plan ended is cut.
 func TestBootstrapWalledGardenCaptiveRules(t *testing.T) {
@@ -722,7 +723,7 @@ func TestBootstrapWalledGardenCaptiveRules(t *testing.T) {
 		return -1
 	}
 	const pub = "203.0.113.10"
-	for _, list := range []string{"ftn-unreg", "ftn-suspended"} {
+	for _, list := range []string{"odin-unreg", "odin-suspended"} {
 		// Plain HTTP to anywhere but the server goes to the server's port 80; the server itself is excluded.
 		nat := find("/ip/firewall/nat add chain=dstnat action=dst-nat", "protocol=tcp dst-port=80", "dst-address=!"+pub, "src-address-list="+list, "to-addresses="+pub, "to-ports=80")
 		// HTTPS is never redirected (a redirect would only give a certificate error).
@@ -741,7 +742,7 @@ func TestBootstrapWalledGardenCaptiveRules(t *testing.T) {
 		rst := find("chain=forward action=reject reject-with=tcp-reset protocol=tcp", "src-address-list="+list)
 		rej := find("chain=forward action=reject reject-with=icmp-admin-prohibited", "src-address-list="+list)
 		custER := find("chain=forward action=accept connection-state=established,related src-address=10.5.50.0/24")
-		allER := find("chain=forward action=accept connection-state=established,related", `comment="ftn: forward est/rel"`)
+		allER := find("chain=forward action=accept connection-state=established,related", `comment="odin: forward est/rel"`)
 		if !(acc < rst && rst < rej && rej < custER && custER < allER) {
 			t.Errorf("%s: forward order wrong: accept %d, tcp-reset %d, reject %d, customer est/rel %d, est/rel %d", list, acc, rst, rej, custER, allER)
 		}
@@ -761,7 +762,7 @@ func TestBootstrapWalledGardenCaptiveRules(t *testing.T) {
 	}
 	lastHold := -1
 	for i, l := range lines {
-		if l == `/ip/firewall/filter remove [find where comment="ftn: hold"]` {
+		if l == `/ip/firewall/filter remove [find where comment="odin: hold"]` {
 			lastHold = i
 		}
 	}
@@ -787,7 +788,7 @@ func TestBootstrapHasAnIPv6InputFirewall(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(out)
-	drop := strings.Index(text, `/ipv6/firewall/filter add chain=input action=drop in-interface-list=!LAN comment="ftn: ipv6 input drop non-LAN"`)
+	drop := strings.Index(text, `/ipv6/firewall/filter add chain=input action=drop in-interface-list=!LAN comment="odin: ipv6 input drop non-LAN"`)
 	est := strings.Index(text, `/ipv6/firewall/filter add chain=input action=accept connection-state=established,related`)
 	off := strings.Index(text, "/ipv6/settings set disable-ipv6=yes")
 	if drop < 0 || est < 0 || off < 0 {

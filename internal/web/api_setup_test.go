@@ -152,7 +152,7 @@ func TestAPIResetNeedsTheNameAndGivesANewLine(t *testing.T) {
 		t.Fatalf("other name: %d %s", x.Status, x.Raw)
 	}
 	x := r.call(r.owner.Access, "POST", "/routers/"+id+"/actions/reset", map[string]any{"confirm_name": "Alpha"}, nil)
-	if x.Status != 200 || !strings.Contains(string(x.Raw), "/import ftn-reset.rsc") || !strings.Contains(x.Header.Get("Cache-Control"), "no-store") {
+	if x.Status != 200 || !strings.Contains(string(x.Raw), "/import odin-reset.rsc") || !strings.Contains(x.Header.Get("Cache-Control"), "no-store") {
 		t.Fatalf("%d %s", x.Status, x.Raw)
 	}
 	var st store.Site
@@ -183,10 +183,10 @@ func TestAPIScriptDownloadIsPostOwnerOnlyConfirmedAndNotCached(t *testing.T) {
 		}
 	}
 	x := r.call(r.owner.Access, "POST", "/routers/"+id+"/script", map[string]any{"confirm_name": r.A.Name}, nil)
-	if x.Status != 200 || !strings.Contains(string(x.Raw), "ftn: ") || !strings.Contains(x.Header.Get("Cache-Control"), "no-store") {
+	if x.Status != 200 || !strings.Contains(string(x.Raw), "odin: ") || !strings.Contains(x.Header.Get("Cache-Control"), "no-store") {
 		t.Fatalf("%d %.200s", x.Status, x.Raw)
 	}
-	if !strings.Contains(string(x.Raw), "/system/reset-configuration") && !strings.Contains(string(x.Raw), "ftn-setup.rsc") {
+	if !strings.Contains(string(x.Raw), "/system/reset-configuration") && !strings.Contains(string(x.Raw), "odin-setup.rsc") {
 		t.Fatalf("not the bootstrap script: %.200s", x.Raw)
 	}
 }
@@ -215,7 +215,7 @@ func TestAPIScriptDownloadRefusesALiveRouterUnlessForced(t *testing.T) {
 	}
 	body["force"] = true
 	x = r.call(r.owner.Access, "POST", "/routers/"+id+"/script", body, nil)
-	if x.Status != 200 || !strings.Contains(string(x.Raw), "ftn-setup.rsc") {
+	if x.Status != 200 || !strings.Contains(string(x.Raw), "odin-setup.rsc") {
 		t.Fatalf("forced: %d %.200s", x.Status, x.Raw)
 	}
 	// the operator never gets it, forced or not

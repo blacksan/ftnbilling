@@ -2,6 +2,7 @@ package sites
 
 import (
 	"fmt"
+	"ispbill/internal/objname"
 	"regexp"
 	"strconv"
 	"strings"
@@ -60,17 +61,17 @@ func sectionFuncs(rosVersion string) template.FuncMap {
 			if modern {
 				rep = fmt.Sprintf(`:set report ($report . "%s: " . $e . "\n")`, label)
 				if fatal {
-					tail = fmt.Sprintf(`:set abort ("ftn: section %s failed: " . $e); :error $abort`, label)
+					tail = fmt.Sprintf(`:set abort ("%ssection %s failed: " . $e); :error $abort`, objname.Comment, label)
 				} else {
-					tail = fmt.Sprintf(`:set fails ($fails + 1); :put ("ftn: section %s failed, continuing: " . $e)`, label)
+					tail = fmt.Sprintf(`:set fails ($fails + 1); :put ("%ssection %s failed, continuing: " . $e)`, objname.Comment, label)
 				}
 				return "} do={ " + rep + "; " + tail + " }"
 			}
 			rep = fmt.Sprintf(`:set report ($report . "%s: failed (no error text before RouterOS 7.13)\n")`, label)
 			if fatal {
-				tail = fmt.Sprintf(`:set abort "ftn: section %s failed"; :error $abort`, label)
+				tail = fmt.Sprintf(`:set abort "%ssection %s failed"; :error $abort`, objname.Comment, label)
 			} else {
-				tail = fmt.Sprintf(`:set fails ($fails + 1); :put "ftn: section %s failed, continuing"`, label)
+				tail = fmt.Sprintf(`:set fails ($fails + 1); :put "%ssection %s failed, continuing"`, objname.Comment, label)
 			}
 			return "} on-error={ " + rep + "; " + tail + " }"
 		},

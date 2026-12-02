@@ -12,7 +12,7 @@ import (
 func countOLTM(m *routeros.Mock) (n int, bad []string) {
 	for _, p := range []string{"/ip/address", "/ip/firewall/filter", "/ip/firewall/nat"} {
 		for _, r := range m.Table(p) {
-			if strings.HasPrefix(r["comment"], "ftn: oltm") {
+			if strings.HasPrefix(r["comment"], "odin: oltm") {
 				n++
 			}
 		}
@@ -75,7 +75,7 @@ func TestEnsureOLTMgmtWritesOnlyAllowedScopedRules(t *testing.T) {
 		switch r["comment"] {
 		case oltmNatComment:
 			nat++
-			if r["action"] != "dst-nat" || r["dst-port"] != "22200" || r["to-addresses"] != "192.168.8.200" || r["to-ports"] != "22" || r["src-address"] != "10.99.0.1" || r["in-interface"] != "wg-ftn" {
+			if r["action"] != "dst-nat" || r["dst-port"] != "22200" || r["to-addresses"] != "192.168.8.200" || r["to-ports"] != "22" || r["src-address"] != "10.99.0.1" || r["in-interface"] != "wg-odin" {
 				t.Fatalf("dst-nat row: %v", r)
 			}
 		case oltmMasqComment:
@@ -89,7 +89,7 @@ func TestEnsureOLTMgmtWritesOnlyAllowedScopedRules(t *testing.T) {
 	}
 	for _, r := range m.Table("/ip/firewall/filter") {
 		c := r["comment"]
-		if !strings.HasPrefix(c, "ftn: oltm") {
+		if !strings.HasPrefix(c, "odin: oltm") {
 			continue
 		}
 		switch c {

@@ -107,7 +107,7 @@ func TestWireAddRouterMakesTheBootstrapLine(t *testing.T) {
 	}
 	id := j["id"].(string)
 	cmd := j["command"].(string)
-	if !strings.Contains(cmd, "/reset") || !strings.Contains(cmd, "/import ftn-reset.rsc") {
+	if !strings.Contains(cmd, "/reset") || !strings.Contains(cmd, "/import odin-reset.rsc") {
 		t.Errorf("the line: %s", cmd)
 	}
 	var st store.Site
@@ -120,7 +120,7 @@ func TestWireAddRouterMakesTheBootstrapLine(t *testing.T) {
 		t.Errorf("static WAN without an address: %d", code)
 	}
 	join := r.admin("POST", "/admin/routers/join", url.Values{"id": {id}})
-	if b := body(t, join); join.StatusCode != 200 || !strings.Contains(b, "/import ftn-reset.rsc") {
+	if b := body(t, join); join.StatusCode != 200 || !strings.Contains(b, "/import odin-reset.rsc") {
 		t.Errorf("the Setup tab line: %d", join.StatusCode)
 	}
 }
@@ -149,8 +149,8 @@ func TestWireClientsInterfacesAndOverviewTabs(t *testing.T) {
 	a1 := r.acct(t, r.A, "Flat 3B", "AA:BB:CC:DD:EE:01")
 	a2 := r.acct(t, r.A, "Flat 10A", "AA:BB:CC:DD:EE:02")
 	for _, q := range mk.Table("/queue/simple") { // the seeded queue belongs to the first flat
-		if q["name"] == "ftn-K7Q2MX" {
-			mk.SetRow(context.Background(), "/queue/simple", q[routeros.RowID], map[string]string{"name": "ftn-" + a1.Code})
+		if q["name"] == "odin-K7Q2MX" {
+			mk.SetRow(context.Background(), "/queue/simple", q[routeros.RowID], map[string]string{"name": "odin-" + a1.Code})
 		}
 	}
 	// "Flat 3B" is also the Add customer placeholder, so look for the flat's own link

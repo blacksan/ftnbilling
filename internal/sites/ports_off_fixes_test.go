@@ -40,8 +40,8 @@ func wanStays(t *testing.T, f *fixture, s store.Site, m *routeros.Mock, port str
 func TestSweepKeepsThePPPoEParentWhenTheStoredWANNameIsChanged(t *testing.T) {
 	f, s, m := uplinkRig(t)
 	m.SeedRow("/interface", R{"name": "pppoe-wan", "type": "pppoe-out", "running": "true"})
-	m.SeedRow("/interface/pppoe-client", R{"name": "pppoe-wan", "interface": "ether1", "comment": "ftn: WAN pppoe"})
-	m.SeedRow("/interface/list/member", R{"list": "WAN", "interface": "pppoe-wan", "comment": "ftn: WAN member"})
+	m.SeedRow("/interface/pppoe-client", R{"name": "pppoe-wan", "interface": "ether1", "comment": "odin: WAN pppoe"})
+	m.SeedRow("/interface/list/member", R{"list": "WAN", "interface": "pppoe-wan", "comment": "odin: WAN member"})
 	f.st.Update(func(d *store.Data) error {
 		x := d.Sites[s.ID]
 		x.WANInterface, x.WANMode = "ether9", WANPPPoE // the name was edited; the router still uses ether1
@@ -55,10 +55,10 @@ func TestSweepKeepsThePPPoEParentWhenTheStoredWANNameIsChanged(t *testing.T) {
 func TestSweepKeepsEveryInterfaceThatCarriesTheUplink(t *testing.T) {
 	cases := map[string]func(m *routeros.Mock){
 		"dhcp client": func(m *routeros.Mock) {
-			m.SeedRow("/ip/dhcp-client", R{"interface": "ether1", "comment": "ftn: WAN dhcp"})
+			m.SeedRow("/ip/dhcp-client", R{"interface": "ether1", "comment": "odin: WAN dhcp"})
 		},
 		"address": func(m *routeros.Mock) {
-			m.SeedRow("/ip/address", R{"address": "203.0.113.2/29", "interface": "ether1", "comment": "ftn: WAN address", "disabled": "false"})
+			m.SeedRow("/ip/address", R{"address": "203.0.113.2/29", "interface": "ether1", "comment": "odin: WAN address", "disabled": "false"})
 		},
 		"address added by hand": func(m *routeros.Mock) {
 			m.SeedRow("/ip/address", R{"address": "198.51.100.2/30", "interface": "ether1", "disabled": "false"})
@@ -259,7 +259,7 @@ func TestUpgradeRecordsTheConfiguredPortsEvenWhenTheyAreNotInThatRead(t *testing
 	}
 	setField(t, m, "/interface", "ether5", "disabled", "true")
 	m.SeedRow("/interface", R{"name": "ether6", "type": "ether", "running": "false"})
-	m.SeedRow("/interface/bridge/port", R{"bridge": "br-lan", "interface": "ether6", "comment": "ftn: LAN port"})
+	m.SeedRow("/interface/bridge/port", R{"bridge": "br-lan", "interface": "ether6", "comment": "odin: LAN port"})
 	sweepNow(f, s.ID)
 	got := SplitPorts(f.site(s.ID).EnabledPorts)
 	for _, p := range []string{"sfp-sfpplus1", "ether5", "ether6"} {

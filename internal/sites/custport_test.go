@@ -35,8 +35,8 @@ func cpRig(t *testing.T, bench string, vlan int) (*fixture, store.Site, *routero
 	for _, n := range []string{"ether1", "ether2", "ether3", "ether4", "ether5", "sfp-sfpplus1"} {
 		m.SeedRow("/interface", R{"name": n, "type": "ether", "running": "true"})
 	}
-	m.SeedRow("/interface/bridge", R{"name": "br-lan", "comment": "ftn: admin LAN bridge"})
-	m.SeedRow("/interface/bridge/port", R{"bridge": "br-lan", "interface": "ether2", "comment": "ftn: LAN port"})
+	m.SeedRow("/interface/bridge", R{"name": "br-lan", "comment": "odin: admin LAN bridge"})
+	m.SeedRow("/interface/bridge/port", R{"bridge": "br-lan", "interface": "ether2", "comment": "odin: LAN port"})
 	if vlan > 0 {
 		m.SeedRow("/interface/vlan", R{"name": customerVLANName(vlan), "vlan-id": fmt.Sprint(vlan), "interface": "sfp-sfpplus1", "comment": CustVLANComment})
 		m.SeedRow("/interface/bridge/port", R{"bridge": "br-customers", "interface": customerVLANName(vlan), "horizon": "1", "comment": CustPortComment})
@@ -218,7 +218,7 @@ func TestFixWriterBridgePortAllowlist(t *testing.T) {
 			t.Errorf("add %s: %v", name, err)
 		}
 	}
-	lan := R{".id": "*9", "bridge": LANBridge, "interface": "ether5", "comment": "ftn: LAN port"}
+	lan := R{".id": "*9", "bridge": LANBridge, "interface": "ether5", "comment": "odin: LAN port"}
 	if err := w.removeRow(ctx, "/interface/bridge/port", lan); !errors.Is(err, ErrFixNotAllowed) {
 		t.Errorf("remove a LAN bridge row: %v", err)
 	}
@@ -747,13 +747,13 @@ func TestPortChoicesAcceptBondsAndListPhysicalFirst(t *testing.T) {
 	m.SeedRow("/interface", R{"name": "ether3", "type": "ether"})
 	m.SeedRow("/interface", R{"name": "vlan9", "type": "vlan"})
 	m.SeedRow("/interface", R{"name": "pppoe-out1", "type": "pppoe-out"})
-	m.SeedRow("/interface", R{"name": "wg-ftn", "type": "wg"})
+	m.SeedRow("/interface", R{"name": "wg-odin", "type": "wg"})
 	got := f.m.PortChoices(ctx, s.ID)
 	idx := map[string]int{}
 	for i, n := range got {
 		idx[n] = i
 	}
-	for _, bad := range []string{"vlan9", "pppoe-out1", "wg-ftn", CustomerBridge, "ether1"} {
+	for _, bad := range []string{"vlan9", "pppoe-out1", "wg-odin", CustomerBridge, "ether1"} {
 		if _, ok := idx[bad]; ok {
 			t.Errorf("%s offered: %v", bad, got)
 		}

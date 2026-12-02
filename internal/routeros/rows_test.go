@@ -13,7 +13,7 @@ import (
 func TestMockRowsCRUD(t *testing.T) {
 	m := NewMock()
 	ctx := context.Background()
-	id, err := m.AddRow(ctx, "/ip/dhcp-server/lease/", map[string]string{"mac-address": "AA:BB:CC:DD:EE:01", "address": "10.5.0.60", "comment": "ftn:acct:X"})
+	id, err := m.AddRow(ctx, "/ip/dhcp-server/lease/", map[string]string{"mac-address": "AA:BB:CC:DD:EE:01", "address": "10.5.0.60", "comment": "odin:acct:X"})
 	if err != nil || id == "" {
 		t.Fatal(id, err)
 	}
@@ -31,7 +31,7 @@ func TestMockRowsCRUD(t *testing.T) {
 	if err := m.SetRow(ctx, "/ip/dhcp-server/lease", id, map[string]string{"address": "10.5.0.61"}); err != nil {
 		t.Fatal(err)
 	}
-	if got := m.Table("/ip/dhcp-server/lease")[0]; got["address"] != "10.5.0.61" || got["comment"] != "ftn:acct:X" {
+	if got := m.Table("/ip/dhcp-server/lease")[0]; got["address"] != "10.5.0.61" || got["comment"] != "odin:acct:X" {
 		t.Fatalf("set must change only the given keys: %v", got)
 	}
 	var ae *APIError

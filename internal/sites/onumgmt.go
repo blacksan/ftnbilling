@@ -4,6 +4,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"ispbill/internal/objname"
 	"net/netip"
 	"strings"
 
@@ -16,7 +17,7 @@ import (
 // The customers' ONUs reach the billing server's built-in ACS over a separate VLAN of the OLT port, never over
 // the customer network:
 //
-//	ONU (TR-069 WAN, VLAN 99) -> router vlanNN-onu (10.6.<n>.1/24) -> wg-ftn -> server 10.99.0.1:7547
+//	ONU (TR-069 WAN, VLAN 99) -> router vlanNN-onu (10.6.<n>.1/24) -> wg-odin -> server 10.99.0.1:7547
 //
 // The router has an address and a DHCP server on that VLAN and a firewall that lets the management subnet reach
 // the ACS (tcp 7547), the router's DNS and NTP, and nothing else (no internet, no customer network). The server
@@ -27,30 +28,30 @@ import (
 // /system, wireguard, routes or the WAN over REST; the sweep only reads these objects (CheckONUMgmt).
 const (
 	// ONUMgmtDHCPServer, ONUMgmtPool and ONUMgmtOption are the names of the router objects of the management network.
-	ONUMgmtDHCPServer = "ftn-onu-dhcp"
-	ONUMgmtPool       = "ftn-onu-pool"
-	ONUMgmtOption     = "ftn-onu-acs"
+	ONUMgmtDHCPServer = objname.Name + "onu-dhcp"
+	ONUMgmtPool       = objname.Name + "onu-pool"
+	ONUMgmtOption     = objname.Name + "onu-acs"
 
-	onuPrefix = "ftn: onu " // every object of the management network has a comment that starts with this
+	onuPrefix = objname.Comment + "onu " // every object of the management network has a comment that starts with this
 	// DefaultACSPort is the ACS port on the server's tunnel address.
 	DefaultACSPort = 7547
 )
 
 // Comments of the router objects of the management network.
 const (
-	ONUMgmtVLANComment    = "ftn: onu mgmt VLAN"
-	ONUMgmtGatewayComment = "ftn: onu mgmt gateway"
-	ONUMgmtPoolComment    = "ftn: onu mgmt pool"
-	ONUMgmtOptComment     = "ftn: onu mgmt option 43"
-	ONUMgmtDHCPComment    = "ftn: onu mgmt DHCP"
-	ONUMgmtNetComment     = "ftn: onu mgmt DHCP network"
-	ONUToACSComment       = "ftn: onu to acs"
-	ACSToONUComment       = "ftn: acs to onu"
-	ONUDropInComment      = "ftn: onu mgmt drop in"
-	ONUDropOutComment     = "ftn: onu mgmt drop out"
-	ONUDHCPInComment      = "ftn: onu dhcp"
-	ONUDNSInComment       = "ftn: onu dns"
-	ONUNTPInComment       = "ftn: onu ntp"
+	ONUMgmtVLANComment    = objname.Comment + "onu mgmt VLAN"
+	ONUMgmtGatewayComment = objname.Comment + "onu mgmt gateway"
+	ONUMgmtPoolComment    = objname.Comment + "onu mgmt pool"
+	ONUMgmtOptComment     = objname.Comment + "onu mgmt option 43"
+	ONUMgmtDHCPComment    = objname.Comment + "onu mgmt DHCP"
+	ONUMgmtNetComment     = objname.Comment + "onu mgmt DHCP network"
+	ONUToACSComment       = objname.Comment + "onu to acs"
+	ACSToONUComment       = objname.Comment + "acs to onu"
+	ONUDropInComment      = objname.Comment + "onu mgmt drop in"
+	ONUDropOutComment     = objname.Comment + "onu mgmt drop out"
+	ONUDHCPInComment      = objname.Comment + "onu dhcp"
+	ONUDNSInComment       = objname.Comment + "onu dns"
+	ONUNTPInComment       = objname.Comment + "onu ntp"
 )
 
 // ONUMgmtPlan is the addressing and naming of one router's management network.
@@ -170,7 +171,7 @@ func (p ONUMgmtPlan) SetupLines(oltIface string) []string {
 }
 
 // Rules are the firewall rules of the management network, in the order they go into the chains: Forward before
-// "ftn: wg no forward in" (those drop everything that crosses the tunnel interface) and Input before the final drop.
+// "odin: wg no forward in" (those drop everything that crosses the tunnel interface) and Input before the final drop.
 func (p ONUMgmtPlan) Rules() (forward, input []ipoeRule) {
 	f := func(args, comment string) ipoeRule { return newIpoeRule("filter", args, comment) }
 	forward = []ipoeRule{
@@ -197,13 +198,14 @@ func (p ONUMgmtPlan) Snippet(oltIface string) string {
 	for _, l := range p.SetupLines(oltIface) {
 		b.WriteString(strings.TrimPrefix(l, "  ") + "\n")
 	}
-	b.WriteString(`/ip/firewall/filter remove [find where comment~"^ftn: (onu|acs to onu)"]` + "\n")
+	// Its own earlier rows, of either name generation.
+	fmt.Fprintf(&b, "/ip/firewall/filter remove [find where comment~\"^(%s|%s): (onu|acs to onu)\"]\n", objname.Tag, objname.LegacyTag)
 	fwd, in := p.Rules()
 	for _, r := range fwd {
-		b.WriteString(fmt.Sprintf(`/ip/firewall/filter add %s place-before=[find where comment="ftn: wg no forward in"] comment="%s"`+"\n", r.Args(), rq(r.Comment)))
+		b.WriteString(fmt.Sprintf(`/ip/firewall/filter add %s place-before=[find where comment="%s"] comment="%s"`+"\n", r.Args(), wgNoFwdIn, rq(r.Comment)))
 	}
 	for _, r := range in {
-		b.WriteString(fmt.Sprintf(`/ip/firewall/filter add %s place-before=[find where comment="ftn: input drop rest"] comment="%s"`+"\n", r.Args(), rq(r.Comment)))
+		b.WriteString(fmt.Sprintf(`/ip/firewall/filter add %s place-before=[find where comment="%s"] comment="%s"`+"\n", r.Args(), inputDropRest, rq(r.Comment)))
 	}
 	return b.String()
 }

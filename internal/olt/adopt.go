@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"ispbill/internal/objname"
 	"ispbill/internal/store"
 )
 
@@ -149,6 +150,9 @@ func (s *Service) adoptSite(ctx context.Context, siteID, by, self string) error 
 	// Heal the router's side first (the rules and the address); a failure is the finding.
 	if s.o.EnsurePort != nil {
 		if err := s.o.EnsurePort(ctx, siteID, by); err != nil {
+			if errors.Is(err, objname.ErrLegacyNames) {
+				return err // the router waits for its setup re-run; the OLTs have not failed
+			}
 			for _, o := range olts {
 				s.markAdopt(o.ID, store.AdoptFailed, "The router could not be set up for the OLT management port: "+errText(err), "")
 			}

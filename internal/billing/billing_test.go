@@ -53,7 +53,7 @@ func (e *env) addSite(t *testing.T, name string) (id string, rt *routeros.Mock) 
 	return id, rt
 }
 
-// seedRouter gives a mock what the bootstrap script builds: the ftn-dhcp
+// seedRouter gives a mock what the bootstrap script builds: the odin-dhcp
 // server on the customer bridge.
 func seedRouter(rt *routeros.Mock) {
 	rt.SeedRow("/ip/dhcp-server", routeros.Row{"name": DHCPServerName, "interface": "br-customers", "disabled": "false"})

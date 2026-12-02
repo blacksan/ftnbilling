@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"ispbill/internal/objname"
 	"sort"
 	"strconv"
 	"strings"
@@ -42,7 +43,7 @@ type devObs struct {
 
 // The router objects of the ONU management network (internal/sites/onumgmt.go names them; billing cannot import sites).
 const (
-	onuMgmtDHCPServer = "ftn-onu-dhcp"
+	onuMgmtDHCPServer = objname.Name + "onu-dhcp"
 	onuMgmtVLANPrefix = "vlan"
 	onuMgmtVLANSuffix = "-onu"
 )

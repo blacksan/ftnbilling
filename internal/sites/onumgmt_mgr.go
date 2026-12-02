@@ -207,7 +207,7 @@ func onuRuleDstPort(r ipoeRule) string {
 	return ""
 }
 
-// fixONUMgmt sets the dst-port of the "ftn: acs to onu" rule right where the router has the rule with other
+// fixONUMgmt sets the dst-port of the "odin: acs to onu" rule right where the router has the rule with other
 // ports (idempotent: set only when different). It never adds, removes or moves a rule.
 func fixONUMgmt(ctx context.Context, fe *fixEnv) error {
 	p, err := fe.m.ONUPlan(fe.site)

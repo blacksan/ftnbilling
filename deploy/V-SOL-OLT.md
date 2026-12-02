@@ -6,7 +6,7 @@ Items marked **[UNVERIFIED]** come from SmartOLT and V-SOL blog pages, forum pos
 
 ## What the server expects
 
-- A management VLAN (99 by default) on the OLT uplink, tagged, towards the router. The router has `10.6.<n>.1/24` on it and a DHCP server `ftn-onu-dhcp` (pool `.10` to `.250`). The ONUs can reach the ACS (`10.99.0.1:7547`) and the router's NTP, and nothing else. No DNS is offered: the ACS URL is an address. **[VERIFIED IN CODE]**
+- A management VLAN (99 by default) on the OLT uplink, tagged, towards the router. The router has `10.6.<n>.1/24` on it and a DHCP server `odin-onu-dhcp` (pool `.10` to `.250`). The ONUs can reach the ACS (`10.99.0.1:7547`) and the router's NTP, and nothing else. No DNS is offered: the ACS URL is an address. **[VERIFIED IN CODE]**
 - The ACS URL is `http://10.99.0.1:7547/` (shown on Settings, ONU management, with the shared user name and password).
 - Periodic inform every 300 seconds. The server also sets it on the box.
 
@@ -46,7 +46,7 @@ Items marked **[UNVERIFIED]** come from SmartOLT and V-SOL blog pages, forum pos
 2. Does it refuse or accept the per-device login write (the list shows "shared login only" if it refuses)?
 3. After a factory reset, does the OLT put the TR-069 profile back? Does the box check in again with `0 BOOTSTRAP` and the shared login, and is it restored (same router and MAC)?
 4. Which Wi-Fi parameter names does it take (the model table under Settings, ONU management, fills from "It works")?
-5. Which MAC does the VLAN 99 TR-069 WAN take (bench V2804N-Z: label `…7E:0F`, internet WAN `…7E:10`)? Note the MAC in the router's `ftn-onu-dhcp` lease and the WAN MACs on the ONU page. Does the Inform carry the PON serial (`VSOL00127E0F`) or the device serial (`V26051300697`)? The register matches either (serial or GPON serial field).
+5. Which MAC does the VLAN 99 TR-069 WAN take (bench V2804N-Z: label `…7E:0F`, internet WAN `…7E:10`)? Note the MAC in the router's `odin-onu-dhcp` lease and the WAN MACs on the ONU page. Does the Inform carry the PON serial (`VSOL00127E0F`) or the device serial (`V26051300697`)? The register matches either (serial or GPON serial field).
 8. With "WiFi mgmt via non OMCI" ON, does a Wi-Fi change over TR-069 survive an ONU reboot and a profile re-apply on the OLT?
 9. The bench box is 2.4 GHz only (SSID1 to SSID4 all 2.4 GHz): the Wi-Fi card should show one band and the server should write only SSID1 (check that SSID2 to SSID4 are left alone).
 6. Does option 43 work, and what do option 60 and option 82 contain?

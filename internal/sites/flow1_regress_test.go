@@ -208,7 +208,7 @@ func TestRouterFlow_MgmtWinboxDependsOnOneShotReport(t *testing.T) {
 	s := f.create("Block A")
 	tok, _, _ := f.m.MintJoin(s.ID)
 	script, _, err := f.m.ConsumeJoin(tok, "RouterOS 7.25.1", "1.2.3.4", false)
-	if err != nil || !strings.Contains(string(script), "ftn: mgmt winbox") {
+	if err != nil || !strings.Contains(string(script), "odin: mgmt winbox") {
 		t.Fatalf("script lacks the mgmt rule: %v", err)
 	}
 	// the report POST is lost: the router still has the rule, and the next read of the router shows it

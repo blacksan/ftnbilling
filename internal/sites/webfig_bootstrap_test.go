@@ -20,7 +20,7 @@ func TestBootstrapKeepsWebFigForTheAdminLANAndTheServerOnly(t *testing.T) {
 	}
 	www := regexp.MustCompile(`/ip/service set www port=(\d+) address=(\S+) disabled=no`)
 	wwwSSL := regexp.MustCompile(`/ip/service set www-ssl address=(\S+) disabled=yes`)
-	rest := regexp.MustCompile(`chain=input action=accept protocol=tcp in-interface=wg-ftn src-address=(\S+) dst-port=(\d+) comment="ftn: wg rest"`)
+	rest := regexp.MustCompile(`chain=input action=accept protocol=tcp in-interface=wg-odin src-address=(\S+) dst-port=(\d+) comment="odin: wg rest"`)
 	for _, f := range files {
 		b, err := os.ReadFile(f)
 		if err != nil {
@@ -50,7 +50,7 @@ func TestBootstrapKeepsWebFigForTheAdminLANAndTheServerOnly(t *testing.T) {
 		}
 		// the www port is accepted on input from the tunnel's server address only; flats get it dropped
 		for _, line := range strings.Split(src, "\n") {
-			if strings.Contains(line, "chain=input") && strings.Contains(line, "action=accept") && strings.Contains(line, "dst-port="+port) && !strings.Contains(line, "ftn: wg rest") {
+			if strings.Contains(line, "chain=input") && strings.Contains(line, "action=accept") && strings.Contains(line, "dst-port="+port) && !strings.Contains(line, "odin: wg rest") {
 				t.Errorf("%s: another input rule accepts the www port: %s", f, strings.TrimSpace(line))
 			}
 		}

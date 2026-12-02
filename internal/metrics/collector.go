@@ -3,6 +3,7 @@ package metrics
 import (
 	"context"
 	"hash/fnv"
+	"ispbill/internal/objname"
 	"log/slog"
 	"math"
 	"net/netip"
@@ -227,13 +228,13 @@ func (c *Collector) acctMap() map[string]AcctInfo {
 
 // ---- samplers (all take "now" so tests can drive them) -----------------------
 
-// queueCode returns the account code of a flat's queue "ftn-<code>" (""
+// queueCode returns the account code of a flat's queue "odin-<code>" (""
 // when the queue is not one of ours).
 func queueCode(q routeros.SimpleQueue) string {
-	if !strings.HasPrefix(q.Name, "ftn-") {
+	if !strings.HasPrefix(q.Name, objname.Name) {
 		return ""
 	}
-	return strings.TrimPrefix(q.Name, "ftn-")
+	return strings.TrimPrefix(q.Name, objname.Name)
 }
 
 // SampleQueues turns the byte counters of the per-flat queues (IPoE) into

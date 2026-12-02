@@ -67,7 +67,7 @@ BENCH-CHECK (risks, verified on the first real run): reset non-interactive via /
 | # | Section | Fatal | Content |
 |---|---|---|---|
 | 0 | Wait and guard | yes | wait ≤60 s for WAN and OLT interfaces; RouterOS 7.13+; foreign-config guard |
-| 1 | System | no | identity `FTN-<name>`, time zone `Africa/Nairobi`, NTP client on, trust anchors |
+| 1 | System | no | identity `ODIN-<name>` (`FTN-<name>` before the rename to Odin names), time zone `Africa/Nairobi`, NTP client on, trust anchors |
 | 2 | Hold and WAN | yes | lists `WAN`, `LAN`; the `ftn: hold` rules (input and forward, drop new+invalid from `WAN`) FIRST; then the WAN client created switched off (`disabled=yes`): DHCP client (`use-peer-dns=no`) / static address + route / `pppoe-wan`; WAN members. Section 6 switches it on |
 | 3 | Admin LAN | yes | `br-lan` with `LANPorts`, gateway `.1`, pool, `ftn-lan-dhcp`, network; `LAN` member |
 | 4 | Customer network | yes | optional `vlan<N>-customers` on the OLT port; `br-customers` `arp=reply-only`; ports OLT/VLAN and bench with `horizon=1`; gateway from `PlanSubnet` |

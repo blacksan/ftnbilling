@@ -65,3 +65,13 @@ func TestNetSeriesWANPingSkipsTheHouses(t *testing.T) {
 }
 
 func same(a, b float64) bool { return a == b || (math.IsNaN(a) && math.IsNaN(b)) }
+
+// A house's queue is found by its Odin name; a queue of before the rename (a router not set up again yet) is not
+// half-matched to the house.
+func TestQueueCodeUsesOdinNamesOnly(t *testing.T) {
+	for name, want := range map[string]string{"odin-K7Q2MX": "K7Q2MX", "ftn-K7Q2MX": "", "guests": "", "odin-": ""} {
+		if got := queueCode(routeros.SimpleQueue{Name: name}); got != want {
+			t.Errorf("%s: %q, want %q", name, got, want)
+		}
+	}
+}

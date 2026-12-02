@@ -295,12 +295,12 @@ Safaricom fibre/line --> router ether1 (WAN)
                                                            PON --> splitter --> fibre --> ONT per house
                                                                                       (ONT in ROUTE mode, WAN = DHCP)
 router br-customers  10.5.50.0/24 : customer VLAN from the OLT [+ optional bench port]
-router wg-ftn        10.99.0.x    : the tunnel to the billing server
+router wg-odin        10.99.0.x    : the tunnel to the billing server
 ```
 
 - Billing and account control is on the server; the router holds the houses' leases, queues and the walled list. The OLT only switches frames.
 - OLT side: service VLAN tagged on the OLT uplink; each ONT's WAN port untagged on the ONT and translated to the VLAN on the OLT; ONT-to-ONT isolation enabled so houses cannot see each other (the router also drops house-to-house traffic).
-- Each ONT is in **route mode** (NAT and Wi-Fi) with a DHCP WAN. The router therefore sees **one client per house**: the ONT's WAN MAC. The house's lease is a static one on `ftn-dhcp`, so it always gets its fixed address; unknown MACs get an address from the walled range (.10 to .59).
+- Each ONT is in **route mode** (NAT and Wi-Fi) with a DHCP WAN. The router therefore sees **one client per house**: the ONT's WAN MAC. The house's lease is a static one on `odin-dhcp`, so it always gets its fixed address; unknown MACs get an address from the walled range (.10 to .59).
 - The account code (6 characters) is the house's account number and the M-Pesa Paybill account number.
 - Because the MAC is the ONT's, replacing an ONT changes the MAC: the admin edits the account's MAC (or attaches the new MAC from New devices) and the lease moves to the new ONT.
 

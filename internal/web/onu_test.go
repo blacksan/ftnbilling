@@ -110,7 +110,7 @@ func TestONURoutesNeedOperatorAndShowRouterTab(t *testing.T) {
 	if !strings.Contains(tab, "SN2") || !strings.Contains(tab, "10.6.5.0/24") {
 		t.Fatal("router ONUs tab missing the device or the subnet")
 	}
-	if !strings.Contains(tab, "ftn: onu") {
+	if !strings.Contains(tab, "odin: onu") {
 		t.Fatal("the paste snippet is missing")
 	}
 	if !strings.Contains(a.adminGet(t, "/admin/onus"), "SN2") {

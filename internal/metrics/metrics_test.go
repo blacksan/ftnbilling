@@ -36,10 +36,10 @@ func newCol(t *testing.T) *Collector {
 	return New(filepath.Join(t.TempDir(), "metrics.json"), testCfg(), routeros.NewMock(), d, slog.New(slog.NewTextHandler(io.Discard, nil)))
 }
 
-// fq is one flat's simple queue "ftn-<code>" with its byte counters (up is from the flat,
+// fq is one flat's simple queue "odin-<code>" with its byte counters (up is from the flat,
 // down is to the flat) and download max-limit maxB (0 = not set).
 func fq(code string, up, down uint64, maxB int64) []routeros.SimpleQueue {
-	return []routeros.SimpleQueue{{Name: "ftn-" + code, Target: "10.5.50.20/32", MaxA: maxB, MaxB: maxB, BytesUp: up, BytesDown: down}}
+	return []routeros.SimpleQueue{{Name: "odin-" + code, Target: "10.5.50.20/32", MaxA: maxB, MaxB: maxB, BytesUp: up, BytesDown: down}}
 }
 
 // ---- NetFlow v5 --------------------------------------------------------------------
@@ -205,9 +205,9 @@ func TestQueueDeltasAndCounterReset(t *testing.T) {
 	if d, u := total(c, "K7Q2MX"); d != 4700 || u != 250 {
 		t.Fatalf("returning queue counted old traffic: %d %d", d, u)
 	}
-	// Queues that are not a flat's (no ftn- prefix, or not an account) are ignored.
-	c.SampleQueues(t0.Add(5*time.Minute), []routeros.SimpleQueue{{Name: "guests", BytesDown: 5}, {Name: "ftn-admin", BytesDown: 5}})
-	c.SampleQueues(t0.Add(6*time.Minute), []routeros.SimpleQueue{{Name: "guests", BytesDown: 9}, {Name: "ftn-admin", BytesDown: 9}})
+	// Queues that are not a flat's (no odin- prefix, or not an account) are ignored.
+	c.SampleQueues(t0.Add(5*time.Minute), []routeros.SimpleQueue{{Name: "guests", BytesDown: 5}, {Name: "odin-admin", BytesDown: 5}})
+	c.SampleQueues(t0.Add(6*time.Minute), []routeros.SimpleQueue{{Name: "guests", BytesDown: 9}, {Name: "odin-admin", BytesDown: 9}})
 	if _, ok := c.D.Accts["admin"]; ok {
 		t.Fatal("non-account queue recorded")
 	}
@@ -495,7 +495,7 @@ func TestSnapshotIsACopy(t *testing.T) {
 
 func TestPortAllowFilter(t *testing.T) {
 	ifs := []routeros.Iface{{Name: "ether1", RxBytes: 1, TxBytes: 1, Running: true}, {Name: "ether2"}, {Name: "sfp-sfpplus1"},
-		{Name: "br-customers"}, {Name: "vlan30-customers"}, {Name: "bridge"}, {Name: "wg-ftn"}, {Name: "lo"}}
+		{Name: "br-customers"}, {Name: "vlan30-customers"}, {Name: "bridge"}, {Name: "wg-odin"}, {Name: "lo"}}
 	legacy := newCol(t)
 	legacy.SamplePorts(t0, ifs)
 	if _, ok := legacy.L.Ports["ether2"]; !ok || len(legacy.L.Ports) != 5 {
@@ -508,7 +508,7 @@ func TestPortAllowFilter(t *testing.T) {
 	if len(c.L.Ports) != 4 {
 		t.Fatalf("%v", c.L.Ports)
 	}
-	for _, n := range []string{"ether2", "bridge", "wg-ftn"} {
+	for _, n := range []string{"ether2", "bridge", "wg-odin"} {
 		if _, ok := c.L.Ports[n]; ok {
 			t.Fatalf("%s must not be recorded", n)
 		}
@@ -556,7 +556,7 @@ func TestServiceDaysKept62DaysAndSaveCreatesDir(t *testing.T) {
 }
 
 func queue(code string, up, down uint64) routeros.SimpleQueue {
-	return routeros.SimpleQueue{Name: "ftn-" + code, Target: "10.5.50.60/32", Comment: "ftn:acct:" + code + " Flat 3B",
+	return routeros.SimpleQueue{Name: "odin-" + code, Target: "10.5.50.60/32", Comment: "odin:acct:" + code + " Flat 3B",
 		MaxA: 20e6, MaxB: 20e6, RateA: 1e6, RateB: 9e6, BytesUp: up, BytesDown: down}
 }
 

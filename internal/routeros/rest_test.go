@@ -57,7 +57,7 @@ func TestRESTTelemetryParsing(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/rest/queue/simple":
-			w.Write([]byte(`[{"name":"ftn-K7Q2MX","target":"10.5.50.20/32","rate":"120000/8500000","max-limit":"20000000/20000000"}]`))
+			w.Write([]byte(`[{"name":"odin-K7Q2MX","target":"10.5.50.20/32","rate":"120000/8500000","max-limit":"20000000/20000000"}]`))
 		case "/rest/interface":
 			w.Write([]byte(`[{"name":"ether1","type":"ether","rx-byte":"500","tx-byte":"70","running":"true","disabled":"false"}]`))
 		case "/rest/ip/dns/cache":

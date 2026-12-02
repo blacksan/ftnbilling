@@ -12,7 +12,7 @@ import (
 
 const (
 	testACSPass = "Pa55word99ZZ"
-	testACSUser = "ftn-a1b2c3"
+	testACSUser = "odin-a1b2c3"
 )
 
 func (e *env) withACS() {
@@ -46,7 +46,7 @@ func TestPlanTR069InPriProfileAndLoginHidden(t *testing.T) {
 	}
 	all := strings.Join(p.Commands(), "\n")
 	for _, want := range []string{
-		"profile pri name ftn_pri", "wan_adv index 1 route mode internet mtu 1500", "wan_adv index 1 vlan tag wan_vlan 100 0 qos enable",
+		"profile pri name odin_pri", "wan_adv index 1 route mode internet mtu 1500", "wan_adv index 1 vlan tag wan_vlan 100 0 qos enable",
 		"wan_adv index 2 route mode tr069", "wan_adv index 2 route ipv4 dhcp nat disable", "wan_adv index 2 vlan tag wan_vlan 99 0",
 		"tr069_mng enable acs_server url http://10.99.0.1:7547/ username " + testACSUser + " password " + testACSPass +
 			" certificate disable inform enable inform_interval 300 reverse_connection username " + testACSUser + " password " + testACSPass,
@@ -68,7 +68,7 @@ func TestPlanTR069InPriProfileAndLoginHidden(t *testing.T) {
 	}
 	// The hash does not depend on the secret.
 	e.svc.o.ACS = func() *ACS {
-		return &ACS{URL: "http://10.99.0.1:7547/", User: "ftn-other1", Pass: "AnotherPass12", InformSeconds: 300}
+		return &ACS{URL: "http://10.99.0.1:7547/", User: "odin-other1", Pass: "AnotherPass12", InformSeconds: 300}
 	}
 	if _, h2, _ := e.svc.Plan(context.Background(), oltID); h2 != h {
 		t.Fatalf("the plan hash changed with the secret: %s %s", h, h2)
@@ -355,9 +355,9 @@ func TestPlanWarnsAboutAHalfMadePriProfile(t *testing.T) {
 	if w := d.BuildPlan(want, ParseRunning(full+"\n")).Warnings; len(w) != 0 {
 		t.Errorf("a complete profile (other login) warned: %v", w)
 	}
-	half := "profile pri name ftn_pri\nwan_adv add route\nwan_adv index 1 route mode internet mtu 1500\nexit\n"
+	half := "profile pri name odin_pri\nwan_adv add route\nwan_adv index 1 route mode internet mtu 1500\nexit\n"
 	p := d.BuildPlan(want, ParseRunning(half))
-	if !strings.Contains(strings.Join(p.Warnings, " "), "Pri profile ftn_pri on the OLT is incomplete") || strings.Contains(strings.Join(p.Commands(), "\n"), "profile pri") {
+	if !strings.Contains(strings.Join(p.Warnings, " "), "Pri profile odin_pri on the OLT is incomplete") || strings.Contains(strings.Join(p.Commands(), "\n"), "profile pri") {
 		t.Errorf("%v\n%s", p.Warnings, Redact(strings.Join(p.Commands(), "\n")))
 	}
 }
@@ -397,7 +397,7 @@ func TestPlanSkipsVLAN98WhenManagedThroughTheOLTMgmtPort(t *testing.T) {
 // withoutPri is base with its Pri profile block left out (rest unchanged).
 func withoutPri(t *testing.T, extra string) string {
 	t.Helper()
-	i := strings.Index(base, "profile pri id 1 name ftn_pri\n")
+	i := strings.Index(base, "profile pri id 1 name odin_pri\n")
 	j := strings.Index(base[i:], "  commit\n")
 	if i < 0 || j < 0 {
 		t.Fatal("base changed")
@@ -411,7 +411,7 @@ const onu1 = `interface gpon 0/1
   onu 1 profile srv name srv_hgu
 `
 
-// The bench: a backup right before an Apply showed `profile pri id 1 name ftn_pri` / `exit` with no body. The plan warns,
+// The bench: a backup right before an Apply showed `profile pri id 1 name odin_pri` / `exit` with no body. The plan warns,
 // does not make the profile again (it is never edited), binds no ONU to it, and gives new ONUs TR-069 per ONU. The ONUs
 // already on the OLT are their own, independent step.
 func TestPlanEmptyPriProfileIsNotBoundToONUs(t *testing.T) {
@@ -419,9 +419,9 @@ func TestPlanEmptyPriProfileIsNotBoundToONUs(t *testing.T) {
 	acs := &ACS{URL: "http://10.99.0.1:7547/", User: testACSUser, Pass: testACSPass, InformSeconds: 300}
 	want := Desired{InternetVLAN: 100, TR069VLAN: 99, LineProfile: d.DefaultLine, SrvProfile: d.DefaultSrv, PriProfile: d.DefaultPri, ONUProfile: "default", ACS: acs,
 		ONUs: []DesiredONU{{PON: 1, Serial: "VSOL00000001"}, {PON: 1, Serial: "VSOL00000009", Add: true, Label: "B2"}}}
-	run := ParseRunning(withoutPri(t, "profile pri id 1 name ftn_pri\nexit\n"+onu1))
+	run := ParseRunning(withoutPri(t, "profile pri id 1 name odin_pri\nexit\n"+onu1))
 	p := d.BuildPlan(want, run)
-	if !strings.Contains(strings.Join(p.Warnings, " "), "Pri profile ftn_pri on the OLT is incomplete") {
+	if !strings.Contains(strings.Join(p.Warnings, " "), "Pri profile odin_pri on the OLT is incomplete") {
 		t.Fatalf("no warning: %v", p.Warnings)
 	}
 	var have, added *Step
@@ -495,7 +495,7 @@ func TestApplyPriProfileRefusedStillGivesExistingONUsTR069(t *testing.T) {
 		t.Fatal("no error")
 	}
 	msg := err.Error()
-	for _, want := range []string{"the OLT refused a line in step Pri profile ftn_pri", "PON 1: ONUs already on the OLT (saved)", "skipped: PON 2: new ONUs"} {
+	for _, want := range []string{"the OLT refused a line in step Pri profile odin_pri", "PON 1: ONUs already on the OLT (saved)", "skipped: PON 2: new ONUs"} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("error lacks %q: %s", want, msg)
 		}
@@ -519,7 +519,7 @@ func TestApplyPriProfileRefusedStillGivesExistingONUsTR069(t *testing.T) {
 	}
 }
 
-// The bench: after `profile pri name ftn_pri` the driver did not recognise the OLT's prompt and timed out. Any prompt of the
+// The bench: after `profile pri name odin_pri` the driver did not recognise the OLT's prompt and timed out. Any prompt of the
 // OLT's host name (learned at the login) is a prompt, whatever its mode text, also when redrawn after an erase.
 func TestUnusualProfilePromptsAreRecognised(t *testing.T) {
 	for _, pp := range []string{"config-{kind}-profile:{name}", "profile-{kind}[1]", "{kind}-profile-1", "config-profile-{kind}-{name} id 1"} {
@@ -536,7 +536,7 @@ func TestUnusualProfilePromptsAreRecognised(t *testing.T) {
 			if _, err := e.svc.Apply(context.Background(), oltID, h, "owner"); err != nil {
 				t.Fatalf("apply: %v", err)
 			}
-			if !strings.Contains(strings.Join(e.f.Lines(), "\n"), "profile pri name ftn_pri") {
+			if !strings.Contains(strings.Join(e.f.Lines(), "\n"), "profile pri name odin_pri") {
 				t.Fatal("the profile was not sent")
 			}
 		})

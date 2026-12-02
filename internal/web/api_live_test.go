@@ -84,7 +84,7 @@ func TestAPILiveAndInterfaces(t *testing.T) {
 			t.Errorf("first read must have null rates: %v", m)
 		}
 	}
-	if roles["ether1"] != "wan" || roles["sfp-sfpplus1"] != "olt" || roles["br-customers"] != "customer" || roles["wg-ftn"] != "tunnel" || roles["ether5"] != "other" {
+	if roles["ether1"] != "wan" || roles["sfp-sfpplus1"] != "olt" || roles["br-customers"] != "customer" || roles["wg-odin"] != "tunnel" || roles["ether5"] != "other" {
 		t.Fatalf("%v", roles)
 	}
 }
@@ -130,8 +130,8 @@ func TestAPIClientsSearchAndFilters(t *testing.T) {
 	a1 := r.pinCode(t, r.acct(t, r.A, "Flat 3B", "AA:BB:CC:DD:EE:01"), "QX7KP2")
 	r.pinCode(t, r.acct(t, r.A, "Flat 10A", "AA:BB:CC:DD:EE:02"), "ZW8NR4")
 	for _, q := range mk.Table("/queue/simple") { // the seeded queue belongs to the first flat
-		if q["name"] == "ftn-K7Q2MX" {
-			mk.SetRow(context.Background(), "/queue/simple", q[routeros.RowID], map[string]string{"name": "ftn-" + a1.Code})
+		if q["name"] == "odin-K7Q2MX" {
+			mk.SetRow(context.Background(), "/queue/simple", q[routeros.RowID], map[string]string{"name": "odin-" + a1.Code})
 		}
 	}
 	get := func(q string) map[string]any {

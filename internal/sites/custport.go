@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"ispbill/internal/objname"
 	"sort"
 	"strings"
 	"sync"
@@ -19,7 +20,7 @@ import (
 // router's fields: when they are saved, and again on every sweep (self-heal),
 // it makes sure that
 //
-//	the extra customer port is a member of br-customers (horizon=1, comment "ftn: customer port"),
+//	the extra customer port is a member of br-customers (horizon=1, comment "odin: customer port"),
 //	the OLT port is a member of br-customers (no VLAN), or carries the customer VLAN
 //	interface, which is the member (VLAN set),
 //
@@ -30,10 +31,10 @@ import (
 
 // Comments of the rows the server makes.
 const (
-	CustPortComment  = "ftn: customer port"
-	oldBenchComment  = "ftn: bench port" // written by earlier scripts; rewritten on the next pass
-	CustVLANComment  = "ftn: customer VLAN"
-	LANPortComment   = "ftn: LAN port" // the server's (and the script's) br-lan membership rows
+	CustPortComment  = objname.Comment + "customer port"
+	oldBenchComment  = objname.Comment + "bench port" // written by earlier scripts; rewritten on the next pass
+	CustVLANComment  = objname.Comment + "customer VLAN"
+	LANPortComment   = objname.Comment + "LAN port" // the server's (and the script's) br-lan membership rows
 	rebuildNeededMsg = "Rebuild required: reset the router and paste a new line"
 )
 
@@ -817,7 +818,7 @@ func uplinkIfaces(sn *snapshot, site store.Site) (map[string]bool, error) {
 		if n == "" {
 			continue
 		}
-		if r["comment"] == "ftn: WAN address" || (!own[n] && !rowDisabled(r)) {
+		if r["comment"] == objname.Comment+"WAN address" || (!own[n] && !rowDisabled(r)) {
 			add(n)
 		}
 	}

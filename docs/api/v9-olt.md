@@ -25,9 +25,9 @@ The TR-069 ACS URL and the shared first-contact ACS login go to the OLT over the
 The default way to reach an OLT is a spare router port with the role `oltmgmt` ("OLT management"; the VLAN 98 console snippet stays as a manual fallback, `manual: true`). The server configures the port over the router's REST API with allowed writes only (`/ip/address`, `/ip/firewall/filter`, `/ip/firewall/nat`; never routes, WireGuard, `/user`, `/ip/service` or `/system`):
 
 - the router takes an address in the OLT's factory subnet (default `192.168.8.1/24`, set per router);
-- a dst-nat from `wg-ftn`, source `10.99.0.1` only, to `192.168.8.200:22`, on router port `22000 + last octet` (22200);
+- a dst-nat from `wg-odin`, source `10.99.0.1` only, to `192.168.8.200:22`, on router port `22000 + last octet` (22200);
 - a masquerade toward the OLT, and drop rules for everything else to or from the port;
-- removing the role removes exactly these rows (comments `ftn: oltm ...`) and nothing else.
+- removing the role removes exactly these rows (comments `odin: oltm ...`) and nothing else.
 
 When the inventory OLT's MAC is seen on the port the server connects by SSH (host key pinned on first use) and reads `show version`. It adopts the OLT only when the serial equals the inventory serial and the model starts with `V1600`; anything else, and any unknown MAC on the port, is listed under New devices as `possible_olt` (alert rate limited, nothing configured, never attachable to a customer).
 

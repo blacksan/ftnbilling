@@ -13,7 +13,7 @@ import (
 // Plan is the addressing computed for a customer subnet.
 //
 //	.1            gateway
-//	.10 - .59     UnregFrom - UnregTo: pool for unregistered MACs (ftn-unreg)
+//	.10 - .59     UnregFrom - UnregTo: pool for unregistered MACs (odin-unreg)
 //	.60 - .254    StaticFrom - StaticTo: one fixed address per flat
 //
 // PoolFrom/PoolTo (.10 to the last address minus one) is the whole dynamic

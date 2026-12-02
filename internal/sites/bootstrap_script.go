@@ -5,6 +5,7 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+	"ispbill/internal/objname"
 	"net"
 	"net/netip"
 	"net/url"
@@ -23,11 +24,17 @@ var bootstrapTmplSrc string
 // File names on the router.
 const (
 	// MgmtWinboxComment and MgmtICMPComment mark the input accepts of the remote-WinBox subnet.
-	MgmtWinboxComment = "ftn: mgmt winbox"
-	MgmtICMPComment   = "ftn: mgmt icmp"
+	MgmtWinboxComment = objname.Comment + "mgmt winbox"
+	MgmtICMPComment   = objname.Comment + "mgmt icmp"
 
-	SetupFile = "ftn-setup.rsc"
-	ResetFile = "ftn-reset.rsc"
+	SetupFile = objname.Name + "setup.rsc"
+	ResetFile = objname.Name + "reset.rsc"
+	// The file names of routers set up before the rename: the paste line removes them with the current ones.
+	LegacySetupFile = objname.LegacyName + "setup.rsc"
+	LegacyResetFile = objname.LegacyName + "reset.rsc"
+	// wgNoFwdIn and inputDropRest are the rules the snippets place their own rules above.
+	wgNoFwdIn     = objname.Comment + "wg no forward in"
+	inputDropRest = objname.Comment + "input drop rest"
 
 	// ResetWindow is how long after the setup script was fetched the reset stub is served.
 	ResetWindow = 5 * time.Minute
@@ -56,6 +63,9 @@ type BootstrapInput struct {
 	// ("7.25.1"); 7.13 and newer get ":onerror" section wrappers with the real
 	// error text, anything else the old form. See secwrap.go.
 	ROSVersion string
+	// Brand names the install in the script's header and its refusal text (cfg.BrandName; "ISP billing" when
+	// empty).
+	Brand string
 	// Token is the token the router fetched with; the script uses it to POST
 	// its report to /j/{token}/report.
 	Token string
@@ -111,7 +121,12 @@ type bootstrapData struct {
 	NoCheck                          bool
 	Token                            string
 	ReportPost                       string
-	Files                            []string
+	Brand                            string // the install's name, for the header and the refusal text
+	// The earlier generation's names, removed before the build (see legacy.go).
+	LegacyComments []string
+	LegacyMenus    []string
+	Legacy         legacyNames
+	Files          []string
 }
 
 // rq escapes a value for use inside a RouterOS double-quoted string. A "$"
@@ -123,8 +138,8 @@ func rq(s string) string {
 }
 
 // walled is the walled-garden rule set split by chain, as the bootstrap script
-// and the walled.rules check/fix use it. The two "ftn: ipoe dns" accepts of
-// ipoeRuleSet are left out: "ftn: customer dns" is the same accept.
+// and the walled.rules check/fix use it. The two "odin: ipoe dns" accepts of
+// ipoeRuleSet are left out: "odin: customer dns" is the same accept.
 type walled struct {
 	Forward, Input, NAT []ipoeRule
 }
@@ -134,7 +149,7 @@ func walledRules(plan SubnetPlan, publicIP string, restPort int) walled {
 	var w walled
 	for _, r := range f {
 		switch {
-		case strings.HasPrefix(r.Comment, "ftn: ipoe dns "):
+		case strings.HasPrefix(r.Comment, objname.Comment+"ipoe dns "):
 		case strings.HasPrefix(r.Args(), "chain=input"):
 			w.Input = append(w.Input, r)
 		default:
@@ -175,8 +190,8 @@ func bootstrapFirewall(plan SubnetPlan, lan LANPlan, serverIP, mgmt, publicIP st
 	for _, r := range w.Forward {
 		filter = append(filter, r.line())
 	}
-	f("chain=forward action=accept connection-state=established,related", "ftn: forward est/rel")
-	f("chain=forward action=drop connection-state=invalid", "ftn: forward drop invalid")
+	f("chain=forward action=accept connection-state=established,related", objname.Comment+"forward est/rel")
+	f("chain=forward action=drop connection-state=invalid", objname.Comment+"forward drop invalid")
 	// The ONU management network (TR-069) crosses the tunnel to the ACS and back: these accepts sit above the
 	// two tunnel drops below, and the management VLAN may go nowhere else.
 	var onuIn []ipoeRule
@@ -187,40 +202,40 @@ func bootstrapFirewall(plan SubnetPlan, lan LANPlan, serverIP, mgmt, publicIP st
 			filter = append(filter, r.line())
 		}
 	}
-	f("chain=forward action=drop in-interface="+WGInterface, "ftn: wg no forward in")
-	f("chain=forward action=drop out-interface="+WGInterface, "ftn: wg no forward out")
-	f("chain=forward action=accept in-interface-list=LAN out-interface="+CustomerBridge, "ftn: lan to customers")
-	f("chain=forward action=accept in-interface="+CustomerBridge+" out-interface-list=WAN", "ftn: customers to wan")
-	f("chain=forward action=drop", "ftn: forward drop rest")
+	f("chain=forward action=drop in-interface="+WGInterface, wgNoFwdIn)
+	f("chain=forward action=drop out-interface="+WGInterface, objname.Comment+"wg no forward out")
+	f("chain=forward action=accept in-interface-list=LAN out-interface="+CustomerBridge, objname.Comment+"lan to customers")
+	f("chain=forward action=accept in-interface="+CustomerBridge+" out-interface-list=WAN", objname.Comment+"customers to wan")
+	f("chain=forward action=drop", objname.Comment+"forward drop rest")
 	// Input.
-	f("chain=input action=accept connection-state=established,related", "ftn: input est/rel")
-	f("chain=input action=drop connection-state=invalid", "ftn: input drop invalid")
-	f("chain=input action=drop protocol=udp dst-port=53 in-interface-list=WAN", "ftn: no WAN DNS")
-	f("chain=input action=drop protocol=tcp dst-port=53 in-interface-list=WAN", "ftn: no WAN DNS")
-	f(fmt.Sprintf("chain=input action=accept protocol=tcp in-interface=%s src-address=%s dst-port=%d", WGInterface, serverIP, restPort), "ftn: wg rest")
-	f(fmt.Sprintf("chain=input action=accept protocol=icmp in-interface=%s src-address=%s", WGInterface, serverIP), "ftn: wg icmp")
+	f("chain=input action=accept connection-state=established,related", objname.Comment+"input est/rel")
+	f("chain=input action=drop connection-state=invalid", objname.Comment+"input drop invalid")
+	f("chain=input action=drop protocol=udp dst-port=53 in-interface-list=WAN", objname.Comment+"no WAN DNS")
+	f("chain=input action=drop protocol=tcp dst-port=53 in-interface-list=WAN", objname.Comment+"no WAN DNS")
+	f(fmt.Sprintf("chain=input action=accept protocol=tcp in-interface=%s src-address=%s dst-port=%d", WGInterface, serverIP, restPort), objname.Comment+"wg rest")
+	f(fmt.Sprintf("chain=input action=accept protocol=icmp in-interface=%s src-address=%s", WGInterface, serverIP), objname.Comment+"wg icmp")
 	// Remote WinBox: admin devices of the server's wg-mgmt interface arrive through the tunnel with their own
 	// addresses (the server does not NAT them). Only WinBox (and ping) from that subnet; it sits before the drop.
 	f(fmt.Sprintf("chain=input action=accept protocol=tcp dst-port=8291 src-address=%s in-interface=%s", mgmt, WGInterface), MgmtWinboxComment)
 	f(fmt.Sprintf("chain=input action=accept protocol=icmp src-address=%s in-interface=%s", mgmt, WGInterface), MgmtICMPComment)
-	f("chain=input action=drop in-interface="+WGInterface, "ftn: wg drop other input")
-	f("chain=input action=accept in-interface-list=LAN", "ftn: lan input")
+	f("chain=input action=drop in-interface="+WGInterface, objname.Comment+"wg drop other input")
+	f("chain=input action=accept in-interface-list=LAN", objname.Comment+"lan input")
 	f("chain=input action=accept protocol=udp dst-port=53 in-interface="+CustomerBridge, custDNSComment)
 	f("chain=input action=accept protocol=tcp dst-port=53 in-interface="+CustomerBridge, custDNSComment)
-	f("chain=input action=accept protocol=udp dst-port=67 in-interface="+CustomerBridge, "ftn: customer dhcp")
-	f("chain=input action=accept protocol=icmp in-interface="+CustomerBridge, "ftn: customer icmp")
+	f("chain=input action=accept protocol=udp dst-port=67 in-interface="+CustomerBridge, objname.Comment+"customer dhcp")
+	f("chain=input action=accept protocol=icmp in-interface="+CustomerBridge, objname.Comment+"customer icmp")
 	for _, r := range onuIn {
 		filter = append(filter, r.line())
 	}
 	for _, r := range w.Input {
 		filter = append(filter, r.line())
 	}
-	f("chain=input action=drop", "ftn: input drop rest")
+	f("chain=input action=drop", inputDropRest)
 	// NAT.
 	n := func(args, comment string) { nat = append(nat, ruleLine("nat", args, comment)) }
-	n("chain=srcnat action=masquerade out-interface-list=WAN src-address="+plan.Network, "ftn: customer masquerade")
+	n("chain=srcnat action=masquerade out-interface-list=WAN src-address="+plan.Network, objname.Comment+"customer masquerade")
 	// Only what the admin accept lets through (the billing site) ever meets this rule; without it that traffic could not come back.
-	n("chain=srcnat action=masquerade out-interface-list=WAN src-address="+lan.Network, "ftn: lan masquerade")
+	n("chain=srcnat action=masquerade out-interface-list=WAN src-address="+lan.Network, objname.Comment+"lan masquerade")
 	for _, r := range w.NAT {
 		nat = append(nat, r.line())
 	}
@@ -234,7 +249,7 @@ func identityOf(name string) string {
 	if id == "" {
 		id = "router"
 	}
-	return "FTN-" + id
+	return strings.ToUpper(objname.Tag) + "-" + id
 }
 
 // RenderBootstrap renders the one script that builds a blank router. It is
@@ -297,7 +312,8 @@ func RenderBootstrap(in BootstrapInput) ([]byte, error) {
 		OLTInterface: s.OLTInterface, CustIface: s.OLTInterface, VLANID: s.VLANID, CustomerPorts: SplitPorts(s.CustomerPorts),
 		Plan: plan, DHCPServer: billing.DHCPServerName, UnregList: listUnreg, UnregPool: listUnreg,
 		NetflowPort: in.NetflowPort, NoCheck: in.NoCheck, Token: in.Token,
-		Files: []string{SetupFile, ResetFile},
+		Files:          []string{SetupFile, ResetFile},
+		LegacyComments: LegacyComments(), LegacyMenus: legacyCommentMenus, Legacy: legacyObjectNames(), Brand: brandText(in.Brand),
 	}
 	dns := []string{"1.1.1.1", "8.8.8.8"}
 	if s.WANMode == WANStatic {
@@ -377,7 +393,7 @@ func splitEndpoint(ep string) (string, int, error) {
 // parseScript parses a script template; the section wrappers are placeholders
 // here and replaced per render, see execScript.
 func parseScript(name, src string) *template.Template {
-	return template.Must(template.New(name).Funcs(template.FuncMap{"rq": rq}).Funcs(sectionFuncs("")).Option("missingkey=error").Parse(src))
+	return template.Must(template.New(name).Funcs(template.FuncMap{"rq": rq, "tag": func() string { return objname.Tag }, "oursRE": func() string { return objname.OursRE }, "arr": rosArray, "chunks": chunks}).Funcs(sectionFuncs("")).Option("missingkey=error").Parse(src))
 }
 
 // execScript renders t with the section wrappers for the router's RouterOS version.
@@ -395,15 +411,15 @@ func execScript(t *template.Template, rosVersion string, data any) ([]byte, erro
 
 var bootstrapTmpl = parseScript("bootstrap", bootstrapTmplSrc)
 
-// ResetStubScript is the fixed text of ftn-reset.rsc, the second file of the
+// ResetStubScript is the fixed text of odin-reset.rsc, the second file of the
 // paste line. It runs through /import, so the reset command asks nothing.
 // BENCH-CHECK: run-after-reset, keep-users and the non-interactive reset on 7.25.1.
-const ResetStubScript = `# ISP billing: reset stub. It erases the router and runs ftn-setup.rsc, which builds it again.
-:if ([:len [/file/find where name="ftn-setup.rsc"]] = 0) do={ :error "ftn: ftn-setup.rsc is missing, nothing was reset" }
-:if ([/file/get [/file/find where name="ftn-setup.rsc"] size] < 1000) do={ :error "ftn: ftn-setup.rsc is empty or cut short, nothing was reset" }
-:put "ftn: erasing the router; it restarts and builds itself from ftn-setup.rsc"
-/system/reset-configuration no-defaults=yes skip-backup=yes keep-users=yes run-after-reset=ftn-setup.rsc
-`
+var ResetStubScript = strings.NewReplacer("{T}", objname.Tag, "{SETUP}", SetupFile).Replace(`# {T}: reset stub. It erases the router and runs {SETUP}, which builds it again.
+:if ([:len [/file/find where name="{SETUP}"]] = 0) do={ :error "{T}: {SETUP} is missing, nothing was reset" }
+:if ([/file/get [/file/find where name="{SETUP}"] size] < 1000) do={ :error "{T}: {SETUP} is empty or cut short, nothing was reset" }
+:put "{T}: erasing the router; it restarts and builds itself from {SETUP}"
+/system/reset-configuration no-defaults=yes skip-backup=yes keep-users=yes run-after-reset={SETUP}
+`)
 
 // BootstrapCommand is the one-line paste shown to the operator (Line A). The
 // fallback skips certificate checking and is for routers with a wrong clock or
@@ -431,8 +447,8 @@ func BootstrapCommand(base, token string, checkCert bool) string {
 	if !checkCert {
 		q, chk = NoCheckQuery, "no"
 	}
-	return fmt.Sprintf(`:local o "^(true|yes)\$"; :local d 0; :local v0 [:tostr [/system/device-mode/get fetch]]; :put ("ftn: device-mode fetch=" . $v0); :if ([:len $v0] = 0) do={ :put "ftn: cannot read device-mode, nothing was changed" } else={ :if ($v0 ~ $o) do={ :do { /certificate/settings/set builtin-trust-anchors=trusted } on-error={}; :do { :if (([:len [/ip/dns/get servers]] = 0) && ([:len [/ip/dns/get dynamic-servers]] = 0)) do={ /ip/dns/set servers=%[7]s; :set d 1; :put "ftn: the router had no DNS servers, set %[7]s"; :delay 1s } } on-error={}; :do { :resolve %[8]s } on-error={ :put "ftn: the router cannot look up %[8]s yet: check its internet connection" }; /file/remove [/file/find where name="%[1]s"]; /file/remove [/file/find where name="%[2]s"]; :do { /tool/fetch url="%[3]s/j/%[4]s%[5]s" dst-path=%[1]s check-certificate=%[6]s; /tool/fetch url="%[3]s/j/%[4]s/reset" dst-path=%[2]s check-certificate=%[6]s; :delay 1s; /import %[2]s } on-error={ /file/remove [/file/find where name="%[1]s"]; /file/remove [/file/find where name="%[2]s"]; :put "ftn: setup failed, nothing was changed, files removed"; :if ($d = 1) do={ :do { /ip/dns/set servers="" } on-error={}; :put "ftn: the DNS servers this line set were put back to empty" } } } else={ :put "ftn: press the router button within 5 minutes (it then reboots), then paste this same line again"; /system/device-mode/update fetch=yes } }`,
-		SetupFile, ResetFile, base, token, q, chk, PasteLineDNS, hostOf(base))
+	return fmt.Sprintf(`:local o "^(true|yes)\$"; :local d 0; :local v0 [:tostr [/system/device-mode/get fetch]]; :put ("%[9]s: device-mode fetch=" . $v0); :if ([:len $v0] = 0) do={ :put "%[9]s: cannot read device-mode, nothing was changed" } else={ :if ($v0 ~ $o) do={ :do { /certificate/settings/set builtin-trust-anchors=trusted } on-error={}; :do { :if (([:len [/ip/dns/get servers]] = 0) && ([:len [/ip/dns/get dynamic-servers]] = 0)) do={ /ip/dns/set servers=%[7]s; :set d 1; :put "%[9]s: the router had no DNS servers, set %[7]s"; :delay 1s } } on-error={}; :do { :resolve %[8]s } on-error={ :put "%[9]s: the router cannot look up %[8]s yet: check its internet connection" }; /file/remove [/file/find where name="%[1]s"]; /file/remove [/file/find where name="%[2]s"]; /file/remove [/file/find where name="%[10]s"]; /file/remove [/file/find where name="%[11]s"]; :do { /tool/fetch url="%[3]s/j/%[4]s%[5]s" dst-path=%[1]s check-certificate=%[6]s; /tool/fetch url="%[3]s/j/%[4]s/reset" dst-path=%[2]s check-certificate=%[6]s; :delay 1s; /import %[2]s } on-error={ /file/remove [/file/find where name="%[1]s"]; /file/remove [/file/find where name="%[2]s"]; :put "%[9]s: setup failed, nothing was changed, files removed"; :if ($d = 1) do={ :do { /ip/dns/set servers="" } on-error={}; :put "%[9]s: the DNS servers this line set were put back to empty" } } } else={ :put "%[9]s: press the router button within 5 minutes (it then reboots), then paste this same line again"; /system/device-mode/update fetch=yes } }`,
+		SetupFile, ResetFile, base, token, q, chk, PasteLineDNS, hostOf(base), objname.Tag, LegacySetupFile, LegacyResetFile)
 }
 
 // PasteLineDNS is what the paste line gives a router that has no DNS servers at all, so it can
@@ -450,3 +466,46 @@ func hostOf(base string) string {
 
 // NoCheckQuery is the query string of the no-certificate-check command.
 const NoCheckQuery = "?nocheck=1"
+
+// rosArray is a RouterOS array literal of quoted strings: {"a";"b"}.
+func rosArray(xs []string) string {
+	var b strings.Builder
+	b.WriteString("{")
+	for i, x := range xs {
+		if i > 0 {
+			b.WriteString(";")
+		}
+		b.WriteString(`"` + rq(x) + `"`)
+	}
+	b.WriteString("}")
+	return b.String()
+}
+
+// brandText is the install's name for a script comment or message: one line of printable ASCII (RouterOS
+// scripts are ASCII), no quotes or RouterOS-special characters;
+// "ISP billing" when there is none.
+func brandText(b string) string {
+	b = strings.Map(func(r rune) rune {
+		if r < 0x20 || r >= 0x7f || r == '"' || r == '\\' || r == '$' || r == '[' || r == ']' || r == '{' || r == '}' {
+			return -1
+		}
+		return r
+	}, b)
+	if b = strings.TrimSpace(b); b == "" {
+		return "ISP billing"
+	}
+	return b
+}
+
+// chunks splits xs into slices of at most n (short script lines: RouterOS /import line lengths are not documented).
+func chunks(xs []string, n int) [][]string {
+	var out [][]string
+	for len(xs) > n {
+		out = append(out, xs[:n])
+		xs = xs[n:]
+	}
+	if len(xs) > 0 {
+		out = append(out, xs)
+	}
+	return out
+}
