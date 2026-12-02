@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"net/http"
 	"os/exec"
+	"sort"
 	"strings"
 	"sync"
 	"time"
 
+	"ispbill/internal/olt"
 	"ispbill/internal/routeros"
 	"ispbill/internal/store"
 )
@@ -19,6 +21,102 @@ func (s *Server) toolsRoutes(get, post func(string, http.HandlerFunc)) {
 	post("/admin/tools/ping", s.toolsPing)
 	post("/admin/tools/traceroute", s.toolsTraceroute)
 	post("/admin/tools/console", s.toolsConsole)
+	post("/admin/tools/olt-console", s.toolsOLTConsole)
+}
+
+type oltOpt struct{ ID, Name string }
+
+// consoleOLTs lists the OLTs the signed-in user may reach, for the console
+// dropdown.
+func (s *Server) consoleOLTs(r *http.Request) []oltOpt {
+	sc := s.scopeOf(r)
+	var out []oltOpt
+	s.st.View(func(d *store.Data) {
+		for _, e := range d.Equipment {
+			if e.Kind == store.KindOLT && e.Status != store.EqRetired && sc.Has(e.SiteID) {
+				out = append(out, oltOpt{ID: e.ID, Name: store.OLTLabel(e)})
+			}
+		}
+	})
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
+}
+
+// option82Template is the reviewed command set the operator loads into the OLT
+// console. It is not run automatically — the operator fills in the uplink port
+// and VLAN and runs it, because the exact snooping syntax varies by firmware
+// and this touches a live OLT. Trust the uplink first or DHCP breaks for every
+// flat.
+const option82Template = `! Review and edit before running. Replace <uplink-port> and <customer-vlan>.
+! 1) Trust the uplink to the router FIRST (or DHCP breaks for every flat)
+configure terminal
+interface <uplink-port>
+ dhcp-snooping trust enable
+exit
+! 2) Enable snooping on the customer VLAN
+dhcp-snooping enable
+dhcp-snooping vlan <customer-vlan>
+! 3) Insert Option 82 (keep = don't overwrite, for the first read)
+dhcp-snooping information option enable
+dhcp-snooping information strategy keep
+end
+show dhcp-snooping configuration`
+
+// toolsRenderOLT renders the Tools page with the OLT-console result.
+func (s *Server) toolsRenderOLT(w http.ResponseWriter, r *http.Request, res []olt.ConsoleLine, oltID, cmd, msg string) {
+	p := s.page(r, "set-tools")
+	if msg != "" {
+		p.Flash = msg
+	}
+	p.Data = map[string]any{
+		"Tabs": s.settingsTabs("tools"), "ActiveTab": "tools",
+		"Sites": s.toolSites(r), "OLTs": s.consoleOLTs(r), "Problems": s.problems(), "From": "router",
+		"OLTResult": res, "OLTID": oltID, "OLTCmd": cmd,
+	}
+	s.render(w, "admin_tools", p)
+}
+
+// toolsOLTConsole runs operator-typed commands on an OLT through an authenticated
+// session (login + enable from the sealed settings). Operator role only.
+func (s *Server) toolsOLTConsole(w http.ResponseWriter, r *http.Request) {
+	if u, _ := userOf(r); u.Role != store.RoleOwner && u.Role != store.RoleOperator {
+		s.toolsRenderOLT(w, r, nil, "", "", "Error: operator access is required to use the OLT console")
+		return
+	}
+	oltID := r.PostFormValue("olt")
+	cmd := r.PostFormValue("cmd")
+	// Load the Option 82 template into the box for review (no commands run).
+	if r.PostFormValue("preset") == "option82" {
+		s.toolsRenderOLT(w, r, nil, oltID, option82Template, "Option 82 template loaded — set the uplink port and VLAN, review, then Run.")
+		return
+	}
+	if s.olt == nil {
+		s.toolsRenderOLT(w, r, nil, oltID, cmd, "Error: OLT management is not available in this build")
+		return
+	}
+	inScope := false
+	for _, o := range s.consoleOLTs(r) {
+		if o.ID == oltID {
+			inScope = true
+		}
+	}
+	if !inScope {
+		s.toolsRenderOLT(w, r, nil, oltID, cmd, "Error: choose an OLT")
+		return
+	}
+	if !s.toolRL.allow(realIP(r)) {
+		s.toolsRenderOLT(w, r, nil, oltID, cmd, "Error: too many tool runs in a short time; wait a minute")
+		return
+	}
+	ctx, cancel := s.oltCtx(r)
+	defer cancel()
+	u, _ := userOf(r)
+	res, err := s.olt.Console(ctx, oltID, u.Username, strings.Split(cmd, "\n"))
+	msg := ""
+	if err != nil {
+		msg = "Error: " + err.Error()
+	}
+	s.toolsRenderOLT(w, r, res, oltID, cmd, msg)
 }
 
 type toolResult struct {
@@ -53,6 +151,7 @@ func (s *Server) toolsRender(w http.ResponseWriter, r *http.Request, res *toolRe
 	p.Data = map[string]any{
 		"Tabs": s.settingsTabs("tools"), "ActiveTab": "tools", "Sites": s.toolSites(r),
 		"Result": res, "SiteID": site, "Cmd": cmd, "Problems": s.problems(), "From": from,
+		"OLTs": s.consoleOLTs(r),
 	}
 	s.render(w, "admin_tools", p)
 }
