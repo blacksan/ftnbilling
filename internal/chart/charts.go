@@ -1,4 +1,4 @@
-package metrics
+package chart
 
 import (
 	"fmt"
@@ -460,15 +460,4 @@ func HourBars(vals [24]float64) template.HTML {
 	fmt.Fprintf(b, `<text x="%d" y="%d" text-anchor="middle" font-size="11" class="cm" fill="%s">Hour of day (EAT)</text>`, L+int(pw)/2, H-3, colMuted)
 	b.WriteString(`</svg>`)
 	return chartBox(b.String())
-}
-
-// XLayout picks the x label layout for a tier and period.
-func XLayout(t Tier, p Period) string {
-	switch {
-	case t == T5:
-		return "15:04"
-	case t == TH:
-		return "Mon 15:04"
-	}
-	return "2 Jan"
 }

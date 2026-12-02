@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"ispbill/internal/billing"
+	"ispbill/internal/chart"
 	"ispbill/internal/metrics"
 )
 
@@ -46,8 +47,8 @@ func (s *Server) collectorFor(w http.ResponseWriter, r *http.Request, site strin
 }
 
 // oltSeries is the speed pair of the OLT port chart: the download/upload styling, named by direction.
-func oltSeries(down, up []float64) []metrics.LineSeries {
-	s := metrics.SpeedSeries(down, up)
+func oltSeries(down, up []float64) []chart.LineSeries {
+	s := chart.SpeedSeries(down, up)
 	s[0].Name, s[1].Name = "to houses", "from houses"
 	return s
 }
@@ -60,11 +61,11 @@ func tbText(gb float64) string {
 }
 
 func svcBars(rows []metrics.SvcRow) template.HTML {
-	var b []metrics.BarRow
+	var b []chart.BarRow
 	for _, r := range rows {
-		b = append(b, metrics.BarRow{Label: r.Name, Value: r.GB, Text: fmt.Sprintf("%s · %.0f%%", tbText(r.GB), r.SharePct)})
+		b = append(b, chart.BarRow{Label: r.Name, Value: r.GB, Text: fmt.Sprintf("%s · %.0f%%", tbText(r.GB), r.SharePct)})
 	}
-	return metrics.BarsH(b, metrics.ColDown, "No service data yet. It fills when the router sends traffic-flow data (see README).")
+	return chart.BarsH(b, chart.ColDown, "No service data yet. It fills when the router sends traffic-flow data (see README).")
 }
 
 // pagePeriod reads the metrics pages' ?period=; today by default and for anything unknown.
@@ -87,44 +88,44 @@ func (s *Server) adminMetrics(w http.ResponseWriter, r *http.Request) {
 	lay := metrics.XLayout(rep.Tier, period)
 	cfg := col.Config()
 
-	wan := metrics.LineChart(metrics.LineOpts{T: rep.WAN.T, XLayout: lay, Unit: "Mbps", CapLine: cfg.WANCapMbps, CapLabel: fmt.Sprintf("capacity %.0f", cfg.WANCapMbps),
-		Series: metrics.SpeedSeries(rep.WAN.Vals["down"], rep.WAN.Vals["up"]), Ticks: metrics.SpeedTicks,
+	wan := chart.LineChart(chart.LineOpts{T: rep.WAN.T, XLayout: lay, Unit: "Mbps", CapLine: cfg.WANCapMbps, CapLabel: fmt.Sprintf("capacity %.0f", cfg.WANCapMbps),
+		Series: chart.SpeedSeries(rep.WAN.Vals["down"], rep.WAN.Vals["up"]), Ticks: chart.SpeedTicks,
 		Empty: "No WAN data yet. It appears once the router answers."})
-	olt := metrics.LineChart(metrics.LineOpts{T: rep.OLT.T, XLayout: lay, Unit: "Mbps",
-		Series: oltSeries(rep.OLT.Vals["down"], rep.OLT.Vals["up"]), Ticks: metrics.SpeedTicks,
+	olt := chart.LineChart(chart.LineOpts{T: rep.OLT.T, XLayout: lay, Unit: "Mbps",
+		Series: oltSeries(rep.OLT.Vals["down"], rep.OLT.Vals["up"]), Ticks: chart.SpeedTicks,
 		Empty: "No OLT port data yet."})
 
 	// Top 10 flats by download.
 	top := append([]metrics.FlatRow(nil), rep.Flats...)
 	metrics.SortFlats(top, "down")
-	var bars []metrics.BarRow
+	var bars []chart.BarRow
 	for i, f := range top {
 		if i >= 10 || f.DownGB <= 0 {
 			break
 		}
-		bars = append(bars, metrics.BarRow{Label: f.Flat, Value: f.DownGB, Text: fmt.Sprintf("%s · %.0f%%", tbText(f.DownGB), f.SharePct),
+		bars = append(bars, chart.BarRow{Label: f.Flat, Value: f.DownGB, Text: fmt.Sprintf("%s · %.0f%%", tbText(f.DownGB), f.SharePct),
 			Href: "/admin/metrics/flat?code=" + f.Code + "&period=" + string(period)})
 	}
-	topChart := metrics.BarsH(bars, metrics.ColDown, "No house traffic recorded for this period yet.")
+	topChart := chart.BarsH(bars, chart.ColDown, "No house traffic recorded for this period yet.")
 
-	cols := []string{metrics.ColViol, metrics.ColAqua, metrics.ColMag}
-	var lat []metrics.LineSeries
+	cols := []string{chart.ColViol, chart.ColAqua, chart.ColMag}
+	var lat []chart.LineSeries
 	targets := make([]string, 0, len(rep.Latency.Vals))
 	for t := range rep.Latency.Vals {
 		targets = append(targets, t)
 	}
 	sortStrings(targets)
 	for i, t := range targets {
-		lat = append(lat, metrics.LineSeries{Name: t, Color: cols[i%len(cols)], Vals: rep.Latency.Vals[t]})
+		lat = append(lat, chart.LineSeries{Name: t, Color: cols[i%len(cols)], Vals: rep.Latency.Vals[t]})
 	}
-	latency := metrics.LineChart(metrics.LineOpts{T: rep.Latency.T, XLayout: lay, Unit: "ms (average round trip)", Series: lat, Empty: "No ping data yet."})
-	loss := metrics.LineChart(metrics.LineOpts{T: rep.Loss.T, XLayout: lay, Unit: "% packets lost", Height: 200,
-		Series: []metrics.LineSeries{{Name: "loss", Color: metrics.ColCap, Vals: rep.Loss.Vals["loss"]}}, Empty: "No ping data yet."})
+	latency := chart.LineChart(chart.LineOpts{T: rep.Latency.T, XLayout: lay, Unit: "ms (average round trip)", Series: lat, Empty: "No ping data yet."})
+	loss := chart.LineChart(chart.LineOpts{T: rep.Loss.T, XLayout: lay, Unit: "% packets lost", Height: 200,
+		Series: []chart.LineSeries{{Name: "loss", Color: chart.ColCap, Vals: rep.Loss.Vals["loss"]}}, Empty: "No ping data yet."})
 
 	pg.Data = map[string]any{
 		"R": rep, "Periods": metrics.Periods, "Period": string(period), "Sort": sortKey,
 		"WANChart": wan, "OLTChart": olt, "TopChart": topChart, "SvcChart": svcBars(rep.Services),
-		"LatChart": latency, "LossChart": loss, "Busy": metrics.HourBars(rep.Busy),
+		"LatChart": latency, "LossChart": loss, "Busy": chart.HourBars(rep.Busy),
 		"Cfg": cfg, "Mock": s.cfg.RouterMock, "FUPTB": cfg.FUPTB,
 		"FUPTBUsed": rep.MonthGB / 1000, "FUPBar": clampPct(rep.FUPPct),
 		"C": map[string]any{"WANUtil": metrics.QoEWANUtilPct, "WANHours": metrics.QoEWANHours, "CapShare": metrics.QoECapSharePct,
@@ -171,8 +172,8 @@ func (s *Server) adminMetricsFlat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	lay := metrics.XLayout(fr.Tier, period)
-	line := metrics.LineChart(metrics.LineOpts{T: fr.Series.T, XLayout: lay, Unit: "Mbps", CapLine: fr.Row.CapMbps, CapLabel: fmt.Sprintf("plan %.0f", fr.Row.CapMbps),
-		Series: metrics.SpeedSeries(fr.Series.Vals["down"], fr.Series.Vals["up"]), Ticks: metrics.SpeedTicks,
+	line := chart.LineChart(chart.LineOpts{T: fr.Series.T, XLayout: lay, Unit: "Mbps", CapLine: fr.Row.CapMbps, CapLabel: fmt.Sprintf("plan %.0f", fr.Row.CapMbps),
+		Series: chart.SpeedSeries(fr.Series.Vals["down"], fr.Series.Vals["up"]), Ticks: chart.SpeedTicks,
 		Empty: "No traffic recorded for this house in this period."})
 	pg.Data = map[string]any{"F": fr, "Row": fr.Row, "Period": string(period), "Periods": metrics.Periods,
 		"Chart": line, "SvcChart": svcBars(fr.Services)}

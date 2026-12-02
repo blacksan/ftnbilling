@@ -6,6 +6,7 @@ import (
 	"math"
 	"net/url"
 
+	"ispbill/internal/chart"
 	"ispbill/internal/metrics"
 )
 
@@ -34,7 +35,7 @@ func (s *Server) availPanel(id string, p metrics.Period, base url.Values, path s
 		return nil
 	}
 	rep := s.ops.Fleet.AvailabilityReport([]string{id}, p, s.svc.Now())
-	v := &availView{Chart: metrics.UptimeChart(rep.T, rep.Per[id], metrics.XLayout(rep.Tier, p), "router up", "No probe data in this period yet. It fills as the monitor runs.")}
+	v := &availView{Chart: chart.UptimeChart(rep.T, rep.Per[id], metrics.XLayout(rep.Tier, p), "router up", "No probe data in this period yet. It fills as the monitor runs.")}
 	if o := rep.Overall[id]; !math.IsNaN(o) {
 		v.Pct = fmt.Sprintf("%.2f%%", o)
 	}

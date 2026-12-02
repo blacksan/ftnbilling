@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"ispbill/internal/billing"
+	"ispbill/internal/chart"
 	"ispbill/internal/metrics"
 	"ispbill/internal/store"
 )
@@ -23,7 +24,7 @@ type ovChart struct {
 	Chart      template.HTML
 }
 
-func kesText(n int) string { return "KES " + metrics.Grouped(float64(n)) }
+func kesText(n int) string { return "KES " + chart.Grouped(float64(n)) }
 
 // moneyCharts draws the Money group.
 func (s *Server) moneyCharts(sc scope, now time.Time) []ovChart {
@@ -53,46 +54,46 @@ func (s *Server) moneyCharts(sc scope, now time.Time) []ovChart {
 	m := billing.MoneySeries(pays, accts, now)
 	var out []ovChart
 	if m.AnyRevenue {
-		var days []metrics.VBar
+		var days []chart.VBar
 		for i, v := range m.Days {
 			d := m.DayStart.AddDate(0, 0, i)
-			days = append(days, metrics.VBar{Label: fmt.Sprint(d.Day()), Value: float64(v), Soon: i == 29, Hint: d.Format("Mon 2 Jan") + ": " + kesText(v)})
+			days = append(days, chart.VBar{Label: fmt.Sprint(d.Day()), Value: float64(v), Soon: i == 29, Hint: d.Format("Mon 2 Jan") + ": " + kesText(v)})
 		}
-		out = append(out, ovChart{Title: "Revenue per day", Sub: "last 30 days", Chart: metrics.BarsVUnit(days, 560, 190, "Revenue per day over the last 30 days, KES", "KES")})
-		var months []metrics.VBar
+		out = append(out, ovChart{Title: "Revenue per day", Sub: "last 30 days", Chart: chart.BarsVUnit(days, 560, 190, "Revenue per day over the last 30 days, KES", "KES")})
+		var months []chart.VBar
 		for i, v := range m.Months {
 			d := m.MonthStart.AddDate(0, i, 0)
-			months = append(months, metrics.VBar{Label: d.Format("Jan"), Value: float64(v), Soon: i == 11, Hint: d.Format("January 2006") + ": " + kesText(v)})
+			months = append(months, chart.VBar{Label: d.Format("Jan"), Value: float64(v), Soon: i == 11, Hint: d.Format("January 2006") + ": " + kesText(v)})
 		}
-		out = append(out, ovChart{Title: "Revenue per month", Sub: "last 12 months", Chart: metrics.BarsVUnit(months, 560, 190, "Revenue per month over the last 12 months, KES", "KES")})
+		out = append(out, ovChart{Title: "Revenue per month", Sub: "last 12 months", Chart: chart.BarsVUnit(months, 560, 190, "Revenue per month over the last 12 months, KES", "KES")})
 	}
 	if len(m.ByPlan) > 0 {
-		out = append(out, ovChart{Title: "Revenue by plan", Sub: "last 30 days", Chart: metrics.BarsH(mixRows(m.ByPlan, func(k string) string {
+		out = append(out, ovChart{Title: "Revenue by plan", Sub: "last 30 days", Chart: chart.BarsH(mixRows(m.ByPlan, func(k string) string {
 			if n := pkgName[k]; n != "" {
 				return n
 			}
 			return "No plan"
-		}), metrics.ColGold, "")})
+		}), chart.ColGold, "")})
 	}
 	if len(m.ByMethod) > 0 {
-		out = append(out, ovChart{Title: "Revenue by payment method", Sub: "last 30 days", Chart: metrics.BarsH(mixRows(m.ByMethod, payMethodName), metrics.ColGold, "")})
+		out = append(out, ovChart{Title: "Revenue by payment method", Sub: "last 30 days", Chart: chart.BarsH(mixRows(m.ByMethod, payMethodName), chart.ColGold, "")})
 	}
 	if m.AnyNew {
-		var weeks []metrics.VBar
+		var weeks []chart.VBar
 		for i, v := range m.Weeks {
 			d := m.WeekStart.AddDate(0, 0, 7*i)
-			weeks = append(weeks, metrics.VBar{Label: d.Format("2 Jan"), Value: float64(v), Soon: i == 11, Hint: fmt.Sprintf("Week of %s: %d new", d.Format("Mon 2 Jan"), v)})
+			weeks = append(weeks, chart.VBar{Label: d.Format("2 Jan"), Value: float64(v), Soon: i == 11, Hint: fmt.Sprintf("Week of %s: %d new", d.Format("Mon 2 Jan"), v)})
 		}
-		out = append(out, ovChart{Title: "New subscribers per week", Sub: "last 12 weeks, houses added", Chart: metrics.BarsV(weeks, 560, 190, "New subscribers per week over the last 12 weeks")})
+		out = append(out, ovChart{Title: "New subscribers per week", Sub: "last 12 weeks, houses added", Chart: chart.BarsV(weeks, 560, 190, "New subscribers per week over the last 12 weeks")})
 	}
 	return out
 }
 
 // mixRows turns a key -> {KES, payments} map into bars, biggest first.
-func mixRows(m map[string][2]int, name func(string) string) []metrics.BarRow {
-	var rows []metrics.BarRow
+func mixRows(m map[string][2]int, name func(string) string) []chart.BarRow {
+	var rows []chart.BarRow
 	for k, v := range m {
-		rows = append(rows, metrics.BarRow{Label: name(k), Value: float64(v[0]), Text: kesText(v[0])})
+		rows = append(rows, chart.BarRow{Label: name(k), Value: float64(v[0]), Text: kesText(v[0])})
 	}
 	sort.SliceStable(rows, func(i, j int) bool {
 		if rows[i].Value != rows[j].Value {
@@ -127,22 +128,22 @@ func (s *Server) networkCharts(sc scope, now time.Time) []ovChart {
 	tot := metrics.SumNet(parts, metrics.TH)
 	var out []ovChart
 	if tot.HasWAN {
-		out = append(out, ovChart{Title: "Throughput, all routers", Sub: "WAN, last 7 days", Chart: metrics.LineChart(metrics.LineOpts{T: tot.T, XLayout: lay, Unit: "Mbps",
-			Series: metrics.SpeedSeries(tot.Down, tot.Up), Ticks: metrics.SpeedTicks})})
+		out = append(out, ovChart{Title: "Throughput, all routers", Sub: "WAN, last 7 days", Chart: chart.LineChart(chart.LineOpts{T: tot.T, XLayout: lay, Unit: "Mbps",
+			Series: chart.SpeedSeries(tot.Down, tot.Up), Ticks: chart.SpeedTicks})})
 	}
 	if s.hasOps() && len(ids) > 0 {
 		rep := s.ops.Fleet.AvailabilityReport(ids, netPeriod, now)
 		if hasValue(rep.Fleet) {
-			out = append(out, ovChart{Title: "Routers up", Sub: "share of routers answering, last 7 days", Chart: metrics.UptimeChart(rep.T, rep.Fleet, lay, "routers up", "")})
+			out = append(out, ovChart{Title: "Routers up", Sub: "share of routers answering, last 7 days", Chart: chart.UptimeChart(rep.T, rep.Fleet, lay, "routers up", "")})
 		}
 	}
 	if tot.HasPing {
-		out = append(out, ovChart{Title: "Average latency", Sub: "ping from the routers, last 7 days", Chart: metrics.LineChart(metrics.LineOpts{T: tot.T, XLayout: lay, Unit: "ms (average round trip)",
-			Series: []metrics.LineSeries{{Name: "latency", Color: metrics.ColViol, Vals: tot.LatencyMs}}})})
+		out = append(out, ovChart{Title: "Average latency", Sub: "ping from the routers, last 7 days", Chart: chart.LineChart(chart.LineOpts{T: tot.T, XLayout: lay, Unit: "ms (average round trip)",
+			Series: []chart.LineSeries{{Name: "latency", Color: chart.ColViol, Vals: tot.LatencyMs}}})})
 	}
 	if tot.HasOnline {
-		out = append(out, ovChart{Title: "Houses online", Sub: "average houses with traffic, last 7 days", Chart: metrics.LineChart(metrics.LineOpts{T: tot.T, XLayout: lay, Unit: "houses",
-			Series: []metrics.LineSeries{{Name: "houses online", Color: metrics.ColTeal, Vals: tot.Online, Area: true}}})})
+		out = append(out, ovChart{Title: "Houses online", Sub: "average houses with traffic, last 7 days", Chart: chart.LineChart(chart.LineOpts{T: tot.T, XLayout: lay, Unit: "houses",
+			Series: []chart.LineSeries{{Name: "houses online", Color: chart.ColTeal, Vals: tot.Online, Area: true}}})})
 	}
 	return out
 }

@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"ispbill/internal/acs"
-	"ispbill/internal/metrics"
+	"ispbill/internal/chart"
 	"ispbill/internal/store"
 )
 
@@ -25,8 +25,8 @@ var dashRanges = []struct{ Key, Label string }{{"1h", "1 hour"}, {"6h", "6 hours
 // Normal operating bands drawn behind the optical charts. They are the usual GPON class B+ figures, a guide for the eye
 // and not something the ONU reports.
 var (
-	rxBand = metrics.Band{Lo: -25, Hi: -8, Label: "usual healthy Rx range (-25 to -8 dBm)"}
-	txBand = metrics.Band{Lo: 0.5, Hi: 5, Label: "usual ONU Tx range (0.5 to 5 dBm)"}
+	rxBand = chart.Band{Lo: -25, Hi: -8, Label: "usual healthy Rx range (-25 to -8 dBm)"}
+	txBand = chart.Band{Lo: 0.5, Hi: 5, Label: "usual ONU Tx range (0.5 to 5 dBm)"}
 )
 
 type dashDevice struct {
@@ -170,13 +170,13 @@ func speedChart(v acs.DashboardView) (template.HTML, string) {
 		t[i] = time.Unix(p.T, 0)
 		dn[i], up[i] = nan(p.DownBps, scale), nan(p.UpBps, scale)
 	}
-	opts := metrics.TimeChartOpts{From: v.From, To: v.To, T: t, Unit: unit, ZeroBase: true, GapSecs: gapFor(v), XLayout: xLayoutFor(v),
+	opts := chart.TimeChartOpts{From: v.From, To: v.To, T: t, Unit: unit, ZeroBase: true, GapSecs: gapFor(v), XLayout: xLayoutFor(v),
 		Label: "WAN throughput over time, download and upload", Empty: "No throughput readings in this window yet.",
-		Series: metrics.SpeedLines(dn, up), Ticks: metrics.SpeedTicks}
+		Series: chart.SpeedLines(dn, up), Ticks: chart.SpeedTicks}
 	if v.QoS.LineDown != nil && *v.QoS.LineDown > 0 && maxBps > 0 && *v.QoS.LineDown*scale <= 4*maxBps*scale {
 		opts.CapLine, opts.CapLabel = *v.QoS.LineDown*scale, "line rate (down)"
 	}
-	return metrics.TimeChart(opts), unit
+	return chart.TimeChart(opts), unit
 }
 
 func rateCell(p *float64) string {
@@ -196,14 +196,14 @@ func opticalSeries(v acs.DashboardView, get func(acs.OpticalPoint) *float64) ([]
 }
 
 func opticalCharts(v acs.DashboardView) (rx, tx template.HTML) {
-	mk := func(label, unit, name, color string, band metrics.Band, get func(acs.OpticalPoint) *float64) template.HTML {
+	mk := func(label, unit, name, color string, band chart.Band, get func(acs.OpticalPoint) *float64) template.HTML {
 		t, vals := opticalSeries(v, get)
-		return metrics.TimeChart(metrics.TimeChartOpts{From: v.From, To: v.To, T: t, Unit: unit, Band: &band, GapSecs: gapFor(v), XLayout: xLayoutFor(v), Label: label,
+		return chart.TimeChart(chart.TimeChartOpts{From: v.From, To: v.To, T: t, Unit: unit, Band: &band, GapSecs: gapFor(v), XLayout: xLayoutFor(v), Label: label,
 			Empty:  "No " + name + " readings in this window.",
-			Series: []metrics.TimeLine{{Name: name, Color: color, Vals: vals}}})
+			Series: []chart.TimeLine{{Name: name, Color: color, Vals: vals}}})
 	}
-	rx = mk("Optical receive power over time (dBm)", "dBm", "Rx power", metrics.ColDown, rxBand, func(p acs.OpticalPoint) *float64 { return p.RxDBm })
-	tx = mk("Optical transmit power over time (dBm)", "dBm", "Tx power", metrics.ColUp, txBand, func(p acs.OpticalPoint) *float64 { return p.TxDBm })
+	rx = mk("Optical receive power over time (dBm)", "dBm", "Rx power", chart.ColDown, rxBand, func(p acs.OpticalPoint) *float64 { return p.RxDBm })
+	tx = mk("Optical transmit power over time (dBm)", "dBm", "Tx power", chart.ColUp, txBand, func(p acs.OpticalPoint) *float64 { return p.TxDBm })
 	return
 }
 
