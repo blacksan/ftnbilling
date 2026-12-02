@@ -138,3 +138,33 @@ func TestPaymentDatedJustPastMidnightIsNotToday(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 }
+
+// The Overview's "Today" feed lists today's EAT day only: at 23:30 EAT a payment dated 00:10 tomorrow
+// (within the hour of slack) is counted tomorrow by the tiles, so it is not listed today either.
+func TestTodayFeedStopsAtMidnight(t *testing.T) {
+	e := newEnv(t)
+	e.now = time.Date(2026, 11, 30, 23, 30, 0, 0, EAT)
+	if err := e.st.Update(func(d *store.Data) error {
+		d.Accounts["ra"] = store.Account{ID: "ra", SiteID: e.site, Code: "RA", Flat: "Flat A", CreatedAt: e.now.AddDate(0, -1, 0)}
+		for _, p := range []store.Payment{
+			{Key: "T1", SiteID: e.site, AccountID: "ra", Method: "mpesa-c2b", Status: store.PayApplied, AmountKES: 70, PaidAt: time.Date(2026, 12, 1, 0, 10, 0, 0, EAT)},
+			{Key: "T2", SiteID: e.site, AccountID: "ra", Method: "mpesa-c2b", Status: store.PayApplied, AmountKES: 30, PaidAt: time.Date(2026, 11, 30, 23, 0, 0, 0, EAT)},
+		} {
+			p.CreatedAt = e.now
+			d.Payments[p.Key] = p
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	o := e.svc.Overview(OverviewInput{})
+	var texts []string
+	for _, it := range o.Today {
+		if it.Kind == "payment" {
+			texts = append(texts, it.Text)
+		}
+	}
+	if len(texts) != 1 || !strings.Contains(texts[0], "KES 30") || o.Revenue.TodayKES != 30 {
+		t.Errorf("feed %v, today %d", texts, o.Revenue.TodayKES)
+	}
+}
