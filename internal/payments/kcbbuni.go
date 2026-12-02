@@ -164,6 +164,10 @@ func (k *KCBBuni) fetchToken(ctx context.Context, keep bool) (string, time.Durat
 	}
 	req.SetBasicAuth(c.ConsumerKey, c.ConsumerSecret)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Accept", "application/json")
+	// Some gateways sit behind a WAF that 403s requests with Go's default
+	// user-agent; send an explicit one.
+	req.Header.Set("User-Agent", "ftnbilling")
 	resp, err := k.hc.Do(req)
 	if err != nil {
 		return "", 0, fmt.Errorf("kcb buni oauth: %s", k.scrub(err.Error()))
@@ -171,6 +175,11 @@ func (k *KCBBuni) fetchToken(ctx context.Context, keep bool) (string, time.Durat
 	defer resp.Body.Close()
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
 	if resp.StatusCode != 200 {
+		// Surface what KCB actually said — a 401/invalid_client points at the
+		// key/secret, an HTML body usually means a WAF blocked the request.
+		if detail := oauthErrDetail(b); detail != "" {
+			return "", 0, fmt.Errorf("kcb buni oauth: HTTP %d: %s", resp.StatusCode, k.scrub(detail))
+		}
 		return "", 0, fmt.Errorf("kcb buni oauth: HTTP %d (check the consumer key and secret, and that the environment matches the app)", resp.StatusCode)
 	}
 	var r struct {
@@ -194,6 +203,41 @@ func (k *KCBBuni) fetchToken(ctx context.Context, keep bool) (string, time.Durat
 		k.mu.Unlock()
 	}
 	return r.AccessToken, ttl, nil
+}
+
+// oauthErrDetail pulls a short, human-useful reason out of a non-200 token
+// response: the OAuth error fields when it is JSON, otherwise a trimmed
+// one-line snippet (enough to tell a WAF HTML page from an API error).
+func oauthErrDetail(b []byte) string {
+	s := strings.TrimSpace(string(b))
+	if s == "" {
+		return ""
+	}
+	if s[0] == '{' {
+		var e struct {
+			Error       string `json:"error"`
+			ErrorDesc   string `json:"error_description"`
+			Description string `json:"description"`
+			Message     string `json:"message"`
+		}
+		if json.Unmarshal([]byte(s), &e) == nil {
+			switch {
+			case e.Error != "" && e.ErrorDesc != "":
+				return e.Error + ": " + e.ErrorDesc
+			case e.Error != "":
+				return e.Error
+			case e.Description != "":
+				return e.Description
+			case e.Message != "":
+				return e.Message
+			}
+		}
+	}
+	s = strings.Join(strings.Fields(s), " ")
+	if len(s) > 200 {
+		s = s[:200] + "…"
+	}
+	return s
 }
 
 // Start sends an STK push to the customer's phone through Buni. Like the Daraja
