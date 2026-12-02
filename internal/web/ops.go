@@ -23,6 +23,8 @@ type Ops struct {
 	Inbound *notify.Inbound
 	// KCBBuni is the KCB Buni provider, for the Settings "test credentials" button.
 	KCBBuni *payments.KCBBuni
+	// Owner sends owner alerts (sign-in, payments, ONU and OLT events) through Box.
+	Owner *notify.OwnerAlerter
 }
 
 // SetOps installs the Phase 2 services. Call it before Handler.

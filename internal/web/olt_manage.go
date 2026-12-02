@@ -24,9 +24,6 @@ import (
 // SetOLT gives the web server the OLT service (nil = OLT management is off).
 func (s *Server) SetOLT(o *olt.Service) { s.olt = o }
 
-// OLTAlert tells the owners about an OLT event. The message never carries a secret.
-func (s *Server) OLTAlert(subject, msg string) { s.ownerAlert(subject, msg) }
-
 const oltOpTimeout = 24 * time.Second // the HTTP server cuts a response off at 30 s
 
 func (s *Server) oltRoutes2(get, post func(string, http.HandlerFunc)) {
