@@ -5,7 +5,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 
-class FtnApp : Application() {
+class OdinApp : Application() {
     lateinit var container: AppContainer
         private set
 

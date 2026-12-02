@@ -29,7 +29,7 @@ class MainActivity : AppCompatActivity() {
         installSplashScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        val container = (application as FtnApp).container
+        val container = (application as OdinApp).container
 
         // Secure by default until settings are known, so nothing leaks into the recents screenshot.
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
