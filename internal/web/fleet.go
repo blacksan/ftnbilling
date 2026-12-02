@@ -48,9 +48,6 @@ type fleetTotals struct {
 
 func (s *Server) fleetTiles(sc scope) ([]fleetTile, fleetTotals) {
 	now := s.svc.Now()
-	nowE := now.In(billing.EAT)
-	dayStart := time.Date(nowE.Year(), nowE.Month(), nowE.Day(), 0, 0, 0, 0, billing.EAT)
-	monthStart := time.Date(nowE.Year(), nowE.Month(), 1, 0, 0, 0, 0, billing.EAT)
 	type agg struct{ active, total, today, month int }
 	per := map[string]*agg{}
 	s.st.View(func(d *store.Data) {
@@ -65,21 +62,13 @@ func (s *Server) fleetTiles(sc scope) ([]fleetTile, fleetTotals) {
 				g.active++
 			}
 		}
-		for _, p := range d.Payments {
-			if !billing.CountsAsRevenue(p) {
-				continue
-			}
-			g := per[p.SiteID]
+		for id, rev := range billing.RevenueBySite(d, now) {
+			g := per[id]
 			if g == nil {
 				g = &agg{}
-				per[p.SiteID] = g
+				per[id] = g
 			}
-			if !p.PaidAt.Before(dayStart) {
-				g.today += p.AmountKES
-			}
-			if !p.PaidAt.Before(monthStart) {
-				g.month += p.AmountKES
-			}
+			g.today, g.month = rev.TodayKES, rev.MonthKES
 		}
 	})
 	states := s.ops.Fleet.States()

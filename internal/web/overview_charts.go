@@ -14,75 +14,13 @@ import (
 
 // The Overview's two chart groups, Money and Network. Every chart is drawn from stored data only, in
 // the scope of the header's router switch; a chart with nothing behind it is left out, not drawn empty.
-// Money reads the payments and accounts in one pass over the store; Network sums each router's
+// Money reads the payments and accounts in one pass over the store and adds them up with
+// billing.MoneySeries (the same revenue rule as every other money figure); Network sums each router's
 // in-memory series (metrics.NetSeries) and the fleet monitor's availability (fleet.AvailabilityReport).
 
 type ovChart struct {
 	Title, Sub string
 	Chart      template.HTML
-}
-
-// moneyData is what the Money charts need, computed from the store rows.
-type moneyData struct {
-	Days       [30]int // revenue per EAT day, oldest first, today last
-	DayStart   time.Time
-	Months     [12]int // revenue per calendar month, this month last
-	MonthStart time.Time
-	ByPlan     map[string][2]int // package id -> {KES, payments}, last 30 days
-	ByMethod   map[string][2]int
-	Weeks      [12]int // accounts created per week (Monday EAT), this week last
-	WeekStart  time.Time
-	AnyRevenue bool
-	AnyNew     bool
-}
-
-func dayEAT(t time.Time) time.Time {
-	e := t.In(billing.EAT)
-	return time.Date(e.Year(), e.Month(), e.Day(), 0, 0, 0, 0, billing.EAT)
-}
-
-// buildMoney counts revenue the same way as the Overview's tiles (billing.CountsAsRevenue).
-func buildMoney(pays []store.Payment, accts []store.Account, now time.Time) moneyData {
-	var m moneyData
-	today := dayEAT(now)
-	m.DayStart = today.AddDate(0, 0, -29)
-	ne := now.In(billing.EAT)
-	thisMonth := time.Date(ne.Year(), ne.Month(), 1, 0, 0, 0, 0, billing.EAT)
-	m.MonthStart = thisMonth.AddDate(0, -11, 0)
-	m.ByPlan, m.ByMethod = map[string][2]int{}, map[string][2]int{}
-	for _, p := range pays {
-		if !billing.CountsAsRevenue(p) || p.PaidAt.After(now.Add(time.Hour)) {
-			continue
-		}
-		d := dayEAT(p.PaidAt)
-		if i := int(math.Round(d.Sub(m.DayStart).Hours() / 24)); i >= 0 && i < 30 {
-			m.Days[i] += p.AmountKES
-			m.AnyRevenue = true
-			bp := m.ByPlan[p.PackageID]
-			m.ByPlan[p.PackageID] = [2]int{bp[0] + p.AmountKES, bp[1] + 1}
-			bm := m.ByMethod[p.Method]
-			m.ByMethod[p.Method] = [2]int{bm[0] + p.AmountKES, bm[1] + 1}
-		}
-		pe := p.PaidAt.In(billing.EAT)
-		if i := (pe.Year()-m.MonthStart.Year())*12 + int(pe.Month()) - int(m.MonthStart.Month()); i >= 0 && i < 12 {
-			m.Months[i] += p.AmountKES
-			m.AnyRevenue = true
-		}
-	}
-	wd := (int(today.Weekday()) + 6) % 7 // days since Monday
-	thisWeek := today.AddDate(0, 0, -wd)
-	m.WeekStart = thisWeek.AddDate(0, 0, -7*11)
-	for _, a := range accts {
-		if a.CreatedAt.IsZero() || a.CreatedAt.After(now) {
-			continue
-		}
-		d := dayEAT(a.CreatedAt)
-		if i := int(math.Floor(d.Sub(m.WeekStart).Hours() / (24 * 7))); i >= 0 && i < 12 {
-			m.Weeks[i]++
-			m.AnyNew = true
-		}
-	}
-	return m
 }
 
 func kesText(n int) string { return "KES " + metrics.Grouped(float64(n)) }
@@ -112,7 +50,7 @@ func (s *Server) moneyCharts(sc scope, now time.Time) []ovChart {
 			pkgName[id] = p.Name
 		}
 	})
-	m := buildMoney(pays, accts, now)
+	m := billing.MoneySeries(pays, accts, now)
 	var out []ovChart
 	if m.AnyRevenue {
 		var days []metrics.VBar

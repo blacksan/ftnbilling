@@ -1,17 +1,16 @@
-package web
+package billing
 
 import (
 	"testing"
 	"time"
 
-	"ispbill/internal/billing"
 	"ispbill/internal/store"
 )
 
-// The Money charts count revenue as the tiles do, by EAT day and calendar month, and new houses by week.
-func TestBuildMoney(t *testing.T) {
-	now := time.Date(2026, 12, 2, 10, 0, 0, 0, billing.EAT) // a Wednesday
-	at := func(y int, m time.Month, d, h int) time.Time { return time.Date(y, m, d, h, 0, 0, 0, billing.EAT) }
+// The Overview's Money charts count revenue as the tiles do, by EAT day and calendar month, and new houses by week.
+func TestMoneySeries(t *testing.T) {
+	now := time.Date(2026, 12, 2, 10, 0, 0, 0, EAT) // a Wednesday
+	at := func(y int, m time.Month, d, h int) time.Time { return time.Date(y, m, d, h, 0, 0, 0, EAT) }
 	pays := []store.Payment{
 		{Method: "mpesa-stk", Status: store.PayApplied, AmountKES: 1500, PackageID: "p10", PaidAt: at(2026, 12, 2, 8)},
 		{Method: "mpesa-c2b", Status: store.PayApplied, AmountKES: 2500, PackageID: "p20", PaidAt: at(2026, 12, 1, 23)},
@@ -23,7 +22,7 @@ func TestBuildMoney(t *testing.T) {
 		{Method: "mpesa-c2b", Status: store.PayUnmatched, AmountKES: 300, PaidAt: at(2026, 12, 2, 9)},                  // not revenue
 	}
 	accts := []store.Account{{CreatedAt: at(2026, 12, 1, 9)}, {CreatedAt: at(2026, 11, 30, 9)}, {CreatedAt: at(2026, 11, 29, 9)}, {CreatedAt: at(2026, 9, 1, 9)}, {}}
-	m := buildMoney(pays, accts, now)
+	m := MoneySeries(pays, accts, now)
 	if m.Days[29] != 1500 || m.Days[28] != 2500 || m.Days[0] != 500 {
 		t.Errorf("days: today %d, yesterday %d, first %d", m.Days[29], m.Days[28], m.Days[0])
 	}
@@ -47,23 +46,23 @@ func TestBuildMoney(t *testing.T) {
 	if m.WeekStart.Weekday() != time.Monday {
 		t.Errorf("weeks start on %v", m.WeekStart.Weekday())
 	}
-	if e := buildMoney(nil, nil, now); e.AnyRevenue || e.AnyNew || len(e.ByPlan) != 0 {
+	if e := MoneySeries(nil, nil, now); e.AnyRevenue || e.AnyNew || len(e.ByPlan) != 0 {
 		t.Error("no data, no charts")
 	}
 }
 
 // Around EAT midnight the day, week and month buckets follow EAT, not UTC: at 00:30 EAT a payment from
 // 23:59 EAT is yesterday and one from 00:10 is today; at 23:30 EAT one from 00:05 the same day is today.
-func TestBuildMoneyNearMidnightEAT(t *testing.T) {
+func TestMoneySeriesNearMidnightEAT(t *testing.T) {
 	at := func(y int, m time.Month, d, h, min int) time.Time {
-		return time.Date(y, m, d, h, min, 0, 0, billing.EAT)
+		return time.Date(y, m, d, h, min, 0, 0, EAT)
 	}
 	pay := func(t time.Time, kes int) store.Payment {
 		return store.Payment{Method: "mpesa-c2b", Status: store.PayApplied, AmountKES: kes, PaidAt: t}
 	}
 	// 00:30 EAT on 1 Dec is 21:30 UTC on 30 Nov: a UTC day would put both payments on the same day.
 	now := at(2026, 12, 1, 0, 30).UTC()
-	m := buildMoney([]store.Payment{pay(at(2026, 11, 30, 23, 59), 700), pay(at(2026, 12, 1, 0, 10), 300)}, []store.Account{{CreatedAt: at(2026, 11, 30, 23, 0)}, {CreatedAt: at(2026, 12, 1, 0, 5)}}, now)
+	m := MoneySeries([]store.Payment{pay(at(2026, 11, 30, 23, 59), 700), pay(at(2026, 12, 1, 0, 10), 300)}, []store.Account{{CreatedAt: at(2026, 11, 30, 23, 0)}, {CreatedAt: at(2026, 12, 1, 0, 5)}}, now)
 	if m.Days[29] != 300 || m.Days[28] != 700 {
 		t.Errorf("00:30 EAT: today %d, yesterday %d", m.Days[29], m.Days[28])
 	}
@@ -76,7 +75,7 @@ func TestBuildMoneyNearMidnightEAT(t *testing.T) {
 	}
 	// 23:30 EAT is 20:30 UTC the same day
 	now = at(2026, 12, 2, 23, 30).UTC()
-	m = buildMoney([]store.Payment{pay(at(2026, 12, 2, 0, 5), 1500), pay(at(2026, 12, 2, 23, 25), 2500), pay(at(2026, 12, 1, 23, 55), 400)}, nil, now)
+	m = MoneySeries([]store.Payment{pay(at(2026, 12, 2, 0, 5), 1500), pay(at(2026, 12, 2, 23, 25), 2500), pay(at(2026, 12, 1, 23, 55), 400)}, nil, now)
 	if m.Days[29] != 4000 || m.Days[28] != 400 {
 		t.Errorf("23:30 EAT: today %d, yesterday %d", m.Days[29], m.Days[28])
 	}

@@ -677,13 +677,11 @@ func (s *Server) adminPayments(w http.ResponseWriter, r *http.Request) {
 	})
 	// Ledger strip: money in today, this week, this month, and the tab counts.
 	now := s.svc.Now()
-	nowE := now.In(billing.EAT)
-	dayStart := time.Date(nowE.Year(), nowE.Month(), nowE.Day(), 0, 0, 0, 0, billing.EAT)
-	monthStart := time.Date(nowE.Year(), nowE.Month(), 1, 0, 0, 0, 0, billing.EAT)
-	var pToday, pWeek, pMonth, pMpesa int
+	var rev billing.Revenue
 	pc := map[string]int{}
 	sc := s.scopeOf(r)
 	s.st.View(func(d *store.Data) {
+		rev = billing.RevenueSummary(d, sc.Has, now)
 		for _, pay := range d.Payments {
 			if !sc.Has(pay.SiteID) && !(pay.SiteID == "" && pay.Status == store.PayUnmatched) {
 				continue
@@ -701,26 +699,12 @@ func (s *Server) adminPayments(w http.ResponseWriter, r *http.Request) {
 			case pay.Method == "cash" || pay.Method == "voucher":
 				pc[pay.Method]++
 			}
-			if !billing.CountsAsRevenue(pay) {
-				continue
-			}
-			if !pay.PaidAt.Before(dayStart) {
-				pToday += pay.AmountKES
-			}
-			if !pay.PaidAt.Before(dayStart.AddDate(0, 0, -6)) {
-				pWeek += pay.AmountKES
-			}
-			if !pay.PaidAt.Before(monthStart) {
-				pMonth += pay.AmountKES
-				if billing.MethodMatches("mpesa", pay.Method) {
-					pMpesa += pay.AmountKES
-				}
-			}
 		}
 	})
+	pToday, pWeek, pMonth := rev.TodayKES, rev.WeekKES, rev.MonthKES
 	share := 0
 	if pMonth > 0 {
-		share = 100 * pMpesa / pMonth
+		share = 100 * rev.MonthMpesaKES / pMonth
 	}
 	ptab := "all"
 	switch {
