@@ -566,3 +566,31 @@ func connErr(err error) error {
 	}
 	return errors.New("could not connect")
 }
+
+// DeleteONU forgets an ONU for good: the ONU record (every row whose serial is one of serials), its queued and past
+// tasks, its metrics and its parameter tree. It is the last step of deleting an ONU from the register. It returns how
+// many ONU records were removed (0 is fine: the box never reported in). If the box checks in again later it is
+// discovered afresh as an unknown ONU.
+func (s *Service) DeleteONU(by, ip string, serials ...string) (int, error) {
+	n := 0
+	err := s.st.Update(func(d *store.Data) error {
+		for _, o := range d.ONUsOfSerial(serials...) {
+			for _, t := range d.ONUTasksOf(o.ID) {
+				delete(d.ONUTasks, t.ID)
+			}
+			delete(d.ONUMetrics, o.ID)
+			delete(d.ONUTrees, o.ID)
+			delete(d.ONUs, o.ID)
+			s.audit(d, o, by, ip, "ONU "+o.Serial+" deleted from the ACS")
+			n++
+		}
+		if n == 0 {
+			return store.ErrNoChange
+		}
+		return nil
+	})
+	if errors.Is(err, store.ErrNoChange) {
+		err = nil
+	}
+	return n, err
+}
