@@ -2,21 +2,29 @@
 {{with .Data.Reveal}}<div class="card u-brandline"><b>{{.Title}}</b><p class="muted">{{.Note}}</p>
 <pre class="out u-fs16">{{range .Lines}}{{.}}
 {{end}}</pre></div>{{end}}
+{{/* read first: who you are, and your password and recovery codes; each change is a dialog */}}
 <div class="deck">
-<div class="card nospan"><b>You</b><table class="mt-2"><tr><td>User</td><td>{{.Data.Me.Username}}</td></tr><tr><td>Role</td><td><span class="pill applied">{{label .Data.Me.Role}}</span></td></tr>
-<tr><td>Authenticator</td><td>{{if .Data.Enrolled}}<span class="ok">set up</span>, {{.Data.CodesLeft}} recovery codes left{{else}}<span class="bad">not set up</span>{{end}}</td></tr></table></div>
-<div class="card"><b>Change password</b>
+<section class="panel rc" aria-labelledby="se-you-h"><header class="ch">{{template "chic" "accounts"}}<h2 id="se-you-h">You</h2></header>
+<dl class="kv"><div><dt>User</dt><dd>{{.Data.Me.Username}}</dd></div><div><dt>Role</dt><dd><span class="pill applied">{{label .Data.Me.Role}}</span></dd></div>
+<div><dt>Authenticator</dt><dd>{{if .Data.Enrolled}}<span class="ok">set up</span>, {{.Data.CodesLeft}} recovery codes left{{else}}<span class="bad">not set up</span>{{end}}</dd></div></dl></section>
+<section class="panel rc" aria-labelledby="se-pw-h"><header class="ch">{{template "chic" "security"}}<h2 id="se-pw-h">Password</h2></header>
+<dl class="kv"><div><dt>Password</dt><dd><span class="dots" aria-hidden="true">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</span> set</dd></div></dl>
+<p class="muted rc-note">Changing it signs you out everywhere else.</p>
+<div class="rc-acts"><a class="btn ghost" href="#d-se-pw" data-open="d-se-pw" aria-haspopup="dialog">Change password</a></div></section>
+<section class="panel rc" aria-labelledby="se-rc-h"><header class="ch">{{template "chic" "check"}}<h2 id="se-rc-h">Recovery codes</h2></header>
+<dl class="kv"><div><dt>Left</dt><dd>{{if .Data.Enrolled}}{{.Data.CodesLeft}}{{else}}<span class="muted">none</span>{{end}}</dd></div></dl>
+<p class="muted rc-note">New codes replace the old ones, which stop working.</p>
+<div class="rc-acts"><a class="btn ghost" href="#d-se-rc" data-open="d-se-rc" aria-haspopup="dialog">Make new codes</a></div></section>
+</div>
+<dialog class="modal dlg" id="d-se-pw" aria-labelledby="d-se-pw-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-se-pw" "T" "Change password" "S" "12 characters or more.")}}
 <form method="post" action="/admin/security/password" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}">
 <label>Current password<input type="password" name="current_password" autocomplete="current-password" required></label><label>Authenticator code<input type="text" name="totp" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code" required></label>
 <label>New password (12+ characters)<input type="password" name="new_password" autocomplete="new-password" required></label>
-<label>New password again<input type="password" name="confirm_password" autocomplete="new-password" required></label><button>Change password</button></form>
-<p class="muted">Signs you out everywhere else.</p></div>
-<div class="card"><b>New recovery codes</b>
+<label>New password again<input type="password" name="confirm_password" autocomplete="new-password" required></label><p class="muted">Signs you out everywhere else.</p>{{template "dlg_foot" (dict "B" "Change password")}}</form></div></dialog>
+<dialog class="modal dlg" id="d-se-rc" aria-labelledby="d-se-rc-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-se-rc" "T" "New recovery codes" "S" "Shown once on this page after you make them.")}}
 <form method="post" action="/admin/security/recovery" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}">
 <label>Current password<input type="password" name="current_password" autocomplete="current-password" required></label><label>Authenticator code<input type="text" name="totp" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code" required></label>
-<button>Make new codes</button></form>
-<p class="muted">The old codes stop working.</p></div>
-</div>
+<p class="muted">The old codes stop working.</p>{{template "dlg_foot" (dict "B" "Make new codes")}}</form></div></dialog>
 
 <section class="panel"><h2>Signed-in browsers</h2>
 <div class="tw u-flat"><table><tr><th>Since</th><th>Last active</th><th>Address</th><th>Browser</th><th></th></tr>
@@ -31,20 +39,22 @@
 {{end}}</table></div>{{else}}{{template "empty" (dict "Title" "No phones have signed in." "Text" "Phones signed in to the Odin admin app show here, with the last time each was seen.")}}{{end}}
 
 {{if .Data.IsOwner}}
-<h3>Users</h3>
-<div class="tw"><table><tr><th>Name</th><th>Role</th><th>Authenticator</th><th>State</th><th>Actions (needs your password)</th></tr>
+<div class="sechead"><h2 class="ttl-h">Users</h2><a class="btn" href="#d-user-add" data-open="d-user-add" aria-haspopup="dialog">Add a user</a></div>
+<div class="tw"><table><tr><th>Name</th><th>Role</th><th>Authenticator</th><th>State</th><th></th></tr>
 {{range .Data.Users}}<tr><td>{{.Username}}</td><td><span class="pill applied">{{label .Role}}</span></td><td>{{if .Enrolled}}set up{{else}}<span class="bad">not yet</span>{{end}}</td><td>{{if .Disabled}}<span class="pill refunded">Disabled</span>{{else}}<span class="pill applied">Active</span>{{end}}</td>
-<td class="ufm">{{if not .Self}}<form class="f" method="post" action="/admin/security/users/role"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}">
+<td>{{if not .Self}}<a class="btn ghost sm" href="#d-user-{{.ID}}" data-open="d-user-{{.ID}}" aria-haspopup="dialog">Manage</a>{{else}}<span class="muted">you</span>{{end}}</td></tr>{{end}}</table></div>
+{{range .Data.Users}}{{if not .Self}}<dialog class="modal dlg" id="d-user-{{.ID}}" aria-labelledby="d-user-{{.ID}}-t"><div class="mcard">{{template "dlg_head" (dict "ID" (printf "d-user-%s" .ID) "T" .Username "S" "Each change needs your password and an authenticator code.")}}
+<div class="ustack"><form class="f" method="post" action="/admin/security/users/role"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}">
 <select name="role">{{$r := .Role}}{{range $.Data.Roles}}<option{{if eq . $r}} selected{{end}}>{{.}}</option>{{end}}</select><input type="password" name="current_password" placeholder="your password" aria-label="Your password" autocomplete="current-password"><input type="text" name="totp" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code" aria-label="Authenticator code" required><button>Set role</button></form>
 <form class="f" method="post" action="/admin/security/users/{{if .Disabled}}enable{{else}}disable{{end}}"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><input type="password" name="current_password" placeholder="your password" aria-label="Your password" autocomplete="current-password"><input type="text" name="totp" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code" aria-label="Authenticator code" required><button>{{if .Disabled}}Enable{{else}}Disable{{end}}</button></form>
-<form class="f" method="post" action="/admin/security/users/reset2fa"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><input type="password" name="current_password" placeholder="your password" aria-label="Your password" autocomplete="current-password"><input type="text" name="totp" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code" aria-label="Authenticator code" required><button>Reset authenticator</button></form>{{else}}<span class="muted">you</span>{{end}}</td></tr>{{end}}</table></div>
-<div class="card"><b>Add a user</b>
+<form class="f" method="post" action="/admin/security/users/reset2fa"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><input type="password" name="current_password" placeholder="your password" aria-label="Your password" autocomplete="current-password"><input type="text" name="totp" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code" aria-label="Authenticator code" required><button>Reset authenticator</button></form></div>
+<div class="dfoot"><a class="btn ghost" href="#main" data-close>Close</a></div></div></dialog>{{end}}{{end}}
+<dialog class="modal dlg" id="d-user-add" aria-labelledby="d-user-add-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-user-add" "T" "Add a user" "S" "Viewer reads. Operator also records payments and edits customers and accounts. Owner also manages settings, router set-up, users and national IDs. The setup code is shown once, for their first sign-in.")}}
 <form method="post" action="/admin/security/users/create" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}">
 <label class="half">User name<input name="username" autocomplete="off" required></label>
 <label class="half">Role<select name="role">{{range .Data.Roles}}<option{{if eq . "operator"}} selected{{end}}>{{.}}</option>{{end}}</select></label>
 <label>Their password (12+ characters)<input type="password" name="password" autocomplete="new-password" required></label>
-<label>Your password<input type="password" name="current_password" autocomplete="current-password" required></label><label>Authenticator code<input type="text" name="totp" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code" required></label><button>Create</button></form>
-<p class="muted">Viewer reads. Operator also records payments and edits customers and accounts. Owner also manages settings, router set-up, users and national IDs. The setup code is shown once, for their first sign-in.</p></div>
+<label>Your password<input type="password" name="current_password" autocomplete="current-password" required></label><label>Authenticator code<input type="text" name="totp" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code" required></label>{{template "dlg_foot" (dict "B" "Create")}}</form></div></dialog>
 
 <h3>Audit log</h3>
 <p>Who changed what is kept on its own page: <a href="/admin/audit">see the audit trail</a>.</p>

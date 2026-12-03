@@ -87,6 +87,8 @@ func (p *adminPage) setHero(active string, now time.Time) {
 		p.Acts = []heroAct{{Label: "Record payment", Href: "/admin/payments/record"}, {Label: "Export CSV", Href: "/admin/payments.csv", Ghost: true}}
 	case "packages":
 		p.Acts = []heroAct{{Label: "New plan", Href: "#new"}}
+	case "vouchers":
+		p.Acts = []heroAct{{Label: "Make vouchers", Href: "#d-vouchers"}}
 	case "metrics":
 		p.Acts = []heroAct{{Label: "Usage CSV", Href: "/admin/metrics.csv", Ghost: true}}
 	}

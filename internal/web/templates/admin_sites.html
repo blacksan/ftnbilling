@@ -15,9 +15,9 @@
 <label class="field half">Admin LAN subnet<input name="lansubnet" value="{{.LANSubnet}}" placeholder="192.168.88.0/24"></label>
 <label class="field">OLT uplink port<input name="olt" value="{{.OLTInterface}}" list="router-ports" autocomplete="off" aria-describedby="hint-olt"><span class="hint muted" id="hint-olt">SFP port (sfp-sfpplus1) or Ethernet port (ether3).</span></label>
 <label class="field">Customer subnet<input name="subnet" value="{{.CustomerSubnet}}" placeholder="10.5.50.0/24"></label>
-<label class="field half">WAN capacity (Mbps)<input name="wancap" value="{{f0 .WANCapMbps}}"></label>
-<label class="field half">OLT capacity (Mbps)<input name="oltcap" value="{{f0 .OLTCapMbps}}"></label>
-<label class="field half">Fair-use (TB/month)<input name="fup" value="{{f0 .FUPTB}}"></label>
+<label class="field half">WAN capacity (Mbps)<input name="wancap" value="{{fv .WANCapMbps}}"></label>
+<label class="field half">OLT capacity (Mbps)<input name="oltcap" value="{{fv .OLTCapMbps}}"></label>
+<label class="field half">Fair-use (TB/month)<input name="fup" value="{{fv .FUPTB}}"></label>
 <label class="field">Customer ports (extra)<input name="customerports" value="{{.CustomerPorts}}" list="router-ports" autocomplete="off" placeholder="optional, comma list" aria-describedby="hint-custports"><span class="hint muted" id="hint-custports">Ports for plugging in a customer device directly (e.g. ether5,ether4).</span></label></div>{{end}}
 
 {{define "admin_sites"}}{{template "ahead" .}}{{template "eq_tabs" .}}{{$d := .}}{{$c := .Data.Cnt}}

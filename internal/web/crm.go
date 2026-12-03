@@ -163,6 +163,9 @@ func (s *Server) customerPage(w http.ResponseWriter, r *http.Request, revealed s
 	p.Data["Anon"] = !prof.Customer.AnonymizedAt.IsZero()
 	p.Data["SeeID4"] = p.Role == store.RoleOwner
 	p.Data["SiteNames"] = siteOf
+	// The page opens with its own title row (name, phone and the actions), so the hero keeps only the h1.
+	p.Detail, p.H1a, p.H1b, p.Lead, p.Acts = prof.Customer.Name, "", prof.Customer.Name, "", nil
+	p.Label, p.Href, p.Group = "Subscribers", "/admin/accounts", "Customers"
 	s.render(w, "admin_customer", p)
 }
 

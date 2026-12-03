@@ -261,12 +261,15 @@
 </div>
 {{if .Data.Open}}<div class="tw"><table class="rs"><thead><tr>{{if .Data.ShowSite}}<th>Router</th>{{end}}<th>Paid</th><th>Receipt</th><th class="n">KES</th><th>Payer</th><th>Typed account</th><th>Why</th><th>Decide</th></tr></thead><tbody>
 {{range .Data.Open}}<tr>{{if $d.Data.ShowSite}}<td data-label="Router">{{index $d.Data.SiteNames .P.SiteID}}</td>{{end}}<td data-label="Paid">{{eat .P.PaidAt}}</td><td data-label="Receipt" class="mono">{{.P.Key}}</td><td class="n money" data-label="KES">{{num .P.AmountKES}}</td><td data-label="Payer">{{phone .P.Phone}} {{.P.Name}}</td><td data-label="Typed">{{.P.BillRef}}</td><td data-label="Why" class="nw">{{.P.Note}}</td>
-<td class="ufm"><form class="f" method="post" action="/admin/unmatched/assign"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="key" value="{{.P.Key}}">{{$pa := .P.AccountID}}{{$amt := .P.AmountKES}}
-<select name="account" aria-label="House number">{{range $d.Data.Accounts}}<option value="{{.ID}}"{{if eq .ID $pa}} selected{{end}}>{{acctWhere .}}{{if .Tenant}} &middot; {{.Tenant}}{{end}} ({{.Code}})</option>{{end}}</select>
-<select name="package" aria-label="Plan">{{range $d.Data.Pkgs}}<option value="{{.ID}}"{{if eq .PriceKES $amt}} selected{{end}}>{{.Name}} ({{kes .PriceKES}})</option>{{end}}</select>
-<input name="note" placeholder="note" aria-label="Note"><button>Assign</button></form>
-<form class="mt-2 f" method="post" action="/admin/unmatched/resolve"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="key" value="{{.P.Key}}"><input name="note" placeholder="note for your records" aria-label="Note">
-<button class="ghost" name="status" value="refunded">Mark refunded</button><button class="ghost" name="status" value="ignored">Ignore</button></form></td></tr>{{end}}</tbody></table></div>
+<td data-label="Decide"><a class="btn sm" href="#d-um-{{.P.Key}}" data-open="d-um-{{.P.Key}}" aria-haspopup="dialog">Decide</a></td></tr>{{end}}</tbody></table></div>
+{{range .Data.Open}}<dialog class="modal dlg" id="d-um-{{.P.Key}}" aria-labelledby="d-um-{{.P.Key}}-t"><div class="mcard">{{template "dlg_head" (dict "ID" (printf "d-um-%s" .P.Key) "T" (printf "KES %s, receipt %s" (num .P.AmountKES) .P.Key) "S" (printf "Paid %s%s. Typed account: %s." (eat .P.PaidAt) (cond (ne .P.Phone "") (printf " by %s %s" (phone .P.Phone) .P.Name) "") (cond (ne .P.BillRef "") .P.BillRef "none")))}}
+<form class="f" method="post" action="/admin/unmatched/assign"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="key" value="{{.P.Key}}">{{$pa := .P.AccountID}}{{$amt := .P.AmountKES}}
+<label class="field">House<select name="account" aria-label="House number">{{range $d.Data.Accounts}}<option value="{{.ID}}"{{if eq .ID $pa}} selected{{end}}>{{acctWhere .}}{{if .Tenant}} &middot; {{.Tenant}}{{end}} ({{.Code}})</option>{{end}}</select></label>
+<label class="field">Plan<select name="package" aria-label="Plan">{{range $d.Data.Pkgs}}<option value="{{.ID}}"{{if eq .PriceKES $amt}} selected{{end}}>{{.Name}} ({{kes .PriceKES}})</option>{{end}}</select></label>
+<label class="field">Note<input name="note" placeholder="note" aria-label="Note"></label>{{template "dlg_foot" (dict "B" "Assign")}}</form>
+
+<form class="f dlg-alt" method="post" action="/admin/unmatched/resolve"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="key" value="{{.P.Key}}"><label class="field">Or decide it without a house<input name="note" placeholder="note for your records" aria-label="Note"></label><div class="dfoot">
+<button class="ghost" name="status" value="refunded">Mark refunded</button><button class="ghost" name="status" value="ignored">Ignore</button></div></form></div></dialog>{{end}}
 {{else}}{{template "empty" (dict "Title" "Nothing waiting." "Text" "Every payment found its house. Money that cannot be matched lands here for you to decide.")}}{{end}}
 {{if .Data.Done}}<h3>Decided</h3><div class="tw"><table class="rs"><thead><tr><th>Paid</th><th>Receipt</th><th class="n">KES</th><th>Payer</th><th>Status</th><th>Note</th></tr></thead><tbody>
 {{range .Data.Done}}<tr><td data-label="Paid">{{eat .P.PaidAt}}</td><td data-label="Receipt" class="mono">{{.P.Key}}</td><td class="n money" data-label="KES">{{num .P.AmountKES}}</td><td data-label="Payer">{{phone .P.Phone}} {{.P.Name}}</td><td data-label="Status"><span class="pill {{.P.Status}}">{{label .P.Status}}</span></td><td data-label="Note">{{.P.Note}}</td></tr>{{end}}</tbody></table></div>{{end}}
@@ -307,26 +310,36 @@
 </div>
 <nav class="tabs" aria-label="Plan filter">{{range $t := (seq "all|All" "quick|Quick passes" "monthly|Monthly" "disabled|Disabled")}}{{$k := index (split $t "|") 0}}{{$l := index (split $t "|") 1}}<a class="tab" href="/admin/packages?tab={{$k}}"{{if eq $k $d.Data.Tab}} aria-current="page"{{end}}>{{$l}} <span class="n">{{index $d.Data.Cnt $k}}</span></a>{{end}}</nav>
 <p class="muted u-measure76">Disabled plans are hidden from the payment page; houses on one keep it. Delete only when no house has time left and no unused voucher exists.</p>
-<div class="tw"><table class="rs"><thead><tr><th>Name</th><th>Minutes</th><th>Mbps</th><th>Price KES</th><th class="n">Subscribers</th><th>Disabled</th><th></th></tr></thead><tbody>
-{{range .Data.Pkgs}}{{$f := printf "f%s" .ID}}<tr>
-<td data-label="Name"><input class="u-full240" form="{{$f}}" name="name" value="{{.Name}}" aria-label="Name" title="{{.Name}}"></td><td data-label="Minutes"><input form="{{$f}}" name="duration" type="number" min="1" value="{{.DurationMin}}" class="num" aria-label="Minutes"></td>
-<td data-label="Mbps"><input form="{{$f}}" name="speed" type="number" min="1" value="{{.SpeedMbps}}" class="num" aria-label="Mbps"></td><td data-label="Price KES"><input form="{{$f}}" name="price" type="number" min="0" value="{{.PriceKES}}" class="num" aria-label="Price"></td>
-<td class="n" data-label="Subscribers">{{index $d.Data.PSubMap .ID}}</td><td data-label="Disabled"><input form="{{$f}}" type="checkbox" name="disabled" value="1"{{if .Disabled}} checked{{end}} aria-label="Disabled"></td>
-<td class="ufm" data-label="Actions"><div class="btns"><form id="{{$f}}" method="post" action="/admin/packages/save"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button class="ghost sm">Save</button></form>
-<form method="post" action="/admin/packages/delete" data-confirm="Delete {{.Name}}?"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button class="ghost sm danger-text">Delete</button></form></div></td></tr>
-{{else}}<tr><td colspan="8" class="empty-row">{{template "empty" (dict "Title" "No plans here" "Text" "Add a plan below: a name, how long it lasts, its speed and its price.")}}</td></tr>{{end}}</tbody></table></div>
-<section class="panel" id="new"><h2>New plan</h2><form method="post" action="/admin/packages/save" class="mt-3 f"><input type="hidden" name="_csrf" value="{{.CSRF}}">
+{{/* read first: the catalogue as a table; each plan's form is a dialog opened by its row's edit button, and a new
+     plan is the dialog behind the header's New plan (#new) */}}
+<div class="tw"><table class="rs"><thead><tr><th>Name</th><th>Lasts</th><th class="n">Mbps</th><th class="n">Price KES</th><th class="n">Subscribers</th><th>State</th><th></th></tr></thead><tbody>
+{{range .Data.Pkgs}}<tr><td class="who"><b>{{.Name}}</b><span class="muted">{{.DurationMin}} minutes</span></td><td data-label="Lasts">{{dur .DurationMin}}</td><td class="n" data-label="Mbps">{{.SpeedMbps}}</td><td class="n money" data-label="Price KES">{{num .PriceKES}}</td>
+<td class="n" data-label="Subscribers">{{index $d.Data.PSubMap .ID}}</td><td data-label="State">{{if .Disabled}}<span class="pill paused">Disabled</span>{{else}}<span class="pill active">Active</span>{{end}}</td>
+<td data-label="Edit"><a class="ibtn sm" href="#d-pkg-{{.ID}}" data-open="d-pkg-{{.ID}}" aria-haspopup="dialog" aria-label="Edit {{.Name}}" title="Edit">{{template "si" "pencil"}}</a></td></tr>
+{{else}}<tr><td colspan="7" class="empty-row">{{template "empty" (dict "Title" "No plans here" "Text" "Add a plan with New plan: a name, how long it lasts, its speed and its price.")}}</td></tr>{{end}}</tbody></table></div>
+{{range .Data.Pkgs}}{{$f := printf "f%s" .ID}}<dialog class="modal dlg" id="d-pkg-{{.ID}}" aria-labelledby="d-pkg-{{.ID}}-t"><div class="mcard">{{template "dlg_head" (dict "ID" (printf "d-pkg-%s" .ID) "T" .Name "S" (printf "%d on this plan now." (index $d.Data.PSubMap .ID)))}}
+<form id="{{$f}}" method="post" action="/admin/packages/save" class="f"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="id" value="{{.ID}}">
+<label class="field">Name<input name="name" value="{{.Name}}" aria-label="Name"></label>
+<label class="field half">Minutes<input name="duration" type="number" min="1" value="{{.DurationMin}}" class="num" aria-label="Minutes"></label><label class="field half">Mbps<input name="speed" type="number" min="1" value="{{.SpeedMbps}}" class="num" aria-label="Mbps"></label>
+<label class="field half">Price (KES)<input name="price" type="number" min="0" value="{{.PriceKES}}" class="num" aria-label="Price"></label>
+<label class="ck"><input type="checkbox" name="disabled" value="1"{{if .Disabled}} checked{{end}} aria-label="Disabled"> Disabled: hidden from the payment page</label>
+{{template "dlg_foot" (dict "B" "Save")}}</form>
+<form method="post" action="/admin/packages/delete" class="dlg-alt" data-confirm="Delete {{.Name}}?"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button class="lnk danger-text">Delete this plan</button></form></div></dialog>{{end}}
+<dialog class="modal dlg" id="new" aria-labelledby="new-t"><div class="mcard">{{template "dlg_head" (dict "ID" "new" "T" "New plan" "S" "A name, how long it lasts, its speed and its price.")}}
+<form method="post" action="/admin/packages/save" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}">
 <label class="field">Name<input name="name" placeholder="e.g. Monthly 10 Mbps" required></label><label class="field half">Minutes<input name="duration" type="number" min="1" placeholder="e.g. 43200" required></label>
-<label class="field half">Mbps<input name="speed" type="number" min="1" placeholder="e.g. 10" required></label><label class="field half">Price (KES)<input name="price" type="number" min="0" placeholder="e.g. 2500" required></label><button>Add plan</button></form></section>
+<label class="field half">Mbps<input name="speed" type="number" min="1" placeholder="e.g. 10" required></label><label class="field half">Price (KES)<input name="price" type="number" min="0" placeholder="e.g. 2500" required></label>{{template "dlg_foot" (dict "B" "Add plan")}}</form></div></dialog>
 {{template "afoot" .}}{{end}}
 
 {{define "admin_vouchers"}}{{template "ahead" .}}{{$d := .}}
-<section class="panel"><h2>Make vouchers</h2><form method="post" action="/admin/vouchers/generate" class="mt-3 f"><input type="hidden" name="_csrf" value="{{.CSRF}}">{{if .Site}}<input type="hidden" name="site" value="{{.Site}}">{{else}}<label class="field">Router<select name="site"><option value="">Any router</option>{{range .Sites}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>{{end}}
+{{/* making vouchers is a dialog, opened from the header's Make vouchers (#d-vouchers) */}}
+<dialog class="modal dlg" id="d-vouchers" aria-labelledby="d-vouchers-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-vouchers" "T" "Make vouchers" "S" "The codes print on a sheet you can cut up.")}}
+<form method="post" action="/admin/vouchers/generate" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}">{{if .Site}}<input type="hidden" name="site" value="{{.Site}}">{{else}}<label class="field">Router<select name="site"><option value="">Any router</option>{{range .Sites}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>{{end}}
 <label class="field">Plan<select name="package">{{range .Data.Pkgs}}<option value="{{.ID}}">{{.Name}} ({{kes .PriceKES}})</option>{{end}}</select></label>
-<label class="field half">How many<input name="count" type="number" min="1" max="500" value="10"></label><button>Generate and print</button></form></section>
+<label class="field half">How many<input name="count" type="number" min="1" max="500" value="10"></label>{{template "dlg_foot" (dict "B" "Generate and print")}}</form></div></dialog>
 {{if .Data.Vouchers}}<div class="tw tall"><table class="rs"><thead><tr><th>Code</th><th>Router</th><th>Plan</th><th>Batch</th><th>Status</th></tr></thead><tbody>
 {{range .Data.Vouchers}}<tr><td data-label="Code" class="mono"><b>{{if $d.Data.SeeCodes}}{{.Code}}{{else}}{{maskCode .Code}}{{end}}</b></td><td data-label="Router">{{if .SiteID}}{{index $d.Data.SiteNames .SiteID}}{{else}}any{{end}}</td><td data-label="Plan">{{(pkgOf $d.Data.PkgMap .PackageID).Name}}</td><td data-label="Batch">{{if $d.Data.SeeCodes}}<a href="/admin/vouchers/print?batch={{.Batch}}">{{.Batch}}</a>{{else}}{{.Batch}}{{end}}</td><td data-label="Status">{{if .Used}}<span class="pill expired">Used {{eat .UsedAt}}</span>{{else}}<span class="pill active">Unused</span>{{end}}</td></tr>{{end}}</tbody></table></div>
-{{else}}{{template "empty" (dict "Title" "No vouchers yet" "Text" "Pick a plan and a number above. The codes print on a sheet you can cut up.")}}{{end}}
+{{else}}{{template "empty" (dict "Title" "No vouchers yet" "Text" "Make vouchers: pick a plan and a number. The codes print on a sheet you can cut up." "Acts" (acts "Make vouchers|#d-vouchers"))}}{{end}}
 {{template "afoot" .}}{{end}}
 
 {{define "admin_settings"}}{{template "ahead" .}}{{template "set_banners" .}}
