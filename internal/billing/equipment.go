@@ -473,7 +473,7 @@ func (s *Service) DeleteEquipment(id, by, ip string) (store.Equipment, error) {
 		}
 		delete(d.Equipment, id)
 		d.AddEvent(store.Event{Time: now, Kind: "audit", SiteID: e.SiteID, AccountID: e.AccountID, EquipmentID: id, Actor: by, IP: ip,
-			Msg: "equipment deleted: " + e.Kind+" "+firstNonEmpty(e.Serial, e.MAC, e.ID) + " (status " + e.Status + ")"})
+			Msg: "equipment deleted: " + e.Kind + " " + firstNonEmpty(e.Serial, e.MAC, e.ID) + " (status " + e.Status + ")"})
 		gone = e
 		return nil
 	})

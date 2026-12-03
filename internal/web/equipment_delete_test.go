@@ -37,8 +37,8 @@ func TestEquipmentDeleteOwnerOnlyWithPassword(t *testing.T) {
 	if strings.Contains(page, `id="equipment-delete"`) {
 		t.Error("an operator sees the Delete button")
 	}
-	if r := a.admin("POST", "/admin/equipment/delete", url.Values{"id": {id}, "current_password": {longPW}}); r.StatusCode == 303 && has() == false {
-		t.Fatal("an operator deleted equipment")
+	if r := a.admin("POST", "/admin/equipment/delete", url.Values{"id": {id}, "current_password": {longPW}}); r.StatusCode == 303 && !strings.Contains(r.Header.Get("Location"), "only+an+owner") && !strings.Contains(r.Header.Get("Location"), "only%20an%20owner") {
+		t.Errorf("operator post: %d %s", r.StatusCode, r.Header.Get("Location"))
 	}
 	a.br = keep
 	if !has() {
