@@ -119,7 +119,7 @@
 <form method="post" action="/admin/tools/olt-console" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}">
 <label>OLT<select name="olt">{{range .Data.OLTs}}<option value="{{.ID}}"{{if eq .ID $.Data.OLTID}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
 <label>Commands (one per line)<textarea name="cmd" rows="6" class="mono" placeholder="show dhcp-snooping configuration" autocomplete="off">{{.Data.OLTCmd}}</textarea></label>
-<div class="row"><button>Run</button><button name="preset" value="option82">Load Option 82 template</button></div></form>
+<div class="row"><button>Run</button></div></form>
 {{with .Data.OLTResult}}<div class="mt-2">{{range .}}<div class="mono"><b>{{.Cmd}}</b>{{if .Err}} <span class="bad">{{.Err}}</span>{{end}}</div>{{if .Out}}<pre class="out">{{.Out}}</pre>{{end}}{{end}}</div>{{end}}</div>{{end}}
 </div>
 {{end}}
