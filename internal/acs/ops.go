@@ -125,6 +125,36 @@ func (s *Service) SetWiFi(by, ip, accountID string, in WiFiInput) (store.ONUTask
 	return t, nil
 }
 
+// SaveHomeWiFi is SetWiFi for the moment an ONU is bound to a house: when the house already has an ONU linked, it is
+// the same as SetWiFi (saved, queued, ONU asked to connect). When no ONU has checked in and been linked yet, the
+// house's Wi-Fi name and (sealed) password are only saved on the account; queueHomeWiFi pushes them through TR-069
+// when the box first reports in and is linked to the house. The bound box uses one name and password on both bands.
+func (s *Service) SaveHomeWiFi(by, ip, accountID, ssid, pass string) error {
+	in := WiFiInput{SSID: ssid, Pass: pass, Same: true}
+	if _, err := s.SetWiFi(by, ip, accountID, in); !errors.Is(err, ErrNoONU) {
+		return err
+	}
+	if err := in.check(); err != nil {
+		return err
+	}
+	enc, err := s.sealPass(in.Pass)
+	if err != nil {
+		return err
+	}
+	return s.st.Update(func(d *store.Data) error {
+		a, ok := d.Accounts[accountID]
+		if !ok {
+			return ErrNoAccount
+		}
+		now := s.now()
+		a.HomeWiFi = store.WiFiDesired{Set: true, Same: true, SSID: in.SSID, PassEnc: enc, UpdatedAt: now, UpdatedBy: by}
+		d.Accounts[a.ID] = a
+		d.AddEvent(store.Event{Time: now, SiteID: a.SiteID, Kind: "audit", AccountID: a.ID, Actor: by, IP: ip,
+			Msg: "Wi-Fi name set at install (" + in.SSID + "); it is sent to the ONU when it first reports in; the password is not logged"})
+		return nil
+	})
+}
+
 // RebootONU queues a Reboot of the ONU linked to a house and asks it to connect now.
 func (s *Service) RebootONU(by, ip, accountID string) (store.ONUTask, error) {
 	var t store.ONUTask
