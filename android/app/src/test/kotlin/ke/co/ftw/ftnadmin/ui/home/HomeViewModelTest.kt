@@ -347,8 +347,7 @@ class HomeViewModelTest {
             packageList = listOf(ServicePackage(id = "p20", name = "Monthly 20 Mbps"))
         }
         val vm = vm(src)
-        // Today on its 12-month range reads everything: the network (houses in scope), the 30 days and the history (plan names).
-        vm.setRange(RevenueRange.Months12)
+        // Today reads the network (houses in scope) and the 30 days; the history (plan names) waits for Money.
         vm.startPolling()
         runCurrent()
         val ranges = src.paymentCalls.filter { it.limit == PAGE_LIMIT }
@@ -366,8 +365,11 @@ class HomeViewModelTest {
         assertEquals(4_000L, d.todayKes)
         assertEquals(listOf("mpesa", "cash"), d.byMethod.map { it.key })
         assertEquals(listOf("p20", "p40"), d.byPlan.map { it.key })
-        assertEquals(mapOf("p20" to "Monthly 20 Mbps"), vm.state.value.planNames)
+        assertTrue(vm.state.value.planNames.isEmpty())
         assertEquals(27, vm.state.value.housesTotal)
+        vm.setView(HomeView.Money)
+        runCurrent()
+        assertEquals(mapOf("p20" to "Monthly 20 Mbps"), vm.state.value.planNames)
         vm.stopPolling()
     }
 
@@ -399,14 +401,13 @@ class HomeViewModelTest {
             monthsFail = true
         }
         val vm = vm(src)
-        // Today on its 12-month range shows the months, the 30-day money and the network.
-        vm.setRange(RevenueRange.Months12)
+        // Money shows the months, the 30-day money and the new subscribers.
+        vm.setView(HomeView.Money)
         vm.startPolling()
         runCurrent()
         assertTrue("months is ${vm.state.value.months}", vm.state.value.months is Loadable.Failed)
         assertTrue(vm.state.value.money is Loadable.Ready)
         assertTrue(vm.state.value.newPerWeek is Loadable.Ready)
-        assertTrue(vm.state.value.perf is Loadable.Ready)
 
         src.monthsFail = false
         vm.retry()
@@ -442,7 +443,7 @@ class HomeViewModelTest {
         val vm = vm(src)
         vm.startPolling()
         runCurrent()
-        // Today on 30 days: overview, network and the 30-day payments; no monthly totals.
+        // Today: overview, network and the 30-day payments (the hero curve); no monthly totals.
         assertTrue(src.paymentCalls.none { it.limit == 1 })
         assertTrue(vm.state.value.months is Loadable.Loading)
         assertTrue(vm.state.value.money is Loadable.Ready)
@@ -477,17 +478,15 @@ class HomeViewModelTest {
         vm.stopPolling()
     }
 
-    @Test fun theViewAndRangeSurviveARouterPick() = runHome {
+    @Test fun theViewSurvivesARouterPick() = runHome {
         val src = FakeSource().apply { routerList = listOf(Site(id = "a", online = true)) }
         val sel = MutableStateFlow<String?>(null)
         val vm = vm(src, sel)
         vm.setView(HomeView.Money)
-        vm.setRange(RevenueRange.Months12)
         sel.value = "a"
         runCurrent()
         assertEquals("a", vm.state.value.routerId)
         assertEquals(HomeView.Money, vm.state.value.view)
-        assertEquals(RevenueRange.Months12, vm.state.value.range)
         assertTrue(vm.state.value.money is Loadable.Loading)
     }
 }

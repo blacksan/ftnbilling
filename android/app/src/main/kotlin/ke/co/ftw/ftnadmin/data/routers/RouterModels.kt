@@ -208,9 +208,6 @@ data class BusyRouter(
 )
 
 @Serializable
-data class NextItem(val kind: String = "", val text: String = "", val count: Int = 0, val href: String = "")
-
-@Serializable
 data class OverviewHealth(
     @SerialName("at_risk") val atRisk: Int = 0,
     val churned: Int = 0,
@@ -225,7 +222,6 @@ data class Overview(
     @SerialName("online_now") val onlineNow: Int = 0,
     val routers: OverviewRouters = OverviewRouters(),
     @SerialName("busiest_routers") val busiestRouters: List<BusyRouter> = emptyList(),
-    val next: List<NextItem> = emptyList(),
     val health: OverviewHealth = OverviewHealth(),
 )
 

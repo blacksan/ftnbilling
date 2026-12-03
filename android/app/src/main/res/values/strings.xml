@@ -719,23 +719,23 @@
     <string name="home_view_today">Today</string>
     <string name="home_view_money">Money</string>
     <string name="home_view_network">Network</string>
-    <string name="home_greeting_morning">Good morning.</string>
-    <string name="home_greeting_afternoon">Good afternoon.</string>
-    <string name="home_greeting_evening">Good evening.</string>
-    <string name="home_greeting_morning_name">Good morning, %1$s.</string>
-    <string name="home_greeting_afternoon_name">Good afternoon, %1$s.</string>
-    <string name="home_greeting_evening_name">Good evening, %1$s.</string>
-    <string name="home_month_so_far">This month so far:</string>
-    <string name="home_all_routers_up">All routers are up.</string>
-    <string name="home_some_routers_up">%1$d of %2$d routers are up.</string>
     <string name="home_no_routers">No routers yet.</string>
     <string name="home_no_routers_reachable">No routers reachable.</string>
-    <string name="home_mbps_down">%1$s Mbps down.</string>
     <string name="home_could_not_refresh">Could not refresh: %1$s</string>
-    <string name="home_range_30_days">30 days</string>
-    <string name="home_range_12_months">12 months</string>
     <string name="home_today_lower">today</string>
     <string name="home_month_lower">month</string>
+    <string name="home_vs_yesterday">vs yesterday</string>
+    <string name="home_avg7">7-day avg %1$s</string>
+    <string name="home_online_offline">%1$d online · %2$d offline</string>
+    <string name="home_peak">peak %1$s Mbps at %2$s</string>
+    <plurals name="home_unmatched">
+        <item quantity="one">%d not matched</item>
+        <item quantity="other">%d not matched</item>
+    </plurals>
+    <string name="home_revenue_spark_desc">Revenue per day for 30 days. Today %1$s, best day %2$s.</string>
+    <string name="home_revenue_30_days">Revenue, 30 days</string>
+    <string name="home_throughput_spark_desc">Throughput today. Download now %1$s Mbps, upload now %2$s Mbps.</string>
+    <string name="home_todays_payments">Today\'s payments</string>
     <string name="home_revenue_desc">Revenue today %1$s, yesterday %2$s, this month %3$s</string>
     <string name="home_daily_bars_desc">Revenue per day for 30 days. Today %1$s, best day %2$s, total %3$s.</string>
     <string name="home_month_bars_desc">Revenue per month for 12 months. This month so far %1$s, best month %2$s.</string>
@@ -744,11 +744,19 @@
     <string name="home_houses">Houses</string>
     <string name="home_of_n">of %1$d</string>
     <string name="home_active">active</string>
-    <plurals name="home_plans_end">
-        <item quantity="one">%d plan ends in 7 days</item>
-        <item quantity="other">%d plans end in 7 days</item>
+    <plurals name="home_ending_houses">
+        <item quantity="one">house</item>
+        <item quantity="other">houses</item>
     </plurals>
-    <string name="home_routers">Routers</string>
+    <string name="home_group_finance">Finance</string>
+    <string name="home_group_customers">Customers</string>
+    <string name="home_group_network">Network</string>
+    <string name="home_n_online">%1$d online now</string>
+    <string name="home_ending_soon">Ending soon</string>
+    <string name="home_ending_foot">Plans end in 7 days</string>
+    <string name="home_routers_up">%1$d of %2$d routers up</string>
+    <string name="home_pct_today">%1$s%% today</string>
+    <string name="home_latency_ms">%1$s ms latency</string>
     <string name="home_pct_up" formatted="false">% up</string>
     <string name="home_pct_up_now" formatted="false">% up now</string>
     <string name="home_n_of_m_up">%1$d of %2$d up</string>
@@ -756,21 +764,10 @@
     <string name="home_latency_average">Latency, average</string>
     <string name="home_ms">ms</string>
     <string name="home_ms_average">ms average</string>
-    <string name="home_ms_average_today">%1$s ms average today</string>
-    <string name="home_whats_next">What\'s next</string>
-    <string name="home_to_do">to do</string>
-    <string name="home_nothing_to_do">Nothing needs you</string>
     <plurals name="home_payments_count">
         <item quantity="one">%d payment</item>
         <item quantity="other">%d payments</item>
     </plurals>
-    <plurals name="home_see_all_payments">
-        <item quantity="one">See the %d payment today</item>
-        <item quantity="other">See all %d payments today</item>
-    </plurals>
-    <string name="home_no_payments_today">No payments yet today.</string>
-    <string name="home_status_matched">Matched</string>
-    <string name="home_status_unmatched">Unmatched</string>
     <string name="home_throughput_all">Throughput, all routers</string>
     <string name="home_throughput">Throughput</string>
     <string name="home_mbps_down_unit">Mbps down</string>

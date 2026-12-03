@@ -67,6 +67,13 @@ internal fun AnimatedContentTransitionScope<NavBackStackEntry>.exit(): ExitTrans
 internal fun Destinations(nav: NavHostController, user: UserInfo) {
     val openAlerts = { nav.navigate(AlertsRoute) { launchSingleTop = true } }
     val openAccount = { id: String -> nav.navigate(CustomerRoute(id)) }
+    val openTab = { route: Any ->
+        nav.navigate(route) {
+            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
     NavHost(
         nav,
         startDestination = HomeRoute,
@@ -77,18 +84,10 @@ internal fun Destinations(nav: NavHostController, user: UserInfo) {
     ) {
         composable<HomeRoute> {
             HomeScreen(
-                user = user,
                 onAlerts = openAlerts,
-                onNewDevices = { nav.navigate(NewDevicesRoute()) },
-                onUnmatchedPayments = { nav.navigate(PaymentsRoute(unmatched = true)) },
-                // The Payments tab, opened as the tab bar opens it (its state kept, no second copy on the stack).
-                onPayments = {
-                    nav.navigate(PaymentsRoute()) {
-                        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                },
+                // The tabs, opened as the tab bar opens them (their state kept, no second copy on the stack).
+                onPayments = { openTab(PaymentsRoute()) },
+                onHouses = { openTab(CustomersRoute) },
             )
         }
         composable<NetworkRoute> {
@@ -160,6 +159,7 @@ internal fun Destinations(nav: NavHostController, user: UserInfo) {
                 onSetupChecks = { nav.navigate(SetupRoute(it)) },
                 onRouterSetup = { nav.navigate(RouterRoute(it)) },
                 onEquipment = { nav.navigate(EquipmentRoute()) },
+                onNewDevices = { nav.navigate(NewDevicesRoute()) },
                 onApartments = { nav.navigate(ApartmentsRoute) },
                 onAlertList = { nav.navigate(AlertsRoute) },
                 onSettings = { nav.navigate(SettingsRoute) },
