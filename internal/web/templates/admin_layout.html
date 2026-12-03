@@ -5,9 +5,8 @@
 <script src="{{static "theme.js"}}"></script><link rel="stylesheet" href="{{static "tokens.css"}}"><link rel="stylesheet" href="{{static "app.css"}}"><script src="{{static "app.js"}}" defer></script>{{if .CanWrite}}<script src="{{static "apt-picker.js"}}" defer></script>{{end}}</head>
 <body>{{$a := .Active}}<a class="skip" href="#main">Skip to content</a>
 <div class="shell">
-{{/* The side rail: icons only, opening to full labels while it is hovered or holds the focus, or for good when pinned
-     (app.js keeps the pin in localStorage; theme.js applies it before the first paint). The page column is its flex
-     sibling, so it slides over as the rail opens. Below 900px the rail is the drawer it always was. */}}<div class="rail">
+{{/* The side rail: open, with its labels, beside the page; the toggle in the account chip folds it to icons and back
+     (app.js keeps the state in localStorage; theme.js applies it before the first paint). Below 900px the rail is the drawer it always was. */}}<div class="rail">
 <nav class="side" id="side" aria-label="Main">
 <a class="logo" href="/admin" aria-label="{{.Brand}}">{{template "brandlogo" .Brand}}</a>
 <div class="navs">
@@ -39,19 +38,20 @@
 </div>
 <div class="acct">
 <button type="button" class="who" popovertarget="acct-menu" aria-label="Account menu: {{.UserName}}, {{label .Role}}" title="Account"><span class="av" aria-hidden="true">{{.Initial}}</span><span class="lbl" aria-hidden="true"><b>{{.UserName}}</b><small>{{label .Role}}</small></span></button>
-<button type="button" class="pin lbl" data-rail-pin aria-pressed="false" aria-label="Keep the menu open" title="Keep the menu open"><svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path opacity=".42" d="M8.2 3.4h7.6l-.9 6.2 3 3.1v1.7H6.1v-1.7l3-3.1z"/><rect x="11" y="14.4" width="2" height="7" rx="1"/></svg><svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.2 3.4h7.6l-.9 6.2 3 3.1v1.7H6.1v-1.7l3-3.1z"/><rect x="11" y="14.4" width="2" height="7" rx="1"/></svg></button>
-{{if eq .Role "owner"}}<a class="gear lbl" href="/admin/settings" aria-label="Settings" title="Settings">{{else}}<a class="gear lbl" href="/admin/security" aria-label="Account security" title="Account security">{{end}}{{template "navi" "settings"}}</a>
+<button type="button" class="pin" data-rail-pin aria-expanded="true" aria-controls="side" aria-label="Collapse the menu" title="Collapse the menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path opacity=".42" d="M3 7.5A4.5 4.5 0 0 1 7.5 3H8.6v18H7.5A4.5 4.5 0 0 1 3 16.5z"/><path d="M16.1 7.3a1.1 1.1 0 0 1 0 1.6L13 12l3.1 3.1a1.1 1.1 0 1 1-1.6 1.6l-3.9-3.9a1.1 1.1 0 0 1 0-1.6l3.9-3.9a1.1 1.1 0 0 1 1.6 0z"/></svg></button>
+{{if eq .Role "owner"}}<a class="gear" href="/admin/settings" aria-label="Settings" title="Settings">{{else}}<a class="gear" href="/admin/security" aria-label="Account security" title="Account security">{{end}}{{template "navi" "settings"}}</a>
 </div>
 </nav>
 </div>
 <div class="pop acct-pop" id="acct-menu" popover><p>Signed in as <b>{{.User}}</b> ({{.Role}})<br>{{.Now}}</p><a href="/admin/security">Security</a><button type="button" class="pop-theme" data-theme-btn><span data-theme-text>Theme: light, dark or system</span></button><form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="{{.CSRF}}"><button type="submit">Sign out</button></form></div>
 <div class="scrim" data-nav-close></div>
 <div class="col u-shrink">
+<span class="top-sentinel" data-top-sentinel aria-hidden="true"></span>
 <header class="top">
 <button type="button" class="ibtn menu-btn" data-nav-open aria-label="Open menu" aria-controls="side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
 <div class="ttl"><nav class="crumbs" aria-label="Breadcrumb">{{if .Group}}<span>{{.Group}}</span><i>/</i>{{end}}{{if .Detail}}<a href="{{.Href}}">{{.Label}}</a><i>/</i><b aria-current="page">{{.Detail}}</b>{{else}}<b aria-current="page">{{.Label}}</b>{{end}}</nav>{{if not .Group}}<span class="tsub">{{.Now}} EAT &middot; {{if .AllSites}}all routers{{else if .SiteName}}{{.SiteName}}{{else}}this router{{end}}</span>{{end}}</div>
 <span class="sp"></span>
-<button type="button" class="kbtn" data-open-search aria-label="Search" aria-keyshortcuts="Control+K Meta+K"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg><span>Search customers, routers, payments</span><kbd>Ctrl K</kbd></button>
+<button type="button" class="kbtn" data-open-search aria-label="Search" title="Search" aria-keyshortcuts="Control+K Meta+K"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg><span>Search customers, routers, payments</span><kbd>Ctrl K</kbd></button>
 {{if .Multi}}<label class="rsw"><svg class="di" viewBox="0 0 24 24" aria-hidden="true">{{template "picon" "sites"}}</svg><select class="rsel" id="router-switch" aria-label="Router" title="Router" data-next="{{.Next}}"><option value="all"{{if .AllSites}} selected{{end}}>All routers</option>{{$cur := .Site}}{{range .Sites}}<option value="{{.ID}}"{{if eq .ID $cur}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>{{end}}
 {{if .HasOps}}<a class="ibtn bell" href="/admin/alerts" aria-label="Alerts{{if .OpenAlerts}}, {{.OpenAlerts}} open{{end}}" title="Alerts"><svg class="di" viewBox="0 0 24 24" aria-hidden="true">{{template "picon" "alerts"}}</svg>{{if .OpenAlerts}}<i class="dot"></i>{{end}}</a>{{end}}
 </header>

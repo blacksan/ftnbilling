@@ -98,23 +98,24 @@
     if (saved[g] === false && !d.querySelector("[aria-current=page]")) d.open = false;
     d.addEventListener("toggle", function () { saved[g] = d.open; try { localStorage.setItem("ftn-nav", JSON.stringify(saved)); } catch (e) {} });
   });
-  /* the side rail's pin: keeps the rail open on every page (theme.js applies it before the first paint) */
-  function railPinned() { return root.getAttribute("data-rail") === "pinned"; }
-  function railPinLabel() {
+  /* the side rail's toggle: folds the desktop rail to icons and opens it again; it stays as left (theme.js applies the state
+     before the first paint). Open is the default and is stored as no value; the toggle is hidden in the phone drawer. */
+  function railFolded() { return root.getAttribute("data-rail") === "folded"; }
+  function railToggleLabel() {
     $$("[data-rail-pin]").forEach(function (b) {
-      b.setAttribute("aria-pressed", railPinned() ? "true" : "false");
-      var t = railPinned() ? "Let the menu fold away" : "Keep the menu open";
+      var t = railFolded() ? "Expand the menu" : "Collapse the menu";
+      b.setAttribute("aria-expanded", railFolded() ? "false" : "true");
       b.setAttribute("aria-label", t); b.title = t;
     });
   }
   doc.addEventListener("click", function (e) {
     if (!e.target.closest("[data-rail-pin]")) return;
-    var on = !railPinned();
-    if (on) root.setAttribute("data-rail", "pinned"); else root.removeAttribute("data-rail");
-    try { if (on) localStorage.setItem("ftn-rail", "pinned"); else localStorage.removeItem("ftn-rail"); } catch (err) {}
-    railPinLabel();
+    var fold = !railFolded();
+    if (fold) root.setAttribute("data-rail", "folded"); else root.removeAttribute("data-rail");
+    try { if (fold) localStorage.setItem("ftn-rail", "folded"); else localStorage.removeItem("ftn-rail"); } catch (err) {}
+    railToggleLabel();
   });
-  railPinLabel();
+  railToggleLabel();
   /* the account menu is a popover attached to the chip at the foot of the rail: keep the chip's state in step */
   var am = $("#acct-menu"), who = $(".acct .who");
   if (am && who) {
@@ -426,6 +427,24 @@
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); cOpen(); }
     else if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey) { e.preventDefault(); cOpen(); }
   });
+  /* the header's search box folds to its icon once the page is scrolled: a marker at the top of the page column is watched, and
+     while it is out of view the header carries .is-scrolled (app.css only changes the box's width, so nothing shifts). The
+     icon opens the same palette as the box and Ctrl/Cmd+K, wherever the page is scrolled to. */
+  var topbar = $("header.top"), topMark = $("[data-top-sentinel]");
+  if (topbar && topMark) {
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(function (es) {
+        topbar.classList.toggle("is-scrolled", !es[es.length - 1].isIntersecting);
+      }).observe(topMark);
+    } else {
+      var topTick = false;
+      window.addEventListener("scroll", function () {
+        if (topTick) return;
+        topTick = true;
+        requestAnimationFrame(function () { topTick = false; topbar.classList.toggle("is-scrolled", window.scrollY > 60); });
+      }, { passive: true });
+    }
+  }
   var kb = $(".kbtn kbd"); if (kb && /Mac|iPhone|iPad/.test(navigator.platform)) kb.textContent = "⌘K";
 
   /* ---- Add customer ------------------------------------------------------------------------- */

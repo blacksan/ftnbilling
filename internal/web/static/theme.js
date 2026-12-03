@@ -4,9 +4,12 @@
     var t = localStorage.getItem("ftn-theme");
     if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
   } catch (e) {}
-  /* the admin side rail kept open (app.js sets it with the pin): applied before the first paint, so a pinned rail
-     does not open with a slide on every page */
+  /* the admin side rail is open by default; "folded" (set by the toggle in app.js) keeps it icons only. It is applied before
+     the first paint so a folded rail does not open and shut on every page. The value "pinned" is from the hover-open rail, which
+     is gone: a rail that was pinned open is simply open now, so the stale value is dropped and anything else stays open. */
   try {
-    if (localStorage.getItem("ftn-rail") === "pinned") document.documentElement.setAttribute("data-rail", "pinned");
+    var r = localStorage.getItem("ftn-rail");
+    if (r === "folded") document.documentElement.setAttribute("data-rail", "folded");
+    else if (r !== null) localStorage.removeItem("ftn-rail");
   } catch (e) {}
 })();
