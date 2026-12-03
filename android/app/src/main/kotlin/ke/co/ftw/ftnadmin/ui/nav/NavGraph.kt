@@ -159,6 +159,7 @@ internal fun Destinations(nav: NavHostController, user: UserInfo) {
                 onSetupChecks = { nav.navigate(SetupRoute(it)) },
                 onRouterSetup = { nav.navigate(RouterRoute(it)) },
                 onEquipment = { nav.navigate(EquipmentRoute()) },
+                onNewDevices = { nav.navigate(NewDevicesRoute()) },
                 onApartments = { nav.navigate(ApartmentsRoute) },
                 onAlertList = { nav.navigate(AlertsRoute) },
                 onSettings = { nav.navigate(SettingsRoute) },

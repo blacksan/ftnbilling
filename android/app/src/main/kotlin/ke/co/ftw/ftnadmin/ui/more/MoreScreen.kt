@@ -62,6 +62,7 @@ fun MoreScreen(
     onSetupChecks: (String) -> Unit,
     onRouterSetup: (String) -> Unit,
     onEquipment: () -> Unit,
+    onNewDevices: () -> Unit,
     onApartments: () -> Unit,
     onAlertList: () -> Unit,
     onSettings: () -> Unit,
@@ -145,6 +146,7 @@ fun MoreScreen(
             RowGroup(
                 rows = listOf<@Composable () -> Unit>(
                     { IconRow(OdinIcons.Router, stringResource(R.string.equipment), stringResource(R.string.ui_routers_olts_onus_and_other_equipment), onClick = onEquipment) },
+                    { IconRow(OdinIcons.Device, stringResource(R.string.new_devices), stringResource(R.string.new_devices_on_router_sub), onClick = onNewDevices) },
                     { IconRow(OdinIcons.Building, stringResource(R.string.apartments), stringResource(R.string.ui_apartments_their_routers_houses_caretaker_and), onClick = onApartments) },
                     { IconRow(OdinIcons.Bell, stringResource(R.string.alerts), stringResource(R.string.ui_open_alerts_and_muted_routers), onClick = onAlertList, tone = RowTone.Warning) },
                     { IconRow(OdinIcons.Sliders, stringResource(R.string.ui_app_settings), stringResource(R.string.ui_theme_app_lock_updates_devices_and), onClick = onSettings) },

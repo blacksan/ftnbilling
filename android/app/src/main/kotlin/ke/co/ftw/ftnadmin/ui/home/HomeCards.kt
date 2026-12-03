@@ -79,9 +79,13 @@ import ke.co.ftw.ftnadmin.ui.designsystem.theme.AppTheme
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle as DateTextStyle
 import java.util.Locale
+import kotlin.math.roundToLong
 
 /** "3 Nov": the first day under the 30-day bars. */
 private val DAY_MONTH = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
+
+/** "14:00", 24-hour, Nairobi time: when today's download peaked. */
+private val PEAK_CLOCK = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH).withZone(SERVER_ZONE)
 
 // ---- the three views ----
 
@@ -249,8 +253,9 @@ private fun RevenueHero(ui: HomeUiState, onOpen: () -> Unit, modifier: Modifier)
                 }
             }
         }
+        val average = (ui.money as? Loadable.Ready)?.value?.average7?.lastOrNull()?.roundToLong()
         when (val o = ui.overview) {
-            is Loadable.Ready -> RevenueFigures(o.value.revenue)
+            is Loadable.Ready -> RevenueFigures(o.value.revenue, average)
             Loadable.Loading -> Waiting()
             // The overview's own error and Try again are at the top of the screen.
             is Loadable.Failed -> Unit
@@ -265,18 +270,22 @@ private fun RevenueHero(ui: HomeUiState, onOpen: () -> Unit, modifier: Modifier)
     }
 }
 
-/** "KES 4,500" in gold with "▼ 1,500 vs yesterday" beside it (under it at large font sizes). */
+/** "KES 4,500 today" in gold with "▼ 1,500 vs yesterday" and the 7-day average beside it (under it at large font sizes). */
 @Composable
-private fun RevenueFigures(r: OverviewRevenue) {
+private fun RevenueFigures(r: OverviewRevenue, average7: Long?) {
     val amount = formatKes(r.todayKes).removePrefix("KES ")
-    val desc = stringResource(R.string.home_revenue_desc, formatKes(r.todayKes), formatKes(r.yesterdayKes), formatKes(r.monthKes))
+    val averageText = average7?.let { stringResource(R.string.home_avg7, formatKes(it)) }
+    val desc = listOfNotNull(stringResource(R.string.home_revenue_desc, formatKes(r.todayKes), formatKes(r.yesterdayKes), formatKes(r.monthKes)), averageText).joinToString(". ")
     val figure: @Composable () -> Unit = {
         BigFigure(amount, prefix = stringResource(R.string.ui_kes), unit = stringResource(R.string.home_today_lower), color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.headlineLarge)
     }
     val change: @Composable (Alignment.Horizontal) -> Unit = { align ->
         Column(horizontalAlignment = align, modifier = Modifier.padding(bottom = 2.dp)) {
-            Text(deltaText(r.todayKes, r.yesterdayKes), style = MaterialTheme.typography.bodySmall, color = deltaColor(r.todayKes, r.yesterdayKes))
-            Text(stringResource(R.string.home_vs_yesterday), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(deltaText(r.todayKes, r.yesterdayKes), style = MaterialTheme.typography.bodySmall, color = deltaColor(r.todayKes, r.yesterdayKes))
+                Text(stringResource(R.string.home_vs_yesterday), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (averageText != null) Text(averageText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     val m = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = desc }
@@ -370,7 +379,10 @@ private fun HousesTile(ui: HomeUiState, onOpen: () -> Unit, modifier: Modifier) 
         loading = o == null && ui.overview is Loadable.Loading,
         value = o?.active?.toString() ?: "-",
         unit = total?.takeIf { it > 0 }?.let { stringResource(R.string.home_of_n, it) } ?: stringResource(R.string.home_active),
-        foot = o?.let { stringResource(R.string.home_n_online, it.onlineNow) },
+        foot = o?.let { h ->
+            offlineHouses(h.active, h.onlineNow)?.let { stringResource(R.string.home_online_offline, h.onlineNow, it) }
+                ?: stringResource(R.string.home_n_online, h.onlineNow)
+        },
         onClick = onOpen,
     )
 }
@@ -407,6 +419,7 @@ private fun TodayPaymentsRow(money: Loadable<PaymentDigest>, onPayments: () -> U
         }
         return
     }
+    val unmatched = unmatchedToday(d.today)
     OdinCard(onClick = onPayments, modifier = modifier) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = CompactCardPadding, vertical = 6.dp),
@@ -421,6 +434,14 @@ private fun TodayPaymentsRow(money: Loadable<PaymentDigest>, onPayments: () -> U
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
+                // Only when something needs matching: the payments that arrived today without a house.
+                if (unmatched.count > 0) {
+                    Text(
+                        pluralStringResource(R.plurals.home_unmatched, unmatched.count, unmatched.count, formatKes(unmatched.kes)),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = AppTheme.extended.warning,
+                    )
+                }
             }
             Text(formatKes(d.todayKes), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary, maxLines = 1, softWrap = false)
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -478,7 +499,7 @@ private fun ThroughputCard(perf: Loadable<NetworkPerf>, all: Boolean, onRetry: (
                             second = t.map { bpsToMbps(it.upBps) },
                             modifier = Modifier.clearAndSetSemantics { contentDescription = desc },
                             color = MaterialTheme.colorScheme.primary,
-                            height = 44.dp,
+                            height = 38.dp,
                         )
                     } else if (t.size > 1) {
                         InsetPanel(compact = true) {
@@ -508,6 +529,7 @@ private fun networkSummaryText(p: NetworkPerf): String {
         if (s.total > 0) stringResource(R.string.home_routers_up, s.up, s.total) else null,
         s.sharePct?.let { stringResource(R.string.home_pct_today, oneDecimal(it)) },
         s.latencyMs?.let { stringResource(R.string.home_latency_ms, whole(it)) },
+        s.peak?.let { stringResource(R.string.home_peak, formatMbps(it.mbps), PEAK_CLOCK.format(it.at)) },
     )
     return parts.joinToString(" · ")
 }
