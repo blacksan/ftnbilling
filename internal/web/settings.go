@@ -17,7 +17,8 @@ import (
 )
 
 func (s *Server) settingsRoutes(get, post func(string, http.HandlerFunc)) {
-	get("/admin/settings", s.adminSettings)
+	get("/admin/settings", s.adminSettingsIndex)
+	get("/admin/settings/general", s.adminSettings)
 	post("/admin/settings/revert", s.settingsRevert)
 
 	get("/admin/settings/whatsapp", s.settingsWhatsApp)
@@ -58,8 +59,20 @@ func (s *Server) settingsRoutes(get, post func(string, http.HandlerFunc)) {
 
 // ---- General --------------------------------------------------------------------------
 
+// adminSettingsIndex is the Settings index: one card per area with its status
+// and a few current values. The whole card opens the area.
+func (s *Server) adminSettingsIndex(w http.ResponseWriter, r *http.Request) {
+	p := s.page(r, "settings")
+	p.Lead = ""
+	p.Data["Problems"], p.Data["NoManager"], p.Data["ActiveTab"] = s.problems(), s.setm == nil, "index"
+	p.Data["Cards"] = s.settingsCards(p)
+	p.Data["OLTs"] = len(s.consoleOLTs(r)) > 0
+	s.render(w, "admin_settings_index", p)
+}
+
 func (s *Server) adminSettings(w http.ResponseWriter, r *http.Request) {
 	p := s.page(r, "settings")
+	p.Label, p.Href, p.Detail, p.Lead = "Settings", "/admin/settings", "General", ""
 	live := s.live()
 	pol := s.svc.Policy()
 	p.Data = map[string]any{
@@ -115,6 +128,13 @@ func (s *Server) sectionPage(r *http.Request, active, section string) adminPage 
 	if s.setm != nil && section != "" {
 		p.Data["Fields"] = s.setm.Fields(section)
 	}
+	// The header reads System / Settings / <area>; the page opens with its own title row.
+	p.Group, p.Label, p.Href, p.Lead = "System", "Settings", "/admin/settings", ""
+	for _, t := range s.settingsTabs("") {
+		if t.Key == strings.TrimPrefix(active, "set-") {
+			p.Detail = t.Label
+		}
+	}
 	return p
 }
 
@@ -168,6 +188,18 @@ func (s *Server) settingsWhatsApp(w http.ResponseWriter, r *http.Request) {
 			p.Data["Paused"] = pz.Reason
 		}
 	}
+	s.sectionView(p, settings.SecWhatsApp, false)
+	switch {
+	case p.Data["Paused"] != nil:
+		p.Data["Pill"], p.Data["Tone"] = "Paused", "failed"
+	case live.WhatsAppConfigured():
+		p.Data["Pill"], p.Data["Tone"] = "Set up", "active"
+	default:
+		p.Data["Pill"], p.Data["Tone"] = "Not set up", "failed"
+	}
+	if len(live.WAAdminNumbers) == 0 {
+		addTodo(p, todoItem{Text: "add an admin number for alerts", Open: "g-whatsapp-sending", Btn: "Add an admin number"})
+	}
 	s.render(w, "admin_settings_wa", p)
 }
 
@@ -207,6 +239,7 @@ func (s *Server) settingsMpesa(w http.ResponseWriter, r *http.Request) {
 	if on, why := live.MpesaConfirm(); on {
 		p.Data["ConfirmOn"] = true
 	} else {
+		p.Data["ConfirmOn"] = false
 		p.Data["ConfirmWhy"] = why
 	}
 	p.Data["HasInitiator"] = live.MpesaInitiator != "" && live.MpesaSecurityCredential != ""
@@ -217,6 +250,15 @@ func (s *Server) settingsMpesa(w http.ResponseWriter, r *http.Request) {
 				p.Refresh = 4 // the answer comes by itself a few seconds later
 			}
 		}
+	}
+	s.sectionView(p, settings.SecMpesa, live.MpesaEnv == "production")
+	if live.PublicBaseURL == "" {
+		addTodo(p, todoItem{Text: "set the public address (PUBLIC_BASE_URL in the env file)"})
+	} else if !strings.HasPrefix(live.PublicBaseURL, "https://") {
+		addTodo(p, todoItem{Text: "make the public address https (PUBLIC_BASE_URL in the env file)"})
+	}
+	if live.MpesaEnv != "production" {
+		addTodo(p, todoItem{Text: "switch to production", Open: "g-mpesa-account", Btn: "Switch to production"})
 	}
 	s.render(w, "admin_settings_mpesa", p)
 }
@@ -230,6 +272,13 @@ func (s *Server) settingsKCB(w http.ResponseWriter, r *http.Request) {
 	p.Data["DarajaOn"] = live.MpesaEnabled()
 	p.Data["HTTPS"] = strings.HasPrefix(live.PublicBaseURL, "https://")
 	p.Data["HasPublicURL"] = live.PublicBaseURL != ""
+	s.sectionView(p, settings.SecKCB, false)
+	if !live.KCBBuniEnabled {
+		addTodo(p, todoItem{Text: "turn collection on", Open: "g-kcbbuni-collect", Btn: "Turn collection on"})
+	}
+	if live.PublicBaseURL == "" {
+		addTodo(p, todoItem{Text: "set the public address on the M-Pesa page"})
+	}
 	s.render(w, "admin_settings_kcbbuni", p)
 }
 
@@ -241,6 +290,7 @@ func (s *Server) settingsSupport(w http.ResponseWriter, r *http.Request) {
 	p := s.sectionPage(r, "set-support", settings.SecSupport)
 	live := s.live()
 	p.Data["Phone"], p.Data["Email"], p.Data["WhatsApp"] = live.SupportPhone, live.SupportEmail, live.SupportWhatsApp
+	s.sectionView(p, settings.SecSupport, false)
 	s.render(w, "admin_settings_support", p)
 }
 
@@ -251,6 +301,10 @@ func (s *Server) settingsEmail(w http.ResponseWriter, r *http.Request) {
 	live := s.live()
 	p.Data["Configured"] = live.EmailConfigured()
 	p.Data["Recipients"] = live.AlertEmailTo
+	s.sectionView(p, settings.SecEmail, false)
+	if len(live.AlertEmailTo) == 0 {
+		addTodo(p, todoItem{Text: "add an address to send alerts to", Open: "g-email-sending", Btn: "Add an address"})
+	}
 	s.render(w, "admin_settings_email", p)
 }
 

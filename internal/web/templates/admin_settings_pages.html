@@ -1,97 +1,121 @@
-{{define "admin_settings_wa"}}{{template "ahead" .}}{{template "set_tabs" .}}
-<p class="muted">WhatsApp Business Cloud API. Secrets show the last four characters.</p>
-{{if .Data.Paused}}<div class="flash bad">WhatsApp sending is paused: {{.Data.Paused}}. Fix the token, then send a test below to resume.</div>{{end}}
-<div class="deck pair">
-{{template "set_form" (dict "P" . "Fields" .Data.Fields "Action" "/admin/settings/whatsapp")}}
-<div class="card nospan"><b>Webhook (replies and delivery status)</b>
-<table><tr><td>Callback URL</td><td><code>{{.Data.WebhookURL}}</code></td></tr>
-<tr><td>Verify token</td><td>set the value above, then paste the same text into Meta</td></tr>
-<tr><td>Status</td><td>{{if .Data.WebhookOn}}app secret and verify token set{{else}}<span class="bad">needs the app secret and the verify token</span>{{end}}</td></tr>
-<tr><td>Meta verified the URL</td><td>{{if .Data.VerifiedAt}}{{eat .Data.VerifiedAt}}{{else}}not yet{{end}}</td></tr>
-<tr><td>Last signed event</td><td>{{if .Data.LastEvent}}{{eat .Data.LastEvent}}{{else}}none yet{{end}}</td></tr></table></div>
-<div class="card"><b>Send a test message</b>
-{{if .Data.Configured}}<form method="post" action="/admin/settings/whatsapp/test" class="mt-2 f"><input type="hidden" name="_csrf" value="{{.CSRF}}">
+{{define "admin_settings_wa"}}{{template "ahead" .}}{{template "set_banners" .}}{{$d := .}}
+<div class="ptl">{{template "rf_title" (dict "T" "WhatsApp" "Pill" .Data.Pill "Tone" .Data.Tone "Crumb" "WhatsApp" "Sub" "Business Cloud API")}}
+<div class="abar">{{if .Data.Configured}}<a class="btn" href="#d-watest" data-open="d-watest" aria-haspopup="dialog">Send a test</a>{{end}}</div></div>
+{{if .Data.Paused}}<div class="flash bad">WhatsApp sending is paused: {{.Data.Paused}}. Fix the token, then send a test to resume.</div>{{end}}
+{{if not .Data.Setup}}{{template "rf_todo" (dict "L" .Data.Todo "W" "before WhatsApp works")}}{{end}}
+{{if .Data.Setup}}{{template "set_setup" (dict "P" . "Action" "/admin/settings/whatsapp" "Test" "After saving, Send a test (top right) sends a template message to an admin number.")}}
+{{else if .Data.Groups}}<div class="deck">
+{{range .Data.Groups}}{{if eq .ID "whatsapp-webhook"}}<section class="panel rc" aria-labelledby="{{.ID}}-h">{{template "set_ch" (dict "ID" .ID "I" .Icon "T" .Title "E" (printf "g-%s" .ID))}}
+<dl class="kv"><div><dt>Callback URL</dt><dd class="cbv"><code>{{$d.Data.WebhookURL}}</code><button type="button" class="ibtn sm" data-copy="{{$d.Data.WebhookURL}}" aria-label="Copy the callback URL" title="Copy">{{template "si" "copy"}}</button></dd></div>
+{{template "set_rows" .Fields}}
+<div><dt>Status</dt><dd>{{if $d.Data.WebhookOn}}app secret and verify token set{{else}}<span class="unset">needs the app secret and the verify token</span>{{end}}</dd></div>
+<div><dt>Meta verified the URL</dt><dd>{{if $d.Data.VerifiedAt}}{{eat $d.Data.VerifiedAt}}{{else}}not yet{{end}}</dd></div>
+<div><dt>Last signed event</dt><dd>{{if $d.Data.LastEvent}}{{eat $d.Data.LastEvent}}{{else}}none yet{{end}}</dd></div></dl></section>
+{{else if eq .ID "whatsapp-sending"}}<section class="panel rc" aria-labelledby="{{.ID}}-h">{{template "set_ch" (dict "ID" .ID "I" .Icon "T" .Title "E" (printf "g-%s" .ID))}}
+<dl class="kv">{{template "set_rows" .Fields}}{{if $d.Data.Configured}}<div><dt>Sent today</dt><dd>{{$d.Data.WAToday}}{{if $d.Data.WALimit}} of {{$d.Data.WALimit}}{{end}}</dd></div>{{end}}</dl></section>
+{{else}}{{template "set_card" .}}{{end}}{{end}}
+{{if .Data.HasAlerts}}<section class="panel rc" aria-labelledby="outage-h">{{template "set_ch" (dict "ID" "outage" "I" "alerts" "T" "Outage notices to tenants" "E" "d-outage")}}
+<dl class="kv"><div><dt>Mode</dt><dd>{{label .Data.Notice.OutageNotice}}</dd></div><div><dt>Auto after</dt><dd>{{.Data.Notice.AutoMin}} minutes</dd></div></dl>
+<p class="muted rc-note">Manual: send from the alert. Auto: send after the outage lasts that long.</p></section>{{end}}
+</div>{{end}}
+{{if not .Data.Setup}}{{range .Data.Groups}}{{template "set_dlg" (dict "G" . "P" $d "Action" "/admin/settings/whatsapp")}}{{end}}{{end}}
+{{if .Data.Configured}}<dialog class="modal dlg" id="d-watest" aria-labelledby="d-watest-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-watest" "T" "Send a test message" "S" "Tests go to admin numbers only.")}}
+<form method="post" action="/admin/settings/whatsapp/test" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}">
 <label>Template<select name="template">{{range .Data.Templates}}<option>{{.}}</option>{{end}}</select></label>
-<label>To<select name="to">{{range .Data.Numbers}}<option>{{.}}</option>{{end}}</select></label><button>Send test</button></form>
-<p class="muted">Sent today: {{.Data.WAToday}}{{if .Data.WALimit}} of {{.Data.WALimit}}{{end}}. Tests go to admin numbers only.</p>
-{{else}}<p class="muted">Save the access token and the phone number ID first.</p>{{end}}</div>
-{{if .Data.HasAlerts}}<div class="card"><b>Outage notices to tenants</b>
-<form method="post" action="/admin/settings/whatsapp" class="mt-2 f"><input type="hidden" name="_csrf" value="{{.CSRF}}">
+<label>To<select name="to">{{range .Data.Numbers}}<option>{{.}}</option>{{end}}</select></label>{{template "dlg_foot" (dict "B" "Send test")}}</form></div></dialog>{{end}}
+{{if .Data.HasAlerts}}<dialog class="modal dlg" id="d-outage" aria-labelledby="d-outage-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-outage" "T" "Outage notices to tenants" "S" "Manual: send from the alert. Auto: send after the outage lasts that long.")}}
+<form method="post" action="/admin/settings/whatsapp" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="_partial" value="1">
 <label>Mode<select name="notice">{{$m := .Data.Notice.OutageNotice}}<option{{if eq $m "off"}} selected{{end}}>off</option><option{{if eq $m "manual"}} selected{{end}}>manual</option><option{{if eq $m "auto"}} selected{{end}}>auto</option></select></label>
-<label>Auto after (minutes)<input type="number" name="auto_min" value="{{.Data.Notice.AutoMin}}"></label><button>Save</button></form>
-<p class="muted">Manual: send from the alert. Auto: send after the outage lasts that long.</p></div>{{end}}
-</div>{{template "afoot" .}}{{end}}
+<label>Auto after (minutes)<input type="number" name="auto_min" value="{{.Data.Notice.AutoMin}}"></label>{{template "dlg_foot" (dict "B" "Save")}}</form></div></dialog>{{end}}
+{{template "afoot" .}}{{end}}
 
-{{define "admin_settings_mpesa"}}{{template "ahead" .}}{{template "set_tabs" .}}
-<p class="muted">Safaricom Daraja. Applies at once. {{if not .Data.Enabled}}<b>M-Pesa is off until the consumer key, secret, shortcode and passkey are all set.</b>{{end}}</p>
-{{if and .Data.Enabled (not .Data.HTTPS)}}<div class="flash bad">Daraja only calls https:// addresses. Set the public URL below to your https address.</div>{{end}}
-<div class="deck pair">
-{{template "set_form" (dict "P" . "Fields" .Data.Fields "Action" "/admin/settings/mpesa")}}
-<div class="card"><b>Callback URLs</b>
-<div class="cbu"><small class="muted">STK result</small><code>{{.Data.URLStk}}</code><small class="muted">C2B validation</small><code>{{.Data.URLVal}}</code><small class="muted">C2B confirmation</small><code>{{.Data.URLConf}}</code></div>
-{{if not .Data.Revealed}}<form method="post" action="/admin/settings/mpesa/urls" class="mt-2 f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><label>Admin password<input type="password" name="current_password" autocomplete="current-password"></label><button>Show with token</button></form>{{end}}
-{{if .Data.Production}}<div class="mt-2 flash bad"><b>Production warning.</b> Safaricom calls the URLs you registered, and it will not register new ones until the old ones are deleted (through the Daraja portal or Safaricom support: it answers "URLs are already registered"). Replacing or going back on the token changes the URLs. The old token keeps working for 7 days so payments are not lost, but you must get the new URLs registered inside that time. A second change before then ends the first grace period.</div>{{end}}
-{{with .Data.PrevUntil}}<p class="muted">The previous token still works until {{eat .}}.</p>{{end}}
-<form method="post" action="/admin/settings/mpesa/rotate-token" class="mt-2 f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><label>Admin password<input type="password" name="current_password" autocomplete="current-password"></label>{{if .Data.Production}}<label class="ck"><input type="checkbox" name="confirm_reregister" value="1"> I understand the URLs must be registered again with Safaricom</label>{{end}}<button>{{if .Data.HasToken}}Replace the token{{else}}Create a token{{end}}</button></form>
-<p class="muted">The token is part of the URL. After replacing it, register the URLs again.</p></div>
-<div class="card"><b>Test the connection</b>
-<form method="post" action="/admin/settings/mpesa/oauth-test" class="f mt-2"><input type="hidden" name="_csrf" value="{{.CSRF}}"><button>Test key and secret</button></form>
-<form method="post" action="/admin/settings/mpesa/register-c2b" class="f mt-2"><input type="hidden" name="_csrf" value="{{.CSRF}}"><button>Register C2B URLs</button></form>
-<form method="post" action="/admin/settings/mpesa/stk-test" class="f mt-2"><input type="hidden" name="_csrf" value="{{.CSRF}}"><label>Your phone<input name="phone" placeholder="0712 345 678" autocomplete="off"></label><button>Send KES 1 prompt</button></form>
-{{if .Data.Production}}<p class="muted">Production: the KES 1 is real money. It is recorded as an unmatched payment noted "settings test".</p>{{end}}
-<form method="post" action="/admin/settings/mpesa/receipt-test" class="f mt-2"><input type="hidden" name="_csrf" value="{{.CSRF}}"><label>A real M-Pesa receipt<input name="receipt" placeholder="e.g. QGH7XXXXXX" autocomplete="off" maxlength="12"></label><button{{if not .Data.HasInitiator}} disabled{{end}}>Test receipt confirmation</button></form>
-<p class="muted">Receipt confirmation is <b>{{if .Data.ConfirmOn}}on{{else}}off{{end}}</b>.{{if .Data.ConfirmOn}} Each C2B confirmation and STK success is checked with Daraja before it is credited.{{else}} {{.Data.ConfirmWhy}}{{end}} To turn it on: save the initiator name and security credential, press the button above with a receipt from your M-Pesa statement and see that Daraja confirms it, then set "Confirm receipts with Daraja" to auto or on. A wrong credential would hold every payment for 15 minutes and then list it under Unmatched, so test first.</p>
-{{with .Data.RTest}}<div class="card"><b>Receipt test for {{.Receipt}}:</b> <span class="pill {{.Status}}">{{label .Status}}</span><p>{{.Verdict}}</p>{{if .Sent}}<details><summary>Daraja's immediate reply</summary><pre class="mono u-pre">{{.Sent}}</pre></details>{{end}}{{if .Raw}}<details open><summary>Daraja's answer, as received</summary><pre class="mono u-pre">{{.Raw}}</pre></details>{{end}}</div>{{end}}
-{{with .Data.Test}}<p data-stk="{{.CheckoutID}}"><b>Test payment:</b> <span data-stk-status class="pill {{.Status}}">{{label .Status}}</span> <span data-stk-detail>{{.Detail}}</span></p>{{end}}</div>
-</div>{{template "afoot" .}}{{end}}
-
-{{define "admin_settings_kcbbuni"}}{{template "ahead" .}}{{template "set_tabs" .}}
-<p class="muted">KCB Buni — collect M-Pesa through KCB's paybill instead of your own Safaricom Paybill. {{if .Data.Collecting}}<b>On: the M-Pesa prompt is sent through KCB Buni.</b>{{else}}Off until the toggle is on and the consumer key, secret and short code are set.{{end}} A restart finishes switching the collection provider.</p>
-{{if not .Data.HasPublicURL}}<div class="flash bad">Set the public URL on the M-Pesa tab first — KCB needs a public https address to post the payment result to.</div>{{end}}
-<div class="deck pair">
-{{template "set_form" (dict "P" . "Fields" .Data.Fields "Action" "/admin/settings/kcbbuni")}}
-<div class="card"><b>Test the credentials</b>
-<form method="post" action="/admin/settings/kcbbuni/oauth-test" class="f mt-2"><input type="hidden" name="_csrf" value="{{.CSRF}}"><button>Test key and secret</button></form>
-<p class="muted mt-2">Asks KCB Buni for an access token with the key and secret above. Save first.</p></div>
-<div class="card"><b>How it works</b>
-<p class="muted">The customer enters their phone on the portal and approves the prompt, exactly as with Daraja. KCB posts the result back automatically — the same STK callback Daraja uses, nothing to register. Confirm your short code and invoice-number format with KCB at onboarding; production access needs a signed request letter to buni@kcbgroup.com.</p></div>
-</div>{{template "afoot" .}}{{end}}
-
-{{define "admin_settings_email"}}{{template "ahead" .}}{{template "set_tabs" .}}
-<p class="muted">Alert email, in addition to WhatsApp. Applies at once.</p>
-<div class="deck pair">
-{{template "set_form" (dict "P" . "Fields" .Data.Fields "Action" "/admin/settings/email")}}
-<div class="card"><b>Send a test email</b>
-{{if .Data.Configured}}<form method="post" action="/admin/settings/email/test" class="mt-2 f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><label>To<input name="to" value="{{range $i, $r := .Data.Recipients}}{{if eq $i 0}}{{$r}}{{end}}{{end}}" autocomplete="off"></label><button>Send test</button></form>
-{{else}}<p class="muted">Save the mail server and the From address first.</p>{{end}}</div>
+{{define "admin_settings_mpesa"}}{{template "ahead" .}}{{template "set_banners" .}}{{$d := .}}
+<div class="ptl">{{template "rf_title" (dict "T" "M-Pesa" "Pill" (cond .Data.Production "Production" "Sandbox") "Tone" (cond .Data.Production "active" "expired") "Crumb" "M-Pesa" "Sub" "Safaricom Daraja")}}
+<div class="abar"><a class="btn" href="#d-stk" data-open="d-stk" aria-haspopup="dialog">Send KES 1 test</a>
+<form method="post" action="/admin/settings/mpesa/oauth-test"><input type="hidden" name="_csrf" value="{{.CSRF}}"><button class="ghost">Test key and secret</button></form>
+{{template "rf_more" "m-mpesa"}}<div class="rmenu" id="m-mpesa" popover role="menu" aria-label="More M-Pesa actions">
+<form method="post" action="/admin/settings/mpesa/register-c2b"><input type="hidden" name="_csrf" value="{{.CSRF}}"><button role="menuitem">Register C2B URLs</button></form>
+<a role="menuitem" href="#d-receipt" data-open="d-receipt" aria-haspopup="dialog">Test receipt confirmation</a>
+{{if not .Data.Revealed}}<a role="menuitem" href="#d-reveal" data-open="d-reveal" aria-haspopup="dialog">Show with token</a>{{end}}
+<a role="menuitem" href="#d-token" data-open="d-token" aria-haspopup="dialog">{{if .Data.HasToken}}Replace the token{{else}}Create a token{{end}}</a></div></div></div>
+{{if and .Data.Enabled (not .Data.HTTPS)}}<div class="flash bad">Daraja only calls https:// addresses. Set the public URL to your https address.</div>{{end}}
+{{if not .Data.Setup}}{{template "rf_todo" (dict "L" .Data.Todo "W" "before going live")}}{{end}}
+{{with .Data.RTest}}<section class="panel rc"><header class="ch">{{template "chic" "check"}}<h2>Receipt test for {{.Receipt}}</h2><span class="pill {{.Status}}">{{label .Status}}</span></header><p>{{.Verdict}}</p>{{if .Sent}}<details><summary>Daraja's immediate reply</summary><pre class="mono u-pre">{{.Sent}}</pre></details>{{end}}{{if .Raw}}<details open><summary>Daraja's answer, as received</summary><pre class="mono u-pre">{{.Raw}}</pre></details>{{end}}</section>{{end}}
+{{with .Data.Test}}<p class="testline" data-stk="{{.CheckoutID}}"><b>Test payment:</b> <span data-stk-status class="pill {{.Status}}">{{label .Status}}</span> <span data-stk-detail>{{.Detail}}</span></p>{{end}}
+{{if .Data.Setup}}{{template "set_setup" (dict "P" . "Action" "/admin/settings/mpesa" "Test" "After saving, Test key and secret (top right) asks Daraja for a token, and Send KES 1 test sends a prompt to your phone.")}}
+<div class="deck">{{template "mpesa_cb" .}}</div>
+{{else}}<div class="deck">
+{{range .Data.Groups}}{{if eq .ID "mpesa-rules"}}<section class="panel rc" aria-labelledby="{{.ID}}-h">{{template "set_ch" (dict "ID" .ID "I" .Icon "T" .Title "E" (printf "g-%s" .ID))}}
+<dl class="kv">{{template "set_rows" .Fields}}<div><dt>Receipt confirmation</dt><dd>{{if $d.Data.ConfirmOn}}on{{else}}off{{end}}</dd></div></dl></section>
+{{else}}{{template "set_card" .}}{{end}}{{end}}
 </div>
+<div class="deck">{{template "mpesa_cb" .}}</div>{{end}}
+{{if not .Data.Setup}}{{range .Data.Groups}}{{template "set_dlg" (dict "G" . "P" $d "Action" "/admin/settings/mpesa")}}{{end}}{{end}}
+<dialog class="modal dlg" id="d-stk" aria-labelledby="d-stk-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-stk" "T" "Send a KES 1 prompt" "S" (cond .Data.Production "Production: the KES 1 is real money. It is recorded as an unmatched payment noted \"settings test\"." "Sends an M-Pesa prompt to your phone through Daraja."))}}
+<form method="post" action="/admin/settings/mpesa/stk-test" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><label>Your phone<input name="phone" placeholder="0712 345 678" autocomplete="off"></label>{{template "dlg_foot" (dict "B" "Send KES 1 prompt")}}</form></div></dialog>
+<dialog class="modal dlg" id="d-receipt" aria-labelledby="d-receipt-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-receipt" "T" "Test receipt confirmation" "S" (printf "Receipt confirmation is %s." (cond .Data.ConfirmOn "on" "off")))}}
+<form method="post" action="/admin/settings/mpesa/receipt-test" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><label>A real M-Pesa receipt<input name="receipt" placeholder="e.g. QGH7XXXXXX" autocomplete="off" maxlength="12"></label>
+<p class="muted">{{if .Data.ConfirmOn}}Each C2B confirmation and STK success is checked with Daraja before it is credited.{{else}}{{.Data.ConfirmWhy}}{{end}} To turn it on: save the receipt check login under Payment rules, test it here with a receipt from your M-Pesa statement and see that Daraja confirms it, then set confirmation to auto or on. A wrong credential would hold every payment for 15 minutes and then list it under Unmatched, so test first.</p>
+{{template "dlg_foot" (dict "B" "Test receipt confirmation" "Disabled" (not .Data.HasInitiator))}}</form></div></dialog>
+{{if not .Data.Revealed}}<dialog class="modal dlg" id="d-reveal" aria-labelledby="d-reveal-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-reveal" "T" "Show the addresses with the token" "S" "The token is part of each address. Your password shows it once, on this page.")}}
+<form method="post" action="/admin/settings/mpesa/urls" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><label>Admin password<input type="password" name="current_password" autocomplete="current-password"></label>{{template "dlg_foot" (dict "B" "Show with token")}}</form></div></dialog>{{end}}
+<dialog class="modal dlg" id="d-token" aria-labelledby="d-token-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-token" "T" (cond .Data.HasToken "Replace the token" "Create a token") "S" "The token is part of the URL. After replacing it, register the URLs again.")}}
+<form method="post" action="/admin/settings/mpesa/rotate-token" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><label>Admin password<input type="password" name="current_password" autocomplete="current-password"></label>{{if .Data.Production}}<label class="ck"><input type="checkbox" name="confirm_reregister" value="1"> I understand the URLs must be registered again with Safaricom</label>{{end}}
+{{template "dlg_foot" (dict "B" (cond .Data.HasToken "Replace the token" "Create a token"))}}</form></div></dialog>
 {{template "afoot" .}}{{end}}
 
-{{define "admin_settings_equipment"}}{{template "ahead" .}}{{template "set_tabs" .}}
-<p class="muted">Importing equipment lists is done on the <a href="/admin/equipment?tab=onu">Equipment page</a>.</p>
-<div class="card"><b>Find a MAC address</b><p class="muted">Checks DHCP leases on every connected router (5 s each).</p>
-<form method="get" action="/admin/settings/equipment/find" class="f"><label>MAC address<input name="mac" value="{{.Data.MAC}}" placeholder="AA:BB:CC:DD:EE:FF" autocomplete="off"></label><button>Find</button></form>
-{{if .Data.Searched}}{{if .Data.Found}}<div class="mt-2 tw u-flat"><table class="rs"><tr><th>Router</th><th>IP</th><th>Name</th><th>State</th><th>Seen in</th></tr>{{range .Data.Found}}<tr><td data-label="Router">{{.Site}}</td><td data-label="IP">{{.IP}}</td><td data-label="Name">{{.Host}}</td><td data-label="State">{{.State}}</td><td data-label="Seen in">{{.Source}}</td></tr>{{end}}</table></div>{{else}}<p class="muted">Not seen on any router.{{if .Data.FindNote}} {{.Data.FindNote}}{{end}}</p>{{end}}{{end}}</div>
-<div class="card"><b>ONUs in stock with a MAC address</b>{{if .Data.Rows}}<div class="tw u-flat"><table><tr><th>MAC</th><th>Serial</th><th>Model</th><th>Router</th><th>Status</th></tr>{{range .Data.Rows}}<tr><td><a href="/admin/settings/equipment/find?mac={{.E.MAC}}">{{.E.MAC}}</a></td><td>{{.E.Serial}}</td><td>{{.E.Model}}</td><td>{{.Site}}</td><td>{{eqStat .E.Status}}</td></tr>{{end}}</table></div>{{else}}<p class="muted">None.</p>{{end}}</div>
+{{define "admin_settings_kcbbuni"}}{{template "ahead" .}}{{template "set_banners" .}}{{$d := .}}
+<div class="ptl">{{template "rf_title" (dict "T" (cond .Data.Setup "Set up KCB Buni" "KCB Buni") "Pill" (cond .Data.Setup "" (cond .Data.Collecting "Collecting" "Off")) "Tone" (cond .Data.Collecting "active" "paused") "Crumb" "KCB Buni" "Sub" (cond .Data.Setup "first-time setup" "M-Pesa through KCB's paybill"))}}
+<div class="abar"><form method="post" action="/admin/settings/kcbbuni/oauth-test"><input type="hidden" name="_csrf" value="{{.CSRF}}"><button class="ghost">Test key and secret</button></form>{{if .Data.Setup}}<a class="btn ghost" href="/admin/settings">Cancel</a>{{end}}</div></div>
+{{if not .Data.HasPublicURL}}<div class="flash bad">Set the public URL on the M-Pesa page first — KCB needs a public https address to post the payment result to.</div>{{end}}
+{{if .Data.Setup}}{{template "set_setup" (dict "P" . "Action" "/admin/settings/kcbbuni" "Test" "After saving, Test key and secret (top right) asks KCB Buni for an access token with the key and secret. A restart finishes switching the collection provider.")}}
+{{else}}{{template "rf_todo" (dict "L" .Data.Todo "W" "before KCB Buni collects")}}
+<div class="deck">{{range .Data.Groups}}{{template "set_card" .}}{{end}}
+<section class="panel rc" aria-labelledby="how-h"><header class="ch">{{template "chic" "check"}}<h2 id="how-h">How it works</h2></header>
+<p class="muted rc-note">The customer enters their phone on the portal and approves the prompt, exactly as with Daraja. KCB posts the result back automatically — the same STK callback Daraja uses, nothing to register. Confirm your short code and invoice-number format with KCB at onboarding; production access needs a signed request letter to buni@kcbgroup.com. A restart finishes switching the collection provider.</p></section></div>{{end}}
+{{if not .Data.Setup}}{{range .Data.Groups}}{{template "set_dlg" (dict "G" . "P" $d "Action" "/admin/settings/kcbbuni")}}{{end}}{{end}}
 {{template "afoot" .}}{{end}}
 
-{{define "admin_tools"}}{{template "ahead" .}}{{template "set_tabs" .}}
+{{define "admin_settings_email"}}{{template "ahead" .}}{{template "set_banners" .}}{{$d := .}}
+<div class="ptl">{{template "rf_title" (dict "T" "Email" "Pill" (cond .Data.Configured "Set up" "Not set up") "Tone" (cond .Data.Configured "active" "failed") "Crumb" "Email" "Sub" "alert email, in addition to WhatsApp")}}
+<div class="abar">{{if .Data.Configured}}<a class="btn" href="#d-mailtest" data-open="d-mailtest" aria-haspopup="dialog">Send a test email</a>{{end}}</div></div>
+{{if not .Data.Setup}}{{template "rf_todo" (dict "L" .Data.Todo "W" "before alert emails go out")}}{{end}}
+{{if .Data.Setup}}{{template "set_setup" (dict "P" . "Action" "/admin/settings/email" "Test" "After saving, Send a test email (top right) sends one through the mail server.")}}
+{{else}}<div class="deck">{{range .Data.Groups}}{{template "set_card" .}}{{end}}</div>{{end}}
+{{if not .Data.Setup}}{{range .Data.Groups}}{{template "set_dlg" (dict "G" . "P" $d "Action" "/admin/settings/email")}}{{end}}{{end}}
+{{if .Data.Configured}}<dialog class="modal dlg" id="d-mailtest" aria-labelledby="d-mailtest-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-mailtest" "T" "Send a test email" "S" "Sent through the saved mail server.")}}
+<form method="post" action="/admin/settings/email/test" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><label>To<input name="to" value="{{range $i, $r := .Data.Recipients}}{{if eq $i 0}}{{$r}}{{end}}{{end}}" autocomplete="off"></label>{{template "dlg_foot" (dict "B" "Send test")}}</form></div></dialog>{{end}}
+{{template "afoot" .}}{{end}}
+
+{{define "admin_settings_equipment"}}{{template "ahead" .}}{{template "set_banners" .}}
+<div class="ptl">{{template "rf_title" (dict "T" "Equipment" "Crumb" "Equipment" "Sub" "find a MAC address, ONUs in stock")}}
+<div class="abar"><a class="btn" href="#d-find" data-open="d-find" aria-haspopup="dialog">Find a MAC address</a><a class="btn ghost" href="/admin/equipment?tab=onu">Import lists</a></div></div>
+<div class="deck">
+{{if .Data.Searched}}<section class="panel rc wide" aria-labelledby="found-h"><header class="ch">{{template "chic" "search"}}<h2 id="found-h">Where {{.Data.MAC}} was seen</h2><a class="ibtn sm" href="#d-find" data-open="d-find" aria-haspopup="dialog" aria-label="Find another MAC address" title="Find another">{{template "si" "pencil"}}</a></header>
+{{if .Data.Found}}<div class="tw u-flat"><table class="rs"><tr><th>Router</th><th>IP</th><th>Name</th><th>State</th><th>Seen in</th></tr>{{range .Data.Found}}<tr><td data-label="Router">{{.Site}}</td><td data-label="IP">{{.IP}}</td><td data-label="Name">{{.Host}}</td><td data-label="State">{{.State}}</td><td data-label="Seen in">{{.Source}}</td></tr>{{end}}</table></div>{{else}}<p class="muted rc-note">Not seen on any router.{{if .Data.FindNote}} {{.Data.FindNote}}{{end}}</p>{{end}}</section>{{end}}
+<section class="panel rc" aria-labelledby="stock-h"><header class="ch">{{template "chic" "equipment"}}<h2 id="stock-h">ONUs in stock with a MAC address</h2></header>{{if .Data.Rows}}<div class="tw u-flat"><table><tr><th>MAC</th><th>Serial</th><th>Model</th><th>Router</th><th>Status</th></tr>{{range .Data.Rows}}<tr><td><a href="/admin/settings/equipment/find?mac={{.E.MAC}}">{{.E.MAC}}</a></td><td>{{.E.Serial}}</td><td>{{.E.Model}}</td><td>{{.Site}}</td><td>{{eqStat .E.Status}}</td></tr>{{end}}</table></div>{{else}}<p class="muted rc-note">None. Importing equipment lists is done on the <a href="/admin/equipment?tab=onu">Equipment page</a>.</p>{{end}}</section>
+</div>
+<dialog class="modal dlg" id="d-find" aria-labelledby="d-find-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-find" "T" "Find a MAC address" "S" "Checks DHCP leases on every connected router (5 s each).")}}
+<form method="get" action="/admin/settings/equipment/find" class="f"><label>MAC address<input name="mac" value="{{.Data.MAC}}" placeholder="AA:BB:CC:DD:EE:FF" autocomplete="off"></label>{{template "dlg_foot" (dict "B" "Find")}}</form></div></dialog>
+{{template "afoot" .}}{{end}}
+
+{{define "admin_tools"}}{{template "ahead" .}}{{template "set_banners" .}}
 {{if not .Data.Sites}}<div class="card muted">No connected router yet. Tools run on a router's router.</div>{{else}}
 <p class="muted">Run from the selected router or from this server. Target: IP address or host name.</p>
 <div class="deck">
-<div class="card"><b>Ping</b><form method="post" action="/admin/tools/ping" class="mt-2 f"><input type="hidden" name="_csrf" value="{{.CSRF}}">
+<div class="card" id="ping"><b>Ping</b><form method="post" action="/admin/tools/ping" class="mt-2 f"><input type="hidden" name="_csrf" value="{{.CSRF}}">
 <label>Router<select name="site">{{range .Data.Sites}}<option value="{{.ID}}"{{if eq .ID $.Data.SiteID}} selected{{end}}>{{.Name}}</option>{{end}}</select></label><label class="half">From<select name="from"><option value="router"{{if ne $.Data.From "server"}} selected{{end}}>router</option><option value="server"{{if eq $.Data.From "server"}} selected{{end}}>this server</option></select></label><label class="half">Target<input name="target" value="8.8.8.8" autocomplete="off"></label><button>Ping</button></form></div>
-<div class="card"><b>Traceroute</b><form method="post" action="/admin/tools/traceroute" class="mt-2 f"><input type="hidden" name="_csrf" value="{{.CSRF}}">
+<div class="card" id="traceroute"><b>Traceroute</b><form method="post" action="/admin/tools/traceroute" class="mt-2 f"><input type="hidden" name="_csrf" value="{{.CSRF}}">
 <label>Router<select name="site">{{range .Data.Sites}}<option value="{{.ID}}"{{if eq .ID $.Data.SiteID}} selected{{end}}>{{.Name}}</option>{{end}}</select></label><label class="half">From<select name="from"><option value="router"{{if ne $.Data.From "server"}} selected{{end}}>router</option><option value="server"{{if eq $.Data.From "server"}} selected{{end}}>this server</option></select></label><label class="half">Target<input name="target" value="8.8.8.8" autocomplete="off"></label><button>Trace</button></form></div>
 {{with .Data.Result}}<div class="card"><b>{{.Tool}}</b> {{.Target}} <span class="muted">on {{.Site}}, {{eat .Ran}}</span>
 {{if .Err}}<p class="note bad">{{.Err}}</p>{{end}}
 {{if .Hops}}<div class="mt-2 tw"><table class="rs"><tr><th class="n">Hop</th><th>Address</th><th class="n">Loss</th><th class="n">Sent</th><th class="n">Last</th><th class="n">Avg</th><th class="n">Best</th><th class="n">Worst</th></tr>{{range .Hops}}<tr><td class="n" data-label="Hop">{{.N}}</td><td data-label="Address">{{.Address}}</td><td class="n" data-label="Loss">{{.Loss}}</td><td class="n" data-label="Sent">{{.Sent}}</td><td class="n" data-label="Last">{{.Last}}</td><td class="n" data-label="Avg">{{.Avg}}</td><td class="n" data-label="Best">{{.Best}}</td><td class="n" data-label="Worst">{{.Worst}}</td></tr>{{end}}</table></div>{{end}}
 {{if .Output}}<pre class="out">{{.Output}}</pre>{{end}}</div>{{end}}
-<div class="card"><b>Router console</b><p class="muted">One plain RouterOS command, e.g. <code>/ip address print where interface=ether1</code>. No scripting: <code>; [ ] { } $ :</code> are refused. Read-only commands (print, get, monitor ... once, export, ping, tool traceroute) run at once, secrets hidden. add, set, remove, enable, disable and reset-counters need the router name and your password. reboot and shutdown: use the router's Danger tab. Users, scripts, scheduler, services, certificates, WireGuard, files and secrets are never run. Every submission is logged with secrets masked, never the output.</p>
+<div class="card" id="console"><b>Router console</b><p class="muted">One plain RouterOS command, e.g. <code>/ip address print where interface=ether1</code>. No scripting: <code>; [ ] { } $ :</code> are refused. Read-only commands (print, get, monitor ... once, export, ping, tool traceroute) run at once, secrets hidden. add, set, remove, enable, disable and reset-counters need the router name and your password. reboot and shutdown: use the router's Danger tab. Users, scripts, scheduler, services, certificates, WireGuard, files and secrets are never run. Every submission is logged with secrets masked, never the output.</p>
 <form method="post" action="/admin/tools/console" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}">
 <div class="row"><label>Router<select name="site">{{range .Data.Sites}}<option value="{{.ID}}"{{if eq .ID $.Data.SiteID}} selected{{end}}>{{.Name}}</option>{{end}}</select></label><label>Command<input name="cmd" value="{{.Data.Cmd}}" class="mono" placeholder="/ip/dhcp-server/lease/print" autocomplete="off"></label></div>
 <div class="row"><label>Router name (needed to change something)<input name="confirm_site" autocomplete="off"></label><label>Admin password<input type="password" name="current_password" autocomplete="current-password"></label><button>Run</button></div></form></div>
-{{if .Data.OLTs}}<div class="card"><b>OLT console</b><p class="muted">Runs commands on the OLT over SSH using the stored login and enable passwords — you don't enter them. It starts at the privileged prompt; include <code>configure terminal</code> and <code>end</code> to change config. One command per line. This is a live OLT: a wrong command can disrupt customers, and enabling DHCP snooping without trusting the uplink first breaks DHCP for every flat. Every run is logged.</p>
+{{if .Data.OLTs}}<div class="card" id="olt-console"><b>OLT console</b><p class="muted">Runs commands on the OLT over SSH using the stored login and enable passwords — you don't enter them. It starts at the privileged prompt; include <code>configure terminal</code> and <code>end</code> to change config. One command per line. This is a live OLT: a wrong command can disrupt customers, and enabling DHCP snooping without trusting the uplink first breaks DHCP for every flat. Every run is logged.</p>
 <form method="post" action="/admin/tools/olt-console" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}">
 <label>OLT<select name="olt">{{range .Data.OLTs}}<option value="{{.ID}}"{{if eq .ID $.Data.OLTID}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
 <label>Commands (one per line)<textarea name="cmd" rows="6" class="mono" placeholder="show dhcp-snooping configuration" autocomplete="off">{{.Data.OLTCmd}}</textarea></label>
@@ -101,13 +125,28 @@
 {{end}}
 {{template "afoot" .}}{{end}}
 
-{{define "admin_settings_support"}}{{template "ahead" .}}{{template "set_tabs" .}}
-<p class="muted">Contacts shown on the payment, waiting, receipt and registration pages. Applies at once.{{if not .Data.NoManager}} Empty hides a contact.{{end}}</p>
-<div class="deck pair">
-{{template "set_form" (dict "P" . "Fields" .Data.Fields "Action" "/admin/settings/support")}}
-<div class="card nospan"><b>What visitors see</b>
-<table><tr><td>Call</td><td>{{if .Data.Phone}}{{.Data.Phone}}{{else}}<span class="muted">hidden</span>{{end}}</td></tr>
-<tr><td>Email</td><td>{{if .Data.Email}}{{.Data.Email}}{{else}}<span class="muted">hidden</span>{{end}}</td></tr>
-<tr><td>WhatsApp us</td><td>{{if .Data.WhatsApp}}wa.me/{{.Data.WhatsApp}}{{else}}<span class="muted">hidden</span>{{end}}</td></tr></table></div>
-</div>
+{{define "admin_settings_support"}}{{template "ahead" .}}{{template "set_banners" .}}{{$d := .}}
+<div class="ptl">{{template "rf_title" (dict "T" "Support contacts" "Crumb" "Support contacts" "Sub" "shown on the pages a walled device sees")}}</div>
+<div class="deck">{{range .Data.Groups}}{{template "set_card" .}}{{end}}
+<section class="panel rc" aria-labelledby="see-h"><header class="ch">{{template "chic" "search"}}<h2 id="see-h">What visitors see</h2></header>
+<dl class="kv"><div><dt>Call</dt><dd>{{if .Data.Phone}}{{.Data.Phone}}{{else}}<span class="muted">hidden</span>{{end}}</dd></div>
+<div><dt>Email</dt><dd>{{if .Data.Email}}{{.Data.Email}}{{else}}<span class="muted">hidden</span>{{end}}</dd></div>
+<div><dt>WhatsApp us</dt><dd>{{if .Data.WhatsApp}}wa.me/{{.Data.WhatsApp}}{{else}}<span class="muted">hidden</span>{{end}}</dd></div></dl>
+<p class="muted rc-note">Applies at once. A router can have its own phone number (Routers, settings).</p></section></div>
+{{range .Data.Groups}}{{template "set_dlg" (dict "G" . "P" $d "Action" "/admin/settings/support")}}{{end}}
 {{template "afoot" .}}{{end}}
+
+{{/* The Settings index: one card per area. The whole card is the link. */}}
+{{define "admin_settings_index"}}{{template "ahead" .}}{{template "set_banners" .}}
+<div class="ptl">{{template "rf_title" (dict "T" "Settings" "Sub" "How the server takes payments, sends messages and reaches the ONUs. Open a card to see or change it.")}}</div>
+<div class="deck setidx">{{range $i, $c := .Data.Cards}}<a class="panel rc scard" href="{{$c.Href}}" aria-label="{{$c.Title}} settings{{if $c.Pill}}: {{$c.Pill}}{{end}}" aria-describedby="sc{{$i}}">
+<header class="ch">{{template "chic" $c.Icon}}<h2>{{$c.Title}}</h2>{{if $c.Pill}}<span class="pill {{$c.Tone}}">{{$c.Pill}}</span>{{end}}<span class="go" aria-hidden="true">{{template "si" "chev"}}</span></header>
+{{if $c.Note}}<p class="muted rc-note" id="sc{{$i}}">{{$c.Note}}</p>{{if $c.Cta}}<span class="btn sm" aria-hidden="true">{{$c.Cta}}</span>{{end}}{{else}}<dl class="kv" id="sc{{$i}}">{{range $c.Rows}}<div><dt>{{index . 0}}</dt><dd>{{index . 1}}</dd></div>{{end}}</dl>{{end}}</a>{{end}}</div>
+<nav class="toolrow" aria-label="Tools"><b>Tools</b><a class="btn ghost sm" href="/admin/tools#ping">Ping</a><a class="btn ghost sm" href="/admin/tools#traceroute">Traceroute</a><a class="btn ghost sm" href="/admin/tools#console">Router console</a>{{if .Data.OLTs}}<a class="btn ghost sm" href="/admin/tools#olt-console">OLT console</a>{{end}}</nav>
+{{template "afoot" .}}{{end}}
+
+{{/* the M-Pesa callback addresses, each with a copy button */}}
+{{define "mpesa_cb"}}{{$d := .}}<section class="panel rc" aria-labelledby="cb-h"><header class="ch">{{template "chic" "network"}}<h2 id="cb-h">Callback addresses</h2></header>
+<dl class="kv">{{range (seq "STK result" "C2B validation" "C2B confirmation")}}{{$u := cond (eq . "STK result") $d.Data.URLStk (cond (eq . "C2B validation") $d.Data.URLVal $d.Data.URLConf)}}<div><dt>{{.}}</dt><dd class="cbv"><code>{{$u}}</code>{{if $d.Data.Revealed}}<button type="button" class="ibtn sm" data-copy="{{$u}}" aria-label="Copy the {{.}} address" title="Copy">{{template "si" "copy"}}</button>{{end}}</dd></div>{{end}}</dl>
+<p class="muted rc-note">{{if .Data.Revealed}}Shown with the token, ready to copy. Register C2B URLs and {{if .Data.HasToken}}Replace the token{{else}}Create a token{{end}} are under More.{{else}}The token is hidden, so there is nothing to copy yet: use Show with token (under More) to copy the full addresses. Register C2B URLs and {{if .Data.HasToken}}Replace the token{{else}}Create a token{{end}} are there too.{{end}}{{with .Data.PrevUntil}} The previous token still works until {{eat .}}.{{end}}</p>
+{{if .Data.Production}}<div class="flash bad"><b>Production warning.</b> Safaricom calls the URLs you registered, and it will not register new ones until the old ones are deleted (through the Daraja portal or Safaricom support: it answers "URLs are already registered"). Replacing or going back on the token changes the URLs. The old token keeps working for 7 days so payments are not lost, but you must get the new URLs registered inside that time. A second change before then ends the first grace period.</div>{{end}}</section>{{end}}

@@ -1,0 +1,80 @@
+{{/* Read-first building blocks, shared by the settings areas and the subscriber page: values show as label/value
+     cards, and the fields to change them live in a <dialog> opened by the card's edit button. Openers are links to
+     the dialog's #id with data-open: app.js opens the dialog as a modal; without script the link targets the dialog
+     and app.css shows it (dialog.dlg:target), so every form stays reachable. */}}
+{{define "si"}}<svg class="si" viewBox="0 0 24 24" aria-hidden="true">{{if eq . "pencil"}}<path d="M4 20h4L19.2 8.8a2.4 2.4 0 0 0-3.4-3.4L4.6 16.6z"/><path d="M14 7l3 3"/>{{else if eq . "copy"}}<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.5"/><path d="M15.5 8.5V6.5A2.5 2.5 0 0 0 13 4H6.5A2.5 2.5 0 0 0 4 6.5V13a2.5 2.5 0 0 0 2.5 2.5h2"/>{{else if eq . "menu"}}<path d="M4 7h16M4 12h16M4 17h16"/>{{else if eq . "chev"}}<path d="M9.5 6l6 6-6 6"/>{{else if eq . "close"}}<path d="M6 6l12 12M18 6L6 18"/>{{else if eq . "x"}}<path d="M7 7l10 10M17 7L7 17"/>{{end}}</svg>{{end}}
+
+{{/* the round icon at the start of a card header */}}
+{{define "chic"}}<span class="chic" aria-hidden="true"><svg viewBox="0 0 24 24">{{template "picon" .}}</svg></span>{{end}}
+
+{{/* rf_title: the title row's left side. T title, Pill and Tone the status pill, Crumb the area name after a
+     "Settings" back-link (empty: no crumb), Sub a short line after it. The page's h1 (in the hero, for screen readers)
+     already carries the title, so the large visible copy is hidden from them. */}}
+{{define "rf_title"}}<div class="ptl-t"><div class="ptl-h"><p class="ptl-n" aria-hidden="true">{{.T}}</p>{{if .Pill}}<span class="pill {{.Tone}}">{{.Pill}}</span>{{end}}</div>
+{{if or .Crumb .Sub}}<p class="ptl-s"><span>{{if .Crumb}}<a href="/admin/settings">Settings</a> / {{.Crumb}}{{end}}{{if and .Crumb .Sub}} &middot; {{end}}{{.Sub}}</span></p>{{end}}</div>{{end}}
+
+{{/* rf_more: the opener of a More menu (a native popover; app.js places it under the button and adds arrow keys) */}}
+{{define "rf_more"}}<button type="button" class="btn ghost more" popovertarget="{{.}}" aria-haspopup="menu" aria-expanded="false">{{template "si" "menu"}}More</button>{{end}}
+
+{{/* rf_todo: what is left before an area works. L the items, W the words after "left" */}}
+{{define "rf_todo"}}{{$l := .L}}{{if $l}}<div class="todo" role="status"><p><b>{{len $l}} thing{{plural (len $l)}} left {{.W}}:</b> {{range $i, $t := $l}}{{if $i}}{{if eq (inc $i) (len $l)}}, then {{else}}, {{end}}{{end}}{{$t.Text}}{{end}}.</p>{{with index $l 0}}{{if .Open}}<a class="btn sm" href="#{{.Open}}" data-open="{{.Open}}" aria-haspopup="dialog">{{.Btn}}</a>{{end}}{{end}}</div>{{end}}{{end}}
+
+{{/* dlg_head: a dialog's heading (it labels the dialog) and its short line */}}
+{{define "dlg_head"}}<header class="dh"><h2 id="{{.ID}}-t">{{.T}}</h2>{{if .S}}<p>{{.S}}</p>{{end}}</header>{{end}}
+
+{{/* dlg_foot: Cancel and the form's own submit button */}}
+{{define "dlg_foot"}}<div class="dfoot"><a class="btn ghost" href="#main" data-close>Cancel</a><button{{if .Danger}} class="danger"{{end}}{{if .Disabled}} disabled{{end}}>{{.B}}</button></div>{{end}}
+
+{{/* ---- settings: banners, cards, dialogs, side panel and first-time setup ------------------------------------- */}}
+{{define "set_banners"}}{{if .Data.Problems}}<div class="flash bad"><b>A saved setting could not be read.</b> {{range .Data.Problems}}<div>{{.}}</div>{{end}}</div>{{end}}
+{{if .Data.NoManager}}{{$t := .Data.ActiveTab}}{{if and (ne $t "equipment") (ne $t "tools") (ne $t "general") (ne $t "onu")}}<div class="flag nodata" role="status">Settings editing is off in this build: values come from the environment file only.</div>{{end}}{{end}}{{end}}
+
+{{/* set_ch: a card header. I icon, T title, E the dialog its edit button opens ("" for none) */}}
+{{define "set_ch"}}<header class="ch">{{template "chic" .I}}<h2 id="{{.ID}}-h">{{.T}}</h2>{{if .E}}<a class="ibtn sm" href="#{{.E}}" data-open="{{.E}}" aria-haspopup="dialog" aria-label="Edit {{.T}}" title="Edit">{{template "si" "pencil"}}</a>{{end}}</header>{{end}}
+
+{{define "set_val"}}{{if .Problem}}<span class="bad">could not be read</span>{{else if .Secret}}{{if .Set}}<span class="dots" aria-hidden="true">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</span> set{{else}}<span class="unset">not set</span>{{end}}{{else if eq .Kind "bool"}}{{if eq .Value "true"}}On{{else}}Off{{end}}{{else if eq .Kind "select"}}{{optTitle .Key .Value}}{{else if .Value}}{{if eq .Kind "area"}}{{listText .Value}}{{else}}{{.Value}}{{end}}{{else}}<span class="muted">{{emptyText .Key}}</span>{{end}}{{end}}
+
+{{define "set_rows"}}{{range .}}<div><dt>{{.Label}}</dt><dd>{{template "set_val" .}}</dd></div>{{end}}{{end}}
+
+{{define "set_card"}}{{$g := .}}<section class="panel rc" aria-labelledby="{{$g.ID}}-h">{{template "set_ch" (dict "ID" $g.ID "I" $g.Icon "T" $g.Title "E" (printf "g-%s" $g.ID))}}
+<dl class="kv">{{template "set_rows" $g.Fields}}</dl></section>{{end}}
+
+{{/* set_pass: the admin password, asked only when a dialog sets or replaces a secret */}}
+{{define "set_pass"}}<label class="fld">Admin password <small class="muted">(only to set or replace a secret)</small><input type="password" name="current_password" autocomplete="current-password"></label>{{end}}
+
+{{define "set_rereg"}}<label class="ck"><input type="checkbox" name="confirm_reregister" value="1"> Production: I understand the callback URLs must be registered again with Safaricom (old token works 7 days)</label>{{end}}
+
+{{/* set_dlg: the dialog that edits one group. Only the group's fields are sent, marked _partial: a field or switch
+     the form leaves out keeps its saved value (secrets: empty keeps). Each switch shown names itself in _bool. */}}
+{{define "set_dlg"}}{{$g := .G}}{{$P := .P}}{{$id := printf "g-%s" $g.ID}}
+{{if $g.Sheet}}<dialog class="sheet dlg" id="{{$id}}" aria-labelledby="{{$id}}-t"><div class="mcard">
+<header class="dh sh-h"><div><h2 id="{{$id}}-t">{{$g.Title}}</h2>{{if $g.Lead}}<p>{{$g.Lead}}</p>{{end}}</div><a class="btn ghost sm" href="#main" data-close>Close</a></header>
+<form method="post" action="{{.Action}}" class="setf sheetf"><input type="hidden" name="_csrf" value="{{$P.CSRF}}"><input type="hidden" name="next" value="{{$P.Data.Next}}">
+<input type="hidden" name="_partial" value="1">
+{{range $g.Fields}}{{if eq .Kind "select"}}{{template "set_radios" .}}{{else}}{{if eq .Key "mpesa.initiator"}}<div class="shsec"><h3>Receipt check login</h3><p class="muted">Only needed when confirmation is on. Save it, then test it with Test receipt confirmation (under More) before you turn confirmation on.</p></div>{{end}}<div class="f">{{template "set_field" (dict "F" .)}}</div>{{end}}{{end}}
+{{if $g.Secret}}<div class="f">{{template "set_pass"}}</div>{{end}}
+<div class="dfoot sheet-foot"><a class="btn ghost" href="#main" data-close>Cancel</a><button>Save {{$g.Title | lowerish}}</button></div></form></div></dialog>
+{{else}}<dialog class="modal dlg" id="{{$id}}" aria-labelledby="{{$id}}-t"><div class="mcard">{{template "dlg_head" (dict "ID" $id "T" $g.Title "S" $g.Lead)}}
+<form method="post" action="{{.Action}}" class="f setf"><input type="hidden" name="_csrf" value="{{$P.CSRF}}"><input type="hidden" name="next" value="{{$P.Data.Next}}">
+<input type="hidden" name="_partial" value="1">
+{{range $g.Fields}}{{template "set_field" (dict "F" .)}}{{end}}
+{{if $g.Reregister}}{{template "set_rereg"}}{{end}}
+{{if $g.Secret}}{{template "set_pass"}}{{end}}
+{{template "dlg_foot" (dict "B" "Save")}}</form></div></dialog>{{end}}{{end}}
+
+{{/* set_radios: a select shown as radio cards, each with its plain-language explanation. It posts the same name and
+     value as the select did. */}}
+{{define "set_radios"}}{{$f := .}}<fieldset class="rcards"><legend>{{$f.Label}} <span class="src {{$f.Source}}">{{if eq $f.Source "database"}}saved{{else if eq $f.Source "env"}}env file{{else}}default{{end}}</span></legend>
+{{range radioOpts $f}}<label class="rcard"><input type="radio" name="{{$f.Key}}" value="{{.Value}}"{{if .Checked}} checked{{end}}><span><b>{{.Title}}</b>{{if .Help}}<small>{{.Help}}</small>{{end}}</span></label>{{end}}
+{{if $f.Problem}}<small class="bad">{{$f.Problem}}</small>{{end}}
+{{if eq $f.Source "database"}}<small><button class="lnk" formaction="/admin/settings/revert" name="key" value="{{$f.Key}}" formnovalidate>{{if $f.EnvSet}}Revert to env file value{{else}}Revert to default{{end}}</button></small>{{end}}</fieldset>{{end}}
+
+{{/* set_setup: the first-time form of an area that has none of its credentials yet: every field, under plain
+     headings, one save button. Once a credential is saved the area shows its cards. */}}
+{{define "set_setup"}}{{$P := .P}}<form method="post" action="{{.Action}}" class="f card setf firstrun"><input type="hidden" name="_csrf" value="{{$P.CSRF}}"><input type="hidden" name="next" value="{{$P.Data.Next}}"><input type="hidden" name="_partial" value="1">
+{{range $P.Data.Groups}}<div class="shsec"><h2>{{.Title}}</h2>{{if .Lead}}<p class="muted">{{.Lead}}</p>{{end}}</div>
+{{range .Fields}}{{template "set_field" (dict "F" .)}}{{end}}{{end}}
+<div class="shsec"><h2>Test</h2><p class="muted">{{.Test}}</p></div>
+{{if $P.Data.Production}}{{template "set_rereg"}}{{end}}
+{{template "set_pass"}}<button>Save</button></form>
+<p class="muted firstrun-note">One form the first time. After that this page shows cards, and you change one group at a time.</p>{{end}}

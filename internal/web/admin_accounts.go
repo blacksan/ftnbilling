@@ -306,10 +306,13 @@ func (s *Server) adminAccount(w http.ResponseWriter, r *http.Request) {
 	}
 	var aptNm string
 	s.st.View(func(d *store.Data) { aptNm = d.Apartments[a.ApartmentID].Name })
-	p.Detail, p.H1a, p.H1b, p.Lead = who, "", who, aptHouse(aptNm, a)+" · "+a.Code
+	p.Detail, p.H1a, p.H1b = who, "", who
+	lead := aptHouse(aptNm, a) + " · account " + a.Code
 	if aptNm == "" && houseLabel(a.Unit) == "" {
-		p.Lead = a.Code
+		lead = "account " + a.Code
 	}
+	// The page opens with its own title row (name, status, this line and the actions), so the hero keeps only the h1.
+	p.Lead, p.Data["Lead"] = "", lead
 	p.Acts = nil
 	p.Label, p.Href, p.Group = "Subscribers", "/admin/accounts", "Customers"
 	var evs []store.Event

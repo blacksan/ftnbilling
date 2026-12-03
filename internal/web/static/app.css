@@ -272,7 +272,6 @@ form.i,form.inline{display:inline}
 details>summary{cursor:pointer;font-weight:500;color:var(--ink-2)}
 .card details,.panel details{margin-top:8px}
 pre.out{background:var(--surface-2);border:0;border-radius:var(--r1);padding:var(--sp-3) var(--sp-4);overflow:auto;max-height:420px;font:var(--fs-13)/1.5 var(--f-mono);margin:var(--sp-2) 0 0}
-.cbu small{display:block;margin-top:8px}.cbu code{display:block;font-size:12px}
 .copyline{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-3)}
 .copyline>button,.copyline>.btn{justify-self:stretch;width:100%;min-width:0;white-space:normal}
 .copyline textarea,.copyline input{width:100%;font:13px/1.45 var(--f-mono);min-height:44px}
@@ -513,7 +512,6 @@ pre.code{background:var(--surface-2);border:0;border-radius:var(--r1);padding:va
 .chk-list{display:grid;gap:var(--sp-1);margin:0;padding:0;list-style:none}
 .chk-list label{display:flex;align-items:center;gap:var(--sp-2);min-height:44px;font-weight:500}
 .together{display:block;white-space:normal}
-.btn.danger-ghost{background:transparent;color:var(--bad);border-color:var(--bad)}
 
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media print{.side,.top,.hero .act,#toasts,.scrim{display:none!important}.shell{display:block}main#main{padding:0}body{background:#fff;color:#000}}
@@ -692,7 +690,6 @@ main#main:has(>.f,>.card>form.f:only-of-type,>.panel>form.f:only-of-type)>:is(p.
    the compact filter rows and in-table forms are not .f forms. */
 .f,.f fieldset,.f legend,.card:has(>form.f)>:is(b,h2,h3,p),.panel:has(>form.f)>:is(b,h2,h3,p){text-align:center}
 main#main:has(>.f,>.card>form.f:only-of-type,>.panel>form.f:only-of-type)>p.muted{text-align:center}
-main#main:has(>.deck.pair)>p.muted{text-align:center}
 .f :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),select){text-align:center;text-align-last:center}
 .f textarea{text-align:center}
 .f :is(pre,table,.tw,.mono.u-pre,.cmdbox,.copyline,.note,.flash,.banner,.flag,.chartbox,.pkgs){text-align:left}
@@ -838,8 +835,8 @@ form.filter button{min-height:var(--ctl-h);padding:0 var(--sp-5)}
    (.f p, .tw td, .tile b, .f legend ...) the way the attribute did. */
 :root .u-m0.u-m0{margin:0}:root .u-sub.u-sub{margin:6px 0 10px}:root .u-sub12.u-sub12{margin:6px 0 12px}
 :root .u-mt1.u-mt1{margin:4px 0 0}:root .u-mt2.u-mt2{margin:6px 0 0}:root .u-mt3.u-mt3{margin:10px 0 0}
-:root .u-my1.u-my1{margin:4px 0}:root .u-my2.u-my2{margin:6px 0}:root .u-sub2.u-sub2{margin:4px 0 8px}:root .u-mb0.u-mb0{margin-bottom:0}
-:root .u-mb2.u-mb2{margin:0 0 6px}:root .u-mb3.u-mb3{margin:0 0 10px}:root .u-ml3.u-ml3{margin:0 0 0 12px}
+:root .u-my1.u-my1{margin:4px 0}:root .u-sub2.u-sub2{margin:4px 0 8px}:root .u-mb0.u-mb0{margin-bottom:0}
+:root .u-mb2.u-mb2{margin:0 0 6px}:root .u-ml3.u-ml3{margin:0 0 0 12px}
 :root .u-inline.u-inline{display:inline}:root .u-inflex.u-inflex{display:inline-flex}:root .u-flat.u-flat{border:0;margin:0}
 :root .u-bare.u-bare{border:0;padding:0;margin:0}:root .u-wrap.u-wrap{white-space:normal}:root .u-pre.u-pre{white-space:pre-wrap}
 :root .u-break.u-break{overflow-wrap:anywhere}:root .u-measure.u-measure{max-width:70ch}:root .u-measure76.u-measure76{max-width:76ch}
@@ -848,7 +845,7 @@ form.filter button{min-height:var(--ctl-h);padding:0 var(--sp-5)}
 :root .u-legend.u-legend{font:600 13px var(--f-sans);padding:0;margin-bottom:6px}:root .u-big.u-big{font-size:19px}:root .u-fs18.u-fs18{font-size:18px}
 :root .u-fs16.u-fs16{font-size:16px}:root .u-pop.u-pop{position:absolute;right:0;z-index:5;min-width:280px}
 :root .u-pop300.u-pop300{position:absolute;right:0;z-index:5;min-width:300px}:root .u-off.u-off{opacity:.45;cursor:not-allowed}
-:root .u-warn.u-warn{color:var(--warn)}:root .u-ink.u-ink{color:var(--ink)}:root .u-brandline.u-brandline{box-shadow:inset 0 0 0 2px var(--brand)}
+:root .u-warn.u-warn{color:var(--warn)}:root .u-brandline.u-brandline{box-shadow:inset 0 0 0 2px var(--brand)}
 :root .tw.u-flat.u-flat{padding:0;background:none}
 button.danger-text{color:var(--bad)}
 /* panel headings: room before the first row */
@@ -881,9 +878,6 @@ button.danger-text{color:var(--bad)}
    A deck of two cards uses at most two columns, so two cards never leave an empty third column. */
 .deck{columns:24rem 3;column-gap:var(--sp-4);column-fill:balance;orphans:1;widows:1;margin:0 0 var(--sp-4)}
 .deck:not(:has(>:nth-child(3))){column-count:2}
-/* .pair: at most two columns, for a tall form beside its short helper cards (settings pages); three columns
-   there would leave the helpers stacked in the second column and the third one empty */
-.deck.pair{column-count:2}
 /* every child stays whole in one column (the three spellings cover Chromium, Firefox and Safari),
    and only carries space below it, so no card starts a column with a gap above it */
 .deck>*{break-inside:avoid;-webkit-column-break-inside:avoid;page-break-inside:avoid;margin:0 0 var(--sp-4);min-width:0}
@@ -1159,3 +1153,150 @@ svg.split .s4,.bmix .s4{fill:var(--surface-3);background:var(--surface-3)}
   .hero.hero-ov>div:first-child{flex-basis:100%}
   .hero.hero-ov .vseg{margin:0 auto}
 }
+
+/* ---- read-first pages: settings areas and the subscriber page ------------------------------------------
+   Values show as label/value cards; the fields to change them sit in a <dialog> opened by the card's one edit
+   button (app.js, data-open). Without script the opener is a plain link to the dialog's #id and the dialog shows as
+   the :target. The title row carries the page's actions, with the less used ones in a More menu (a popover). */
+main#main:has(>.ptl)>.hero{margin:0}
+.ptl{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:var(--sp-3) var(--sp-6);margin:var(--sp-1) 0 var(--sp-5);padding:0 var(--sp-1)}
+.ptl-t{min-width:0;flex:1 1 18rem}
+.ptl-h{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3)}
+.ptl-n{margin:0;font:600 var(--fs-32)/1.15 var(--f-sans);letter-spacing:-.02em;color:var(--ink);overflow-wrap:anywhere}
+.ptl-s{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-2);margin:var(--sp-2) 0 0;color:var(--muted);font-size:var(--fs-14)}
+.ptl-s a:not(.pill){color:var(--brand-ink);text-decoration:none}.ptl-s a:not(.pill):hover{text-decoration:underline}
+.abar{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--sp-2)}
+.abar>form{display:contents}
+.abar :is(.btn.ghost,button.ghost){background:transparent;border-color:transparent}
+.abar :is(.btn.ghost,button.ghost):hover{background:var(--surface-2)}
+.btn.more svg{width:18px;height:18px}
+
+/* a read card: a header with its icon, title and one action, then label/value rows */
+.rc{padding:var(--sp-5) 22px}
+.ch{display:flex;align-items:center;gap:var(--sp-3);min-height:36px;margin:0 0 var(--sp-3)}
+.ch h2{flex:1 1 auto;min-width:0;margin:0;font:600 12px/1.3 var(--f-sans);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.chic{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:var(--r-pill);background:var(--brand-soft);color:var(--brand-ink)}
+.chic svg{width:20px;height:20px;fill:currentColor;stroke:none}
+.ch-acts{display:flex;flex-wrap:wrap;gap:0 var(--sp-3)}
+.ch-act{display:inline-flex;align-items:center;min-height:32px;padding:0 2px;font:600 var(--fs-13)/1.2 var(--f-sans);color:var(--brand-ink);text-decoration:none;border-radius:var(--r1)}
+.ch-act:hover{text-decoration:underline}
+.ibtn.sm{width:36px;height:36px;min-height:36px;padding:0;flex:none}
+svg.si{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+dl.kv:has(>div){display:block;margin:0}
+dl.kv>div{display:flex;align-items:baseline;justify-content:space-between;gap:var(--sp-2) var(--sp-4);padding:10px 0;border-top:1px solid var(--line)}
+dl.kv>div:first-child{border-top:0;padding-top:2px}
+dl.kv>div>dt{flex:0 1 auto;margin:0;color:var(--muted);font-size:var(--fs-13)}
+dl.kv>div>dd{flex:1 1 auto;min-width:0;margin:0;text-align:right;font-weight:500;overflow-wrap:anywhere}
+dl.kv>div>dd.pre{white-space:pre-wrap;font-weight:400}
+dl.kv>div>dd.cbv{display:flex;align-items:center;justify-content:flex-end;gap:var(--sp-2)}
+dl.kv>div>dd.cbv code{font-size:var(--fs-12);text-align:left;overflow-wrap:anywhere;background:none;padding:0}
+dl.kv .pill{vertical-align:1px}
+.dots{color:var(--muted);letter-spacing:.14em;margin-right:2px}
+.unset{color:var(--gold);font-weight:600}
+.rc-note{margin:var(--sp-3) 0 0;font-size:var(--fs-13)}
+.rc-acts{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-4)}
+.rc-acts form{margin:0}
+.rc>.flash{margin:var(--sp-2) 0}
+.testline{margin:0 0 var(--sp-4)}
+@media(max-width:640px){
+  dl.kv>div{flex-wrap:wrap}
+  dl.kv>div>dd{text-align:right}
+  .ptl-n{font-size:var(--fs-24)}
+  .abar{justify-content:flex-start}
+}
+
+/* notes: a short list and one line to add */
+.notes{list-style:none;margin:0;padding:0}
+.notes li{display:grid;grid-template-columns:9.5rem minmax(0,1fr);gap:var(--sp-3);padding:10px 0;border-top:1px solid var(--line);font-size:var(--fs-14)}
+.notes li:first-child{border-top:0;padding-top:2px}
+.notes time{color:var(--muted);font-size:var(--fs-13)}
+.addnote{display:flex;gap:var(--sp-2);margin:var(--sp-4) 0 0}
+.addnote input{flex:1 1 auto;min-width:0}
+@media(max-width:640px){.notes li{grid-template-columns:minmax(0,1fr);gap:2px}}
+
+/* the to-do strip: what is left before an area works */
+.todo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-3) var(--sp-5);margin:0 0 var(--sp-4);padding:var(--sp-4) var(--sp-5);border-radius:var(--r2);background:var(--gold-soft);color:var(--ink)}
+.todo p{margin:0}
+.todo b{color:var(--gold)}
+.todo .btn{background:var(--surface);color:var(--ink);border-color:transparent}
+
+/* the More menu: a popover placed under its button by app.js (centred on the screen without script) */
+.rmenu{position:fixed;inset:0;margin:auto;height:fit-content;min-width:15rem;max-width:calc(100vw - 16px);padding:8px;border:0;border-radius:var(--r2);background:var(--bar);color:var(--ink);box-shadow:var(--lift)}
+.rmenu.placed{inset:auto;margin:0}
+.rmenu :is(a,button){display:flex;width:100%;min-height:44px;align-items:center;justify-content:flex-start;padding:0 14px;border:0;border-radius:var(--r-pill);background:none;color:var(--ink);font:500 var(--fs-14) var(--f-sans);text-align:left;text-decoration:none;white-space:normal;cursor:pointer}
+.rmenu :is(a,button):is(:hover,:focus-visible){background:var(--surface-2);filter:none;text-decoration:none}
+.rmenu :is(a,button):focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.rmenu form{display:contents}
+.rmenu hr{border:0;border-top:1px solid var(--line);margin:6px 10px}
+.rmenu .danger{color:var(--bad)}
+
+/* dialogs: heading, short line, the form centred, Cancel and the form's own button */
+.mcard>header.dh{display:block;text-align:center;margin:0 0 var(--sp-5)}
+.dh h2{font:600 var(--fs-20)/1.25 var(--f-sans);letter-spacing:-.015em;color:var(--ink)}
+.dh p{margin:var(--sp-2) 0 0;color:var(--muted);font-size:var(--fs-14)}
+dialog.dlg .f{margin-inline:auto}
+dialog.dlg .f>p.muted{font-size:var(--fs-13);text-align:center}
+.dfoot{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--sp-3)}
+.f>.dfoot{grid-column:1/-1;margin-top:var(--sp-2)}
+.dfoot>:is(.btn,button){min-width:8rem;justify-self:auto;width:auto}
+.dlg-alt{margin:var(--sp-4) 0 0;text-align:center;font-size:var(--fs-13)}
+.mcard.danger{background:var(--bad-soft)}
+dialog.dlg details{text-align:center}
+/* without script: the dialog an opener links to shows as the page's :target */
+dialog.dlg:target:not([open]){display:block;position:fixed;inset:0;margin:auto;height:fit-content;z-index:60;box-shadow:0 0 0 100vmax rgba(4,10,12,.6)}
+
+/* the side panel: a full-height sheet on the right for groups whose choices need explaining */
+dialog.sheet{position:fixed;inset:0 0 0 auto;margin:0;width:min(560px,100vw);height:100vh;max-height:100vh}
+dialog.sheet[open]{animation:sheet-in .24s var(--ease)}
+@keyframes sheet-in{from{transform:translateX(32px);opacity:0}}
+dialog.sheet:target:not([open]){inset:0 0 0 auto;height:100vh}
+dialog.sheet .mcard{display:flex;flex-direction:column;height:100%;max-height:none;border-radius:var(--r4) 0 0 var(--r4);padding:var(--sp-6)}
+.mcard>header.sh-h{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--sp-4);text-align:left}
+.sheetf{display:flex;flex-direction:column;gap:var(--sp-5);flex:1 1 auto;min-height:0}
+.sheetf>.f{max-width:none}
+.sheet-foot{margin-top:auto;padding-top:var(--sp-4);justify-content:flex-end}
+.shsec h2,.shsec h3,.rcards legend{margin:0;padding:0;font:600 12px/1.3 var(--f-sans);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.shsec p{margin:var(--sp-1) 0 0;font-size:var(--fs-13)}
+.rcards{display:grid;gap:var(--sp-2);margin:0;padding:0;border:0;min-width:0}
+.rcards legend{margin-bottom:var(--sp-2)}
+.rcards .src{margin-left:6px;text-transform:none;letter-spacing:0}
+.rcard{display:flex;align-items:flex-start;gap:var(--sp-3);padding:14px 16px;border-radius:var(--r1);background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--line);text-align:left;cursor:pointer}
+.rcard:has(input:checked){background:var(--brand-soft);box-shadow:inset 0 0 0 2px var(--brand)}
+.rcard:has(input:focus-visible){outline:2px solid var(--focus);outline-offset:2px}
+.rcard input{flex:none;margin-top:2px}
+.rcard b{display:block;font-weight:600}
+.rcard small{display:block;margin-top:2px;color:var(--ink-2);font-size:var(--fs-13);line-height:1.4}
+@media(max-width:640px){dialog.sheet .mcard{border-radius:0;padding:var(--sp-5)}}
+
+/* first-time setup: one centred form, plain section headings */
+.f.firstrun{margin-inline:auto;padding:var(--sp-6);max-width:calc(var(--form-w) + 2*var(--sp-6))}
+.f.firstrun .shsec{grid-column:1/-1;text-align:center;margin-top:var(--sp-3)}
+.f.firstrun .shsec:first-of-type{margin-top:0}
+.firstrun-note{text-align:center;font-size:var(--fs-13)}
+
+/* the Settings index: the whole card is the link */
+a.scard{display:block;color:var(--ink);text-decoration:none;transition:background .15s var(--ease)}
+a.scard:hover{background:var(--surface-2);text-decoration:none}
+a.scard:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+.scard .go{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:var(--r-pill);background:var(--surface-2);color:var(--muted)}
+a.scard:hover .go{background:var(--surface-3);color:var(--ink)}
+.scard>.btn{margin-top:var(--sp-3);pointer-events:none}
+.toolrow{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);margin:var(--sp-2) 0 var(--sp-6);padding:0 var(--sp-1)}
+.toolrow b{margin-right:var(--sp-2)}
+.ibtn.copied{background:var(--brand-soft);color:var(--brand-ink)}
+dl.kv>div:has(>dd.cbv)>dt{flex:none;min-width:8.5rem}
+/* without script a menu item only changes the #target: the open menu gives way to the dialog it named */
+:root:has(dialog.dlg:target:not([open])) .rmenu:popover-open{display:none}
+/* a browser without popover: the More menu's items stay in the action bar as a row of plain buttons */
+@supports not selector(:popover-open){
+  .rmenu{position:static;inset:auto;margin:0;min-width:0;max-width:none;padding:0;background:none;box-shadow:none;display:flex;flex-wrap:wrap;gap:var(--sp-2)}
+  .rmenu :is(a,button){width:auto;min-height:36px}
+  .rmenu hr{display:none}
+  .btn.more{display:none}
+}
+/* the side panel reads down its left edge, like its radio cards */
+.sheetf .f,.sheetf .f :is(label,legend,small,p){text-align:left}
+.sheetf .f :is(input:not([type=checkbox]):not([type=radio]),select,textarea){text-align:left;text-align-last:auto}
+.sheetf .f label.ck{justify-content:flex-start}
+/* the pin keeps the desktop rail open; in the phone drawer it has nothing to do */
+@media(max-width:900px){.acct .pin{display:none}}

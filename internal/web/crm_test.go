@@ -312,7 +312,8 @@ func TestAccountPageListsTheDevicesOnTheAccount(t *testing.T) {
 	a.adminPost(t, "/admin/accounts/create", url.Values{"flat": {"Flat 5"}, "mac": {"00:E0:4C:68:01:02"}})
 	acct := a.account(t, "Flat 5")
 	page := a.adminGet(t, "/admin/accounts/view?code="+acct.Code)
-	for _, want := range []string{"Devices on this account", "00:E0:4C:68:01:02", "Realtek", "account MAC", "not seen yet", "Equipment register"} {
+	// the read-first Equipment card: the house MAC with its vendor and state, then the register's items
+	for _, want := range []string{`id="c-eq-h">Equipment</h2>`, "00:E0:4C:68:01:02", "Realtek", "House MAC", "not seen yet", "none installed"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("page lacks %q", want)
 		}

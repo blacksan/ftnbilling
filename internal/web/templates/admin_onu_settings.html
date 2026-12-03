@@ -1,16 +1,15 @@
-{{define "admin_onu_settings"}}{{template "ahead" .}}{{template "set_tabs" .}}
+{{define "admin_onu_settings"}}{{template "ahead" .}}{{template "set_banners" .}}
+<div class="ptl">{{template "rf_title" (dict "T" "ONU management" "Pill" (cond .Data.On "On" "Off") "Tone" (cond .Data.On "active" "paused") "Crumb" "ONU management" "Sub" "TR-069")}}
+{{if .Data.On}}<div class="abar"><a class="btn ghost" href="#d-onu-reveal" data-open="d-onu-reveal" aria-haspopup="dialog">Show the password</a>{{template "rf_more" "m-onu"}}<div class="rmenu" id="m-onu" popover role="menu" aria-label="More ONU management actions"><a role="menuitem" class="danger" href="#d-onu-rotate" data-open="d-onu-rotate" aria-haspopup="dialog">Make a new password</a></div></div>{{end}}</div>
 {{if not .Data.On}}<div class="flash">ONU management is off on this server.</div>{{else}}
 <div class="deck">
-<section class="panel nospan"><h2>What the ONUs connect to</h2>
-<table><tr><td>ACS URL</td><td><code>{{.Data.URL}}</code></td></tr>
-<tr><td>Username</td><td><code>{{.Data.User}}</code></td></tr>
-<tr><td>Password</td><td>{{if .Data.Pass}}<code>{{.Data.Pass}}</code>{{else}}<span class="muted">hidden</span>{{end}}</td></tr>
-<tr><td>Inform every</td><td>{{.Data.Interval}} seconds</td></tr>
-<tr><td>Management VLAN</td><td>{{.Data.Default}} by default, set per router on its ONUs tab</td></tr></table>
-<p class="muted">The ACS listens on the tunnel address only; only router management networks are accepted.</p>
-<form method="post" action="/admin/settings/onu/reveal" class="f mt-3"><input type="hidden" name="_csrf" value="{{.CSRF}}"><label class="field">Your password<input type="password" name="current_password" autocomplete="current-password" required></label>
-<button class="ghost">Show the password</button><button class="danger-ghost" formaction="/admin/settings/onu/rotate" data-confirm="Make a new password? Every ONU stops reporting until the OLT profile has it.">Make a new password</button></form>
-<p class="muted mt-2">A new password stops every ONU until its OLT profile has it.</p></section>
+<section class="panel rc nospan" aria-labelledby="acs-h"><header class="ch">{{template "chic" "equipment"}}<h2 id="acs-h">What the ONUs connect to</h2></header>
+<dl class="kv"><div><dt>ACS URL</dt><dd class="cbv"><code>{{.Data.URL}}</code><button type="button" class="ibtn sm" data-copy="{{.Data.URL}}" aria-label="Copy the ACS URL" title="Copy">{{template "si" "copy"}}</button></dd></div>
+<div><dt>Username</dt><dd><code>{{.Data.User}}</code></dd></div>
+<div><dt>Password</dt><dd>{{if .Data.Pass}}<code>{{.Data.Pass}}</code>{{else}}<span class="dots" aria-hidden="true">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</span> hidden{{end}}</dd></div>
+<div><dt>Inform every</dt><dd>{{.Data.Interval}} seconds</dd></div>
+<div><dt>Management VLAN</dt><dd>{{.Data.Default}} by default, set per router on its ONUs tab</dd></div></dl>
+<p class="muted rc-note">The ACS listens on the tunnel address only; only router management networks are accepted. A new password stops every ONU until its OLT profile has it.</p></section>
 <section class="panel"><h2>Set up the OLT</h2>
 <p>Once per OLT profile. Each router also needs its management network (ONUs tab, or a new join line).</p>
 <h3>V-SOL</h3><ol>
@@ -21,5 +20,9 @@
 <h3>ZTE</h3><p>On the ONU template set a TR069 WAN on the management VLAN with DHCP, plus the ACS URL, username and password. Newer boxes also have a TR-069 page under Management.</p>
 <h3>Huawei</h3><p>In the line or service profile add a TR069 WAN on the management VLAN with DHCP, and set the ACS URL, username and password (OMCI or the ONT web page). Some models take the URL only from DHCP option 43, which the router already sends.</p>
 </section>
-</div>{{end}}
+</div>
+<dialog class="modal dlg" id="d-onu-reveal" aria-labelledby="d-onu-reveal-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-onu-reveal" "T" "Show the password" "S" "Your password shows the ONU login once, on this page.")}}
+<form method="post" action="/admin/settings/onu/reveal" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><label class="field">Your password<input type="password" name="current_password" autocomplete="current-password" required></label>{{template "dlg_foot" (dict "B" "Show the password")}}</form></div></dialog>
+<dialog class="modal dlg" id="d-onu-rotate" aria-labelledby="d-onu-rotate-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-onu-rotate" "T" "Make a new password" "S" "A new password stops every ONU until its OLT profile has it.")}}
+<form method="post" action="/admin/settings/onu/rotate" class="f" data-confirm="Make a new password? Every ONU stops reporting until the OLT profile has it."><input type="hidden" name="_csrf" value="{{.CSRF}}"><label class="field">Your password<input type="password" name="current_password" autocomplete="current-password" required></label>{{template "dlg_foot" (dict "B" "Make a new password" "Danger" true)}}</form></div></dialog>{{end}}
 {{template "afoot" .}}{{end}}

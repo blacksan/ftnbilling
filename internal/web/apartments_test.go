@@ -494,16 +494,19 @@ func TestAccountDetailsKeepHouseNumberAndApartmentCardIsOnlyPlace(t *testing.T) 
 	}
 
 	page := m.adminGet(t, "/admin/accounts/view?code="+got.Code)
-	i := strings.Index(page, "<h2>Details</h2>")
-	j := strings.Index(page, "<h2>Apartment and house number</h2>")
+	// read first: the details and the move each live in their own dialog
+	i := strings.Index(page, `<dialog class="modal dlg" id="d-details"`)
+	j := strings.Index(page, `<dialog class="modal dlg" id="d-move"`)
 	if i < 0 || j < 0 {
-		t.Fatalf("cards missing: %d %d", i, j)
+		t.Fatalf("dialogs missing: %d %d", i, j)
 	}
-	if strings.Contains(page[i:j], `name="flat"`) || strings.Contains(page[i:j], "House number<input") {
-		t.Error("Details card still has a house number field")
+	details := page[i:]
+	details = details[:strings.Index(details, "</dialog>")]
+	if strings.Contains(details, `name="flat"`) || strings.Contains(details, "House number<input") {
+		t.Error("the Details form still has a house number field")
 	}
 	card := page[j:]
-	if k := strings.Index(card, "</section>"); k > 0 {
+	if k := strings.Index(card, "</dialog>"); k > 0 {
 		card = card[:k]
 	}
 	for _, want := range []string{`name="apartment_id" required data-apt-select`, `name="unit"`, `data-router-select`, `data-apt-move`, `data-routers="`, `data-router-names="`} {

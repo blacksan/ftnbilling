@@ -168,10 +168,21 @@
   if (location.search.indexOf("add=1") >= 0) { var ar = $("#addrouter"); if (ar) setTimeout(function () { openDlg(ar); }, 50); }
 
   /* ---- dialogs ------------------------------------------------------------------ */
-  function openDlg(d) {
+  function openDlg(d, opener) {
     if (!d) return;
+    /* focus goes back to what opened the dialog; an item of a closed More menu hands it to the menu's button */
+    var from = opener || doc.activeElement;
+    var pop = from && from.closest && from.closest("[popover]");
+    if (pop) { from = $('[popovertarget="' + pop.id + '"]') || from; try { pop.hidePopover(); } catch (err) {} }
+    d.__from = from;
+    if (!d.__ret) {
+      d.__ret = true;
+      d.addEventListener("close", function () { var b = d.__from; if (b && b.isConnected && b.focus) setTimeout(function () { b.focus(); }, 0); });
+    }
     if (!d.open) d.showModal();
-    var f = d.querySelector("[autofocus],input:not([type=hidden]):not([type=radio]),select,textarea");
+    var f = (d.classList.contains("sheet") && d.querySelector("input[type=radio]:checked"))
+      || d.querySelector("[autofocus],input:not([type=hidden]):not([type=radio]):not([type=checkbox]):not([disabled]),select,textarea")
+      || d.querySelector("input[type=radio]:checked,input[type=radio],button:not([disabled]):not([data-close]),a[href]:not([data-close])");
     if (f) setTimeout(function () { f.focus(); }, 30);
     d.dispatchEvent(new CustomEvent("ftn:open"));
   }
@@ -195,10 +206,10 @@
       } else if (dlg) {
         var f0 = $("form", dlg); if (f0) aptsFor(f0, ""); // not from a device row: show every apartment again
       }
-      openDlg(dlg); return;
+      openDlg(dlg, o); return;
     }
     var c = e.target.closest("[data-close]");
-    if (c) { var d = c.closest("dialog"); if (d) d.close(); return; }
+    if (c) { e.preventDefault(); var d = c.closest("dialog"); if (d) d.close(); return; }
     if (e.target.tagName === "DIALOG" && e.target.open) e.target.close();
   });
 
@@ -209,6 +220,64 @@
     setTimeout(function () { n.click(); }, 60);
   });
   doc.addEventListener("click", function (e) { if (e.target.closest("[data-print]")) window.print(); });
+
+  /* Read-first pages (admin_readfirst.html). A dialog opened from a link to its #id (a bookmark, or a page loaded
+     with the hash) opens as a modal too. A form sent from a dialog is remembered for one page load: when the answer
+     comes back as an error, the same dialog opens again with the error at its top, so it is not lost behind it. */
+  (function () {
+    var h = location.hash && location.hash.length > 1 ? $(location.hash) : null;
+    if (h && h.tagName === "DIALOG" && h.classList.contains("dlg")) {
+      try { history.replaceState(null, "", location.pathname + location.search); } catch (err) {}
+      setTimeout(function () { openDlg(h); }, 60);
+    }
+    var KEY = "ftn-dlg";
+    doc.addEventListener("submit", function (e) {
+      var d = e.target.closest && e.target.closest("dialog.dlg");
+      if (!d || e.defaultPrevented || !d.id) return;
+      try { sessionStorage.setItem(KEY, JSON.stringify({ p: location.pathname + location.search, id: d.id, t: Date.now() })); } catch (err) {}
+    });
+    var memo = null;
+    try { memo = JSON.parse(sessionStorage.getItem(KEY) || "null"); sessionStorage.removeItem(KEY); } catch (err) {}
+    var fl = $("[data-flash]");
+    /* the flash's ?msg= was already taken off the address above, so path and query compare as they were sent */
+    if (memo && fl && fl.classList.contains("bad") && memo.p === location.pathname + location.search && Date.now() - (memo.t || 0) < 60000) {
+      var dl = $("#" + memo.id);
+      if (dl && dl.tagName === "DIALOG") {
+        var box = $(".mcard", dl) || dl, note = el("div", "flash bad", fl.textContent);
+        note.setAttribute("role", "alert");
+        var head = $("header", box);
+        if (head && head.nextSibling) box.insertBefore(note, head.nextSibling); else box.insertBefore(note, box.firstChild);
+        setTimeout(function () { openDlg(dl); }, 80);
+      }
+    }
+  })();
+
+  /* More menus: a native popover under its button. Arrow keys, Home and End move between the items; Escape and a
+     click outside close it (the browser does that). */
+  $$(".rmenu[popover]").forEach(function (m) {
+    var btn = $('[popovertarget="' + m.id + '"]');
+    function items() { return $$('[role=menuitem]', m).filter(function (x) { return !x.disabled; }); }
+    m.addEventListener("toggle", function (e) {
+      var open = e.newState === "open";
+      if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
+      if (!open || !btn) return;
+      var r = btn.getBoundingClientRect(), w = m.offsetWidth, vw = doc.documentElement.clientWidth, vh = window.innerHeight;
+      var left = Math.max(8, Math.min(r.right - w, vw - w - 8)), top = r.bottom + 6;
+      if (top + m.offsetHeight > vh - 8) top = Math.max(8, r.top - m.offsetHeight - 6);
+      m.style.left = left + "px"; m.style.top = top + "px"; m.classList.add("placed");
+      var first = items()[0]; if (first) first.focus();
+    });
+    m.addEventListener("keydown", function (e) {
+      var l = items(), i = l.indexOf(doc.activeElement), n = -1;
+      if (e.key === "ArrowDown") n = (i + 1) % l.length;
+      else if (e.key === "ArrowUp") n = (i - 1 + l.length) % l.length;
+      else if (e.key === "Home") n = 0;
+      else if (e.key === "End") n = l.length - 1;
+      else if (e.key === "Tab") { try { m.hidePopover(); } catch (err) {} return; }
+      if (n < 0 || !l.length) return;
+      e.preventDefault(); l[n].focus();
+    });
+  });
 
   /* A native confirm for the simple "are you sure" buttons and forms. */
   doc.addEventListener("submit", function (e) {
@@ -284,7 +353,11 @@
     var b = e.target.closest("[data-copy],[data-copy-from]"); if (!b) return;
     var text = b.getAttribute("data-copy");
     if (text == null) { var src = $(b.getAttribute("data-copy-from")); text = src ? (src.value != null ? src.value : src.textContent) : ""; }
-    function ok() { var o = b.textContent; b.textContent = "Copied"; toast("Copied to the clipboard"); setTimeout(function () { b.textContent = o; }, 1600); }
+    function ok() {
+      toast("Copied to the clipboard");
+      if (b.classList.contains("ibtn")) { b.classList.add("copied"); setTimeout(function () { b.classList.remove("copied"); }, 1600); return; } /* icon-only: keep the icon */
+      var o = b.textContent; b.textContent = "Copied"; setTimeout(function () { b.textContent = o; }, 1600);
+    }
     if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(ok, function () { fallback(); });
     else fallback();
     function fallback() {

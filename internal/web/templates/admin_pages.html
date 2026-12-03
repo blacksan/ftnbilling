@@ -90,55 +90,51 @@
 {{template "afoot" .}}{{end}}
 
 {{define "admin_account"}}{{template "ahead" .}}{{$A := .Data.A}}{{$d := .}}{{$tab := .Data.Tab}}
-<div class="rhead"><span class="pill {{.Data.State}}">{{label .Data.State}}</span>{{if $A.MACConflict}}<a class="pill failed" href="#replace-ont" title="Another house uses this MAC. Replace the ONU below.">MAC conflict</a>{{end}}{{if .Multi}}<span class="muted">Router: {{.Data.AcctSite}}</span>{{end}}</div>
+{{/* Read first: the page shows values; every form lives in a dialog opened by its button (admin_readfirst.html). */}}
+<div class="ptl"><div class="ptl-t"><div class="ptl-h"><p class="ptl-n" aria-hidden="true">{{.Detail}}</p></div>
+<p class="ptl-s"><span class="pill {{.Data.State}}">{{label .Data.State}}</span>{{if $A.MACConflict}} <a class="pill failed" href="#replace-ont" data-open="replace-ont" aria-haspopup="dialog" title="Another house uses this MAC. Replace the ONU.">MAC conflict</a>{{end}} <span>{{.Data.Lead}}</span>{{if .Multi}} <span>&middot; router {{.Data.AcctSite}}</span>{{end}}</p></div>
+<div class="abar"><a class="btn" href="#d-plan" data-open="d-plan" aria-haspopup="dialog">Change plan</a><a class="btn ghost" href="#d-time" data-open="d-time" aria-haspopup="dialog">Add time</a>
+<form method="post" action="/admin/accounts/suspend"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$A.ID}}"><input type="hidden" name="suspend" value="{{if $A.Suspended}}0{{else}}1{{end}}"><button class="ghost">{{if $A.Suspended}}Resume{{else}}Suspend{{end}}</button></form>
+{{template "rf_more" "m-acct"}}<div class="rmenu" id="m-acct" popover role="menu" aria-label="More actions for this subscriber">
+<a role="menuitem" href="#replace-ont" data-open="replace-ont" aria-haspopup="dialog">Replace the ONU</a>
+{{if .CanWrite}}<a role="menuitem" href="#d-move" data-open="d-move" aria-haspopup="dialog">Move to another house</a>{{end}}
+{{if .Data.Cust.ID}}<a role="menuitem" href="#d-moveout" data-open="d-moveout" aria-haspopup="dialog">Tenant moved out</a>{{end}}
+<a role="menuitem" href="#d-link" data-open="d-link" aria-haspopup="dialog">{{if .Data.Cust.ID}}Replace the customer record{{else}}Link a customer record{{end}}</a>
+<a role="menuitem" href="#d-endplan" data-open="d-endplan" aria-haspopup="dialog">End plan now</a>
+<hr><a role="menuitem" class="danger" href="#d-delete" data-open="d-delete" aria-haspopup="dialog">Delete account</a></div></div></div>
 <div class="stats">
 {{template "stat" (dict "K" "Plan" "V" (cond (ne .Data.Pkg.Name "") .Data.Pkg.Name "None") "S" (cond (ne .Data.Pkg.Name "") (printf "%d Mbps" .Data.Pkg.SpeedMbps) "no plan yet") "Icon" "packages" "Feature" true)}}
 {{template "stat" (dict "K" "Expires" "V" (cond $A.Suspended "Suspended" (cond $A.ExpiresAt.IsZero "Not started" (left $A.ExpiresAt))) "S" (cond $A.ExpiresAt.IsZero "pays to start" (eat $A.ExpiresAt)) "Icon" "clock" "Tone" (cond $A.Suspended "bad" (cond (and (not $A.ExpiresAt.IsZero) (endsSoon $A.ExpiresAt)) "warn" "")))}}
+{{$lp := false}}{{range .Data.Payments}}{{if and (not $lp) (eq .Status "applied") (gt .AmountKES 0)}}{{$lp = .}}{{end}}{{end}}
+{{if $lp}}{{template "stat" (dict "K" "Last payment" "V" (kes $lp.AmountKES) "S" (printf "%s, %s" (eat $lp.PaidAt) (method $lp.Method)) "Icon" "payments" "Href" (printf "/admin/accounts/view?code=%s&tab=payments" $A.Code))}}{{else}}{{template "stat" (dict "K" "Last payment" "V" "None" "S" "no payment yet" "Icon" "payments")}}{{end}}
 {{template "stat" (dict "K" "On router" "V" (cond $A.Suspended "Cut off" (cond .Data.RS.InSync "In sync" "Catching up")) "S" (cond $A.Suspended "suspended by the team" (printf "lease %s" .Data.RS.LeaseStatus)) "Icon" "sites" "Tone" (cond $A.Suspended "bad" (cond .Data.RS.InSync "ok" "warn")))}}
 </div>
 <nav class="tabs" aria-label="Customer sections">{{range $t := (seq "overview|Overview" "payments|Payments" "usage|Usage" "events|Events")}}{{$k := index (split $t "|") 0}}{{$l := index (split $t "|") 1}}<a class="tab" href="/admin/accounts/view?code={{$A.Code}}&amp;tab={{$k}}"{{if eq $k $tab}} aria-current="page"{{end}}>{{$l}}</a>{{end}}</nav>
 {{if eq $tab "overview"}}
 {{if .Data.OLTMACWarn}}<div class="flag warn" role="alert">{{.Data.OLTMACWarn}}</div>{{end}}
-<div class="deck">
-<section class="panel"><h2>Details</h2><form method="post" action="/admin/accounts/update" class="mt-3 f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$A.ID}}">
-<div class="two"><label class="field">Tenant<input name="tenant" value="{{$A.Tenant}}"></label><label class="field half">Phone<input name="phone" value="{{$A.Phone}}" inputmode="tel"></label><label class="field half">WhatsApp<input name="whatsapp" value="{{$A.WhatsApp}}" inputmode="tel" placeholder="e.g. 0712 345 678"></label></div>
-<div class="two"><label class="ck half"><input type="checkbox" name="wa_same" value="1"{{if $A.WASamePhone}} checked{{end}}> WhatsApp is the same as the phone</label>
-<label class="ck half"><input type="checkbox" name="wa_optout" value="1"{{if $A.WAOptOut}} checked{{end}}> Tenant opted out of WhatsApp messages</label></div>
-<label class="field">Notes<textarea name="notes" rows="2" maxlength="300">{{$A.Notes}}</textarea></label><button>Save details</button></form></section>
-{{template "onu_card" .}}
-<section class="panel{{if .Data.OLTMACWarn}} hl{{end}}" id="replace-ont"><h2>Replace the ONU</h2><p class="muted u-sub">Updates the router to the new ONU's WAN MAC and ends the session on the old one.</p>
-{{if .Data.ONUStock}}<form method="post" action="/admin/accounts/swaponu" class="f" data-confirm="Swap the ONU of this house? The router switches to the new ONU's WAN MAC. The old ONU is unlinked and factory-reset at its next check-in."><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$A.ID}}"><div class="two"><label class="field">New ONU from the register<select name="equipment">{{range .Data.ONUStock}}<option value="{{.ID}}">{{.Serial}} {{.MAC}}</option>{{end}}</select></label><label class="field">Old ONU becomes<select name="old"><option value="returned">returned</option><option value="faulty">faulty</option><option value="in_stock">in stock (only after it was reset)</option><option value="retired">retired</option></select></label></div><button>Swap ONU</button></form>
-<details class="mt-3"><summary>The new ONU is not in the register: enter its MAC by hand</summary>{{else}}<details open><summary>Enter the new ONU's MAC</summary>{{end}}
-<form method="post" action="/admin/accounts/mac" class="f mt-3"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$A.ID}}">
-<label class="field">New ONU WAN MAC<input name="mac" placeholder="e.g. AA:BB:CC:DD:EE:FF" required class="mono"></label><button>Change MAC</button></form>
-<p class="muted u-mt3">The New devices page lists what the router sees: <a href="/admin/devices">pick a MAC there</a> and attach it to this house.</p></details></section>
-<section class="panel"><h2>Actions</h2><div class="mt-3 row">
-<form method="post" action="/admin/accounts/suspend" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$A.ID}}"><input type="hidden" name="suspend" value="{{if $A.Suspended}}0{{else}}1{{end}}"><button class="ghost">{{if $A.Suspended}}Unsuspend{{else}}Suspend{{end}}</button></form>
-</div>
-<form method="post" action="/admin/accounts/extend" class="mt-4 f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$A.ID}}">
-<label class="field half">Free grant<select name="package">{{range .Data.Pkgs}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label><label class="field half">Reason<input name="note" placeholder="optional"></label>
-<label class="ck"><input type="checkbox" name="force" value="1"> apply even if lower speed</label><button>Add time</button></form></section>
-<section class="panel"><h2>Change plan</h2><p class="muted u-sub">No payment is recorded. The session restarts at the new speed.</p>
-<form method="post" action="/admin/accounts/package" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$A.ID}}">
-<label class="field">New plan<select name="package">{{$cur := $A.PackageID}}{{range .Data.Pkgs}}<option value="{{.ID}}"{{if eq .ID $cur}} selected{{end}}>{{.Name}} ({{.SpeedMbps}} Mbps)</option>{{end}}</select></label>
-<label class="field">Time<select name="mode"><option value="keep">keep current expiry</option><option value="fresh">start fresh from now</option></select></label><button>Change plan</button></form>
-<form class="f mt-3" method="post" action="/admin/accounts/endplan" data-confirm="End the current plan now? The house goes offline."><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$A.ID}}"><button class="ghost">End plan now</button><p class="muted">Expires it at once. Record any refund in Payments.</p></form></section>
-<section class="panel"><h2>Apartment and house number</h2>
-<p class="u-sub">{{if $A.ApartmentID}}<a href="/admin/apartments/view?id={{$A.ApartmentID}}">{{.Data.AptName}}</a> &middot; house number <b>{{$A.Unit}}</b> &middot; router {{.Data.AcctSite}}{{else}}<span class="bad">No apartment yet.</span>{{end}}</p>
 {{if .Data.Problem}}<p class="flash bad" role="status">{{.Data.Problem}}</p>{{end}}
-{{if .CanWrite}}<p class="muted u-mb3">Change the apartment and house number here. Pick another router to move the house: the lease and queue move to it (the ONU must be on its network).</p>
-<form method="post" action="/admin/accounts/apartment" class="f" data-apt-move data-confirm="Move this customer? The old router loses their lease and queue."><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$A.ID}}">
-<div class="two"><label class="field">Apartment<select name="apartment_id" required data-apt-select>{{$cur := $A.ApartmentID}}{{range .Data.AptOpts}}<option value="{{.ID}}" data-routers="{{range $i, $r := .Routers}}{{if $i}},{{end}}{{$r}}{{end}}" data-address="{{.Address}}" data-subs="{{.Subscribers}}" data-router-names="{{range $i, $r := .RouterNames}}{{if $i}}, {{end}}{{$r}}{{end}}"{{if eq .ID $cur}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
-<label class="field">House number<input name="unit" value="{{$A.Unit}}" required autocomplete="off"></label></div>
-<label class="field" data-router-field>Router<select name="site" data-router-select><option value="">Automatic (the apartment's only router)</option>{{range .Sites}}<option value="{{.ID}}"{{if eq .ID $A.SiteID}} selected{{end}}>{{.Name}}</option>{{end}}</select><span class="hint" data-router-hint>Only routers serving the chosen apartment.</span></label>
-<button>Save apartment and house number</button></form>{{end}}</section>
-{{template "acct_cards_top" .}}
-</div>
-{{template "acct_cards" .}}
 <div class="deck">
-{{template "acct_notes" .}}
-<section class="panel danger"><h2 class="bad">Delete account</h2><p class="muted u-sub">Removes the house and its router entries. Payments stay in the ledger. Type the account code <b>{{$A.Code}}</b> to confirm.</p>
-<form method="post" action="/admin/accounts/delete" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$A.ID}}"><input class="upper" name="confirm" placeholder="type code" required autocomplete="off" aria-label="Account code"><button>Delete account</button></form></section>
+<section class="panel rc" aria-labelledby="c-sub-h"><header class="ch">{{template "chic" "accounts"}}<h2 id="c-sub-h">Subscriber</h2><a class="ibtn sm" href="#d-details" data-open="d-details" aria-haspopup="dialog" aria-label="Edit the subscriber" title="Edit">{{template "si" "pencil"}}</a></header>
+<dl class="kv"><div><dt>Tenant</dt><dd>{{if $A.Tenant}}{{$A.Tenant}}{{else}}<span class="muted">vacant</span>{{end}}</dd></div>
+<div><dt>Phone</dt><dd>{{if $A.Phone}}{{phone $A.Phone}}{{else}}<span class="muted">not set</span>{{end}}</dd></div>
+<div><dt>WhatsApp</dt><dd>{{if $A.WASamePhone}}same as phone{{else if $A.WhatsApp}}{{phone $A.WhatsApp}}{{else}}<span class="muted">none</span>{{end}}{{if $A.WAOptOut}} &middot; <span class="unset">opted out</span>{{end}}</dd></div>
+<div><dt>Customer record</dt><dd>{{if .Data.Cust.ID}}<a href="/admin/customers/view?id={{.Data.Cust.ID}}">{{.Data.Cust.Name}}</a>{{else}}<span class="muted">{{if $A.Tenant}}not linked{{else}}vacant{{end}}</span>{{end}}</dd></div>
+{{if $A.Notes}}<div><dt>Account note</dt><dd class="pre">{{$A.Notes}}</dd></div>{{end}}</dl></section>
+<section class="panel rc" aria-labelledby="c-loc-h"><header class="ch">{{template "chic" "apartments"}}<h2 id="c-loc-h">Location</h2><a class="ibtn sm" href="#d-location" data-open="d-location" aria-haspopup="dialog" aria-label="Edit the location" title="Edit">{{template "si" "pencil"}}</a></header>
+<dl class="kv"><div><dt>Apartment</dt><dd>{{if $A.ApartmentID}}<a href="/admin/apartments/view?id={{$A.ApartmentID}}">{{.Data.AptName}}</a>{{else}}<span class="bad">No apartment yet</span>{{end}}</dd></div>
+<div><dt>House</dt><dd>{{if $A.Unit}}{{$A.Unit}}{{else}}<span class="muted">not set</span>{{end}}{{if $A.Floor}} &middot; floor {{$A.Floor}}{{end}}</dd></div>
+<div><dt>Fibre box</dt><dd>{{if or $A.ODB $A.SplitterID}}{{if $A.ODB}}ODB {{$A.ODB}}{{end}}{{range .Data.Splitters}}{{if eq .ID $A.SplitterID}}{{if $A.ODB}} &middot; {{end}}splitter {{if .Serial}}{{.Serial}}{{else}}{{.Model}}{{end}}{{end}}{{end}}{{if $A.SplitterPort}} &middot; port {{$A.SplitterPort}}{{end}}{{else}}<span class="muted">not recorded</span>{{end}}</dd></div>
+<div><dt>Router</dt><dd>{{.Data.AcctSite}}</dd></div></dl></section>
+<section class="panel rc{{if .Data.OLTMACWarn}} hl{{end}}" aria-labelledby="c-eq-h"><header class="ch">{{template "chic" "equipment"}}<h2 id="c-eq-h">Equipment</h2><span class="ch-acts"><a class="ch-act" href="#replace-ont" data-open="replace-ont" aria-haspopup="dialog">Replace ONU</a>{{if .Data.Stock}}<a class="ch-act" href="#d-install" data-open="d-install" aria-haspopup="dialog">Install</a>{{end}}</span></header>
+<dl class="kv">{{with .Data.AcctDev}}<div><dt>House MAC</dt><dd><span class="mono">{{.MAC}}</span>{{if .Vendor}} &middot; <span{{with vendorTip .MAC}} title="{{.}}"{{end}}>{{.Vendor}}</span>{{end}}</dd></div>
+<div><dt>Seen</dt><dd><span class="pill {{if .Online}}online{{else}}offline{{end}}">{{if .Online}}Online{{else}}Offline{{end}}</span> {{if .LastSeen.IsZero}}not seen yet{{else}}{{eats .LastSeen}}{{end}}{{if .Port}} &middot; port {{.Port}}{{end}}</dd></div>
+{{else}}<div><dt>House MAC</dt><dd><span class="muted">no MAC bound yet</span></dd></div>{{end}}
+{{range .Data.Equip}}<div><dt>{{kindName .Kind}}</dt><dd><a href="/admin/equipment/view?id={{.ID}}">{{if .Serial}}{{.Serial}}{{else}}(no serial){{end}}</a>{{if .MAC}} &middot; <span class="mono">{{.MAC}}</span>{{end}}{{if .Model}} &middot; {{.Model}}{{end}} <span class="pill {{.Status}}">{{label (eqStat .Status)}}</span> <a class="ch-act" href="#d-rm-{{.ID}}" data-open="d-rm-{{.ID}}" aria-haspopup="dialog" aria-label="Remove {{kindName .Kind}} {{.Serial}}">Remove</a>{{with index $d.Data.Place .ID}}{{if .OLTName}}<br><span class="muted">{{.OLTName}}{{if .PONPort}}, PON {{.PONPort}}{{end}}</span>{{end}}{{range .Warnings}}<br><span class="eqwarn u-warn" role="note">{{.}}</span>{{end}}{{end}}</dd></div>
+{{else}}<div><dt>Other equipment</dt><dd><span class="muted">none installed</span></dd></div>{{end}}</dl></section>
+{{template "onu_card" .}}
+<section class="panel rc" aria-labelledby="c-notes-h"><header class="ch">{{template "chic" "messages"}}<h2 id="c-notes-h">Notes</h2><a class="ch-act" href="/admin/accounts/view?code={{$A.Code}}&amp;tab=events">All events</a></header>
+{{if .Data.Notes}}<ul class="notes">{{range .Data.Notes}}<li><time>{{eat .Time}}</time><span>{{.Text}}</span></li>{{end}}</ul>{{else}}<p class="muted rc-note">No notes yet.</p>{{end}}
+<form method="post" action="/admin/accounts/note" class="addnote"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$A.ID}}"><label class="sr" for="note-text">Add a note</label><input id="note-text" name="text" maxlength="1000" placeholder="Add a note, e.g. cable run through the stairwell" required><button class="ghost">Add</button></form></section>
 </div>
 {{else if eq $tab "payments"}}
 {{if .Data.Payments}}<div class="tw"><table class="rs"><thead><tr><th>Paid at</th><th>Receipt</th><th>Method</th><th class="n">Amount</th><th>Plan</th><th>Status</th><th>Note</th></tr></thead><tbody>
@@ -156,6 +152,7 @@
 {{if .Data.Events}}<section class="panel"><ul class="feed">{{range .Data.Events}}<li><time>{{eat .Time}}</time><span>{{.Msg}}</span></li>{{end}}</ul></section>
 {{else}}{{template "empty" (dict "Title" "No events yet" "Text" "Reminders, plan changes and router actions for this house are listed here.")}}{{end}}
 {{end}}
+{{template "acct_dialogs" .}}
 {{template "afoot" .}}{{end}}
 
 {{define "admin_devices"}}{{template "ahead" .}}{{$d := .}}
@@ -332,7 +329,8 @@
 {{else}}{{template "empty" (dict "Title" "No vouchers yet" "Text" "Pick a plan and a number above. The codes print on a sheet you can cut up.")}}{{end}}
 {{template "afoot" .}}{{end}}
 
-{{define "admin_settings"}}{{template "ahead" .}}{{template "set_tabs" .}}
+{{define "admin_settings"}}{{template "ahead" .}}{{template "set_banners" .}}
+<div class="ptl">{{template "rf_title" (dict "T" "General" "Crumb" "General" "Sub" "lifecycle rules, payments, backups and access")}}</div>
 <div class="deck">
 <section class="panel"><h2>Sign-in</h2><p class="muted u-mt2">Passwords, the authenticator, signed-in browsers and phones, and users are managed on <a href="/admin/security">Security</a>. Locked out? On the server run <code>sudo ftnbilling-admin-reset</code> (add <code>--generate</code> for a new random password).</p></section>
 <section class="panel"><h2>Lifecycle rules</h2><table class="mt-2 kvt">
