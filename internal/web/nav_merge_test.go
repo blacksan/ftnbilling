@@ -94,9 +94,30 @@ func TestOldAddressesRedirectToTheirTab(t *testing.T) {
 		t.Errorf("/admin/payments?tab=mpesa: %d", code)
 	}
 	// An old address keeps the role it had: the audit trail is the owner's, and a redirect does not open it.
-	vw := signIn(t, o.ts, o.srv, o.st, seedUser(t, o.srv, o.st, "vic", store.RoleViewer, longPW))
-	if code, _ := locAs(t, o.app, vw, "/admin/audit"); code != 403 {
-		t.Errorf("viewer GET /admin/audit: %d, want 403", code)
+	// (The role check used to sit on /admin/audit itself; it must still refuse before the redirect is written.)
+	for role, br := range map[string]*browser{
+		"viewer":   signIn(t, o.ts, o.srv, o.st, seedUser(t, o.srv, o.st, "vic", store.RoleViewer, longPW)),
+		"operator": signIn(t, o.ts, o.srv, o.st, seedUser(t, o.srv, o.st, "olga", store.RoleOperator, longPW)),
+	} {
+		for _, p := range []string{"/admin/audit", "/admin/audit?q=x"} {
+			if code, loc := locAs(t, o.app, br, p); code != 403 || loc != "" {
+				t.Errorf("%s GET %s: %d %q, want 403 and no Location", role, p, code, loc)
+			}
+		}
+	}
+}
+
+// Without the fleet monitor the Uptime tab is not offered, but its address can still be bookmarked or typed:
+// the handlers behind the tabs must answer rather than fall over, as they did at their own addresses.
+func TestMergedTabsWithoutTheMonitorStillAnswer(t *testing.T) {
+	a := newApp(t, true)
+	for _, p := range []string{"/admin/performance?tab=uptime", "/admin/performance?tab=usage", "/admin/settings/alerts"} {
+		resp := a.admin("GET", p, nil)
+		code := resp.StatusCode
+		resp.Body.Close()
+		if code >= 400 {
+			t.Errorf("GET %s without the monitor: %d", p, code)
+		}
 	}
 }
 
