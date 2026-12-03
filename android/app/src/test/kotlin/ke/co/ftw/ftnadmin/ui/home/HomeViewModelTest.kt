@@ -29,6 +29,7 @@ import java.time.YearMonth
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -143,10 +144,22 @@ class HomeViewModelTest {
         }
     }
 
+    /**
+     * runTest that cancels the view models when the body ends, failed or not: a failed assertion would otherwise leave the
+     * poll loop running, and runTest's final drain of the scheduler would then spin on it forever instead of failing.
+     */
+    private fun runHome(body: suspend TestScope.() -> Unit) = runTest(main.dispatcher) {
+        try {
+            body()
+        } finally {
+            main.cancelViewModels()
+        }
+    }
+
     private fun vm(source: HomeSource, sel: MutableStateFlow<String?> = MutableStateFlow(null)) =
         main.track(HomeViewModel(source, sel, pollMs = 60_000, clock = { now }))
 
-    @Test fun aFailedRouterListShowsAnErrorWithRetryNotASpinner() = runTest(main.dispatcher) {
+    @Test fun aFailedRouterListShowsAnErrorWithRetryNotASpinner() = runHome {
         val src = FakeSource().apply { routersFail = true }
         val vm = vm(src)
         vm.startPolling()
@@ -162,7 +175,7 @@ class HomeViewModelTest {
         vm.stopPolling()
     }
 
-    @Test fun offlineRoutersAreNotAskedButCountAsDown() = runTest(main.dispatcher) {
+    @Test fun offlineRoutersAreNotAskedButCountAsDown() = runHome {
         val src = FakeSource().apply { routerList = listOf(Site(id = "a", online = true), Site(id = "b", online = false)) }
         val vm = vm(src)
         vm.startPolling()
@@ -175,7 +188,7 @@ class HomeViewModelTest {
         vm.stopPolling()
     }
 
-    @Test fun onlyOnePerformanceRunIsInFlight() = runTest(main.dispatcher) {
+    @Test fun onlyOnePerformanceRunIsInFlight() = runHome {
         val gate = CompletableDeferred<Unit>()
         val src = FakeSource().apply {
             routerList = listOf(Site(id = "a", online = true))
@@ -197,7 +210,7 @@ class HomeViewModelTest {
         vm.stopPolling()
     }
 
-    @Test fun aServerWithoutTheAvailabilityApiKeepsTheNowFigures() = runTest(main.dispatcher) {
+    @Test fun aServerWithoutTheAvailabilityApiKeepsTheNowFigures() = runHome {
         val src = FakeSource().apply { routerList = listOf(Site(id = "a", online = true)) }
         val vm = vm(src)
         vm.startPolling()
@@ -209,7 +222,7 @@ class HomeViewModelTest {
         vm.stopPolling()
     }
 
-    @Test fun uptimeHistoryComesFromTheAvailabilityAnswer() = runTest(main.dispatcher) {
+    @Test fun uptimeHistoryComesFromTheAvailabilityAnswer() = runHome {
         val src = FakeSource().apply {
             routerList = listOf(Site(id = "a", online = true), Site(id = "b", online = false))
             availability = Availability(
@@ -229,7 +242,7 @@ class HomeViewModelTest {
         vm.stopPolling()
     }
 
-    @Test fun nothingIsFetchedWhileHomeIsNotResumed() = runTest(main.dispatcher) {
+    @Test fun nothingIsFetchedWhileHomeIsNotResumed() = runHome {
         val src = FakeSource().apply { routerList = listOf(Site(id = "a", online = true)) }
         val sel = MutableStateFlow<String?>(null)
         vm(src, sel)
@@ -250,7 +263,7 @@ class HomeViewModelTest {
         now = NetworkSeriesNow(downBps = 63_500_000, upBps = 8_200_000, latencyMs = 17.9),
     )
 
-    @Test fun theServerSeriesFeedsTheCardsWithOneRequest() = runTest(main.dispatcher) {
+    @Test fun theServerSeriesFeedsTheCardsWithOneRequest() = runHome {
         val src = FakeSource().apply {
             routerList = listOf(Site(id = "a", online = true), Site(id = "b", online = true), Site(id = "c", online = false))
             series = serverSeries
@@ -272,7 +285,7 @@ class HomeViewModelTest {
         vm.stopPolling()
     }
 
-    @Test fun thePickedRouterScopesTheSeries() = runTest(main.dispatcher) {
+    @Test fun thePickedRouterScopesTheSeries() = runHome {
         val src = FakeSource().apply {
             routerList = listOf(Site(id = "a", online = true), Site(id = "b", online = true))
             series = serverSeries.copy(routersTotal = 1, routersIncluded = 1)
@@ -285,7 +298,7 @@ class HomeViewModelTest {
         vm.stopPolling()
     }
 
-    @Test fun aServerWithoutTheSeriesApiFallsBackToPerRouterQoe() = runTest(main.dispatcher) {
+    @Test fun aServerWithoutTheSeriesApiFallsBackToPerRouterQoe() = runHome {
         val src = FakeSource().apply { routerList = listOf(Site(id = "a", online = true), Site(id = "b", online = true)) }
         val vm = vm(src)
         vm.startPolling()
@@ -298,7 +311,7 @@ class HomeViewModelTest {
         vm.stopPolling()
     }
 
-    @Test fun anotherSeriesErrorIsAnErrorNotTheFallback() = runTest(main.dispatcher) {
+    @Test fun anotherSeriesErrorIsAnErrorNotTheFallback() = runHome {
         val src = FakeSource().apply {
             routerList = listOf(Site(id = "a", online = true))
             seriesError = ApiError(503, ErrorCode.DB_UNAVAILABLE, "down")
@@ -314,7 +327,7 @@ class HomeViewModelTest {
     private fun pay(key: String, kes: Long, at: String, status: String = "matched", method: String = "mpesa-stk", pkg: String = "p20") =
         Payment(key = key, amountKes = kes, paidAt = at, status = status, method = method, packageId = pkg)
 
-    @Test fun theMoneyCardsReadEveryPageOfTheLast30Days() = runTest(main.dispatcher) {
+    @Test fun theMoneyCardsReadEveryPageOfTheLast30Days() = runHome {
         val src = FakeSource().apply {
             routerList = listOf(Site(id = "a", online = true, accounts = SiteAccounts(total = 27)))
             paymentPages = listOf(
@@ -347,7 +360,8 @@ class HomeViewModelTest {
         assertEquals(4_000L, d.dailyKes.last())
         assertEquals(1_000L, d.dailyKes[28])
         assertEquals(700L, d.dailyKes[0])
-        assertEquals(6_400L, d.totalKes)
+        // 1,500 + 2,500 today, 1,000 (once) on 1 December, 700 on 3 November; the unmatched 500 is not revenue.
+        assertEquals(5_700L, d.totalKes)
         assertEquals(listOf("k1", "k2", "k3"), d.today.map { it.key })
         assertEquals(4_000L, d.todayKes)
         assertEquals(listOf("mpesa", "cash"), d.byMethod.map { it.key })
@@ -357,7 +371,7 @@ class HomeViewModelTest {
         vm.stopPolling()
     }
 
-    @Test fun theTwelveMonthsAreTheServerTotalsOfEachMonth() = runTest(main.dispatcher) {
+    @Test fun theTwelveMonthsAreTheServerTotalsOfEachMonth() = runHome {
         val src = FakeSource().apply {
             routerList = listOf(Site(id = "a", online = true))
             monthTotals = mapOf(YearMonth.of(2026, 12) to 4_000L, YearMonth.of(2026, 11) to 58_000L, YearMonth.of(2026, 1) to 38_000L)
@@ -379,7 +393,7 @@ class HomeViewModelTest {
         vm.stopPolling()
     }
 
-    @Test fun aFailedMonthIsAnErrorForThatCardOnly() = runTest(main.dispatcher) {
+    @Test fun aFailedMonthIsAnErrorForThatCardOnly() = runHome {
         val src = FakeSource().apply {
             routerList = listOf(Site(id = "a", online = true))
             monthsFail = true
@@ -401,7 +415,7 @@ class HomeViewModelTest {
         vm.stopPolling()
     }
 
-    @Test fun newSubscribersAreCountedPerWeekFromEveryAccountPage() = runTest(main.dispatcher) {
+    @Test fun newSubscribersAreCountedPerWeekFromEveryAccountPage() = runHome {
         val src = FakeSource().apply {
             routerList = listOf(Site(id = "a", online = true))
             accountPages = listOf(
@@ -421,7 +435,7 @@ class HomeViewModelTest {
         vm.stopPolling()
     }
 
-    @Test fun historyIsReadOnlyForTheViewsThatShowItAndThenKept() = runTest(main.dispatcher) {
+    @Test fun historyIsReadOnlyForTheViewsThatShowItAndThenKept() = runHome {
         val src = FakeSource().apply { routerList = listOf(Site(id = "a", online = true)) }
         val vm = vm(src)
         vm.startPolling()
@@ -446,7 +460,7 @@ class HomeViewModelTest {
         vm.stopPolling()
     }
 
-    @Test fun moneyIsNotReadOnNetworkNorNetworkOnMoney() = runTest(main.dispatcher) {
+    @Test fun moneyIsNotReadOnNetworkNorNetworkOnMoney() = runHome {
         val src = FakeSource().apply { routerList = listOf(Site(id = "a", online = true)) }
         val vm = vm(src)
         vm.setView(HomeView.Network)
@@ -461,7 +475,7 @@ class HomeViewModelTest {
         vm.stopPolling()
     }
 
-    @Test fun theViewAndRangeSurviveARouterPick() = runTest(main.dispatcher) {
+    @Test fun theViewAndRangeSurviveARouterPick() = runHome {
         val src = FakeSource().apply { routerList = listOf(Site(id = "a", online = true)) }
         val sel = MutableStateFlow<String?>(null)
         val vm = vm(src, sel)
