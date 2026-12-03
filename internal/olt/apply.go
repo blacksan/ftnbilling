@@ -467,3 +467,58 @@ func (s *Service) acsInfo() *ACS {
 	}
 	return s.o.ACS()
 }
+
+// ProvisionNow runs one automatic-provisioning pass on the OLT at once, without waiting out the retry interval (the 30
+// minutes a found ONU waits after a failed or held try). It is for bench testing: an ONU deleted and added again is
+// picked up now. Only the time backoff is lifted: the pass is a normal poll, so provisioning must be on and the dialect
+// confirmed, and every ONU still has to pass the real checks (in the inventory, given to a house, placed on this OLT and
+// PON, base profiles on the OLT). It returns a short summary for the page.
+func (s *Service) ProvisionNow(ctx context.Context, id, by string) (string, error) {
+	e, st, ok := s.Load(id)
+	if !ok {
+		return "", errors.New("OLT not found")
+	}
+	if err := s.mayConfigure(st); err != nil {
+		return "", err
+	}
+	before := map[string]bool{}
+	for _, f := range st.Found {
+		if f.Verdict == store.OLTFoundAdded {
+			before[fmt.Sprint(f.PON)+"|"+f.Serial] = true
+		}
+	}
+	// Forget when each found ONU was last tried: record() and readyAdds() then see no backoff to wait out.
+	if err := s.upd(id, func(d *store.Data, e store.Equipment, st *store.OLTState) {
+		for i := range st.Found {
+			st.Found[i].TriedAt = time.Time{}
+		}
+		s.audit(d, e, by, "provision now run by "+by+" on "+store.OLTLabel(e)+" (retry wait skipped)")
+	}); err != nil {
+		return "", err
+	}
+	if err := s.Poll(ctx, id, true); err != nil {
+		return "", err
+	}
+	_, st, _ = s.Load(id)
+	var added, held, failed int
+	var notes []string
+	for _, f := range st.Found {
+		switch f.Verdict {
+		case store.OLTFoundAdded:
+			if !before[fmt.Sprint(f.PON)+"|"+f.Serial] {
+				added++
+			}
+		case store.OLTFoundHeld:
+			held++
+			notes = append(notes, fmt.Sprintf("%s: %s", f.Serial, f.Detail))
+		case store.OLTFoundFailed:
+			failed++
+			notes = append(notes, fmt.Sprintf("%s: %s", f.Serial, f.Detail))
+		}
+	}
+	msg := fmt.Sprintf("Provision now on %s: %d ONU(s) provisioned, %d held, %d failed", store.OLTLabel(e), added, held, failed)
+	if len(notes) > 0 {
+		msg += " (" + strings.Join(notes, "; ") + ")"
+	}
+	return clip(msg, 400), nil
+}

@@ -619,3 +619,74 @@ func TestAutoProvisionDoesNotNeedThePriProfile(t *testing.T) {
 		}
 	}
 }
+
+// seedTried puts a found entry in the state as if it was tried a few minutes ago.
+func (e *env) seedTried(t *testing.T, pon int, serial, eid, verdict string) {
+	t.Helper()
+	err := e.svc.upd(oltID, func(d *store.Data, eq store.Equipment, st *store.OLTState) {
+		st.Found = []store.OLTFound{{PON: pon, Serial: serial, EquipmentID: eid, Verdict: verdict, Detail: "earlier try",
+			FirstSeen: time.Now().Add(-time.Hour), LastSeen: time.Now().Add(-5 * time.Minute), TriedAt: time.Now().Add(-5 * time.Minute)}}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestProvisionNowSkipsRetryBackoff(t *testing.T) {
+	e := newEnv(t)
+	e.f.SetRunning(base)
+	e.f.AutoFind = [][2]string{{"1", "VSOL00000001"}}
+	e.enable(t)
+	e.seedTried(t, 1, "VSOL00000001", "ont1", store.OLTFoundFailed)
+	// A normal poll waits out the 30 minutes.
+	if err := e.svc.Poll(context.Background(), oltID, true); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(addLines(e.f.Lines()), ""); got != "" {
+		t.Fatalf("the retry wait was ignored by a normal poll: %s", got)
+	}
+	// Provision now does not.
+	msg, err := e.svc.ProvisionNow(context.Background(), oltID, "owner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(addLines(e.f.Lines()), "\n"), "VSOL00000001") {
+		t.Fatalf("ONU not added:\n%s", strings.Join(e.f.Lines(), "\n"))
+	}
+	if !strings.Contains(msg, "1 ONU(s) provisioned") {
+		t.Fatalf("summary: %q", msg)
+	}
+	if !strings.Contains(e.auditText(), "provision now run by owner") {
+		t.Fatalf("not audited: %s", e.auditText())
+	}
+}
+
+func TestProvisionNowStillHoldsUnplacedONU(t *testing.T) {
+	e := newEnv(t)
+	e.f.SetRunning(base)
+	e.f.AutoFind = [][2]string{{"1", "VSOL00000003"}} // ont3 is in stock, given to no house
+	e.enable(t)
+	e.seedTried(t, 1, "VSOL00000003", "", store.OLTFoundHeld)
+	msg, err := e.svc.ProvisionNow(context.Background(), oltID, "owner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(addLines(e.f.Lines()), ""); got != "" {
+		t.Fatalf("an unplaced ONU was added: %s", got)
+	}
+	st := e.state()
+	if len(st.Found) != 1 || st.Found[0].Verdict == store.OLTFoundAdded || st.Found[0].Verdict == store.OLTFoundReady {
+		t.Fatalf("%+v", st.Found)
+	}
+	if !strings.Contains(msg, "0 ONU(s) provisioned") {
+		t.Fatalf("summary: %q", msg)
+	}
+}
+
+func TestProvisionNowNeedsProvisioningOn(t *testing.T) {
+	e := newEnv(t)
+	e.f.SetRunning(base)
+	if _, err := e.svc.ProvisionNow(context.Background(), oltID, "owner"); err != ErrProvisioningOff {
+		t.Fatalf("%v", err)
+	}
+}

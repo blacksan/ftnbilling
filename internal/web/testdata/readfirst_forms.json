@@ -100,6 +100,7 @@
    "POST /admin/olts/manage/adopt-check [] _csrf:hidden, id:hidden value=\u003cid\u003e",
    "POST /admin/olts/manage/backup [] _csrf:hidden, id:hidden value=\u003cid\u003e",
    "POST /admin/olts/manage/poll [] _csrf:hidden, id:hidden value=\u003cid\u003e",
+   "POST /admin/olts/manage/provision-now [] _csrf:hidden, id:hidden value=\u003cid\u003e",
    "POST /admin/olts/manage/test [] _csrf:hidden, id:hidden value=\u003cid\u003e",
    "POST /admin/routers/create [data-ajax=router] _csrf:hidden, apartment:checkbox value=\u003cid\u003e, customerports:text, fup:text, lanports:text, lansubnet:text, name:text required= maxlength=60, olt:text, oltcap:text, pppoepass:password, pppoeuser:text, subnet:text, support:text, vlan:number min=0 max=4094, wan:text, wanaddr:text, wancap:text, wandns:text, wangw:text, wanmode:select options=dhcp|static|pppoe"
   ],
@@ -313,6 +314,7 @@
    "POST /admin/olts/manage/mgmt-port [] _csrf:hidden, action:hidden value=set, id:hidden value=\u003cid\u003e, net:text, port:select options=",
    "POST /admin/olts/manage/plan [] _csrf:hidden, id:hidden value=\u003cid\u003e",
    "POST /admin/olts/manage/poll [] _csrf:hidden, id:hidden value=\u003cid\u003e",
+   "POST /admin/olts/manage/provision-now [] _csrf:hidden, id:hidden value=\u003cid\u003e",
    "POST /admin/olts/manage/provisioning [] _csrf:hidden, current_password:password required=, id:hidden value=\u003cid\u003e, on:hidden value=1",
    "POST /admin/olts/manage/reveal [] _csrf:hidden, current_password:password required=, id:hidden value=\u003cid\u003e",
    "POST /admin/olts/manage/settings [] _csrf:hidden, clear_hostkey:checkbox value=1, current_password:password required=, enable_pass:password, id:hidden value=\u003cid\u003e, internet_vlan:number min=0 max=4094, mgmt_vlan:number min=2 max=4094, port:number min=1 max=65535, proto:select options=ssh|telnet, uplink:text",

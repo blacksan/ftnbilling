@@ -33,6 +33,7 @@ func (s *Server) oltRoutes2(get, post func(string, http.HandlerFunc)) {
 	post("/admin/olts/manage/settings", s.adminOLTSettings)
 	post("/admin/olts/manage/test", s.adminOLTTest)
 	post("/admin/olts/manage/poll", s.adminOLTPoll)
+	post("/admin/olts/manage/provision-now", s.adminOLTProvisionNow)
 	post("/admin/olts/manage/backup", s.adminOLTBackupNow)
 	post("/admin/olts/manage/provisioning", s.adminOLTProvisioning)
 	post("/admin/olts/manage/dialect", s.adminOLTDialect)
@@ -205,6 +206,19 @@ func (s *Server) adminOLTPoll(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	err := s.olt.Poll(ctx, id, true)
 	s.back(w, r, manageURL(id), msgOr(oltErr(err), "Read the OLT"))
+}
+
+// adminOLTProvisionNow forces an automatic-provisioning pass now, skipping the 30-minute retry wait (bench testing).
+func (s *Server) adminOLTProvisionNow(w http.ResponseWriter, r *http.Request) {
+	id := r.PostFormValue("id")
+	if _, _, ok := s.oltOf(w, r, id); !ok {
+		return
+	}
+	u, _ := userOf(r)
+	ctx, cancel := s.oltCtx(r)
+	defer cancel()
+	msg, err := s.olt.ProvisionNow(ctx, id, u.Username)
+	s.back(w, r, manageURL(id), msgOr(oltErr(err), msg))
 }
 
 func (s *Server) adminOLTBackupNow(w http.ResponseWriter, r *http.Request) {
