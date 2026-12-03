@@ -7,11 +7,11 @@ import (
 )
 
 // The admin shell has one account control, at the foot of the side rail (avatar, name and role, the
-// pin, then settings), and the header pill no longer carries an avatar or the theme switch.
+// rail toggle, then settings), and the header pill no longer carries an avatar or the theme switch.
 func TestShellRailAccountChip(t *testing.T) {
 	a := newApp(t, false)
 	page := a.adminGet(t, "/admin/accounts")
-	for _, want := range []string{`<nav class="side" id="side" aria-label="Main">`, `class="acct"`, `popovertarget="acct-menu"`, `data-rail-pin aria-pressed="false"`,
+	for _, want := range []string{`<nav class="side" id="side" aria-label="Main">`, `class="acct"`, `popovertarget="acct-menu"`, `data-rail-pin aria-expanded="true"`,
 		`id="acct-menu" popover`, `action="/admin/logout"`, `data-theme-btn`, `aria-label="Settings"`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("shell lacks %q", want)
@@ -19,7 +19,7 @@ func TestShellRailAccountChip(t *testing.T) {
 	}
 	chip := page[strings.Index(page, `class="acct"`):]
 	if p, g := strings.Index(chip, "data-rail-pin"), strings.Index(chip, `class="gear`); p < 0 || g < p {
-		t.Error("the pin comes before the settings button in the account chip")
+		t.Error("the rail toggle comes before the settings button in the account chip")
 	}
 	top := page[strings.Index(page, `<header class="top">`):strings.Index(page, `</header>`)]
 	for _, no := range []string{"avatar", "theme-btn", "data-theme-btn", "logout"} {

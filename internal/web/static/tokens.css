@@ -98,12 +98,23 @@
   --sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:20px;--sp-6:24px;--sp-8:32px;--sp-10:40px;
   /* radius: small boxes 14, cards 24, dialogs 28; buttons, inputs, nav items and bars are full pills */
   --r1:14px;--r2:24px;--r3:24px;--r4:28px;--r-pill:999px;
-  --row-h:44px;--ctl-h:44px;
-  --side-w:252px;--top-h:68px;--gap:16px;
   /* page content column: capped and centred so cards never stretch edge to edge */
   --page-w:1320px;
   --shadow:var(--lift);
   --ease:cubic-bezier(.2,.7,.2,1);
+}
+/* ---- admin density: the admin's own scale, tighter than the shared one above. The customer portal and the
+   sign-in pages keep the shared scale; app.css reads only these. Nothing here is below 13px for body text, 12px
+   for muted text or 36px for a control. ---- */
+:root{
+  --fs-body:13px;--fs-btn:14px;--fs-h2:18px;--fs-page:26px;
+  --fs-fig:34px;--fs-fig-sm:28px;--fs-stat:24px; /* big numbers: Overview hero, Overview tiles, stat tiles */
+  --r-card:18px;--r-dlg:22px;--r-shell:26px;
+  --pad-y:14px;--pad-x:16px;                     /* a card's padding */
+  --gap-card:12px;                               /* between cards, in decks, grids and the bento */
+  --ctl-h:38px;--ctl-sm:36px;--ctl-top:44px;     /* a control; the smallest control; a control in the header pill */
+  --row-h:38px;--kv-pad:6px;--nv-h:36px;--top-h:56px;--gap:12px;
+  --bento-row:144px;--well-h:92px;
 }
 
 /* Brand logo: the inline "brandlogo" partial (layout.html). Colours follow the theme: globe and
