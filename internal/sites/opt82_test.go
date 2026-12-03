@@ -80,3 +80,104 @@ func TestMergeClientsCapturesCircuitID(t *testing.T) {
 		t.Fatalf("flat circuit-id = %q, want 000000000111", all[0].CircuitID)
 	}
 }
+
+func TestHostNameMAC(t *testing.T) {
+	want, _ := store.CanonMAC("68:22:9f:12:7c:87")
+	for _, h := range []string{"atadevice68:22:9F:12:7C:87", "ATADEVICE68:22:9f:12:7c:87", " atadevice68-22-9f-12-7c-87 "} {
+		if got := hostNameMAC(h); got != want {
+			t.Errorf("hostNameMAC(%q) = %q, want %q", h, got, want)
+		}
+	}
+	for _, h := range []string{"", "atadevice", "atadevicegarbage", "android-1234", "68:22:9F:12:7C:87", "atadevice68:22:9F"} {
+		if got := hostNameMAC(h); got != "" {
+			t.Errorf("hostNameMAC(%q) = %q, want empty", h, got)
+		}
+	}
+}
+
+func TestMergeClientsBindsByHostNameMAC(t *testing.T) {
+	now := time.Now().UTC()
+	sticker, _ := store.CanonMAC("68:22:9F:12:7C:87")
+	wan, _ := store.CanonMAC("68:22:9F:12:7C:88")
+	acct := ClientAccount{ID: "a1", Code: "AAA", Flat: "Flat 1", MAC: sticker, InSync: true}
+
+	// (a) lease MAC is sticker+1, host-name carries the sticker MAC -> binds.
+	tb := LiveTables{Leases: []LiveLease{
+		{IP: "10.5.50.10", MAC: wan, Host: "atadevice68:22:9F:12:7C:87", Status: "bound", Server: "odin-dhcp"},
+	}}
+	all := MergeClients(ClientInput{Now: now, Tables: tb, Accounts: []ClientAccount{acct}})
+	if len(all) != 1 {
+		t.Fatalf("got %d clients, want 1 (lease must not also list as a new device)", len(all))
+	}
+	if all[0].IP != "10.5.50.10" || all[0].LeaseStatus != "bound" {
+		t.Fatalf("flat not bound by host-name MAC: ip=%q lease=%q", all[0].IP, all[0].LeaseStatus)
+	}
+
+	// (b) exact lease-MAC match still works and wins over a host-name match.
+	tb = LiveTables{Leases: []LiveLease{
+		{IP: "10.5.50.20", MAC: sticker, Status: "bound"},
+		{IP: "10.5.50.21", MAC: wan, Host: "atadevice68:22:9F:12:7C:87", Status: "bound"},
+	}}
+	all = MergeClients(ClientInput{Now: now, Tables: tb, Accounts: []ClientAccount{acct}})
+	if all[0].IP != "10.5.50.20" {
+		t.Fatalf("exact MAC should win, got ip %q", all[0].IP)
+	}
+
+	// (c) a garbage / non-atadevice host-name does not match.
+	for _, host := range []string{"atadevicegarbage", "android-68229f127c87", "68:22:9F:12:7C:87"} {
+		tb = LiveTables{Leases: []LiveLease{
+			{IP: "10.5.50.30", MAC: wan, Host: host, Status: "bound"},
+		}}
+		all = MergeClients(ClientInput{Now: now, Tables: tb, Accounts: []ClientAccount{acct}})
+		if all[0].Kind != "flat" || all[0].IP == "10.5.50.30" || all[0].LeaseStatus != "none" {
+			t.Fatalf("host %q must not bind: %+v", host, all[0])
+		}
+	}
+}
+
+func TestMergeClientsHostNamePrefersInternetLease(t *testing.T) {
+	now := time.Now().UTC()
+	sticker, _ := store.CanonMAC("68:22:9F:12:7C:87")
+	wan, _ := store.CanonMAC("68:22:9F:12:7C:88")
+	mgmt, _ := store.CanonMAC("68:22:9F:12:7C:89")
+	acct := ClientAccount{ID: "a1", Code: "AAA", Flat: "Flat 1", MAC: sticker, InSync: true}
+	host := "atadevice68:22:9F:12:7C:87"
+	wanL := LiveLease{IP: "10.5.50.10", MAC: wan, Host: host, Status: "bound", Server: "ftn-dhcp"}
+	mgmtL := LiveLease{IP: "10.6.1.10", MAC: mgmt, Host: host, Status: "bound", Server: ONUMgmtDHCPServer}
+	for name, leases := range map[string][]LiveLease{
+		"mgmt first": {mgmtL, wanL},
+		"wan first":  {wanL, mgmtL},
+	} {
+		all := MergeClients(ClientInput{Now: now, Tables: LiveTables{Leases: leases}, Accounts: []ClientAccount{acct}})
+		if all[0].Kind != "flat" || all[0].IP != "10.5.50.10" {
+			t.Fatalf("%s: flat IP = %q, want the internet lease 10.5.50.10", name, all[0].IP)
+		}
+	}
+}
+
+func TestMergeClientsGroupsONUByHostName(t *testing.T) {
+	now := time.Now().UTC()
+	label, _ := store.CanonMAC("68:22:9F:12:7C:87")
+	svc, _ := store.CanonMAC("68:22:9F:12:7C:88")
+	mgmt, _ := store.CanonMAC("68:22:9F:12:7C:89")
+	host := "atadevice68:22:9F:12:7C:87"
+	leases := []LiveLease{
+		{IP: "10.6.1.10", MAC: mgmt, Host: host, Status: "bound", Server: ONUMgmtDHCPServer},
+		{IP: "10.5.50.10", MAC: svc, Host: host, Status: "bound", Server: "ftn-dhcp"},
+	}
+	// The operator may have stored the label, service or mgmt MAC: all resolve to the same ONU.
+	for name, stored := range map[string]string{"label": label, "service": svc, "mgmt": mgmt} {
+		acct := ClientAccount{ID: "a1", Code: "AAA", Flat: "Flat 1", MAC: stored, InSync: true}
+		all := MergeClients(ClientInput{Now: now, Tables: LiveTables{Leases: leases}, Accounts: []ClientAccount{acct}})
+		if len(all) != 1 {
+			t.Fatalf("%s: got %d clients, want 1 (no unregistered service/mgmt device): %+v", name, len(all), all)
+		}
+		c := all[0]
+		if c.IP != "10.5.50.10" || c.LeaseStatus != "bound" {
+			t.Fatalf("%s: ip=%q lease=%q, want internet lease 10.5.50.10 bound", name, c.IP, c.LeaseStatus)
+		}
+		if len(c.GroupMACs) != 1 || c.GroupMACs[0] != mgmt || len(c.GroupIPs) != 1 || c.GroupIPs[0] != "10.6.1.10" {
+			t.Fatalf("%s: group = %v %v, want the mgmt lease", name, c.GroupMACs, c.GroupIPs)
+		}
+	}
+}
