@@ -166,7 +166,7 @@ fun HomeContent(
     // One scrolling column: Today normally fits the screen so it does not move; where it does not fit (a small phone, landscape,
     // a large font size, split screen) it scrolls instead of being cut.
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 4.dp),
         verticalArrangement = Arrangement.spacedBy(CompactGap),
     ) {
         top?.invoke()
@@ -217,7 +217,7 @@ fun HomeContent(
 }
 
 /** One card of a view (the Today tiles are one block). */
-internal class Block(val key: String, val content: @Composable (Modifier) -> Unit)
+internal class Block(val content: @Composable (Modifier) -> Unit)
 
 /**
  * Lays the [blocks] out: on a phone one block per row; [wide] puts two blocks per row at one height.
@@ -299,16 +299,18 @@ private fun HomePreview(dark: Boolean, view: HomeView) {
     }
 }
 
-// The phone previews are the room between the floating header pill and the floating bottom bar (about 690 dp of an 844 dp screen).
-@Preview(name = "Home Today, 390x844, dark", widthDp = 390, heightDp = 690)
+// The phone previews are the room the floating bars leave: 844 dp minus the status bar, the header pill block (14 + 68 + 6),
+// the navigation bar and the 96 dp bar clearance. That is 612 dp with gesture navigation and 588 dp with three buttons; the
+// previews use 588, so a Today preview that fits means it fits both.
+@Preview(name = "Home Today, 390x844, dark", widthDp = 390, heightDp = 588)
 @Composable
 private fun HomeToday390DarkPreview() = HomePreview(dark = true, view = HomeView.Today)
 
-@Preview(name = "Home Today, 390x844, light", widthDp = 390, heightDp = 690)
+@Preview(name = "Home Today, 390x844, light", widthDp = 390, heightDp = 588)
 @Composable
 private fun HomeToday390LightPreview() = HomePreview(dark = false, view = HomeView.Today)
 
-@Preview(name = "Home Today, 360 dp, dark", widthDp = 360, heightDp = 690)
+@Preview(name = "Home Today, 360 dp, dark", widthDp = 360, heightDp = 588)
 @Composable
 private fun HomeToday360Preview() = HomePreview(dark = true, view = HomeView.Today)
 

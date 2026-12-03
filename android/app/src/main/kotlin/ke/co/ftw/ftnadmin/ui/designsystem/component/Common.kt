@@ -81,7 +81,7 @@ val CardPadding = 16.dp
 
 /** Padding inside the dense Home cards, and the gap between them (the Home screen is cut to fit one phone screen). */
 val CompactCardPadding = 12.dp
-val CompactGap = 8.dp
+val CompactGap = 6.dp
 
 /** Gap between cards and rows in every list. */
 val ListGap = 12.dp

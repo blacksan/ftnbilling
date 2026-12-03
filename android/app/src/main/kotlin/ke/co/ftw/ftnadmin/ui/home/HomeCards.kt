@@ -95,34 +95,34 @@ private val DAY_MONTH = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
  * throughput card and one row for today's payments.
  */
 internal fun todayBlocks(ui: HomeUiState, actions: HomeActions, callbacks: HomeCallbacks, stack: Boolean, onNext: () -> Unit): List<Block> = listOf(
-    Block("revenue") { m -> RevenueHero(ui, { callbacks.onView(HomeView.Money) }, m) },
-    Block("tiles") { m -> TileGrid(ui, actions, callbacks, stack, onNext, m) },
-    Block("throughput") { m -> ThroughputCard(ui.perf, ui.routerId == null, callbacks.onRetry, m, onOpen = { callbacks.onView(HomeView.Network) }) },
-    Block("payments") { m -> TodayPaymentsRow(ui.money, actions.onPayments, callbacks.onRetry, m) },
+    Block { m -> RevenueHero(ui, { callbacks.onView(HomeView.Money) }, m) },
+    Block { m -> TileGrid(ui, actions, callbacks, stack, onNext, m) },
+    Block { m -> ThroughputCard(ui.perf, ui.routerId == null, callbacks.onRetry, m, onOpen = { callbacks.onView(HomeView.Network) }) },
+    Block { m -> TodayPaymentsRow(ui.money, actions.onPayments, callbacks.onRetry, m) },
 )
 
 internal fun moneyBlocks(ui: HomeUiState, callbacks: HomeCallbacks): List<Block> = listOf(
-    Block("daily") { m -> RevenueDailyCard(ui.money, callbacks.onRetry, m) },
-    Block("per-month") { m -> RevenuePerMonthCard(ui, callbacks.onRetry, m) },
-    Block("by-plan") { m -> ByPlanCard(ui.money, ui.planNames, callbacks.onRetry, m) },
-    Block("by-method") { m -> ByMethodCard(ui.money, callbacks.onRetry, m) },
-    Block("new-subs") { m -> NewSubscribersCard(ui.newPerWeek, callbacks.onRetry, m) },
+    Block { m -> RevenueDailyCard(ui.money, callbacks.onRetry, m) },
+    Block { m -> RevenuePerMonthCard(ui, callbacks.onRetry, m) },
+    Block { m -> ByPlanCard(ui.money, ui.planNames, callbacks.onRetry, m) },
+    Block { m -> ByMethodCard(ui.money, callbacks.onRetry, m) },
+    Block { m -> NewSubscribersCard(ui.newPerWeek, callbacks.onRetry, m) },
 )
 
 internal fun networkBlocks(ui: HomeUiState, callbacks: HomeCallbacks): List<Block> = listOf(
-    Block("throughput") { m -> ThroughputCard(ui.perf, ui.routerId == null, callbacks.onRetry, m) },
-    Block("uptime") { m -> UptimeCard(ui.perf, callbacks.onRetry, m) },
-    Block("latency") { m -> LatencyCard(ui.perf, ui.routerId == null, callbacks.onRetry, m) },
-    Block("online") { m -> HousesOnlineCard(ui, callbacks.onRetry, m) },
+    Block { m -> ThroughputCard(ui.perf, ui.routerId == null, callbacks.onRetry, m) },
+    Block { m -> UptimeCard(ui.perf, callbacks.onRetry, m) },
+    Block { m -> LatencyCard(ui.perf, ui.routerId == null, callbacks.onRetry, m) },
+    Block { m -> HousesOnlineCard(ui, callbacks.onRetry, m) },
 )
 
 // ---- shared pieces ----
 
-/** A Home card: [OdinCard] (the app's edges in both themes) with the compact card padding and an 8 dp rhythm (or [gap]). */
+/** A Home card: [OdinCard] (the app's edges in both themes) with the compact card padding and a 6 dp rhythm (or [gap]). */
 @Composable
 private fun HomeCard(modifier: Modifier, onClick: (() -> Unit)? = null, gap: Dp = CompactGap, content: @Composable ColumnScope.() -> Unit) {
     val body: @Composable ColumnScope.() -> Unit = {
-        Column(Modifier.fillMaxWidth().padding(CompactCardPadding), verticalArrangement = Arrangement.spacedBy(gap), content = content)
+        Column(Modifier.fillMaxWidth().padding(horizontal = CompactCardPadding, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(gap), content = content)
     }
     if (onClick != null) OdinCard(onClick = onClick, modifier = modifier, content = body) else OdinCard(modifier = modifier, content = body)
 }
@@ -178,7 +178,7 @@ private fun Tile(
     onClick: (() -> Unit)? = null,
     footMaxLines: Int = Int.MAX_VALUE,
 ) {
-    HomeCard(modifier, onClick, gap = 4.dp) {
+    HomeCard(modifier, onClick, gap = 2.dp) {
         CardHeader(title, icon, MaterialTheme.colorScheme.primary, compact = true)
         if (loading) {
             Waiting()
@@ -226,7 +226,7 @@ private fun whole(v: Double): String = String.format(Locale.US, "%.0f", v)
 @Composable
 private fun RevenueHero(ui: HomeUiState, onOpen: () -> Unit, modifier: Modifier) {
     val revenue = (ui.overview as? Loadable.Ready)?.value?.revenue
-    HomeCard(modifier, onClick = onOpen, gap = 4.dp) {
+    HomeCard(modifier, onClick = onOpen, gap = 2.dp) {
         CardHeader(stringResource(R.string.ui_revenue), OdinIcons.Payments, MaterialTheme.colorScheme.secondary, compact = true) {
             if (revenue != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -257,7 +257,7 @@ private fun RevenueFigures(r: OverviewRevenue) {
     val amount = formatKes(r.todayKes).removePrefix("KES ")
     val desc = stringResource(R.string.home_revenue_desc, formatKes(r.todayKes), formatKes(r.yesterdayKes), formatKes(r.monthKes))
     val figure: @Composable () -> Unit = {
-        BigFigure(amount, prefix = stringResource(R.string.ui_kes), color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.headlineLarge)
+        BigFigure(amount, prefix = stringResource(R.string.ui_kes), unit = stringResource(R.string.home_today_lower), color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.headlineLarge)
     }
     val change: @Composable (Alignment.Horizontal) -> Unit = { align ->
         Column(horizontalAlignment = align, modifier = Modifier.padding(bottom = 2.dp)) {
@@ -282,12 +282,19 @@ private fun RevenueFigures(r: OverviewRevenue) {
 /** The last 30 days of revenue as a gold curve with today at the end; TalkBack reads today and the best day. */
 @Composable
 private fun RevenueSpark(d: PaymentDigest) {
+    if (d.dailyKes.size < 2) {
+        // Nothing to draw: say so in the space the curve would take.
+        Box(Modifier.fillMaxWidth().height(32.dp), contentAlignment = Alignment.CenterStart) {
+            Text(stringResource(R.string.home_no_revenue_30_days), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        return
+    }
     val desc = stringResource(R.string.home_revenue_spark_desc, formatKes(d.dailyKes.lastOrNull() ?: 0L), formatKes(d.dailyKes.maxOrNull() ?: 0L))
     Sparkline(
         values = d.dailyKes.map { it.toDouble() },
         modifier = Modifier.clearAndSetSemantics { contentDescription = desc },
         color = MaterialTheme.colorScheme.secondary,
-        height = 44.dp,
+        height = 32.dp,
     )
 }
 
@@ -427,7 +434,7 @@ private fun TodayPaymentsRow(money: Loadable<PaymentDigest>, onPayments: () -> U
     }
     OdinCard(onClick = onPayments, modifier = modifier) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = CompactCardPadding, vertical = 8.dp),
+            Modifier.fillMaxWidth().fillMaxHeight().heightIn(min = 48.dp).padding(horizontal = CompactCardPadding, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -458,7 +465,7 @@ private fun ThroughputCard(perf: Loadable<NetworkPerf>, all: Boolean, onRetry: (
     val ready = (perf as? Loadable.Ready)?.value
     val note = ready?.inclusion
     val trailing: (@Composable () -> Unit)? = if (note?.note != null) { { InclusionNote(note) } } else null
-    HomeCard(modifier, onClick = if (ready != null) onOpen else null, gap = if (onOpen != null) 4.dp else CompactGap) {
+    HomeCard(modifier, onClick = if (ready != null) onOpen else null, gap = if (onOpen != null) 2.dp else CompactGap) {
         CardHeader(
             stringResource(if (all) R.string.home_throughput_all else R.string.home_throughput),
             OdinIcons.Pulse,
@@ -492,7 +499,7 @@ private fun ThroughputCard(perf: Loadable<NetworkPerf>, all: Boolean, onRetry: (
                             second = t.map { bpsToMbps(it.upBps) },
                             modifier = Modifier.clearAndSetSemantics { contentDescription = desc },
                             color = MaterialTheme.colorScheme.primary,
-                            height = 56.dp,
+                            height = 44.dp,
                         )
                     } else if (t.size > 1) {
                         InsetPanel(compact = true) {

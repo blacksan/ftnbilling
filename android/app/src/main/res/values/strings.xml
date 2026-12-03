@@ -722,6 +722,7 @@
     <string name="home_no_routers">No routers yet.</string>
     <string name="home_no_routers_reachable">No routers reachable.</string>
     <string name="home_could_not_refresh">Could not refresh: %1$s</string>
+    <string name="home_today_lower">today</string>
     <string name="home_month_lower">month</string>
     <string name="home_vs_yesterday">vs yesterday</string>
     <string name="home_revenue_spark_desc">Revenue per day for 30 days. Today %1$s, best day %2$s.</string>
@@ -737,8 +738,8 @@
     <string name="home_of_n">of %1$d</string>
     <string name="home_active">active</string>
     <plurals name="home_plans_end">
-        <item quantity="one">%d ending in 7 days</item>
-        <item quantity="other">%d ending in 7 days</item>
+        <item quantity="one">%d plan ending</item>
+        <item quantity="other">%d plans ending</item>
     </plurals>
     <string name="home_routers">Routers</string>
     <string name="home_pct_up" formatted="false">% up</string>
