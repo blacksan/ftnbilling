@@ -7,7 +7,7 @@
 {{end}}</tbody></table></div>
 {{else}}{{template "empty" (dict "Title" "Nothing is wrong right now." "Text" "Open alerts show here when a router, a payment or a message needs you.")}}{{end}}
 
-{{/* read first: where alerts go, the mutes, the rules and the delivery settings as cards. The settings form
+{{/* read first: where alerts go, the mutes, the delivery settings and the rules as cards. The settings form
      saves every rule and delivery setting at once, so the cards that show them open the same side panel. */}}
 <div class="deck">
 <section class="panel rc nospan" aria-labelledby="al-ch-h">{{template "set_ch" (dict "ID" "al-ch" "I" "messages" "T" "Where alerts go" "E" "d-al-settings")}}
@@ -15,16 +15,18 @@
 <p class="muted rc-note">The WhatsApp test sends the approved <code>ftn_admin_alert</code> template to every number in <code>WA_ADMIN_NUMBERS</code>.</p></section>
 <section class="panel rc" aria-labelledby="al-mu-h"><header class="ch">{{template "chic" "disabled"}}<h2 id="al-mu-h">Muted routers</h2><span class="ch-acts"><a class="ch-act" href="#d-al-mute" data-open="d-al-mute" aria-haspopup="dialog">Mute a router</a></span></header>
 {{if .Data.Mutes}}<dl class="kv">{{range .Data.Mutes}}<div><dt><b>{{.Name}}</b></dt><dd>muted until {{.Until}} <form class="i" method="post" action="/admin/alerts/unmute"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="site" value="{{.ID}}"><button class="ghost sm">Lift</button></form></dd></div>{{end}}</dl>{{else}}<p class="muted rc-note">None. Mute a router for planned work: alerts still show, no messages go out.</p>{{end}}</section>
-<section class="panel rc wide" aria-labelledby="al-ru-h">{{template "set_ch" (dict "ID" "al-ru" "I" "alerts" "T" "Rules" "E" "d-al-settings")}}
-<div class="tw u-flat"><table class="rs"><thead><tr><th>Rule</th><th>State</th><th>Fires when</th><th class="n">Threshold</th><th class="n">For</th></tr></thead><tbody>
-{{range .Data.Rules}}<tr><td class="who"><b>{{.Label}}</b></td><td data-label="State">{{if .R.Enabled}}<span class="pill active">On</span>{{else}}<span class="pill paused">Off</span>{{end}}</td>
-<td class="muted wrap" data-label="Fires when">{{if eq .Key "offline"}}the router API does not answer{{else if eq .Key "wan_sat"}}WAN use is at or above the threshold{{else if eq .Key "loss"}}packet loss is at or above the threshold{{else if eq .Key "latency"}}round trip is at or above the threshold{{else}}the OLT port is not running{{end}}</td>
-<td class="n" data-label="Threshold">{{if .HasThreshold}}{{.R.Threshold}} <span class="muted">{{.Unit}}</span>{{else}}<span class="muted">-</span>{{end}}</td><td class="n" data-label="For">{{.R.HoldMin}} min</td></tr>{{end}}</tbody></table></div></section>
 <section class="panel rc" aria-labelledby="al-de-h">{{template "set_ch" (dict "ID" "al-de" "I" "clock" "T" "Delivery" "E" "d-al-settings")}}
 <dl class="kv"><div><dt>Cooldown</dt><dd>{{.Data.Set.CooldownMin}} minutes</dd></div>
 <div><dt>Repeat while firing</dt><dd>{{if .Data.Set.RepeatEnabled}}every {{.Data.Set.RepeatHours}} hours{{else}}off{{end}}</dd></div>
 <div><dt>Tell tenants about an outage</dt><dd>{{if eq .Data.Set.OutageNotice "auto"}}automatically, after {{.Data.Set.AutoMin}} minutes{{else if eq .Data.Set.OutageNotice "manual"}}when I press the button{{else}}never{{end}}</dd></div></dl>
 <p class="muted rc-note">{{if .Data.Tenant}}Tenants need a WhatsApp number on their account.{{else}}Tenant messages need WhatsApp set up on the server.{{end}} An offline router pauses its other alerts. If over half the routers (at least 3) go offline within 2 minutes, you get one message. Recovery is sent only if the problem message was.</p></section>
+</div>
+{{/* the rules table spans the page: its own deck, so it keeps the gap under the cards above */}}<div class="deck">
+<section class="panel rc wide" aria-labelledby="al-ru-h">{{template "set_ch" (dict "ID" "al-ru" "I" "alerts" "T" "Rules" "E" "d-al-settings")}}
+<div class="tw u-flat"><table class="rs"><thead><tr><th>Rule</th><th>State</th><th>Fires when</th><th class="n">Threshold</th><th class="n">For</th></tr></thead><tbody>
+{{range .Data.Rules}}<tr><td class="who"><b>{{.Label}}</b></td><td data-label="State">{{if .R.Enabled}}<span class="pill active">On</span>{{else}}<span class="pill paused">Off</span>{{end}}</td>
+<td class="muted wrap" data-label="Fires when">{{if eq .Key "offline"}}the router API does not answer{{else if eq .Key "wan_sat"}}WAN use is at or above the threshold{{else if eq .Key "loss"}}packet loss is at or above the threshold{{else if eq .Key "latency"}}round trip is at or above the threshold{{else}}the OLT port is not running{{end}}</td>
+<td class="n" data-label="Threshold">{{if .HasThreshold}}{{.R.Threshold}} <span class="muted">{{.Unit}}</span>{{else}}<span class="muted">-</span>{{end}}</td><td class="n" data-label="For">{{.R.HoldMin}} min</td></tr>{{end}}</tbody></table></div></section>
 </div>
 <dialog class="sheet dlg wide" id="d-al-settings" aria-labelledby="d-al-settings-t"><div class="mcard">
 <header class="dh sh-h"><div><h2 id="d-al-settings-t">Alert rules and delivery</h2><p>Saved together: every rule, the channels and the delivery settings.</p></div><a class="btn ghost sm" href="#main" data-close>Close</a></header>

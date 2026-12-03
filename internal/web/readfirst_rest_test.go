@@ -420,6 +420,15 @@ func TestReadFirstRestDialogsSaveAsTheyOpen(t *testing.T) {
 		// times move on every save; what matters is the values
 		return regexp.MustCompile(`"(updated_at|saved_at)":"[^"]*"`).ReplaceAllString(string(b), "")
 	}
+	// values a whole-form save must carry back as they are: capacities with a fraction (the form once wrote them
+	// rounded) and a PPPoE password that the form never shows
+	a.st.Update(func(d *store.Data) error {
+		s := d.Sites[a.site]
+		s.WANCapMbps, s.OLTCapMbps, s.FUPTB = 100.5, 10000, 2.5
+		s.WANMode, s.PPPoEUser, s.PPPoEPassEnc = "pppoe", "isp-user", "sealed-pppoe-password"
+		d.Sites[a.site] = s
+		return nil
+	})
 	for _, c := range []struct{ page, dlg string }{
 		{"router profile", "d-rt-edit"}, {"router plans", "d-rt-plans"}, {"olt details", "d-olt-edit"},
 		{"equipment onu at a house", "d-eq-edit"}, {"equipment switch", "d-eq-edit"}, {"customer", "d-cu-details"},
@@ -447,6 +456,11 @@ func TestReadFirstRestDialogsSaveAsTheyOpen(t *testing.T) {
 		if after := snap(); after != before {
 			t.Errorf("%s: saving %s as it opens changed the data\n before %s\n after  %s", c.page, c.dlg, before, after)
 		}
+	}
+	var site store.Site
+	a.st.View(func(d *store.Data) { site = d.Sites[a.site] })
+	if site.WANCapMbps != 100.5 || site.OLTCapMbps != 10000 || site.FUPTB != 2.5 || site.PPPoEPassEnc != "sealed-pppoe-password" {
+		t.Errorf("router saves as it opens: WAN %v Mbps, OLT %v Mbps, fair use %v TB, PPPoE password %q", site.WANCapMbps, site.OLTCapMbps, site.FUPTB, site.PPPoEPassEnc)
 	}
 	// a plan's dialog, as it opens
 	_, page := r.getAs(t, "owner", "/admin/packages")

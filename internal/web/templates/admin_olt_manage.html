@@ -92,6 +92,8 @@
 <div><dt>Internet VLAN</dt><dd>{{if $S.InternetVLAN}}{{$S.InternetVLAN}}{{else}}<span class="muted">from the router</span>{{end}}</dd></div>
 <div><dt>SSH host key</dt><dd>{{if $S.HostKey}}<span class="mono">{{$S.HostKey}}</span>{{else}}<span class="muted">pinned on first connect</span>{{end}}</dd></div></dl>
 <p class="muted rc-note">Login is on the <a href="/admin/olts/view?id={{$E.ID}}">OLT details</a> page.</p></section>
+</div>
+{{/* the saved configurations span the page: their own deck, so they keep the gap under the cards above */}}<div class="deck">
 <section class="panel rc wide" aria-labelledby="om-bk-h"><header class="ch">{{template "chic" "record"}}<h2 id="om-bk-h">Saved configurations</h2></header>
 <p class="muted rc-note">Last {{len .Data.Backups}} copies (max 20), one before each server change. Secrets are hidden.</p>
 {{if .Data.Backups}}<div class="tw u-flat"><table class="rs"><thead><tr><th>When</th><th>Why</th><th>By</th><th class="n">Size</th><th></th></tr></thead><tbody>

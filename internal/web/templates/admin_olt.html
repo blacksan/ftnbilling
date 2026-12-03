@@ -70,6 +70,8 @@
 {{else}}<p class="muted rc-note">{{if $E.SiteID}}This router serves no apartment yet, so PON ports cannot be mapped.{{else}}Choose a router and save to map PON ports to its apartments.{{end}}</p>{{end}}</section>
 <section class="panel rc" aria-labelledby="olt-nt-h">{{template "set_ch" (dict "ID" "olt-nt" "I" "messages" "T" "Notes" "E" "d-olt-edit")}}
 {{if $E.Notes}}<p class="rc-note pre">{{$E.Notes}}</p>{{else}}<p class="muted rc-note">No notes.</p>{{end}}</section>
+</div>
+{{/* the history spans the page: its own deck, so it keeps the gap under the cards above */}}<div class="deck">
 <section class="panel rc wide" aria-labelledby="olt-hi-h"><header class="ch">{{template "chic" "clock"}}<h2 id="olt-hi-h">History</h2></header>
 <div class="tw u-flat"><table class="rs"><thead><tr><th>When</th><th>What</th><th>Status</th><th>Note</th></tr></thead><tbody>
 {{range .Data.Hist}}<tr><td data-label="When">{{eat .Ev.Time}}</td><td data-label="What">{{.Ev.Kind}}</td><td data-label="Status">{{if and .Ev.FromStatus (ne .Ev.FromStatus .Ev.ToStatus)}}{{eqStat .Ev.FromStatus}} to {{end}}{{eqStat .Ev.ToStatus}}</td><td class="u-wrap" data-label="Note">{{.Ev.Note}}</td></tr>{{else}}<tr><td colspan="4" class="muted">No history yet.</td></tr>{{end}}</tbody></table></div></section>

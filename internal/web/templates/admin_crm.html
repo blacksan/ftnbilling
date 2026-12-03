@@ -151,6 +151,8 @@
 {{with .Data.Place}}{{range .Warnings}}<p class="eqwarn note warn rc-note" role="note">{{.}}</p>{{end}}{{end}}</section>{{end}}
 <section class="panel rc" aria-labelledby="eq-n-h">{{template "set_ch" (dict "ID" "eq-n" "I" "messages" "T" "Notes" "E" "d-eq-edit")}}
 {{if $E.Notes}}<p class="rc-note pre">{{$E.Notes}}</p>{{else}}<p class="muted rc-note">No notes.</p>{{end}}</section>
+</div>
+{{/* the history spans the page: its own deck, so it keeps the gap under the cards above */}}<div class="deck">
 <section class="panel rc wide" aria-labelledby="eq-h-h"><header class="ch">{{template "chic" "clock"}}<h2 id="eq-h-h">History</h2></header>
 <div class="tw u-flat"><table class="rs"><thead><tr><th>When</th><th>What</th><th>Status</th><th>House</th><th>Note</th></tr></thead><tbody>
 {{range .Data.Hist}}<tr><td data-label="When">{{eat .Ev.Time}}</td><td data-label="What">{{.Ev.Kind}}</td><td data-label="Status">{{if and .Ev.FromStatus (ne .Ev.FromStatus .Ev.ToStatus)}}{{eqStat .Ev.FromStatus}} to {{end}}{{eqStat .Ev.ToStatus}}</td><td class="wrap" data-label="House">{{if .A.Code}}<a href="/admin/accounts/view?code={{.A.Code}}">{{acctWhere .A}}</a>{{end}}</td><td class="u-wrap" data-label="Note">{{.Ev.Note}}</td></tr>

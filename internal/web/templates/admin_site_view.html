@@ -128,9 +128,9 @@
 <div><dt>Customer ports</dt><dd>{{if $e.CustomerPorts}}<span class="mono">{{$e.CustomerPorts}}</span>{{else}}<span class="muted">none</span>{{end}}</dd></div></dl>
 <p class="muted rc-note">Admin LAN, OLT uplink and customer ports are applied on save and kept in place; the Ports tab enables, disables or moves a port.</p></section>
 <section class="panel rc" aria-labelledby="rt-cap-h">{{template "set_ch" (dict "ID" "rt-cap" "I" "pulse" "T" "Capacity" "E" "d-rt-edit")}}
-<dl class="kv"><div><dt>WAN capacity</dt><dd>{{f0 $e.WANCapMbps}} Mbps</dd></div>
-<div><dt>OLT capacity</dt><dd>{{f0 $e.OLTCapMbps}} Mbps</dd></div>
-<div><dt>Fair use</dt><dd>{{f0 $e.FUPTB}} TB a month</dd></div></dl></section>
+<dl class="kv"><div><dt>WAN capacity</dt><dd>{{fv $e.WANCapMbps}} Mbps</dd></div>
+<div><dt>OLT capacity</dt><dd>{{fv $e.OLTCapMbps}} Mbps</dd></div>
+<div><dt>Fair use</dt><dd>{{fv $e.FUPTB}} TB a month</dd></div></dl></section>
 {{with .Data.Rep}}<section class="panel rc" aria-labelledby="rt-live-h">{{template "set_ch" (dict "ID" "rt-live" "I" "clock" "T" "Went live" "E" "d-rt-golive")}}
 <dl class="kv"><div><dt>Date</dt><dd>{{if $s.GoLive.IsZero}}<span class="muted">not recorded</span>{{else}}{{eatd $s.GoLive}}{{end}}</dd></div></dl>
 <p class="muted rc-note">Location, equipment and apartments are kept on the apartment and the <a href="/admin/routers/view?id={{$s.ID}}&amp;tab=equipment">Equipment tab</a>.</p></section>{{end}}
