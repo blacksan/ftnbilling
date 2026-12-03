@@ -332,10 +332,13 @@ func TestAutoAddsInventoryOnCorrectPON(t *testing.T) {
 		}
 	}
 	// services, save, and a backup was read before the first config line
-	for _, want := range []string{"onu 3 profile line name line_hgu", "onu 3 profile srv name srv_hgu", "onu 3 profile pri name odin_pri", "onu 3 desc Maple_Gardens_A1", "write"} {
+	for _, want := range []string{"onu 3 profile line name line_hgu", "onu 3 profile srv name srv_hgu", "onu 3 pri wan_adv index 1 route mode internet mtu 1500", "onu 3 desc Maple_Gardens_A1", "write"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("missing %q in\n%s", want, joined)
 		}
+	}
+	if strings.Contains(joined, "profile pri") || strings.Contains(joined, "wan_adv commit") {
+		t.Fatalf("a new ONU was bound to the Pri profile or sent a commit:\n%s", joined)
 	}
 	ci := lastIndexOf(lines, "configure terminal", len(lines))
 	ri := lastIndexOf(lines, "show running-config", ci)
@@ -431,7 +434,7 @@ func TestApplyBacksUpFirstAndErrorAborts(t *testing.T) {
 	cmds := p.Commands()
 	// The plan creates the VLANs, profiles, uplink tagging and the management address.
 	all := strings.Join(cmds, "\n")
-	for _, want := range []string{"vlan 100", "vlan 99", "vlan 98", "profile dba name dba_1g", "profile line name line_hgu", "profile srv name srv_hgu", "profile pri name odin_pri",
+	for _, want := range []string{"vlan 100", "vlan 99", "vlan 98", "profile dba name dba_1g", "profile line name line_hgu", "profile srv name srv_hgu",
 		"interface gigabitEthernet 0/1",
 		"switchport hybrid vlan 100 untagged", "switchport hybrid pvid vlan 100", "switchport hybrid vlan 99 tagged", "switchport hybrid vlan 98 tagged",
 		"interface vlan 98", "ip address 10.7.1.2/29", "ip route 0.0.0.0/0 10.7.1.1"} {
@@ -594,5 +597,25 @@ func TestPollKeepsVisibleDebugCopy(t *testing.T) {
 	}
 	if !strings.Contains(st.Status.RawDebug, `weird\x1b[12Cthing`) || strings.Contains(st.Status.RawDebug, "\x1b") {
 		t.Errorf("debug copy: %q", st.Status.RawDebug)
+	}
+}
+
+// The Pri profile is a no-op on V-SOL V1.0.5: a missing one no longer holds a ready ONU. It is authorised with its WANs per ONU.
+func TestAutoProvisionDoesNotNeedThePriProfile(t *testing.T) {
+	e := newEnv(t)
+	e.f.SetRunning(withoutPri(t, ""))
+	e.f.AutoFind = [][2]string{{"1", "VSOL00000001"}}
+	e.enable(t)
+	if err := e.svc.Poll(context.Background(), oltID, true); err != nil {
+		t.Fatal(err)
+	}
+	joined := strings.Join(e.f.Lines(), "\n")
+	if !strings.Contains(joined, "sn VSOL00000001") || !strings.Contains(joined, "pri wan_adv index 1 route mode internet mtu 1500") || strings.Contains(joined, "profile pri") {
+		t.Fatalf("the ONU was held or bound to the Pri profile:\n%s", joined)
+	}
+	for _, f := range e.state().Found {
+		if f.Verdict == store.OLTFoundHeld {
+			t.Fatalf("held: %+v", f)
+		}
 	}
 }

@@ -357,7 +357,7 @@ func (s *Service) autoProvision(ctx context.Context, o *opened) {
 	}
 	run := ParseRunning(text)
 	dl := s.o.Dialect
-	if !run.HasBlock("profile line name "+dl.DefaultLine) || !run.HasBlock("profile srv name "+dl.DefaultSrv) || !run.HasBlock("profile pri name "+dl.DefaultPri) {
+	if !run.HasBlock("profile line name "+dl.DefaultLine) || !run.HasBlock("profile srv name "+dl.DefaultSrv) {
 		s.markFound(o.e.ID, ready, store.OLTFoundHeld, "the base configuration (profiles) is not on the OLT yet: open Plan and apply it first")
 		return
 	}

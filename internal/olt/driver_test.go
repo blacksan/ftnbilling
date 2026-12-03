@@ -170,6 +170,7 @@ func TestDenylistBlocksBeforeSending(t *testing.T) {
 	gen = append(gen, d.ONUAddLine(1, d.DefaultONUProfile, "ABCD12345678"), d.ONURemoveLine(1), d.ONUBindLine(1, "line", "line_hgu"),
 		d.ONUBindLine(1, "srv", "srv_hgu"), d.ONUBindLine(1, "pri", "odin_pri"), d.ONUDescLine(1, "Maple Gardens A1"))
 	gen = append(gen, d.ONUWANLines(1, 2, 99, acs)...)
+	gen = append(gen, d.ONUFullWANLines(1, 100, 99, &acs)...)
 	gen = append(gen, d.PONExit()...)
 	gen = append(gen, d.AutoLearnOffLines(1)...)
 	gen = append(gen, d.ExitCmd, d.SaveCmd, d.NoPaging, d.VersionCmd, d.RunningCmd)
