@@ -7,6 +7,7 @@ import ke.co.ftw.ftnadmin.core.network.Session
 import ke.co.ftw.ftnadmin.core.network.SessionManager
 import ke.co.ftw.ftnadmin.core.network.UserInfo
 import ke.co.ftw.ftnadmin.data.accounts.AccountsRepository
+import ke.co.ftw.ftnadmin.data.equipment.EquipmentRepository
 import ke.co.ftw.ftnadmin.data.payments.PaymentsRepository
 import ke.co.ftw.ftnadmin.data.sites.NewDevicesRepository
 import ke.co.ftw.ftnadmin.data.sites.SitesRepository
@@ -92,20 +93,26 @@ class ViewModelsTest {
 
     // ---- customer detail ----
 
-    @Test fun macEditShowsOwningFlatAndRouterOn409() = runTest(main.dispatcher) {
+    private val stock = """{"items":[{"id":"e2","kind":"ont","serial":"V26051300493","mac":"AA:BB:CC:DD:EE:02","model":"V2804N","status":"in_stock"},
+        {"id":"e9","kind":"ont","serial":"ZTEGC8A1B2C3","mac":"AA:BB:CC:DD:EE:09","model":"F670L","status":"in_stock"}]}"""
+
+    private fun detailVm() = main.track(CustomerDetailViewModel("a1", AccountsRepository(api), null, EquipmentRepository(api)))
+
+    @Test fun replaceTheOnuShowsOwningFlatAndRouterOn409() = runTest(main.dispatcher) {
         routes["GET /api/v1/accounts/a1"] = ok(account)
         routes["GET /api/v1/packages"] = ok("""{"items":[]}""")
-        routes["PUT /api/v1/accounts/a1/mac"] = err(
+        routes["GET /api/v1/equipment"] = ok(stock)
+        routes["POST /api/v1/accounts/a1/onu/swap"] = err(
             409, "mac_in_use",
             """{"mac":"AA:BB:CC:DD:EE:02","account":{"id":"a2","code":"FTN-2","flat":"C7","site_id":"s2","site_name":"Lavington Court"}}""",
         )
-        val vm = main.track(CustomerDetailViewModel("a1", AccountsRepository(api)))
+        val vm = detailVm()
         await(vm.state) { it.account is Loadable.Ready }
 
         vm.open(DetailDialog.EditMac)
-        vm.onMacInput("aa-bb-cc-dd-ee-02")
-        assertNull(vm.state.value.macFieldError)
-        vm.saveMac()
+        await(vm.state) { it.onus is Loadable.Ready }
+        vm.pickOnu((vm.state.value.onus as Loadable.Ready).value.first())
+        vm.replaceOnu()
         await(vm.state) { !it.busy && it.macOwner != null }
 
         val s = vm.state.value
@@ -135,32 +142,41 @@ class ViewModelsTest {
         assertTrue(body, !body.contains("\"unit\""))
     }
 
-    @Test fun badMacIsRejectedLocallyWithoutACall() = runTest(main.dispatcher) {
+    @Test fun replaceTheOnuNeedsAnOnuFromTheRegisterAndNeverSendsATypedMac() = runTest(main.dispatcher) {
         routes["GET /api/v1/accounts/a1"] = ok(account)
         routes["GET /api/v1/packages"] = ok("""{"items":[]}""")
-        val vm = main.track(CustomerDetailViewModel("a1", AccountsRepository(api)))
+        routes["GET /api/v1/equipment"] = ok(stock)
+        val vm = detailVm()
         await(vm.state) { it.account is Loadable.Ready }
         vm.open(DetailDialog.EditMac)
-        vm.onMacInput("AA:BB:CC")
-        assertNotNull(vm.state.value.macFieldError)
-        vm.saveMac()
+        await(vm.state) { it.onus is Loadable.Ready }
+        assertNull("nothing is chosen for you", vm.state.value.onuId)
+        vm.replaceOnu()
         advanceUntilIdle()
-        assertTrue(synchronized(seen) { seen.none { it.startsWith("PUT") } })
+        assertTrue(synchronized(seen) { seen.none { it.startsWith("POST") || it.startsWith("PUT") } })
+        val q = requests("GET /api/v1/equipment").first().requestUrl!!
+        assertEquals("1", q.queryParameter("assignable"))
     }
 
-    @Test fun successfulMacChangeClosesDialogAndKeepsDetailExtras() = runTest(main.dispatcher) {
+    @Test fun successfulOnuReplaceClosesDialogAndKeepsDetailExtras() = runTest(main.dispatcher) {
         routes["GET /api/v1/accounts/a1"] = ok(account.dropLast(1) + ""","events":[{"time":"2026-01-01T00:00:00Z","msg":"hello"}]}""")
         routes["GET /api/v1/packages"] = ok("""{"items":[]}""")
-        routes["PUT /api/v1/accounts/a1/mac"] = ok(account.replace("EE:01", "EE:09"))
-        val vm = main.track(CustomerDetailViewModel("a1", AccountsRepository(api)))
+        routes["GET /api/v1/equipment"] = ok(stock)
+        routes["POST /api/v1/accounts/a1/onu/swap"] = ok(account.replace("EE:01", "EE:09"))
+        val vm = detailVm()
         await(vm.state) { it.account is Loadable.Ready }
         vm.open(DetailDialog.EditMac)
-        vm.onMacInput("AA:BB:CC:DD:EE:09")
-        vm.saveMac()
+        await(vm.state) { it.onus is Loadable.Ready }
+        vm.pickOnu((vm.state.value.onus as Loadable.Ready).value.last())
+        vm.onOldStatus("faulty")
+        vm.replaceOnu()
         await(vm.state) { it.dialog == DetailDialog.None && !it.busy }
         val a = (vm.state.value.account as Loadable.Ready).value
         assertEquals("AA:BB:CC:DD:EE:09", a.mac)
         assertEquals("events survive an update response without them", 1, a.events.size)
+        assertEquals("ONU replaced", vm.state.value.info)
+        val body = requests("POST /api/v1/accounts/a1/onu/swap").single().body.readUtf8()
+        assertTrue(body, body.contains("\"equipment_id\":\"e9\"") && body.contains("\"old_status\":\"faulty\"") && !body.contains("\"mac\""))
     }
 
     @Test fun lowerPlanAsksBeforeForcing() = runTest(main.dispatcher) {

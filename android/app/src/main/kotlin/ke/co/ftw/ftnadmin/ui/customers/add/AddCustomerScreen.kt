@@ -4,12 +4,12 @@ import androidx.compose.ui.semantics.Role
 import ke.co.ftw.ftnadmin.R
 import androidx.compose.ui.res.stringResource
 import ke.co.ftw.ftnadmin.ui.designsystem.component.CardPadding
-import ke.co.ftw.ftnadmin.ui.designsystem.theme.GeistMono
 import ke.co.ftw.ftnadmin.ui.designsystem.icon.OdinIcons
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -22,7 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Button
 import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinCard
@@ -45,7 +44,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -53,10 +51,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import ke.co.ftw.ftnadmin.data.routers.Client
 import ke.co.ftw.ftnadmin.domain.ServicePackage
 import ke.co.ftw.ftnadmin.ui.components.ApartmentField
 import ke.co.ftw.ftnadmin.ui.components.ApartmentPickerSheet
+import ke.co.ftw.ftnadmin.ui.components.OnuField
+import ke.co.ftw.ftnadmin.ui.components.OnuPickerSheet
 import ke.co.ftw.ftnadmin.ui.designsystem.component.AppTopBar
 import ke.co.ftw.ftnadmin.ui.designsystem.component.ChipLabel
 import ke.co.ftw.ftnadmin.ui.designsystem.component.ChipRow
@@ -80,7 +79,7 @@ fun AddCustomerScreen(routerId: String?, mac: String?, onBack: () -> Unit, onOpe
         key = "add-customer-${routerId.orEmpty()}-${mac.orEmpty()}",
         factory = vmFactory {
             AddCustomerViewModel(
-                container.accounts, container.routerLive, container.sites, container.apartments,
+                container.accounts, container.equipment, container.sites, container.apartments,
                 initialRouterId = routerId ?: container.routerContext.selection.value,
                 initialMac = mac,
             )
@@ -105,15 +104,6 @@ fun AddCustomerScreen(routerId: String?, mac: String?, onBack: () -> Unit, onOpe
             }
         },
     ) { inner ->
-        if (ui.confirmNoAddress) {
-            AlertDialog(
-                onDismissRequest = vm::cancelConfirmNoAddress,
-                title = { Text(stringResource(R.string.ui_no_address_yet)) },
-                text = { Text(stringResource(R.string.ui_this_device_has_never_asked_for)) },
-                confirmButton = { TextButton(onClick = vm::confirmCreateWithoutAddress) { Text(stringResource(R.string.ui_create_anyway)) } },
-                dismissButton = { TextButton(onClick = vm::cancelConfirmNoAddress) { Text(stringResource(R.string.action_cancel)) } },
-            )
-        }
         Column(
             Modifier.padding(inner).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -148,6 +138,7 @@ private fun StepCard(number: Int, title: String, content: @Composable () -> Unit
 @Composable
 private fun Form(ui: AddCustomerUiState, vm: AddCustomerViewModel) {
     var picking by rememberSaveable { mutableStateOf(false) }
+    var choosingOnu by rememberSaveable { mutableStateOf(false) }
     StepCard(1, "Customer") {
         OdinTextField(ui.tenant, vm::onTenant, label = { Text(stringResource(R.string.label_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OdinTextField(
@@ -230,56 +221,42 @@ private fun Form(ui: AddCustomerUiState, vm: AddCustomerViewModel) {
             }
         }
     }
-    StepCard(5, "Device MAC") {
-        val clipboard = LocalClipboardManager.current
-        OdinTextField(
-            ui.macInput, vm::onMac, label = { Text(stringResource(R.string.mac_address)) }, singleLine = true,
-            isError = ui.macError != null || ui.macOwner != null || ui.macOther != null,
-            supportingText = {
-                Text(
-                    ui.macError ?: if (ui.macValid) stringResource(R.string.ui_valid_mac) else stringResource(R.string.ui_paste_it_type_it_or_pick),
-                    maxLines = 2,
-                )
-            },
-            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = GeistMono),
-            trailingIcon = { TextButton(onClick = { clipboard.getText()?.text?.let(vm::onMac) }) { Text(stringResource(R.string.ui_paste), maxLines = 1, softWrap = false) } },
-            modifier = Modifier.fillMaxWidth(),
-        )
+    StepCard(5, stringResource(R.string.onu_step_title)) {
+        // The house's device is an ONU chosen from the register (searchable by serial or MAC); a MAC is never typed.
+        when (val o = ui.onus) {
+            Loadable.Loading -> LoadingSpinner()
+            is Loadable.Failed -> Text(o.message, color = MaterialTheme.colorScheme.error)
+            is Loadable.Ready -> {
+                OnuField(selected = ui.onu, onClick = { choosingOnu = true }, isError = ui.macOwner != null || ui.macOther != null)
+                if (o.value.isEmpty()) {
+                    Text(stringResource(R.string.no_onu_in_stock), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (choosingOnu) {
+                    OnuPickerSheet(
+                        onus = o.value,
+                        selectedId = ui.onuId,
+                        onSelect = { onu ->
+                            vm.pickOnu(onu)
+                            choosingOnu = false
+                        },
+                        onDismiss = { choosingOnu = false },
+                    )
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = vm::refreshOnus) { Icon(OdinIcons.Sync, contentDescription = stringResource(R.string.refresh_onus)) }
+        }
         ui.macOwner?.let { o ->
             Text(macConflictText(o), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
         }
         ui.macOther?.let { o ->
             Text(
-                "${o.text}. A MAC of one apartment is never set up in another. Move that customer from the New devices page, or use another device.",
+                "${o.text}. A MAC of one apartment is never set up in another. Move that customer from the New devices page, or choose another ONU.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
             )
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.ui_devices_on_this_router_now), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            IconButton(onClick = vm::refreshDevices) { Icon(OdinIcons.Sync, contentDescription = "Refresh devices") }
-        }
-        OdinTextField(
-            ui.deviceQuery, vm::onDeviceQuery, singleLine = true,
-            placeholder = { Text(stringResource(R.string.ui_search_mac_vendor_host_or_ip), maxLines = 1) },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        when (val d = ui.devices) {
-            Loadable.Loading -> LoadingSpinner()
-            is Loadable.Failed -> Text(d.message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            is Loadable.Ready -> {
-                val shown = ui.shownDevices
-                if (shown.isEmpty()) {
-                    Text(
-                        if (d.value.isEmpty()) stringResource(R.string.ui_no_unregistered_devices_are_online_plug) else stringResource(R.string.ui_no_device_matches),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    shown.take(30).forEach { c -> DeviceCard(c, selected = c.mac.equals(ui.macInput.trim(), ignoreCase = true), onClick = { vm.pickDevice(c) }) }
-                }
-            }
         }
     }
     OdinCard(modifier = Modifier.fillMaxWidth()) {
@@ -315,34 +292,6 @@ private fun PackageCard(p: ServicePackage, selected: Boolean, onClick: () -> Uni
                 Text("${p.speedMbps} Mbps  |  ${formatDuration(p.durationMin)}", style = MaterialTheme.typography.bodyMedium)
             }
             Text(formatKes(p.priceKes), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
-            if (selected) Icon(OdinIcons.Check, contentDescription = "Selected")
-        }
-    }
-}
-
-@Composable
-private fun DeviceCard(c: Client, selected: Boolean, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    OdinCard(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = if (selected) scheme.tertiaryContainer else scheme.surfaceContainerHighest,
-            contentColor = if (selected) scheme.onTertiaryContainer else scheme.onSurface,
-        ),
-        border = if (selected) BorderStroke(2.dp, scheme.tertiary) else null,
-    ) {
-        Row(Modifier.padding(CardPadding).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatusDot(c.online, size = 10.dp)
-            Column(Modifier.weight(1f)) {
-                Text(c.mac, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = GeistMono), fontWeight = FontWeight.Bold, maxLines = 1)
-                Text(
-                    listOf(c.vendor, c.hostName, c.ip).filter { it.isNotBlank() }.joinToString("  |  ").ifBlank { stringResource(R.string.settings_unknown_device) },
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
             if (selected) Icon(OdinIcons.Check, contentDescription = "Selected")
         }
     }

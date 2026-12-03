@@ -14,7 +14,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object MoreRoute
 
-/** [editMac] opens the customer with the Edit MAC dialog already up (from the Network "Change MAC" action). */
+/** [editMac] opens the customer with the Replace the ONU dialog already up (from the Network "Replace the ONU" action). */
 @Serializable data class CustomerRoute(val id: String, val editMac: Boolean = false)
 
 @Serializable data class AddCustomerRoute(val routerId: String? = null, val mac: String? = null)

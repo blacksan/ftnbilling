@@ -7,10 +7,10 @@ import ke.co.ftw.ftnadmin.core.network.ErrorCode
 import ke.co.ftw.ftnadmin.core.network.MacOwner
 import ke.co.ftw.ftnadmin.data.accounts.AccountsRepository
 import ke.co.ftw.ftnadmin.data.apartments.ApartmentsRepository
+import ke.co.ftw.ftnadmin.data.equipment.EquipmentRepository
+import ke.co.ftw.ftnadmin.data.onu.RegisterItem
 import ke.co.ftw.ftnadmin.domain.Apartment
 import ke.co.ftw.ftnadmin.domain.BelongsTo
-import ke.co.ftw.ftnadmin.data.routers.Client
-import ke.co.ftw.ftnadmin.data.routers.RouterLiveRepository
 import ke.co.ftw.ftnadmin.data.sites.SitesRepository
 import ke.co.ftw.ftnadmin.domain.Account
 import ke.co.ftw.ftnadmin.domain.MacAddress
@@ -73,18 +73,16 @@ data class AddCustomerUiState(
     val routerId: String? = null,
     val packages: Loadable<List<ServicePackage>> = Loadable.Loading,
     val packageId: String? = null,
-    val macInput: String = "",
-    val deviceQuery: String = "",
-    val devices: Loadable<List<Client>> = Loadable.Loading,
+    /** The ONUs a house can be given (the register: in stock, with a WAN MAC). The house's device is chosen here, never typed. */
+    val onus: Loadable<List<RegisterItem>> = Loadable.Loading,
+    val onuId: String? = null,
     val activate: Boolean = true,
     val submitting: Boolean = false,
     val error: String? = null,
-    /** Set on a 409 `mac_in_use`: names the flat and router that already own the MAC. */
+    /** Set on a 409 `mac_in_use`: names the flat and router that already own the ONU's MAC. */
     val macOwner: MacOwner? = null,
-    /** Set on a 409 `mac_other_building`: the MAC belongs to a customer of another apartment. */
+    /** Set on a 409 `mac_other_building`: the ONU's MAC belongs to a customer of another apartment. */
     val macOther: BelongsTo? = null,
-    /** Set on a 409 `confirm_required`: the device never asked for an address; the operator must say yes first. */
-    val confirmNoAddress: Boolean = false,
     val added: AddedCustomer? = null,
 ) {
     val apartment: Apartment? get() = (apartments as? Loadable.Ready)?.value?.firstOrNull { it.id == apartmentId }
@@ -100,37 +98,35 @@ data class AddCustomerUiState(
         }
     val needsRouterChoice: Boolean get() = apartmentRouters.size > 1
 
-    val macError: String? get() = MacAddress.errorFor(macInput)
-    val macValid: Boolean get() = MacAddress.isValid(macInput)
-    val canSubmit: Boolean
-        get() = !submitting && added == null && unit.isNotBlank() && apartmentId != null && routerId != null && packageId != null && macValid
+    /** The chosen ONU of the register. */
+    val onu: RegisterItem? get() = (onus as? Loadable.Ready)?.value?.firstOrNull { it.id == onuId }
 
-    /** Devices the router sees now, filtered by the search text. */
-    val shownDevices: List<Client>
-        get() = ((devices as? Loadable.Ready)?.value.orEmpty()).filter { it.matches(deviceQuery) }
-            .sortedWith(compareByDescending<Client> { it.online }.thenBy { it.mac })
+    val canSubmit: Boolean
+        get() = !submitting && added == null && unit.isNotBlank() && apartmentId != null && routerId != null && packageId != null && onu != null
 }
 
 /**
- * Add customer: one screen, name to MAC, then the result with live provisioning status.
- * The router is preselected from the top-bar switcher; the MAC is picked from devices the router
- * sees now or pasted (validated like the server does).
+ * Add customer: one screen, name to ONU, then the result with live provisioning status.
+ * The router is preselected from the top-bar switcher. The house's device is an ONU chosen from the register (in stock, with a
+ * WAN MAC), searchable by serial or MAC: no MAC is typed. [initialMac] (a device of the register opened from New devices or a
+ * router's clients) preselects the ONU with that WAN MAC.
  */
 class AddCustomerViewModel(
     private val accounts: AccountsRepository,
-    private val live: RouterLiveRepository,
+    private val equipment: EquipmentRepository,
     private val sites: SitesRepository,
     private val apartmentsRepo: ApartmentsRepository,
     initialRouterId: String?,
-    initialMac: String?,
+    private val initialMac: String?,
     private val pollMs: Long = 2_000,
     private val maxPolls: Int = 15,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(AddCustomerUiState(routerId = initialRouterId, macInput = initialMac.orEmpty()))
+    private val _state = MutableStateFlow(AddCustomerUiState(routerId = initialRouterId))
     val state: StateFlow<AddCustomerUiState> = _state.asStateFlow()
     private var pollJob: Job? = null
 
     init {
+        loadOnus(preselectMac = initialMac)
         viewModelScope.launch {
             apiResult { sites.sites() }.getOrNull()?.let { l -> _state.update { cur -> cur.copy(routers = l) } }
             val r = apiResult { apartmentsRepo.list() }
@@ -146,7 +142,7 @@ class AddCustomerViewModel(
 
     /** [forRouter] null: no router is chosen yet, the packages shown are those of the apartment's first router. */
     private suspend fun loadRouterData(id: String, forRouter: String? = id) {
-        _state.update { it.copy(packages = Loadable.Loading, devices = Loadable.Loading) }
+        _state.update { it.copy(packages = Loadable.Loading) }
         val pk = apiResult { accounts.packages(id) }
         _state.update { cur ->
             if (cur.routerId != forRouter) return@update cur
@@ -157,22 +153,28 @@ class AddCustomerViewModel(
                 ),
             )
         }
-        if (forRouter != null) loadDevices(id) else _state.update { it.copy(devices = Loadable.Ready(emptyList())) }
     }
 
-    private suspend fun loadDevices(id: String) {
-        val r = apiResult { live.clients(id, kind = "unregistered") }
-        _state.update { cur ->
-            if (cur.routerId != id) return@update cur
-            cur.copy(devices = r.fold({ c -> Loadable.Ready(c.items) }, { e -> Loadable.Failed(e.userMessage()) }))
+    /** Reads the ONUs a house can be given. [preselectMac]: choose the one with that WAN MAC (a device opened from a list). */
+    private fun loadOnus(preselectMac: String? = null) {
+        _state.update { it.copy(onus = Loadable.Loading) }
+        viewModelScope.launch {
+            val r = apiResult { equipment.assignableOnus() }
+            val want = preselectMac?.let { MacAddress.normalize(it) }
+            _state.update { cur ->
+                val list = r.getOrNull()
+                val pick = if (want != null) list?.firstOrNull { it.mac.equals(want, ignoreCase = true) }?.id else null
+                cur.copy(
+                    onus = r.fold({ l -> Loadable.Ready(l) }, { e -> Loadable.Failed(e.userMessage()) }),
+                    // a chosen ONU that left the stock is dropped; a device opened from a list is chosen
+                    onuId = pick ?: cur.onuId?.takeIf { id -> list?.any { it.id == id } == true },
+                )
+            }
         }
     }
 
-    fun refreshDevices() {
-        val id = _state.value.routerId ?: return
-        _state.update { it.copy(devices = Loadable.Loading) }
-        viewModelScope.launch { loadDevices(id) }
-    }
+    /** Reads the register again (an ONU was just added to it). */
+    fun refreshOnus() = loadOnus()
 
     /** Choosing the apartment fixes the router when it has only one; the packages follow the router. */
     private fun selectApartment(id: String, preferRouter: String? = null) {
@@ -206,20 +208,16 @@ class AddCustomerViewModel(
 
     fun onPackage(id: String) = _state.update { it.copy(packageId = id) }
 
-    fun onMac(v: String) = _state.update { it.copy(macInput = v, macOwner = null, macOther = null, error = null) }
-
-    fun onDeviceQuery(v: String) = _state.update { it.copy(deviceQuery = v) }
-
-    /** Picking a live device fills the MAC field. */
-    fun pickDevice(c: Client) = _state.update { it.copy(macInput = c.mac, macOwner = null, macOther = null, error = null) }
+    /** Choosing the ONU from the register: its WAN MAC becomes the house MAC. */
+    fun pickOnu(o: RegisterItem) = _state.update { it.copy(onuId = o.id, macOwner = null, macOther = null, error = null) }
 
     fun onActivate(v: Boolean) = _state.update { it.copy(activate = v) }
 
-    fun submit(confirmed: Boolean = false) {
+    fun submit() {
         val s = _state.value
         if (!s.canSubmit) return
-        val mac = MacAddress.normalize(s.macInput) ?: return
-        _state.update { it.copy(submitting = true, error = null, macOwner = null, macOther = null, confirmNoAddress = false) }
+        val onu = s.onu ?: return
+        _state.update { it.copy(submitting = true, error = null, macOwner = null, macOther = null) }
         viewModelScope.launch {
             val r = apiResult {
                 accounts.create(
@@ -228,10 +226,9 @@ class AddCustomerViewModel(
                     unit = s.unit,
                     tenant = s.tenant,
                     phone = s.phone,
-                    mac = mac,
+                    equipmentId = onu.id,
                     packageId = s.packageId,
                     activate = s.activate,
-                    confirmNoAddress = confirmed,
                 )
             }
             r.fold(
@@ -244,10 +241,12 @@ class AddCustomerViewModel(
                     val api = e as? ApiError
                     _state.update {
                         when {
-                            api != null && api.code == ErrorCode.CONFIRM_REQUIRED -> it.copy(submitting = false, confirmNoAddress = true)
                             api != null && api.code == ErrorCode.MAC_IN_USE && api.macOwner != null -> it.copy(submitting = false, macOwner = api.macOwner)
                             api != null && api.code == ErrorCode.MAC_OTHER_BUILDING && api.macOtherBuilding != null ->
                                 it.copy(submitting = false, macOther = api.macOtherBuilding)
+                            // the register rule in the server's words ("Choose the ONU from the register...")
+                            api != null && api.code == ErrorCode.VALIDATION_FAILED && api.fieldErrors["equipment_id"] != null ->
+                                it.copy(submitting = false, error = api.fieldErrors["equipment_id"])
                             api != null && (api.code == ErrorCode.UNIT_IN_USE || api.code == ErrorCode.FLAT_IN_USE) ->
                                 it.copy(submitting = false, error = "House number ${s.unit.trim()} is already used in this apartment. Open that customer instead.")
                             else -> it.copy(submitting = false, error = e.userMessage())
@@ -257,14 +256,6 @@ class AddCustomerViewModel(
             )
         }
     }
-
-    /** "Create anyway" on the no-address prompt: sends the same request with `confirm_no_address`. */
-    fun confirmCreateWithoutAddress() {
-        _state.update { it.copy(confirmNoAddress = false) }
-        submit(confirmed = true)
-    }
-
-    fun cancelConfirmNoAddress() = _state.update { it.copy(confirmNoAddress = false) }
 
     private fun routerOnline(id: String?): Boolean? = _state.value.routers.firstOrNull { it.key == id }?.online
 
@@ -298,9 +289,9 @@ class AddCustomerViewModel(
         _state.update {
             AddCustomerUiState(
                 routers = it.routers, apartments = it.apartments, apartmentId = it.apartmentId, routerId = id,
-                packages = it.packages, devices = it.devices,
+                packages = it.packages,
             )
         }
-        if (id != null) viewModelScope.launch { loadDevices(id) }
+        loadOnus() // the ONU just given is no longer in stock
     }
 }

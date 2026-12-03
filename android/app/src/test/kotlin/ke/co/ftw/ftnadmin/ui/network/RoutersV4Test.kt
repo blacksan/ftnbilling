@@ -8,6 +8,7 @@ import ke.co.ftw.ftnadmin.core.network.SessionManager
 import ke.co.ftw.ftnadmin.core.network.UserInfo
 import ke.co.ftw.ftnadmin.data.accounts.AccountsRepository
 import ke.co.ftw.ftnadmin.data.apartments.ApartmentsRepository
+import ke.co.ftw.ftnadmin.data.equipment.EquipmentRepository
 import ke.co.ftw.ftnadmin.data.routers.RouterLiveRepository
 import ke.co.ftw.ftnadmin.data.sites.NewDevicesRepository
 import ke.co.ftw.ftnadmin.data.sites.SiteSetupRepository
@@ -231,19 +232,23 @@ class RoutersV4Test {
             """{"items":[{"id":"ap1","name":"MG One Central","routers":[{"site_id":"r1","router_id":"r1","router_name":"Kilimani"}]}]}""",
         )
         routes["GET /api/v1/routers/r1/clients"] = ok(deviceList)
+        routes["GET /api/v1/equipment"] = ok(
+            """{"items":[{"id":"e9","kind":"ont","serial":"V26051300488","mac":"AA:BB:CC:DD:EE:09","model":"V2804N","status":"in_stock"},
+                {"id":"e7","kind":"ont","serial":"ZTEGC8A1B2C3","mac":"34:E7:0B:11:22:33","model":"F670L","status":"in_stock"}]}""",
+        )
     }
 
     private fun addVm() = main.track(AddCustomerViewModel(
-        AccountsRepository(api), RouterLiveRepository(api), SitesRepository(api), ApartmentsRepository(api),
+        AccountsRepository(api), EquipmentRepository(api), SitesRepository(api), ApartmentsRepository(api),
         initialRouterId = "r1", initialMac = null, pollMs = 10, maxPolls = 5,
     ))
 
     private fun TestScope.fill(vm: AddCustomerViewModel) {
-        await(vm.state) { it.routers.isNotEmpty() && it.apartmentId != null && it.packages is Loadable.Ready && it.devices is Loadable.Ready }
+        await(vm.state) { it.routers.isNotEmpty() && it.apartmentId != null && it.packages is Loadable.Ready && it.onus is Loadable.Ready }
         vm.onUnit("A1")
         vm.onTenant("Jane")
         vm.onPackage("p1")
-        vm.pickDevice((vm.state.value.devices as Loadable.Ready).value.first())
+        vm.pickOnu((vm.state.value.onus as Loadable.Ready).value.first())
     }
 
     private fun accountJson(router: String) =
@@ -257,7 +262,7 @@ class RoutersV4Test {
         )
         val vm = addVm()
         fill(vm)
-        assertEquals("device pick fills the MAC", "AA:BB:CC:DD:EE:09", vm.state.value.macInput)
+        assertEquals("the ONU is chosen from the register", "V26051300488", vm.state.value.onu?.serial)
         assertTrue(vm.state.value.canSubmit)
 
         vm.submit()
@@ -266,22 +271,33 @@ class RoutersV4Test {
         assertEquals("Kilimani", vm.state.value.added!!.account.routerLabel)
         val body = requests("POST /api/v1/accounts").single().body.readUtf8()
         assertTrue(body, body.contains("\"router_id\":\"r1\"") && body.contains("\"package_id\":\"p1\"") &&
-            body.contains("\"activate\":true") && body.contains("\"mac\":\"AA:BB:CC:DD:EE:09\"") && body.contains("\"unit\":\"A1\"") &&
+            body.contains("\"activate\":true") && body.contains("\"equipment_id\":\"e9\"") && !body.contains("\"mac\"") && body.contains("\"unit\":\"A1\"") &&
             body.contains("\"apartment_id\":\"ap1\""))
     }
 
-    @Test fun addCustomerRefusesAnInvalidMacWithoutACall() = runTest(main.dispatcher) {
+    @Test fun addCustomerNeedsAnOnuFromTheRegisterWithoutACall() = runTest(main.dispatcher) {
         addRoutes()
         val vm = addVm()
-        fill(vm)
-        vm.onMac("AA:BB:CC")
-        assertNotNull(vm.state.value.macError)
+        await(vm.state) { it.apartmentId != null && it.packages is Loadable.Ready && it.onus is Loadable.Ready }
+        vm.onUnit("A1")
+        vm.onPackage("p1")
+        assertNull("nothing is chosen for you", vm.state.value.onuId)
         assertFalse(vm.state.value.canSubmit)
         vm.submit()
         advanceUntilIdle()
         assertTrue(requests("POST").isEmpty())
-        vm.onMac("aa-bb-cc-dd-ee-11")
-        assertTrue("pasted spelling is accepted", vm.state.value.canSubmit)
+        vm.pickOnu((vm.state.value.onus as Loadable.Ready).value.last())
+        assertTrue(vm.state.value.canSubmit)
+    }
+
+    @Test fun addCustomerFromADeviceOfTheRegisterChoosesItsOnu() = runTest(main.dispatcher) {
+        addRoutes()
+        val vm = main.track(AddCustomerViewModel(
+            AccountsRepository(api), EquipmentRepository(api), SitesRepository(api), ApartmentsRepository(api),
+            initialRouterId = "r1", initialMac = "34-e7-0b-11-22-33", pollMs = 10, maxPolls = 5,
+        ))
+        await(vm.state) { it.onus is Loadable.Ready }
+        assertEquals("e7", vm.state.value.onuId)
     }
 
     @Test fun addCustomerNamesTheOwningFlatAndRouterOn409MacInUse() = runTest(main.dispatcher) {
@@ -298,7 +314,7 @@ class RoutersV4Test {
         assertTrue(text, text.contains("house C7") && text.contains("Lavington Court") && text.contains("FTN-2"))
         assertNull("shown as its own notice", vm.state.value.error)
         assertNull(vm.state.value.added)
-        assertEquals("the form stays editable", "AA:BB:CC:DD:EE:09", vm.state.value.macInput)
+        assertEquals("the form stays editable", "e9", vm.state.value.onuId)
     }
 
     @Test fun addCustomerIsQueuedWhenTheRouterIsOffline() = runTest(main.dispatcher) {

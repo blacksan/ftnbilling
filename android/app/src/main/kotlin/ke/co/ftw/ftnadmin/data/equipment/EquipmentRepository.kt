@@ -17,6 +17,13 @@ class EquipmentRepository(private val api: ApiClient) {
     /** Every item of the equipment register, any kind (the Other tab keeps what is not an OLT or an ONU). */
     suspend fun items(): List<RegisterItem> = api.get<ItemList<RegisterItem>>("equipment").items
 
+    /**
+     * The ONUs a house can be given (the ONU chooser): kind ONT, in stock, with a WAN MAC, by serial. [query] narrows it on the server
+     * (part of a serial, the model or the MAC, with or without separators, any case).
+     */
+    suspend fun assignableOnus(query: String? = null): List<RegisterItem> =
+        api.get<ItemList<RegisterItem>>("equipment", query = mapOf("assignable" to "1", "q" to query?.trim()?.ifBlank { null })).items
+
     suspend fun olts(siteId: String? = null): List<Olt> =
         api.get<ItemList<Olt>>("olts", query = mapOf("site" to siteId)).items
 

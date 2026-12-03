@@ -7,9 +7,10 @@ import ke.co.ftw.ftnadmin.core.network.ErrorCode
 import ke.co.ftw.ftnadmin.core.network.MacOwner
 import ke.co.ftw.ftnadmin.data.accounts.AccountsRepository
 import ke.co.ftw.ftnadmin.data.apartments.ApartmentsRepository
+import ke.co.ftw.ftnadmin.data.equipment.EquipmentRepository
+import ke.co.ftw.ftnadmin.data.onu.RegisterItem
 import ke.co.ftw.ftnadmin.domain.Apartment
 import ke.co.ftw.ftnadmin.domain.Account
-import ke.co.ftw.ftnadmin.domain.MacAddress
 import ke.co.ftw.ftnadmin.domain.ServicePackage
 import ke.co.ftw.ftnadmin.core.result.Loadable
 import ke.co.ftw.ftnadmin.core.result.apiResult
@@ -28,6 +29,7 @@ sealed interface DetailDialog {
 
     data object ChangePackage : DetailDialog
 
+    /** Replace the ONU: the house gets another ONU chosen from the register (the name is kept for the navigation argument). */
     data object EditMac : DetailDialog
 
     /** Tenant name, phone, WhatsApp and notes. The house number is not here: it changes only through [Move]. */
@@ -50,8 +52,10 @@ data class DetailUiState(
     /** Error shown inside the open dialog (or as a banner when none is open). */
     val error: String? = null,
     val info: String? = null,
-    val macInput: String = "",
-    val macFieldError: String? = null,
+    /** Replace the ONU: the ONUs of the register a house can be given, the one chosen, and what the old ONU becomes. */
+    val onus: Loadable<List<RegisterItem>> = Loadable.Loading,
+    val onuId: String? = null,
+    val oldStatus: String = "returned",
     /** Set on a 409 mac_in_use: names the house and building that own the MAC. */
     val macOwner: MacOwner? = null,
     /** Apartments to move to, loaded when the Move dialog opens. */
@@ -62,6 +66,7 @@ class CustomerDetailViewModel(
     private val id: String,
     private val repo: AccountsRepository,
     private val apartmentsRepo: ApartmentsRepository? = null,
+    private val equipment: EquipmentRepository? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(DetailUiState())
     val state: StateFlow<DetailUiState> = _state.asStateFlow()
@@ -89,16 +94,33 @@ class CustomerDetailViewModel(
         r.getOrNull()?.let { list -> _state.update { it.copy(packages = list.filterNot { p -> p.disabled }) } }
     }
 
-    fun open(d: DetailDialog) = _state.update {
-        val a = (it.account as? Loadable.Ready)?.value
-        it.copy(
-            dialog = d,
-            error = null,
-            macOwner = null,
-            macFieldError = null,
-            macInput = if (d == DetailDialog.EditMac) a?.mac.orEmpty() else it.macInput,
-        )
+    fun open(d: DetailDialog) {
+        _state.update {
+            it.copy(
+                dialog = d,
+                error = null,
+                macOwner = null,
+                onuId = if (d == DetailDialog.EditMac) null else it.onuId,
+                oldStatus = if (d == DetailDialog.EditMac) "returned" else it.oldStatus,
+            )
+        }
+        if (d == DetailDialog.EditMac) loadOnus()
     }
+
+    /** Reads the ONUs a house can be given: in stock, with a WAN MAC. */
+    private fun loadOnus() {
+        val repo = equipment ?: return
+        _state.update { it.copy(onus = Loadable.Loading) }
+        viewModelScope.launch {
+            val r = apiResult { repo.assignableOnus() }
+            _state.update { it.copy(onus = r.fold({ l -> Loadable.Ready(l) }, { e -> Loadable.Failed(e.userMessage()) })) }
+        }
+    }
+
+    fun pickOnu(o: RegisterItem) = _state.update { it.copy(onuId = o.id, macOwner = null, error = null) }
+
+    /** What the old ONU becomes: returned, faulty, in_stock or retired. */
+    fun onOldStatus(v: String) = _state.update { it.copy(oldStatus = v) }
 
     /** Opens the Move dialog and loads the apartments to pick from. */
     fun openMove() {
@@ -117,11 +139,9 @@ class CustomerDetailViewModel(
         act("Moved. The router change is in the account history.") { repo.moveAccount(id, apartmentId, routerId, unit) }
     }
 
-    fun dismiss() = _state.update { it.copy(dialog = DetailDialog.None, error = null, macOwner = null, macFieldError = null) }
+    fun dismiss() = _state.update { it.copy(dialog = DetailDialog.None, error = null, macOwner = null) }
 
     fun clearInfo() = _state.update { it.copy(info = null, error = null) }
-
-    fun onMacInput(v: String) = _state.update { it.copy(macInput = v, macFieldError = MacAddress.errorFor(v), macOwner = null, error = null) }
 
     fun setSuspended(suspended: Boolean) = act("Suspended".takeIf { suspended } ?: "Unsuspended") {
         if (suspended) repo.suspendAccount(id) else repo.unsuspendAccount(id)
@@ -148,19 +168,11 @@ class CustomerDetailViewModel(
         }
     }
 
-    fun saveMac() {
+    /** Replace the ONU with the one chosen from the register; the router switches to its WAN MAC. No MAC is typed. */
+    fun replaceOnu() {
         val s = _state.value
-        val mac = MacAddress.normalize(s.macInput)
-        if (mac == null) {
-            _state.update { it.copy(macFieldError = MacAddress.check(s.macInput).let { r -> (r as? ke.co.ftw.ftnadmin.domain.MacResult.Invalid)?.problem?.message }) }
-            return
-        }
-        val current = (s.account as? Loadable.Ready)?.value?.mac
-        if (mac == current && (s.account as? Loadable.Ready)?.value?.macConflict != true) {
-            dismiss()
-            return
-        }
-        act("MAC updated") { repo.changeMac(id, mac) }
+        val onu = s.onuId ?: return
+        act("ONU replaced") { repo.replaceOnu(id, onu, s.oldStatus) }
     }
 
     /** Runs a write; on success replaces the account and closes the dialog. */
@@ -198,7 +210,7 @@ class CustomerDetailViewModel(
             }
             ErrorCode.UNIT_IN_USE -> cur.copy(busy = false, error = "That house number is already used by another customer of the apartment.")
             ErrorCode.VALIDATION_FAILED ->
-                cur.copy(busy = false, macFieldError = api.fieldErrors["mac"], error = if (api.fieldErrors["mac"] == null) e.userMessage() else null)
+                cur.copy(busy = false, error = api.fieldErrors["equipment_id"] ?: api.fieldErrors["mac"] ?: e.userMessage())
             else -> cur.copy(busy = false, error = e.userMessage())
         }
     }
