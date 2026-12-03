@@ -817,7 +817,17 @@ type ClientInput struct {
 func MergeClients(in ClientInput) []Client {
 	leaseByMAC := map[string]LiveLease{}
 	leaseByIP := map[string]LiveLease{}
+	// leaseByHostMAC indexes leases by the MAC embedded in an "atadevice<MAC>"
+	// host-name (V-SOL HGU ONUs name their WAN and mgmt leases after the sticker
+	// MAC). A secondary match path: the exact lease MAC stays primary.
+	leaseByHostMAC := map[string]LiveLease{}
 	for _, l := range in.Tables.Leases {
+		if hm := hostNameMAC(l.Host); hm != "" {
+			// a bound row wins over a waiting one; otherwise the first row stays (no double-bind)
+			if old, ok := leaseByHostMAC[hm]; !ok || (old.Status != "bound" && l.Status == "bound") {
+				leaseByHostMAC[hm] = l
+			}
+		}
 		if l.MAC != "" {
 			// a bound row wins over a waiting one for the same MAC
 			if old, ok := leaseByMAC[l.MAC]; !ok || (old.Status != "bound" && l.Status == "bound") {
@@ -864,6 +874,15 @@ func MergeClients(in ClientInput) []Client {
 			c.LeaseStatus = "none"
 		}
 		l, hasLease := leaseByMAC[mac]
+		// bindMAC is the MAC the router sees for this flat (the lease's own MAC),
+		// used for the bridge-host and ARP online signs.
+		bindMAC := mac
+		if !hasLease && mac != "" {
+			if hl, ok := leaseByHostMAC[mac]; ok && hl.MAC != "" {
+				l, hasLease, bindMAC = hl, true, hl.MAC
+				macs[hl.MAC] = true // the bound lease MAC is this flat's, not a new device
+			}
+		}
 		if !hasLease && a.IP != "" {
 			l, hasLease = leaseByIP[a.IP]
 			if hasLease && l.MAC != "" && l.MAC != mac {
@@ -880,7 +899,7 @@ func MergeClients(in ClientInput) []Client {
 			}
 			c.CircuitID = l.CircuitID
 		}
-		h, hasHost := hostByMAC[mac]
+		h, hasHost := hostByMAC[bindMAC]
 		if hasHost {
 			c.Port = h.Port
 		}
@@ -891,7 +910,7 @@ func MergeClients(in ClientInput) []Client {
 		if liveNow {
 			c.DownBps, c.UpBps = int64(a.LiveDown), int64(a.LiveUp)
 		}
-		c.Online = liveNow || seen(a.LastSeen) || hasHost || (mac != "" && arpOn[mac])
+		c.Online = liveNow || seen(a.LastSeen) || hasHost || (bindMAC != "" && arpOn[bindMAC])
 		if !a.LastSeen.IsZero() {
 			s := a.LastSeen.UTC().Format(time.RFC3339)
 			c.LastSeen = &s
@@ -961,6 +980,22 @@ func MergeClients(in ClientInput) []Client {
 		return devs[i].MAC < devs[j].MAC
 	})
 	return append(out, devs...)
+}
+
+// hostNameMAC extracts the MAC from a DHCP host-name of the form
+// "atadevice<MAC>" (case-insensitive prefix), canonicalised; "" when the name
+// is not of that form or carries no valid MAC.
+func hostNameMAC(host string) string {
+	h := strings.TrimSpace(host)
+	const prefix = "atadevice"
+	if len(h) <= len(prefix) || !strings.EqualFold(h[:len(prefix)], prefix) {
+		return ""
+	}
+	mac, ok := store.CanonMAC(h[len(prefix):])
+	if !ok {
+		return ""
+	}
+	return mac
 }
 
 // normOpt82 canonicalises a DHCP Option 82 sub-option value for comparison:
