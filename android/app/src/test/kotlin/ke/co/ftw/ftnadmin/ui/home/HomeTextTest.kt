@@ -72,14 +72,14 @@ class HomeTextTest {
         assertNull(offlineHouses(20, 22))
     }
 
-    @Test fun unmatchedPaymentsAreCountedWithTheirTotal() {
+    @Test fun unmatchedPaymentsAreCounted() {
         val today = listOf(
             Payment(key = "a", amountKes = 1_500, status = "matched"),
             Payment(key = "b", amountKes = 500, status = "unmatched"),
             Payment(key = "c", amountKes = 250, status = "unmatched"),
         )
-        assertEquals(Unmatched(2, 750), unmatchedToday(today))
-        assertEquals(Unmatched(0, 0), unmatchedToday(today.take(1)))
-        assertEquals(Unmatched(0, 0), unmatchedToday(emptyList()))
+        assertEquals(2, unmatchedCount(today))
+        assertEquals(0, unmatchedCount(today.take(1)))
+        assertEquals(0, unmatchedCount(emptyList()))
     }
 }

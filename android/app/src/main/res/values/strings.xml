@@ -729,8 +729,8 @@
     <string name="home_online_offline">%1$d online · %2$d offline</string>
     <string name="home_peak">peak %1$s Mbps at %2$s</string>
     <plurals name="home_unmatched">
-        <item quantity="one">%1$d payment not matched · %2$s</item>
-        <item quantity="other">%1$d payments not matched · %2$s</item>
+        <item quantity="one">%d not matched</item>
+        <item quantity="other">%d not matched</item>
     </plurals>
     <string name="home_revenue_spark_desc">Revenue per day for 30 days. Today %1$s, best day %2$s.</string>
     <string name="home_revenue_30_days">Revenue, 30 days</string>

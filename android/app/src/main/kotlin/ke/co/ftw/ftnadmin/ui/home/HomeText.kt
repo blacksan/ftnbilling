@@ -51,8 +51,5 @@ fun peakDownload(points: List<ThroughputPoint>): PeakDownload? =
 /** Houses that are not online now (active minus online); null when that would be negative (the two figures disagree). */
 fun offlineHouses(active: Int, online: Int): Int? = (active - online).takeIf { it >= 0 }
 
-/** Today's payments that arrived but were not matched to a house: how many and their total in KES. */
-data class Unmatched(val count: Int, val kes: Long)
-
-fun unmatchedToday(today: List<Payment>): Unmatched =
-    today.filter { it.isUnmatched }.let { u -> Unmatched(u.size, u.sumOf { it.amountKes }) }
+/** How many of today's payments arrived but were not matched to a house. */
+fun unmatchedCount(today: List<Payment>): Int = today.count { it.isUnmatched }

@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
@@ -419,34 +420,35 @@ private fun TodayPaymentsRow(money: Loadable<PaymentDigest>, onPayments: () -> U
         }
         return
     }
-    val unmatched = unmatchedToday(d.today)
+    val unmatched = unmatchedCount(d.today)
+    val count = pluralStringResource(R.plurals.home_payments_count, d.today.size, d.today.size)
+    val warning = AppTheme.extended.warning
+    // "3 payments · 1 not matched": the unmatched part (payments that arrived today without a house) in the warning colour.
+    val line = if (unmatched > 0) {
+        val tail = pluralStringResource(R.plurals.home_unmatched, unmatched, unmatched)
+        buildAnnotatedString {
+            append(count)
+            append(" · ")
+            withStyle(SpanStyle(color = warning)) { append(tail) }
+        }
+    } else {
+        AnnotatedString(count)
+    }
     OdinCard(onClick = onPayments, modifier = modifier) {
-        Column(
+        Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = CompactCardPadding, vertical = 6.dp),
-            verticalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                TintedIcon(OdinIcons.Payments, MaterialTheme.colorScheme.secondary, size = 32.dp, iconSize = 18.dp)
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.home_todays_payments), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(
-                        pluralStringResource(R.plurals.home_payments_count, d.today.size, d.today.size),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
+            TintedIcon(OdinIcons.Payments, MaterialTheme.colorScheme.secondary, size = 32.dp, iconSize = 18.dp)
+            Column(Modifier.weight(1f)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.home_todays_payments), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(formatKes(d.todayKes), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary, maxLines = 1, softWrap = false)
                 }
-                Text(formatKes(d.todayKes), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary, maxLines = 1, softWrap = false)
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(line, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
             }
-            // Only when something needs matching: the payments that arrived today without a house, under the icon's text.
-            if (unmatched.count > 0) {
-                Text(
-                    pluralStringResource(R.plurals.home_unmatched, unmatched.count, unmatched.count, formatKes(unmatched.kes)),
-                    modifier = Modifier.padding(start = 42.dp),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = AppTheme.extended.warning,
-                )
-            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -476,7 +478,7 @@ private fun ThroughputCard(perf: Loadable<NetworkPerf>, all: Boolean, onRetry: (
                 p.visible == 0 -> Muted(stringResource(R.string.home_no_routers))
                 p.inclusion.none -> {
                     Muted(stringResource(R.string.home_no_routers_reachable))
-                    if (onOpen != null) Foot(networkSummaryText(p))
+                    if (onOpen != null) NetworkSummaryLines(p)
                 }
                 else -> {
                     val down = p.nowDownBps?.let { formatMbps(bpsToMbps(it)) }
@@ -492,7 +494,7 @@ private fun ThroughputCard(perf: Loadable<NetworkPerf>, all: Boolean, onRetry: (
                             )
                         }
                     }
-                    if (onOpen != null) Foot(networkSummaryText(p))
+                    if (onOpen != null) NetworkSummaryLines(p)
                     val t = p.aggregate.throughput
                     if (t.size > 1 && onOpen != null) {
                         val desc = stringResource(R.string.home_throughput_spark_desc, down ?: "-", up ?: "-")
@@ -523,17 +525,22 @@ private fun ThroughputCard(perf: Loadable<NetworkPerf>, all: Boolean, onRetry: (
     }
 }
 
-/** "2 of 2 routers up · 99.2% today · 18 ms latency": the routers and latency tiles folded into the Network card. */
+/**
+ * The routers and latency of the Network card as two deliberate lines, so no phrase breaks mid-way: "2 of 2 routers up · 99.2%
+ * today" and "18 ms latency · peak 92 Mbps at 14:00" (a line with nothing to say is left out).
+ */
 @Composable
-private fun networkSummaryText(p: NetworkPerf): String {
+private fun NetworkSummaryLines(p: NetworkPerf) {
     val s = networkSummary(p)
-    val parts = listOfNotNull(
+    val first = listOfNotNull(
         if (s.total > 0) stringResource(R.string.home_routers_up, s.up, s.total) else null,
         s.sharePct?.let { stringResource(R.string.home_pct_today, oneDecimal(it)) },
+    )
+    val second = listOfNotNull(
         s.latencyMs?.let { stringResource(R.string.home_latency_ms, whole(it)) },
         s.peak?.let { stringResource(R.string.home_peak, formatMbps(it.mbps), PEAK_CLOCK.format(it.at)) },
     )
-    return parts.joinToString(" · ")
+    listOf(first, second).filter { it.isNotEmpty() }.forEach { Foot(it.joinToString(" · ")) }
 }
 
 @Composable
