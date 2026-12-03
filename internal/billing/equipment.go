@@ -432,6 +432,54 @@ func (s *Service) ReturnEquipment(id, status, note string) error {
 	})
 }
 
+// ErrDeleteOLT: an OLT has its own register page, state and ONUs hanging off it; it is not removed here.
+var ErrDeleteOLT = errors.New("an OLT cannot be deleted here")
+
+// DeleteEquipment removes an item from the register for good, with its history (Retire/Return keeps the record;
+// this does not). An item at a house is unbound first, as returnLocked does: its ONU rows are released (a factory
+// reset waits for the next check-in), the trusted MAC is dropped and a house's splitter link is cleared. The
+// deletion is recorded in the audit log. The OLT is not touched: the ONU must be removed there too.
+func (s *Service) DeleteEquipment(id, by, ip string) (store.Equipment, error) {
+	var gone store.Equipment
+	err := s.st.Update(func(d *store.Data) error {
+		e, ok := d.Equipment[id]
+		if !ok {
+			return ErrNotFound
+		}
+		if e.Kind == store.KindOLT {
+			return ErrDeleteOLT
+		}
+		now := s.now()
+		if e.Kind == store.KindONT {
+			if e.AccountID != "" {
+				for _, o := range d.ONUsOfSerial(e.Serial, e.GPONSerial, e.TR069Serial) {
+					if o.AccountID == e.AccountID {
+						d.ReleaseONU(o.ID, now, "system")
+					}
+				}
+			}
+			d.ClearMACTrust(e.Serial, e.GPONSerial, e.TR069Serial)
+		}
+		for k, a := range d.Accounts {
+			if a.SplitterID == e.ID {
+				a.SplitterID, a.SplitterPort = "", 0
+				d.Accounts[k] = a
+			}
+		}
+		for k, ev := range d.EquipmentEvents {
+			if ev.EquipmentID == id {
+				delete(d.EquipmentEvents, k)
+			}
+		}
+		delete(d.Equipment, id)
+		d.AddEvent(store.Event{Time: now, Kind: "audit", SiteID: e.SiteID, AccountID: e.AccountID, EquipmentID: id, Actor: by, IP: ip,
+			Msg: "equipment deleted: " + e.Kind + " " + firstNonEmpty(e.Serial, e.MAC, e.ID) + " (status " + e.Status + ")"})
+		gone = e
+		return nil
+	})
+	return gone, err
+}
+
 // EquipmentNote adds a free-text line to an item's history.
 func (s *Service) EquipmentNote(id, text string) error {
 	text = cleanText(text, 300)

@@ -38,6 +38,7 @@ func (s *Server) crmRoutes(get, post func(string, http.HandlerFunc)) {
 	post("/admin/equipment/assign", s.adminEquipmentAssign)
 	post("/admin/equipment/return", s.adminEquipmentReturn)
 	post("/admin/equipment/note", s.adminEquipmentNote)
+	post("/admin/equipment/delete", s.adminEquipmentDelete)
 	post("/admin/sites/profile", s.adminSiteProfile)
 	// Router contacts were replaced by the apartment's caretaker and landlord.
 	post("/admin/sites/contacts/save", s.adminContactGone)
@@ -558,6 +559,87 @@ func (s *Server) adminEquipmentReturn(w http.ResponseWriter, r *http.Request) {
 		to = "/admin/equipment/view?id=" + url.QueryEscape(id)
 	}
 	s.back(w, r, to, msgOr(err, "Updated"))
+}
+
+// adminEquipmentDelete purges an item from the register for good (Retire/Return keeps it). Owners only, with their
+// password. An ONU is purged from three systems, best effort and each reported: the ACS record first (the box is still
+// online), then the OLT (de-authorised by serial; this takes it offline), then the billing record. A system that fails
+// is reported and never blocks the billing delete.
+func (s *Server) adminEquipmentDelete(w http.ResponseWriter, r *http.Request) {
+	id := r.PostFormValue("id")
+	back := "/admin/equipment/view?id=" + url.QueryEscape(id)
+	u, ok := s.ownerOnly(w, r, back)
+	if !ok {
+		return
+	}
+	if !s.reauth(w, r, back) {
+		return
+	}
+	var cur store.Equipment
+	var found bool
+	s.st.View(func(d *store.Data) { cur, found = d.Equipment[id] })
+	if !found {
+		s.back(w, r, "/admin/equipment?tab=onu", "Error: "+billing.ErrNotFound.Error())
+		return
+	}
+	if cur.Kind == store.KindOLT {
+		s.back(w, r, back, "Error: "+billing.ErrDeleteOLT.Error())
+		return
+	}
+	var acsRes, oltRes string
+	if cur.Kind == store.KindONT {
+		acsRes = s.purgeACS(r, cur)
+		oltRes = s.purgeOLT(r, cur, u.Username)
+	}
+	e, err := s.svc.DeleteEquipment(id, s.actorOf(r), realIP(r))
+	if err != nil {
+		s.back(w, r, back, "Error: "+err.Error()+". ACS: "+acsRes+"; OLT: "+oltRes)
+		return
+	}
+	name := strings.TrimSpace(e.Kind + " " + firstNonEmpty(e.Serial, e.MAC))
+	msg := "Deleted " + name + ": billing \u2713"
+	if e.Kind == store.KindONT {
+		msg += ", OLT " + oltRes + ", ACS " + acsRes
+	}
+	s.back(w, r, "/admin/equipment?tab="+eqTabForKind(e.Kind), msg)
+}
+
+// purgeACS removes the ONU's ACS records; it returns the report for the flash.
+func (s *Server) purgeACS(r *http.Request, e store.Equipment) string {
+	if s.acs == nil {
+		return "\u2717 (ONU management is off)"
+	}
+	if _, err := s.acs.DeleteONU(s.actorOf(r), realIP(r), e.Serial, e.GPONSerial, e.TR069Serial); err != nil {
+		return "\u2717 (" + err.Error() + ")"
+	}
+	return "\u2713"
+}
+
+// purgeOLT de-authorises the ONU on its OLT by its GPON serial: the OLT's own authorised list gives the ONU id, which
+// is not stored here, so it is never guessed. The removal runs as the OLT's background job; "started" means the OLT
+// accepted the plan.
+func (s *Server) purgeOLT(r *http.Request, e store.Equipment, by string) string {
+	if e.OLTID == "" || e.PONPort <= 0 {
+		return "- (not placed on an OLT)"
+	}
+	manual := " - on the OLT run `interface gpon 0/" + strconv.Itoa(e.PONPort) + "`, `no onu <id>`, `exit`, `write`"
+	if s.olt == nil {
+		return "\u2717 (OLT management is off;" + manual + ")"
+	}
+	serial := firstNonEmpty(e.GPONSerial, e.Serial)
+	ctx, cancel := s.oltCtx(r)
+	defer cancel()
+	_, hash, err := s.olt.PlanRemove(ctx, e.OLTID, serial)
+	if err != nil {
+		if strings.Contains(err.Error(), "not authorised") {
+			return "\u2713 (it was not authorised on the OLT)"
+		}
+		return "\u2717 (" + oltErrText(err) + ";" + manual + ")"
+	}
+	if err := s.olt.StartRemove(ctx, e.OLTID, serial, hash, by); err != nil {
+		return "\u2717 (" + oltErrText(err) + ";" + manual + ")"
+	}
+	return "\u2713 (removal started on the OLT; it saves in a few minutes)"
 }
 
 func (s *Server) adminEquipmentNote(w http.ResponseWriter, r *http.Request) {

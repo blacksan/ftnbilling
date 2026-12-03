@@ -453,3 +453,51 @@ func TestLinkCustomerToOccupiedFlatRepeatedly(t *testing.T) {
 		}
 	})
 }
+
+func TestDeleteEquipment(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	a := e.flat(t, "Flat 1", mac1)
+	ont, err := e.svc.SaveEquipment(EquipmentInput{Kind: "ont", Serial: "ZTEDEL001", MAC: "aa-bb-cc-dd-ee-09", Model: "F601"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.AssignONU(ctx, ont.ID, a.ID, store.EqReturned); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.EquipmentNote(ont.ID, "a note"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.DeleteEquipment("nope", "owner", "1.2.3.4"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unknown id: %v", err)
+	}
+	gone, err := e.svc.DeleteEquipment(ont.ID, "owner", "1.2.3.4")
+	if err != nil || gone.ID != ont.ID {
+		t.Fatalf("%+v %v", gone, err)
+	}
+	var audited bool
+	e.st.View(func(d *store.Data) {
+		if _, ok := d.Equipment[ont.ID]; ok {
+			t.Error("the equipment record is still there")
+		}
+		for _, ev := range d.EquipmentEvents {
+			if ev.EquipmentID == ont.ID {
+				t.Errorf("history left behind: %+v", ev)
+			}
+		}
+		if _, ok := ONTOfAccount(d, a.ID); ok {
+			t.Error("the house still has the ONU bound")
+		}
+		for _, ev := range d.Events {
+			if ev.Kind == "audit" && ev.EquipmentID == ont.ID && ev.Actor == "owner" {
+				audited = true
+			}
+		}
+	})
+	if !audited {
+		t.Error("the deletion was not audited")
+	}
+	if _, err := e.svc.DeleteEquipment(ont.ID, "owner", ""); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("second delete: %v", err)
+	}
+}

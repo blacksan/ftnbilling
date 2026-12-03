@@ -463,3 +463,25 @@ func TestTrustedMACIsClearedWhenTheONUIsUnlinked(t *testing.T) {
 		t.Fatalf("still let through after the unlink: %+v", got.Sec)
 	}
 }
+
+func TestDeleteONURemovesRecordAndTasks(t *testing.T) {
+	f := newFixture(t)
+	f.inventory("SNDEL", "", farMAC20, "a1")
+	c := newZTE(t, f, "SNDEL", "10.6.3.20")
+	_ = c.session("0 BOOTSTRAP")
+	o := f.onuBySerial("SNDEL")
+	if n, err := f.svc.DeleteONU("owner", "", "NOSUCHSERIAL"); err != nil || n != 0 {
+		t.Fatalf("unknown serial: %d %v", n, err)
+	}
+	if n, err := f.svc.DeleteONU("owner", "", "SNDEL"); err != nil || n != 1 {
+		t.Fatalf("delete: %d %v", n, err)
+	}
+	f.st.View(func(d *store.Data) {
+		if _, ok := d.ONUs[o.ID]; ok {
+			t.Error("the ONU record is still there")
+		}
+		if len(d.ONUTasksOf(o.ID)) != 0 {
+			t.Error("tasks left behind")
+		}
+	})
+}
