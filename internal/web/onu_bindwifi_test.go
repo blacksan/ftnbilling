@@ -21,14 +21,14 @@ func TestInstallONUCapturesWiFi(t *testing.T) {
 	eid := m[1]
 
 	// a password that is too short: nothing is installed and nothing is saved
-	if l := a.adminPost(t, "/admin/equipment/assign", url.Values{"id": {eid}, "account": {acct.ID}, "wifi_ssid": {"Home 5C"}, "wifi_password": {"short"}}); !strings.Contains(l, "Error") {
+	if l := a.adminPost(t, "/admin/equipment/assign", url.Values{"id": {eid}, "account": {acct.ID}, "old": {"returned"}, "wifi_ssid": {"Home 5C"}, "wifi_password": {"short"}}); !strings.Contains(l, "Error") {
 		t.Fatalf("a short Wi-Fi password was accepted: %s", l)
 	}
 	if got := a.account(t, "Flat 5C"); got.HomeWiFi.Set {
 		t.Fatal("wifi saved from a refused install")
 	}
 
-	if l := a.adminPost(t, "/admin/equipment/assign", url.Values{"id": {eid}, "account": {acct.ID}, "wifi_ssid": {"Home 5C"}, "wifi_password": {"homepass-55"}}); strings.Contains(l, "Error") {
+	if l := a.adminPost(t, "/admin/equipment/assign", url.Values{"id": {eid}, "account": {acct.ID}, "old": {"returned"}, "wifi_ssid": {"Home 5C"}, "wifi_password": {"homepass-55"}}); strings.Contains(l, "Error") {
 		t.Fatal(l)
 	}
 	w := a.account(t, "Flat 5C").HomeWiFi
