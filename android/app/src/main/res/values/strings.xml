@@ -737,11 +737,19 @@
     <string name="home_houses">Houses</string>
     <string name="home_of_n">of %1$d</string>
     <string name="home_active">active</string>
-    <plurals name="home_plans_end">
-        <item quantity="one">%d plan ending</item>
-        <item quantity="other">%d plans ending</item>
+    <plurals name="home_ending_houses">
+        <item quantity="one">house</item>
+        <item quantity="other">houses</item>
     </plurals>
-    <string name="home_routers">Routers</string>
+    <string name="home_group_finance">Finance</string>
+    <string name="home_group_customers">Customers</string>
+    <string name="home_group_network">Network</string>
+    <string name="home_n_online">%1$d online now</string>
+    <string name="home_ending_soon">Ending soon</string>
+    <string name="home_ending_foot">Plans end in 7 days</string>
+    <string name="home_routers_up">%1$d of %2$d routers up</string>
+    <string name="home_pct_today">%1$s%% today</string>
+    <string name="home_latency_ms">%1$s ms latency</string>
     <string name="home_pct_up" formatted="false">% up</string>
     <string name="home_pct_up_now" formatted="false">% up now</string>
     <string name="home_n_of_m_up">%1$d of %2$d up</string>
@@ -749,10 +757,6 @@
     <string name="home_latency_average">Latency, average</string>
     <string name="home_ms">ms</string>
     <string name="home_ms_average">ms average</string>
-    <string name="home_ms_average_today">%1$s ms average today</string>
-    <string name="home_whats_next">What\'s next</string>
-    <string name="home_to_do">to do</string>
-    <string name="home_nothing_to_do">Nothing needs you</string>
     <plurals name="home_payments_count">
         <item quantity="one">%d payment</item>
         <item quantity="other">%d payments</item>

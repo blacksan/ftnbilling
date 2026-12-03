@@ -1,7 +1,5 @@
 package ke.co.ftw.ftnadmin.ui.home
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,10 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,9 +26,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -45,7 +41,6 @@ import ke.co.ftw.ftnadmin.R
 import ke.co.ftw.ftnadmin.core.result.Loadable
 import ke.co.ftw.ftnadmin.core.util.bpsToMbps
 import ke.co.ftw.ftnadmin.core.util.formatMbps
-import ke.co.ftw.ftnadmin.data.routers.NextItem
 import ke.co.ftw.ftnadmin.data.routers.OverviewRevenue
 import ke.co.ftw.ftnadmin.domain.money.MonthRevenue
 import ke.co.ftw.ftnadmin.domain.money.OTHER_KEY
@@ -72,7 +67,7 @@ import ke.co.ftw.ftnadmin.ui.designsystem.component.InsetPanel
 import ke.co.ftw.ftnadmin.ui.designsystem.component.LoadingSpinner
 import ke.co.ftw.ftnadmin.ui.designsystem.component.MeterBar
 import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinCard
-import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinSheet
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OverlineLabel
 import ke.co.ftw.ftnadmin.ui.designsystem.component.ShareBar
 import ke.co.ftw.ftnadmin.ui.designsystem.component.ShareSwatch
 import ke.co.ftw.ftnadmin.ui.designsystem.component.StatusChip
@@ -91,15 +86,34 @@ private val DAY_MONTH = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
 // ---- the three views ----
 
 /**
- * Today fits one phone screen: the revenue hero, the four tiles as one block (2 x 2, or one column when [stack]), the
- * throughput card and one row for today's payments.
+ * Today fits one phone screen, in three labelled groups: Finance (the revenue hero and today's payments), Customers (houses
+ * and the plans ending soon) and Network (throughput with the routers and latency folded in).
  */
-internal fun todayBlocks(ui: HomeUiState, actions: HomeActions, callbacks: HomeCallbacks, stack: Boolean, onNext: () -> Unit): List<Block> = listOf(
-    Block { m -> RevenueHero(ui, { callbacks.onView(HomeView.Money) }, m) },
-    Block { m -> TileGrid(ui, actions, callbacks, stack, onNext, m) },
-    Block { m -> ThroughputCard(ui.perf, ui.routerId == null, callbacks.onRetry, m, onOpen = { callbacks.onView(HomeView.Network) }) },
-    Block { m -> TodayPaymentsRow(ui.money, actions.onPayments, callbacks.onRetry, m) },
+internal fun todayBlocks(ui: HomeUiState, actions: HomeActions, callbacks: HomeCallbacks, stack: Boolean): List<Block> = listOf(
+    Block { m ->
+        Group(stringResource(R.string.home_group_finance), m) {
+            RevenueHero(ui, { callbacks.onView(HomeView.Money) }, Modifier.fillMaxWidth())
+            TodayPaymentsRow(ui.money, actions.onPayments, callbacks.onRetry, Modifier.fillMaxWidth())
+        }
+    },
+    Block { m ->
+        Group(stringResource(R.string.home_group_customers), m) { TileGrid(ui, actions, stack, Modifier.fillMaxWidth()) }
+    },
+    Block { m ->
+        Group(stringResource(R.string.home_group_network), m) {
+            ThroughputCard(ui.perf, ui.routerId == null, callbacks.onRetry, Modifier.fillMaxWidth(), onOpen = { callbacks.onView(HomeView.Network) })
+        }
+    },
 )
+
+/** A labelled group of Today: a small overline heading (not a card) over its cards, [CompactGap] apart. */
+@Composable
+private fun Group(label: String, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(CompactGap)) {
+        OverlineLabel(label, Modifier.padding(start = 4.dp).semantics { heading() }, compact = true)
+        content()
+    }
+}
 
 internal fun moneyBlocks(ui: HomeUiState, callbacks: HomeCallbacks): List<Block> = listOf(
     Block { m -> RevenueDailyCard(ui.money, callbacks.onRetry, m) },
@@ -155,8 +169,8 @@ private fun Muted(text: String) {
  * from the server and could be any length (What's next), so one long line cannot grow the whole tile row.
  */
 @Composable
-private fun Foot(text: String, maxLines: Int = Int.MAX_VALUE) {
-    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+private fun Foot(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** A card's big figure at the dense Home size. */
@@ -176,15 +190,15 @@ private fun Tile(
     unit: String?,
     foot: String?,
     onClick: (() -> Unit)? = null,
-    footMaxLines: Int = Int.MAX_VALUE,
+    tint: Color = MaterialTheme.colorScheme.primary,
 ) {
     HomeCard(modifier, onClick, gap = 2.dp) {
-        CardHeader(title, icon, MaterialTheme.colorScheme.primary, compact = true)
+        CardHeader(title, icon, tint, compact = true)
         if (loading) {
             Waiting()
         } else {
             Figure(value, unit = unit)
-            if (!foot.isNullOrBlank()) Foot(foot, footMaxLines)
+            if (!foot.isNullOrBlank()) Foot(foot)
         }
     }
 }
@@ -298,24 +312,18 @@ private fun RevenueSpark(d: PaymentDigest) {
     )
 }
 
-/** Houses, Routers, Latency and What's next: 2 x 2 (one column when [stack]); each tile opens what it counts. */
+/** Houses and Ending soon side by side (one under the other when [stack]); each opens the Customers tab. */
 @Composable
-private fun TileGrid(ui: HomeUiState, actions: HomeActions, callbacks: HomeCallbacks, stack: Boolean, onNext: () -> Unit, modifier: Modifier) {
+private fun TileGrid(ui: HomeUiState, actions: HomeActions, stack: Boolean, modifier: Modifier) {
     val tiles: List<@Composable (Modifier) -> Unit> = listOf(
         { m -> HousesTile(ui, actions.onHouses, m) },
-        { m -> RoutersTile(ui, actions.onRouters, m) },
-        { m -> LatencyTile(ui, { callbacks.onView(HomeView.Network) }, m) },
-        { m -> NextTile(ui, onNext, m) },
+        { m -> EndingSoonTile(ui, actions.onHouses, m) },
     )
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(CompactGap)) {
-        if (stack) {
-            tiles.forEach { it(Modifier.fillMaxWidth()) }
-        } else {
-            tiles.chunked(2).forEach { pair ->
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(CompactGap)) {
-                    pair.forEach { it(Modifier.weight(1f).fillMaxHeight()) }
-                }
-            }
+    if (stack) {
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(CompactGap)) { tiles.forEach { it(Modifier.fillMaxWidth()) } }
+    } else {
+        Row(modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(CompactGap)) {
+            tiles.forEach { it(Modifier.weight(1f).fillMaxHeight()) }
         }
     }
 }
@@ -362,62 +370,29 @@ private fun HousesTile(ui: HomeUiState, onOpen: () -> Unit, modifier: Modifier) 
         loading = o == null && ui.overview is Loadable.Loading,
         value = o?.active?.toString() ?: "-",
         unit = total?.takeIf { it > 0 }?.let { stringResource(R.string.home_of_n, it) } ?: stringResource(R.string.home_active),
-        foot = o?.let { pluralStringResource(R.plurals.home_plans_end, it.health.expiring7d, it.health.expiring7d) },
+        foot = o?.let { stringResource(R.string.home_n_online, it.onlineNow) },
         onClick = onOpen,
     )
 }
 
+/**
+ * Houses whose plan ends within 7 days (the overview's own count). The money those plans are worth is not on Today: it
+ * would need every account and its package, which Today does not load.
+ */
 @Composable
-private fun RoutersTile(ui: HomeUiState, onOpen: () -> Unit, modifier: Modifier) {
-    val p = (ui.perf as? Loadable.Ready)?.value
-    val h = p?.uptime
-    // Today's share up from the availability history; without it, the share up now.
-    val share = h?.overallPct ?: p?.takeIf { it.visible > 0 }?.upPercent
-    val up = h?.upNow ?: p?.up
-    val total = h?.total ?: p?.visible
-    Tile(
-        title = stringResource(R.string.home_routers),
-        icon = OdinIcons.Router,
-        modifier = modifier,
-        loading = p == null && ui.perf is Loadable.Loading,
-        value = share?.let(::oneDecimal) ?: "-",
-        unit = stringResource(R.string.home_pct_up),
-        foot = if (up != null && total != null && total > 0) stringResource(R.string.home_n_of_m_up, up, total) else stringResource(R.string.home_no_routers),
-        onClick = onOpen,
-    )
-}
-
-@Composable
-private fun LatencyTile(ui: HomeUiState, onOpen: () -> Unit, modifier: Modifier) {
-    val p = (ui.perf as? Loadable.Ready)?.value
-    val avg = p?.aggregate?.averageLatencyMs
-    Tile(
-        title = stringResource(R.string.home_latency),
-        icon = OdinIcons.Gauge,
-        modifier = modifier,
-        loading = p == null && ui.perf is Loadable.Loading,
-        value = p?.nowLatencyMs?.let(::whole) ?: "-",
-        unit = stringResource(R.string.home_ms),
-        foot = avg?.let { stringResource(R.string.home_ms_average_today, whole(it)) },
-        onClick = onOpen,
-    )
-}
-
-@Composable
-private fun NextTile(ui: HomeUiState, onOpen: () -> Unit, modifier: Modifier) {
+private fun EndingSoonTile(ui: HomeUiState, onOpen: () -> Unit, modifier: Modifier) {
     val o = (ui.overview as? Loadable.Ready)?.value
-    val next = o?.next.orEmpty()
+    val n = o?.health?.expiring7d ?: 0
     Tile(
-        title = stringResource(R.string.home_whats_next),
-        icon = OdinIcons.Bell,
+        title = stringResource(R.string.home_ending_soon),
+        icon = OdinIcons.Timer,
         modifier = modifier,
         loading = o == null && ui.overview is Loadable.Loading,
-        value = next.size.toString(),
-        unit = stringResource(R.string.home_to_do),
-        foot = next.firstOrNull()?.let { it.text.ifBlank { it.kind } } ?: stringResource(R.string.home_nothing_to_do),
-        onClick = if (next.isNotEmpty()) onOpen else null,
-        // The server writes this line, so it can be any length: two lines here, the whole list in the sheet.
-        footMaxLines = 2,
+        value = o?.let { n.toString() } ?: "-",
+        unit = pluralStringResource(R.plurals.home_ending_houses, n),
+        foot = stringResource(R.string.home_ending_foot),
+        onClick = onOpen,
+        tint = if (n > 0) AppTheme.extended.warning else MaterialTheme.colorScheme.primary,
     )
 }
 
@@ -434,7 +409,7 @@ private fun TodayPaymentsRow(money: Loadable<PaymentDigest>, onPayments: () -> U
     }
     OdinCard(onClick = onPayments, modifier = modifier) {
         Row(
-            Modifier.fillMaxWidth().fillMaxHeight().heightIn(min = 48.dp).padding(horizontal = CompactCardPadding, vertical = 6.dp),
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = CompactCardPadding, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -456,8 +431,8 @@ private fun TodayPaymentsRow(money: Loadable<PaymentDigest>, onPayments: () -> U
 // ---- Network (the Throughput card is on Today too, in its dense form) ----
 
 /**
- * Throughput today. On Today ([onOpen] set) it is dense: the current figures and a short curve (teal download, dotted gold
- * upload), and the card opens the Network view; on Network it keeps the full chart with its axes. The "N/M routers" hazard
+ * Throughput today. On Today ([onOpen] set) it is the whole Network group: the current figures, one line with the routers up,
+ * the share up today and the latency, and a short curve (teal download, dotted gold upload); the card opens the Network view; on Network it keeps the full chart with its axes. The "N/M routers" hazard
  * note sits in the header in both.
  */
 @Composable
@@ -476,7 +451,10 @@ private fun ThroughputCard(perf: Loadable<NetworkPerf>, all: Boolean, onRetry: (
         Body(perf, onRetry) { p ->
             when {
                 p.visible == 0 -> Muted(stringResource(R.string.home_no_routers))
-                p.inclusion.none -> Muted(stringResource(R.string.home_no_routers_reachable))
+                p.inclusion.none -> {
+                    Muted(stringResource(R.string.home_no_routers_reachable))
+                    if (onOpen != null) Foot(networkSummaryText(p))
+                }
                 else -> {
                     val down = p.nowDownBps?.let { formatMbps(bpsToMbps(it)) }
                     val up = p.nowUpBps?.let { formatMbps(bpsToMbps(it)) }
@@ -491,6 +469,7 @@ private fun ThroughputCard(perf: Loadable<NetworkPerf>, all: Boolean, onRetry: (
                             )
                         }
                     }
+                    if (onOpen != null) Foot(networkSummaryText(p))
                     val t = p.aggregate.throughput
                     if (t.size > 1 && onOpen != null) {
                         val desc = stringResource(R.string.home_throughput_spark_desc, down ?: "-", up ?: "-")
@@ -519,6 +498,18 @@ private fun ThroughputCard(perf: Loadable<NetworkPerf>, all: Boolean, onRetry: (
             }
         }
     }
+}
+
+/** "2 of 2 routers up · 99.2% today · 18 ms latency": the routers and latency tiles folded into the Network card. */
+@Composable
+private fun networkSummaryText(p: NetworkPerf): String {
+    val s = networkSummary(p)
+    val parts = listOfNotNull(
+        if (s.total > 0) stringResource(R.string.home_routers_up, s.up, s.total) else null,
+        s.sharePct?.let { stringResource(R.string.home_pct_today, oneDecimal(it)) },
+        s.latencyMs?.let { stringResource(R.string.home_latency_ms, whole(it)) },
+    )
+    return parts.joinToString(" · ")
 }
 
 @Composable
@@ -721,43 +712,6 @@ private fun NewSubscribersCard(weekly: Loadable<List<Int>>, onRetry: () -> Unit,
                     xLabels = w.indices.map { if (it == w.lastIndex) stringResource(R.string.home_now) else "" },
                 )
             }
-        }
-    }
-}
-
-// ---- What's next sheet ----
-
-/** The "what's next" items, each opening its screen. */
-@Composable
-internal fun NextSheet(next: List<NextItem>, actions: HomeActions, onDismiss: () -> Unit) {
-    OdinSheet(onDismiss = onDismiss, title = stringResource(R.string.home_whats_next)) {
-        next.forEachIndexed { i, n ->
-            val action: (() -> Unit)? = when {
-                n.kind.contains("device") -> actions.onNewDevices
-                n.kind.contains("unmatched") || n.kind.contains("payment") -> actions.onUnmatched
-                n.kind.contains("alert") -> actions.onAlerts
-                else -> null
-            }
-            if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            NextRow(n.text.ifBlank { n.kind }, n.count, if (n.count > 0) Tone.Warn else Tone.Neutral, action?.let { a -> { onDismiss(); a() } })
-        }
-    }
-}
-
-/** One "what's next" line: a tone dot, the sentence, its count and a chevron when it opens something. */
-@Composable
-private fun NextRow(text: String, count: Int, tone: Tone, onClick: (() -> Unit)?) {
-    val click = if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).then(click).semantics(mergeDescendants = true) {}.padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(Modifier.size(8.dp).background(tone.color(), CircleShape))
-        Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        Text(count.toString(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-        if (onClick != null) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

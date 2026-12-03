@@ -28,11 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -44,7 +40,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ke.co.ftw.ftnadmin.R
 import ke.co.ftw.ftnadmin.core.result.Loadable
-import ke.co.ftw.ftnadmin.data.routers.NextItem
 import ke.co.ftw.ftnadmin.data.routers.Overview
 import ke.co.ftw.ftnadmin.data.routers.OverviewHealth
 import ke.co.ftw.ftnadmin.data.routers.OverviewRevenue
@@ -76,14 +71,9 @@ private val TWO_COLUMNS = 600.dp
 
 /** What the Home cards open. */
 data class HomeActions(
-    val onNewDevices: () -> Unit = {},
-    val onUnmatched: () -> Unit = {},
-    val onAlerts: () -> Unit = {},
     val onPayments: () -> Unit = {},
-    /** The Customers tab (the Houses tile). */
+    /** The Customers tab (the Houses and Ending soon tiles). */
     val onHouses: () -> Unit = {},
-    /** The Network tab (the Routers tile). */
-    val onRouters: () -> Unit = {},
 )
 
 /** What the Home body calls back. */
@@ -94,8 +84,9 @@ data class HomeCallbacks(
 
 /**
  * Home (android/design V3 "bento", cut to one screen): a Today / Money / Network switch and the cards of the picked view.
- * Today fits a phone without scrolling: a revenue hero (opens Money), four tiles (houses, routers, latency, what's next),
- * throughput (opens Network) and one row for today's payments (opens Payments). Money: revenue for 30 days and per month, by
+ * Today fits a phone without scrolling, in three labelled groups: Finance (the revenue card opens Money, one row opens
+ * Payments), Customers (houses and the plans ending soon open the Customers tab) and Network (the throughput card with the
+ * routers and latency folded in opens Network). Money: revenue for 30 days and per month, by
  * plan, by method, and new subscribers per week. Network: throughput, uptime by hour, latency, houses online. Money and
  * Network are lists of charts and scroll; so does Today where a phone is too small, in landscape or at a large font size.
  */
@@ -103,11 +94,8 @@ data class HomeCallbacks(
 @Composable
 fun HomeScreen(
     onAlerts: () -> Unit,
-    onNewDevices: () -> Unit,
-    onUnmatchedPayments: () -> Unit,
     onPayments: () -> Unit,
     onHouses: () -> Unit,
-    onRouters: () -> Unit,
 ) {
     val container = LocalContainer.current
     val vm: HomeViewModel = viewModel(
@@ -132,14 +120,7 @@ fun HomeScreen(
         ) {
             HomeContent(
                 ui = ui,
-                actions = HomeActions(
-                    onNewDevices = onNewDevices,
-                    onUnmatched = onUnmatchedPayments,
-                    onAlerts = onAlerts,
-                    onPayments = onPayments,
-                    onHouses = onHouses,
-                    onRouters = onRouters,
-                ),
+                actions = HomeActions(onPayments = onPayments, onHouses = onHouses),
                 callbacks = HomeCallbacks(onView = vm::setView, onRetry = vm::retry),
                 top = if (update.available != null) {
                     { UpdateCard(update, container.updates) }
@@ -160,7 +141,6 @@ fun HomeContent(
     callbacks: HomeCallbacks,
     top: (@Composable () -> Unit)? = null,
 ) {
-    var nextOpen by rememberSaveable { mutableStateOf(false) }
     val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     // One scrolling column: Today normally fits the screen so it does not move; where it does not fit (a small phone, landscape,
@@ -200,7 +180,7 @@ fun HomeContent(
                 val wide = maxWidth >= TWO_COLUMNS
                 val stack = stackTiles(wide, LocalDensity.current.fontScale)
                 val blocks = when (v) {
-                    HomeView.Today -> todayBlocks(ui, actions, callbacks, stack) { nextOpen = true }
+                    HomeView.Today -> todayBlocks(ui, actions, callbacks, stack)
                     HomeView.Money -> moneyBlocks(ui, callbacks)
                     HomeView.Network -> networkBlocks(ui, callbacks)
                 }
@@ -208,15 +188,9 @@ fun HomeContent(
             }
         }
     }
-    val next = (ui.overview as? Loadable.Ready)?.value?.next.orEmpty()
-    // A refresh that empties the list closes the sheet for good, so it cannot pop open by itself when items come back.
-    LaunchedEffect(next.isEmpty()) { if (next.isEmpty()) nextOpen = false }
-    if (nextOpen && next.isNotEmpty()) {
-        NextSheet(next, actions) { nextOpen = false }
-    }
 }
 
-/** One card of a view (the Today tiles are one block). */
+/** One block of a view: a card, or a labelled group of cards on Today. */
 internal class Block(val content: @Composable (Modifier) -> Unit)
 
 /**
@@ -278,7 +252,6 @@ private fun previewState(view: HomeView): HomeUiState {
                 active = 24,
                 onlineNow = 22,
                 health = OverviewHealth(expiring7d = 3),
-                next = listOf(NextItem(kind = "expiring", text = "3 plans end within 7 days", count = 3), NextItem(kind = "unmatched", text = "1 payment unmatched", count = 1)),
             ),
         ),
         perf = Loadable.Ready(perf),

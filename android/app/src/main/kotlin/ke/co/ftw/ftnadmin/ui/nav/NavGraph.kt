@@ -85,12 +85,9 @@ internal fun Destinations(nav: NavHostController, user: UserInfo) {
         composable<HomeRoute> {
             HomeScreen(
                 onAlerts = openAlerts,
-                onNewDevices = { nav.navigate(NewDevicesRoute()) },
-                onUnmatchedPayments = { nav.navigate(PaymentsRoute(unmatched = true)) },
                 // The tabs, opened as the tab bar opens them (their state kept, no second copy on the stack).
                 onPayments = { openTab(PaymentsRoute()) },
                 onHouses = { openTab(CustomersRoute) },
-                onRouters = { openTab(NetworkRoute) },
             )
         }
         composable<NetworkRoute> {

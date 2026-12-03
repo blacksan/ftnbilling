@@ -129,11 +129,12 @@ while the Map view is open.
 
 - [ ] Sign in, then force-stop and reopen: still signed in. Sign out: the phone shows as revoked.
 - [ ] App lock: biometric or PIN prompt after the lock timeout.
-- [ ] Home: Today fits the screen without scrolling (and scrolls instead of clipping in landscape, in split screen and at a
-      large font size); Today / Money / Network switch the cards (the choice stays after rotating and after another tab);
-      the revenue card opens Money, the Houses tile opens Customers, the Routers tile opens Network, the Latency tile and
-      the throughput card open the Network view, Today's payments opens Payments and back returns to Home on Today;
-      What's next opens its list; pull to refresh works.
+- [ ] Home: Today fits the screen without scrolling at the default font size (and scrolls instead of clipping in landscape,
+      in split screen and at a large font size), in three labelled groups: Finance (the revenue card opens Money, Today's
+      payments opens Payments), Customers (Houses and Ending soon open the Customers tab) and Network (the throughput card,
+      with the routers up, the share up today and the latency in one line, opens the Network view and keeps its "N/M routers"
+      note); the floating header and bottom bar are unchanged; Today / Money / Network switch the cards (the choice stays
+      after rotating and after another tab); pull to refresh works.
 - [ ] Network > Map: the base map loads (positron grey, attribution button bottom right); pins in teal, slate and red; zoom out and close pins merge into a count bubble, tap it to zoom in; tap a pin for the sheet; its rows open the router, OLT, customer and Equipment screens; Open in Google Maps works; apartments without GPS are under "No location yet". List and Live chips still work.
 - [ ] Router page shows the tunnel address and the remote WinBox line (or the "No report" line).
 - [ ] Router page (owner): "Open WebFig" opens the browser at the admin's step-up page (only when the server has WEBFIG_DOMAIN; operators and viewers do not see it).
