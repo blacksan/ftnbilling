@@ -20,7 +20,7 @@
 <hr><a role="menuitem" class="danger" href="#d-cu-anon" data-open="d-cu-anon" aria-haspopup="dialog">Anonymise (privacy request)</a></div></div>{{end}}</div>
 <div class="stats">
 {{template "stat" (dict "K" "Paid in total" "V" (kes $P.Total) "S" (printf "%d payments on record" (len $P.Payments)) "Icon" "payments" "Feature" true)}}
-{{$cur := 0}}{{range $P.Tenancies}}{{if .MoveOut.IsZero}}{{$cur = inc $cur}}{{end}}{{end}}{{template "stat" (dict "K" "Houses now" "V" $cur "S" (printf "%d tenancies in all" (len $P.Tenancies)) "Icon" "apartments")}}
+{{$cur := 0}}{{range $P.Tenancies}}{{if .MoveOut.IsZero}}{{$cur = inc $cur}}{{end}}{{end}}{{template "stat" (dict "K" "Houses now" "V" $cur "S" (printf "tenancies in all: %d" (len $P.Tenancies)) "Icon" "apartments")}}
 {{template "stat" (dict "K" "Equipment" "V" (len $P.Equipment) "S" "items installed at their houses" "Icon" "equipment")}}
 </div>
 {{if not .Data.Anon}}<div class="deck">

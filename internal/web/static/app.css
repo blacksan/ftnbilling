@@ -834,13 +834,13 @@ form.filter button{min-height:var(--ctl-h);padding:0 var(--sp-5)}
    (.f p, .tw td, .tile b, .f legend ...) the way the attribute did. */
 :root .u-m0.u-m0{margin:0}:root .u-sub.u-sub{margin:6px 0 10px}:root .u-sub12.u-sub12{margin:6px 0 12px}
 :root .u-mt1.u-mt1{margin:4px 0 0}:root .u-mt2.u-mt2{margin:6px 0 0}:root .u-mt3.u-mt3{margin:10px 0 0}
-:root .u-my1.u-my1{margin:4px 0}:root .u-sub2.u-sub2{margin:4px 0 8px}:root .u-mb0.u-mb0{margin-bottom:0}
+:root .u-my1.u-my1{margin:4px 0}:root .u-mb0.u-mb0{margin-bottom:0}
 :root .u-mb2.u-mb2{margin:0 0 6px}:root .u-ml3.u-ml3{margin:0 0 0 12px}
 :root .u-inline.u-inline{display:inline}:root .u-inflex.u-inflex{display:inline-flex}:root .u-flat.u-flat{border:0;margin:0}
 :root .u-bare.u-bare{border:0;padding:0;margin:0}:root .u-wrap.u-wrap{white-space:normal}:root .u-pre.u-pre{white-space:pre-wrap}
 :root .u-break.u-break{overflow-wrap:anywhere}:root .u-measure.u-measure{max-width:70ch}:root .u-measure76.u-measure76{max-width:76ch}
 :root .u-wide.u-wide{max-width:none}:root .u-rel.u-rel{position:relative}:root .u-gap2.u-gap2{gap:6px}:root .u-pad.u-pad{padding:12px 16px}
-:root .u-w120.u-w120{min-width:120px}:root .u-shrink.u-shrink{min-width:0}:root .u-full240.u-full240{width:100%;min-width:240px}
+:root .u-w120.u-w120{min-width:120px}:root .u-shrink.u-shrink{min-width:0}
 :root .u-legend.u-legend{font:600 13px var(--f-sans);padding:0;margin-bottom:6px}:root .u-big.u-big{font-size:19px}:root .u-fs18.u-fs18{font-size:18px}
 :root .u-fs16.u-fs16{font-size:16px}:root .u-pop.u-pop{position:absolute;right:0;z-index:5;min-width:280px}
 :root .u-pop300.u-pop300{position:absolute;right:0;z-index:5;min-width:300px}:root .u-off.u-off{opacity:.45;cursor:not-allowed}
