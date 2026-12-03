@@ -823,8 +823,9 @@ func MergeClients(in ClientInput) []Client {
 	leaseByHostMAC := map[string]LiveLease{}
 	for _, l := range in.Tables.Leases {
 		if hm := hostNameMAC(l.Host); hm != "" {
-			// a bound row wins over a waiting one; otherwise the first row stays (no double-bind)
-			if old, ok := leaseByHostMAC[hm]; !ok || (old.Status != "bound" && l.Status == "bound") {
+			// The WAN/internet lease wins over the ONU-mgmt lease (both carry the same
+			// host-name), then a bound row over a waiting one; ties keep the first row.
+			if old, ok := leaseByHostMAC[hm]; !ok || hostLeaseRank(l) > hostLeaseRank(old) {
 				leaseByHostMAC[hm] = l
 			}
 		}
@@ -980,6 +981,20 @@ func MergeClients(in ClientInput) []Client {
 		return devs[i].MAC < devs[j].MAC
 	})
 	return append(out, devs...)
+}
+
+// hostLeaseRank orders candidate leases for the host-name match: a lease on the
+// customer/internet server (anything but the ONU-mgmt server) outranks a mgmt
+// lease, and within that a bound lease outranks a waiting one.
+func hostLeaseRank(l LiveLease) int {
+	r := 0
+	if l.Server != ONUMgmtDHCPServer {
+		r += 2
+	}
+	if l.Status == "bound" {
+		r++
+	}
+	return r
 }
 
 // hostNameMAC extracts the MAC from a DHCP host-name of the form

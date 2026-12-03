@@ -134,3 +134,23 @@ func TestMergeClientsBindsByHostNameMAC(t *testing.T) {
 		}
 	}
 }
+
+func TestMergeClientsHostNamePrefersInternetLease(t *testing.T) {
+	now := time.Now().UTC()
+	sticker, _ := store.CanonMAC("68:22:9F:12:7C:87")
+	wan, _ := store.CanonMAC("68:22:9F:12:7C:88")
+	mgmt, _ := store.CanonMAC("68:22:9F:12:7C:89")
+	acct := ClientAccount{ID: "a1", Code: "AAA", Flat: "Flat 1", MAC: sticker, InSync: true}
+	host := "atadevice68:22:9F:12:7C:87"
+	wanL := LiveLease{IP: "10.5.50.10", MAC: wan, Host: host, Status: "bound", Server: "ftn-dhcp"}
+	mgmtL := LiveLease{IP: "10.6.1.10", MAC: mgmt, Host: host, Status: "bound", Server: ONUMgmtDHCPServer}
+	for name, leases := range map[string][]LiveLease{
+		"mgmt first": {mgmtL, wanL},
+		"wan first":  {wanL, mgmtL},
+	} {
+		all := MergeClients(ClientInput{Now: now, Tables: LiveTables{Leases: leases}, Accounts: []ClientAccount{acct}})
+		if all[0].Kind != "flat" || all[0].IP != "10.5.50.10" {
+			t.Fatalf("%s: flat IP = %q, want the internet lease 10.5.50.10", name, all[0].IP)
+		}
+	}
+}
