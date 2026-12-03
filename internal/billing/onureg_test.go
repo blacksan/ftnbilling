@@ -147,7 +147,13 @@ func TestReplaceTheONUIsTheOnlyWayToChangeAHouseDevice(t *testing.T) {
 	if err := e.svc.AssignEquipment(ctx, n2.ID, "", e.site, false); err == nil {
 		t.Fatal("an ONU installed at a router without a house")
 	}
-	if err := e.svc.AssignEquipment(ctx, n2.ID, h.ID, "", false); err != nil {
+	if err := e.svc.AssignEquipment(ctx, n2.ID, h.ID, "", false); !errors.Is(err, ErrHouseHasONU) {
+		t.Fatalf("the house's ONU is never returned without being asked: %v", err)
+	}
+	if o := e.eq(n.ID); o.Status != store.EqInstalled || o.AccountID != h.ID {
+		t.Fatalf("a refused install changed the house's ONU: %+v", o)
+	}
+	if err := e.svc.AssignONU(ctx, n2.ID, h.ID, store.EqReturned); err != nil {
 		t.Fatal(err)
 	}
 	if got := e.get(h); got.MAC != "68:22:9F:00:01:03" {
@@ -269,14 +275,21 @@ func TestUseReportedMACUpdatesTheRegisterAndTheHouseTogether(t *testing.T) {
 func (e *env) legacyHouse(t *testing.T, unit, mac string) store.Account {
 	t.Helper()
 	a := e.flat(t, unit, mac)
-	e.st.Update(func(d *store.Data) error {
+	if err := e.st.Update(func(d *store.Data) error {
 		for k, x := range d.Equipment {
 			if x.AccountID == a.ID {
 				delete(d.Equipment, k)
+				for id, ev := range d.EquipmentEvents { // its history goes with it (Postgres keeps them tied)
+					if ev.EquipmentID == k {
+						delete(d.EquipmentEvents, id)
+					}
+				}
 			}
 		}
 		return nil
-	})
+	}); err != nil {
+		t.Fatal(err)
+	}
 	return a
 }
 
@@ -311,15 +324,21 @@ func TestRepairBringsExistingDataUnderTheRegisterRule(t *testing.T) {
 	hd := e.legacyHouse(t, "Flat D", "68:22:9F:00:04:04")
 	od := e.ont(t, "ONU-D", "68:22:9F:00:04:44", "")
 	oe := e.ont(t, "ONU-E", "68:22:9F:00:04:05", "")
-	e.st.Update(func(d *store.Data) error {
+	gone := e.flat(t, "Flat Z", "68:22:9F:00:04:99") // a house closed since (its id is still known: no FK breaks on Postgres)
+	if err := e.svc.DeleteAccount(context.Background(), gone.ID, gone.Code); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.st.Update(func(d *store.Data) error {
 		x := d.Equipment[od.ID]
 		x.MAC, x.Status, x.AccountID, x.SiteID = "68:22:9F:00:04:04", store.EqInstalled, "", e.site // the owner's V26051300488 row
 		d.Equipment[od.ID] = x
 		y := d.Equipment[oe.ID]
-		y.Status, y.AccountID, y.SiteID = store.EqInstalled, "gone-account", e.site
+		y.Status, y.AccountID, y.SiteID = store.EqInstalled, gone.ID, e.site // still "installed" at the closed house
 		d.Equipment[oe.ID] = y
 		return nil
-	})
+	}); err != nil {
+		t.Fatal(err)
+	}
 	rep, err := e.svc.RepairHouseONUs()
 	if err != nil {
 		t.Fatal(err)
@@ -415,5 +434,164 @@ func TestTreeListsAnUnplacedInstalledONUUnderItsRouter(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("unplaced: %+v", tr.UnplacedONUs)
+	}
+}
+
+// Service continuity: the startup repair never takes an ONU off a live house, never changes a house (MAC, IP, plan,
+// time, suspension) and never queues a router task or releases an ONU row (no factory reset); a house it cannot fix
+// keeps working through every operation; editing such an ONU's other fields leaves the house's MAC alone.
+func TestRepairNeverTouchesAWorkingHouse(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	// A: a house whose installed ONU has another WAN MAC in the register (a MAC typed on the house after install)
+	ha := e.legacyHouse(t, "Flat A", "68:22:9F:00:06:01")
+	e.pay(t, ha, "1 Day", "")
+	oa := e.ont(t, "ONU-A", "68:22:9F:00:06:A1", "")
+	// B: the same with no WAN MAC in the register at all
+	hb := e.legacyHouse(t, "Flat B", "68:22:9F:00:06:02")
+	ob := e.ont(t, "ONU-B", "", "")
+	e.st.Update(func(d *store.Data) error {
+		for _, p := range []struct{ eq, acct string }{{oa.ID, ha.ID}, {ob.ID, hb.ID}} {
+			x := d.Equipment[p.eq]
+			x.Status, x.AccountID, x.SiteID = store.EqInstalled, p.acct, e.site
+			d.Equipment[p.eq] = x
+		}
+		return nil
+	})
+	// C: a house with no register ONU at all
+	hc := e.legacyHouse(t, "Flat C", "68:22:9F:00:06:03")
+	e.pay(t, hc, "1 Day", "")
+	if err := e.svc.SetSuspended(ctx, hc.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	type snap struct {
+		accts map[string]store.Account
+		tasks map[string]store.Task
+		onus  int
+	}
+	take := func() snap {
+		s := snap{accts: map[string]store.Account{}, tasks: map[string]store.Task{}}
+		e.st.View(func(d *store.Data) {
+			for k, v := range d.Accounts {
+				s.accts[k] = v
+			}
+			for k, v := range d.Tasks {
+				s.tasks[k] = v
+			}
+			s.onus = len(d.ONUs)
+		})
+		return s
+	}
+	before := take()
+	for run := 0; run < 2; run++ {
+		rep, err := e.svc.RepairHouseONUs()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rep.Changed() || len(rep.Restocked) != 0 || len(rep.Mismatch) != 2 || len(rep.Missing) != 1 {
+			t.Fatalf("run %d: %+v", run, rep)
+		}
+		after := take()
+		for k, a := range before.accts {
+			b := after.accts[k]
+			if b.MAC != a.MAC || b.IP != a.IP || b.PackageID != a.PackageID || !b.ExpiresAt.Equal(a.ExpiresAt) || b.Suspended != a.Suspended || b.SiteID != a.SiteID {
+				t.Fatalf("run %d: house %s changed: %+v -> %+v", run, a.Code, a, b)
+			}
+		}
+		if len(after.tasks) != len(before.tasks) || after.onus != before.onus {
+			t.Fatalf("run %d: router tasks %d -> %d, ONU rows %d -> %d", run, len(before.tasks), len(after.tasks), before.onus, after.onus)
+		}
+		for k, tk := range before.tasks {
+			if after.tasks[k].Rev != tk.Rev {
+				t.Fatalf("run %d: task re-queued: %+v", run, after.tasks[k])
+			}
+		}
+	}
+	for _, p := range []struct {
+		eq   string
+		acct store.Account
+	}{{oa.ID, ha}, {ob.ID, hb}} {
+		if x := e.eq(p.eq); x.Status != store.EqInstalled || x.AccountID != p.acct.ID {
+			t.Fatalf("an ONU at a live house was taken off it: %+v", x)
+		}
+		if h, bad := e.svc.HouseONUIssueOf(p.acct.ID); !bad || h.Kind != HouseONUMismatch || !strings.Contains(h.Text(), "keeps working") {
+			t.Fatalf("not flagged: %+v %q", h, h.Text())
+		}
+	}
+	// the mismatched ONU is not offered to another house
+	for _, c := range e.svc.ONUStock("") {
+		if c.ID == oa.ID || c.ID == ob.ID {
+			t.Fatal("an ONU at a house is in the chooser")
+		}
+	}
+	// editing the ONU's notes (its MAC unchanged) never rewrites the house's MAC
+	if _, err := e.svc.SaveEquipment(EquipmentInput{ID: oa.ID, Kind: store.KindONT, Serial: "ONU-A", MAC: "68:22:9F:00:06:A1", Notes: "checked"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.get(ha); got.MAC != "68:22:9F:00:06:01" {
+		t.Fatalf("editing the ONU's notes changed the house MAC: %s", got.MAC)
+	}
+	// correcting the register to the house's MAC clears the flag and leaves the house as it is
+	if _, err := e.svc.SaveEquipment(EquipmentInput{ID: oa.ID, Kind: store.KindONT, Serial: "ONU-A", MAC: "68:22:9F:00:06:01"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.get(ha); got.MAC != "68:22:9F:00:06:01" {
+		t.Fatalf("house MAC: %s", got.MAC)
+	}
+	if _, bad := e.svc.HouseONUIssueOf(ha.ID); bad {
+		t.Fatal("still flagged after the register was corrected")
+	}
+	// the house with no register ONU still renews, resumes, changes plan and is deleted like any other
+	if err := e.svc.SetSuspended(ctx, hc.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.ExtendAccount(ctx, hc.ID, e.pkg("1 Day").ID, "renewed", true); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.ChangePackage(ctx, hc.ID, e.pkg("1 Week").ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.get(hc); got.MAC != "68:22:9F:00:06:03" || got.Suspended {
+		t.Fatalf("house C: %+v", got)
+	}
+	if err := e.svc.DeleteAccount(ctx, hb.ID, hb.Code); err != nil {
+		t.Fatal(err)
+	}
+	if x := e.eq(ob.ID); x.Status != store.EqReturned || x.AccountID != "" {
+		t.Fatalf("delete keeps both sides: %+v", x)
+	}
+}
+
+// Replace the ONU with the ONU the house already has, while an old record is also "installed" there (data from before
+// the register rule): the old record leaves the house and the change is kept (never an ErrNoChange after a change).
+func TestSwapToTheHousesOwnONUReturnsAStraySecondONU(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	h := e.flat(t, "Flat 1", "68:22:9F:00:07:01")
+	own, _ := e.svc.ONTByMAC("68:22:9F:00:07:01")
+	stray := e.ont(t, "STRAY", "68:22:9F:00:07:99", "")
+	if err := e.st.Update(func(d *store.Data) error {
+		x := d.Equipment[stray.ID]
+		x.Status, x.AccountID, x.SiteID = store.EqInstalled, h.ID, e.site
+		d.Equipment[stray.ID] = x
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.SwapONU(ctx, h.ID, own.ID, store.EqInStock, "tidy"); err != nil {
+		t.Fatal(err)
+	}
+	e.open(t) // what was saved, not what is in memory
+	if x := e.eq(stray.ID); x.Status != store.EqInStock || x.AccountID != "" {
+		t.Fatalf("stray record: %+v", x)
+	}
+	if x := e.eq(own.ID); x.Status != store.EqInstalled || x.AccountID != h.ID {
+		t.Fatalf("own ONU: %+v", x)
+	}
+	if got := e.get(h); got.MAC != "68:22:9F:00:07:01" {
+		t.Fatalf("house MAC: %s", got.MAC)
+	}
+	if err := e.svc.SwapONU(ctx, h.ID, own.ID, store.EqReturned, "again"); err != nil {
+		t.Fatalf("nothing to do is not an error: %v", err)
 	}
 }

@@ -506,7 +506,13 @@ func (s *Server) adminEquipmentImport(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) adminEquipmentAssign(w http.ResponseWriter, r *http.Request) {
 	id := r.PostFormValue("id")
-	err := s.svc.AssignEquipment(r.Context(), id, r.PostFormValue("account"), r.PostFormValue("site"), r.PostFormValue("use_mac") == "1")
+	var err error
+	if old := r.PostFormValue("old"); old != "" {
+		// an ONU given to a house: the form says what the house's current ONU becomes, as Replace the ONU does
+		err = s.svc.AssignONU(r.Context(), id, r.PostFormValue("account"), old)
+	} else {
+		err = s.svc.AssignEquipment(r.Context(), id, r.PostFormValue("account"), r.PostFormValue("site"), r.PostFormValue("use_mac") == "1")
+	}
 	to := r.PostFormValue("next")
 	if !strings.HasPrefix(to, "/admin/") {
 		to = "/admin/equipment/view?id=" + url.QueryEscape(id)

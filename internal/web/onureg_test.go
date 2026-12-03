@@ -121,14 +121,21 @@ func TestRepairToDoOnTheSubscriberPage(t *testing.T) {
 	a := newApp(t, false)
 	a.adminPost(t, "/admin/accounts/create", url.Values{"flat": {"Flat 3"}, "mac": {"68:22:9F:00:20:01"}})
 	h := a.account(t, "Flat 3")
-	a.st.Update(func(d *store.Data) error { // a house made before the register rule
+	if err := a.st.Update(func(d *store.Data) error { // a house made before the register rule
 		for k, e := range d.Equipment {
 			if e.AccountID == h.ID {
 				delete(d.Equipment, k)
+				for id, ev := range d.EquipmentEvents { // its history goes with it (Postgres keeps them tied)
+					if ev.EquipmentID == k {
+						delete(d.EquipmentEvents, id)
+					}
+				}
 			}
 		}
 		return nil
-	})
+	}); err != nil {
+		t.Fatal(err)
+	}
 	page := a.adminGet(t, "/admin/accounts/view?code="+h.Code)
 	for _, want := range []string{`data-house-onu="missing"`, "<b>This house's ONU is not in the register.</b>", `data-open="d-addonu"`, "Add it to the register", `id="d-addonu"`, `name="mac" value="68:22:9F:00:20:01" readonly`} {
 		if !strings.Contains(page, want) {

@@ -71,13 +71,32 @@ func (s *Service) SwapONU(ctx context.Context, accountID, newEquipID, oldStatus,
 			return ErrNotFound
 		}
 		now := s.now()
+		already := false
+		if cur, ok := d.Equipment[newEquipID]; ok && cur.AccountID == accountID && cur.Status == store.EqInstalled {
+			already = true
+			if cur.MAC == "" {
+				return errors.New("this ONU has no WAN MAC in the register yet: add it first (the MAC the router sees, not the label's)")
+			}
+		}
+		changed := false
 		for _, e := range d.Equipment {
 			if e.Kind == store.KindONT && e.AccountID == accountID && e.Status == store.EqInstalled && e.ID != newEquipID {
 				returnLocked(d, e.ID, e, oldStatus, note, now)
+				changed = true
 			}
 		}
-		if cur, ok := d.Equipment[newEquipID]; ok && cur.AccountID == accountID && cur.Status == store.EqInstalled {
-			return store.ErrNoChange
+		if already {
+			// Already the house's ONU: only the house MAC may need to follow it (never an ErrNoChange after a change).
+			if !strings.EqualFold(a.MAC, d.Equipment[newEquipID].MAC) || a.MACConflict {
+				if err := s.changeMACLocked(d, a.ID, d.Equipment[newEquipID].MAC); err != nil {
+					return err
+				}
+				changed = true
+			}
+			if !changed {
+				return store.ErrNoChange
+			}
+			return nil
 		}
 		return s.installONTLocked(d, newEquipID, a, now)
 	})

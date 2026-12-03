@@ -2,6 +2,7 @@ package billing
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -206,7 +207,10 @@ func TestEquipmentLifecycle(t *testing.T) {
 	if _, err := e.svc.SaveEquipment(EquipmentInput{Kind: "ont", Serial: "ZTE123"}); err == nil || !strings.Contains(err.Error(), "already") {
 		t.Fatalf("duplicate serial: %v", err)
 	}
-	if err := e.svc.AssignEquipment(ctx, ont.ID, a.ID, "", true); err != nil {
+	if err := e.svc.AssignEquipment(ctx, ont.ID, a.ID, "", true); !errors.Is(err, ErrHouseHasONU) {
+		t.Fatalf("the house has an ONU: what it becomes must be said: %v", err)
+	}
+	if err := e.svc.AssignONU(ctx, ont.ID, a.ID, store.EqReturned); err != nil {
 		t.Fatal(err)
 	}
 	if got := e.get(a); got.MAC != "AA:BB:CC:DD:EE:02" {

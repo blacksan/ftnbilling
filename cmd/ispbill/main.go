@@ -93,7 +93,7 @@ func run(log *slog.Logger) error {
 		log.Warn("register repair failed", "err", err)
 	} else {
 		log.Info("register repair", "matched", len(rep.Matched), "relinked", len(rep.Relinked), "restocked", len(rep.Restocked),
-			"other_house", len(rep.Elsewhere), "not_in_register", len(rep.Missing)+len(rep.Other))
+			"other_house", len(rep.Elsewhere), "mac_differs", len(rep.Mismatch), "not_in_register", len(rep.Missing)+len(rep.Other))
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)

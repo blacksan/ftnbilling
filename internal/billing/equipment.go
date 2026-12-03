@@ -179,7 +179,9 @@ func (s *Service) SaveEquipment(in EquipmentInput) (store.Equipment, error) {
 			if mac == "" {
 				return errors.New("an ONU at a house keeps its WAN MAC: correct it, or use Replace the ONU on the subscriber page")
 			}
-			if _, live := d.Accounts[e.AccountID]; live && !strings.EqualFold(d.Accounts[e.AccountID].MAC, mac) {
+			// Only a change of the ONU's WAN MAC carries the house: editing anything else of an ONU whose register MAC
+			// differs from its house's (flagged, left for the owner) never rewrites a working house's MAC.
+			if _, live := d.Accounts[e.AccountID]; live && !strings.EqualFold(e.MAC, mac) && !strings.EqualFold(d.Accounts[e.AccountID].MAC, mac) {
 				if err := s.changeMACLocked(d, e.AccountID, mac); err != nil {
 					return err
 				}
@@ -293,22 +295,16 @@ func (s *Service) changeMACLocked(d *store.Data, id, mac string) error {
 }
 
 // AssignEquipment installs an item at a flat (accountID) or at a building (siteID, no account). An ONU (kind ont)
-// goes only to a house and becomes its device (SwapONU: its WAN MAC becomes the house MAC, a previous ONU is
-// returned); useAsMAC is kept for older callers and no longer matters.
+// goes only to a house and becomes its device (AssignONU); a house that already has an ONU is refused here, because
+// what its ONU becomes must be said (AssignONU with oldStatus, or Replace the ONU). useAsMAC is kept for older
+// callers and no longer matters.
 func (s *Service) AssignEquipment(ctx context.Context, id, accountID, siteID string, useAsMAC bool) error {
 	_ = useAsMAC
 	var cur store.Equipment
 	var found bool
 	s.st.View(func(d *store.Data) { cur, found = d.Equipment[id] })
 	if found && cur.Kind == store.KindONT && cur.Status != store.EqInstalled && cur.Status != store.EqRetired {
-		// An ONU is installed only at a house, and it becomes the house's device: Replace the ONU.
-		if accountID == "" {
-			return errors.New("an ONU is installed at a house, not at a router: choose the house")
-		}
-		if cur.Status != store.EqInStock {
-			return fmt.Errorf("this ONU is %s; mark it in stock (after a reset) before it goes to a house", strings.ReplaceAll(cur.Status, "_", " "))
-		}
-		return s.SwapONU(ctx, accountID, id, store.EqReturned, "installed from the register")
+		return s.AssignONU(ctx, id, accountID, "")
 	}
 	return s.st.Update(func(d *store.Data) error {
 		e, ok := d.Equipment[id]
@@ -343,6 +339,38 @@ func (s *Service) AssignEquipment(ctx context.Context, id, accountID, siteID str
 		addEqEvent(d, e, store.EqEvAssigned, from, e.Status, "", now)
 		return nil
 	})
+}
+
+// ErrHouseHasONU: the house already has an ONU in the register; giving it another one is Replace the ONU, which says
+// what the old one becomes.
+var ErrHouseHasONU = errors.New("this house already has an ONU in the register: say what it becomes (returned, faulty, in stock or retired), or use Replace the ONU on the subscriber page")
+
+// AssignONU gives a house an in-stock ONU of the register (the register's "Give to an existing house"): it is
+// Replace the ONU (SwapONU). oldStatus says what the house's current ONU becomes; empty is refused with
+// ErrHouseHasONU when the house has one, so a working box is never returned (and reset) without being asked.
+func (s *Service) AssignONU(ctx context.Context, id, accountID, oldStatus string) error {
+	var cur store.Equipment
+	var found, has bool
+	s.st.View(func(d *store.Data) {
+		cur, found = d.Equipment[id]
+		if o, ok := ONTOfAccount(d, accountID); ok && o.ID != id {
+			has = true
+		}
+	})
+	if !found || cur.Kind != store.KindONT {
+		return ErrNotFound
+	}
+	// An ONU is installed only at a house, and it becomes the house's device: Replace the ONU.
+	if accountID == "" {
+		return errors.New("an ONU is installed at a house, not at a router: choose the house")
+	}
+	if cur.Status != store.EqInStock {
+		return fmt.Errorf("this ONU is %s; mark it in stock (after a reset) before it goes to a house", strings.ReplaceAll(cur.Status, "_", " "))
+	}
+	if has && oldStatus == "" {
+		return ErrHouseHasONU
+	}
+	return s.SwapONU(ctx, accountID, id, oldStatus, "installed from the register")
 }
 
 // returnLocked takes an item off its flat and gives it a new status.

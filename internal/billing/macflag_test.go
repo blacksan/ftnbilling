@@ -76,7 +76,10 @@ func TestAssignEquipmentClearsTheConflictFlag(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := e.svc.AssignEquipment(ctx, ont.ID, flagged.ID, "", true); err != nil {
+	if err := e.svc.AssignEquipment(ctx, ont.ID, flagged.ID, "", true); !errors.Is(err, ErrHouseHasONU) {
+		t.Fatalf("the house has an ONU: what it becomes must be said: %v", err)
+	}
+	if err := e.svc.AssignONU(ctx, ont.ID, flagged.ID, store.EqReturned); err != nil {
 		t.Fatal(err)
 	}
 	if a := e.get(flagged); a.MACConflict || a.MAC != "AA:BB:CC:DD:EE:61" {

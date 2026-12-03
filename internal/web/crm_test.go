@@ -87,7 +87,7 @@ func TestCustomersEquipmentSearchAndAccountCards(t *testing.T) {
 	if !strings.Contains(a.adminGet(t, "/admin/equipment?tab=onu"), "ZTEGC0FFEE01") {
 		t.Error("equipment list")
 	}
-	if l := a.adminPost(t, "/admin/equipment/assign", url.Values{"id": {eid}, "account": {acct.ID}, "use_mac": {"1"}}); strings.Contains(l, "Error") {
+	if l := a.adminPost(t, "/admin/equipment/assign", url.Values{"id": {eid}, "account": {acct.ID}, "old": {"returned"}}); strings.Contains(l, "Error") {
 		t.Fatal(l)
 	}
 	if got := a.account(t, "Flat 3B"); got.MAC != "AA:BB:CC:DD:EE:77" {

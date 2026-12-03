@@ -148,6 +148,7 @@ const (
 	HouseONUMissing      = "missing"       // no ONU of the register has the house's MAC
 	HouseONUElsewhere    = "elsewhere"     // the ONU with this MAC is installed at another house
 	HouseONUNotInstalled = "not_installed" // the ONU with this MAC is in the register but not installed (in stock, returned or faulty)
+	HouseONUMismatch     = "mismatch"      // an ONU is installed at the house but the register has another WAN MAC for it
 )
 
 // HouseONUIssue is a house whose ONU is not (rightly) in the register.
@@ -166,6 +167,11 @@ func (h HouseONUIssue) Text() string {
 		return fmt.Sprintf("This house's MAC is the WAN MAC of ONU %s, which the register has at house %s (%s). Check which house really has it.", h.ONU.Serial, h.OtherUnit, h.OtherCode)
 	case HouseONUNotInstalled:
 		return fmt.Sprintf("This house's ONU %s is in the register but marked %s. Install it at this house.", h.ONU.Serial, strings.ReplaceAll(h.ONU.Status, "_", " "))
+	case HouseONUMismatch:
+		if h.ONU.MAC == "" {
+			return fmt.Sprintf("ONU %s is installed at this house, but the register has no WAN MAC for it; the house uses %s. The house keeps working. Enter %s as the WAN MAC on the ONU in the register if that is its MAC; if the house has another box, use Replace the ONU.", h.ONU.Serial, h.Account.MAC, h.Account.MAC)
+		}
+		return fmt.Sprintf("ONU %s is installed at this house, but the register has its WAN MAC as %s while the house uses %s. The house keeps working. If %s is right, correct the WAN MAC on the ONU in the register; if the house has another box, use Replace the ONU.", h.ONU.Serial, h.ONU.MAC, h.Account.MAC, h.Account.MAC)
 	}
 	return "Add it to the register with its serial: the house keeps working meanwhile."
 }
@@ -179,6 +185,11 @@ func houseONUIssueLocked(d *store.Data, a store.Account) (HouseONUIssue, bool) {
 		if e.Kind == store.KindONT && e.Status == store.EqInstalled && e.AccountID == a.ID && strings.EqualFold(e.MAC, a.MAC) {
 			return HouseONUIssue{}, false
 		}
+	}
+	// An ONU the register has at this house under another WAN MAC (a MAC typed on the house after the ONU was
+	// installed, before the register rule): which one is right is the owner's call, nothing is changed for it.
+	if e, ok := ONTOfAccount(d, a.ID); ok {
+		return HouseONUIssue{Kind: HouseONUMismatch, Account: a, ONU: e}, true
 	}
 	var at store.Equipment
 	found := false
@@ -272,6 +283,7 @@ type RepairReport struct {
 	Restocked []string // an installed ONU with no house of its MAC is back in stock
 	Elsewhere []string // (b) the ONU with the house's MAC is installed at another house: left for the owner
 	Missing   []string // (c) no register ONU has the house's MAC: the house keeps working, flagged
+	Mismatch  []string // an ONU is installed at a live house whose MAC is not its WAN MAC: left for the owner
 	Other     []string // the ONU with the house's MAC is returned or faulty: left for the owner
 }
 
@@ -281,8 +293,9 @@ func (r RepairReport) Changed() bool { return len(r.Matched)+len(r.Relinked)+len
 // RepairHouseONUs brings existing data under the register rule. It runs once at every start and is idempotent:
 //
 //   - an installed ONU whose house is gone (no account, a closed account) or whose house's MAC is not its WAN MAC is
-//     installed at the one live house whose MAC is its WAN MAC (when that house has no right ONU yet), else it goes
-//     back in stock with a note;
+//     installed at the one live house whose MAC is its WAN MAC (when that house has no right ONU yet); else, when it
+//     is at a live house (whose MAC differs), it is left there and flagged (HouseONUMismatch: the box may well be
+//     serving that house); else it goes back in stock with a note;
 //   - (a) a house whose MAC is the WAN MAC of an in-stock ONU gets that ONU installed ("matched by MAC during repair");
 //   - (b) a house whose MAC is the WAN MAC of an ONU installed at another house is left as it is, for the owner;
 //   - (c) a house whose MAC no register ONU has keeps working and is flagged (HouseONUIssues).
@@ -337,6 +350,9 @@ func (s *Service) RepairHouseONUs() (RepairReport, error) {
 				rep.Relinked = append(rep.Relinked, fmt.Sprintf("ONU %s installed at house %s (%s): its WAN MAC %s is that house's MAC", e.Serial, a.Unit, a.Code, e.MAC))
 				continue
 			}
+			if _, live := d.Accounts[e.AccountID]; live && e.AccountID != "" {
+				continue // at a live house under another MAC: flagged below, never taken off a house that may be using it
+			}
 			was := "no house"
 			if a, ok := d.AnyAccount(e.AccountID); ok && e.AccountID != "" {
 				was = "house " + firstNonEmpty(a.Unit, a.Flat) + " (" + a.Code + ")"
@@ -364,6 +380,8 @@ func (s *Service) RepairHouseONUs() (RepairReport, error) {
 				rep.Matched = append(rep.Matched, fmt.Sprintf("%s: ONU %s installed", where, h.ONU.Serial))
 			case h.Kind == HouseONUNotInstalled:
 				rep.Other = append(rep.Other, fmt.Sprintf("%s: ONU %s with this MAC is %s", where, h.ONU.Serial, strings.ReplaceAll(h.ONU.Status, "_", " ")))
+			case h.Kind == HouseONUMismatch:
+				rep.Mismatch = append(rep.Mismatch, fmt.Sprintf("%s: ONU %s is installed here with WAN MAC %s in the register", where, h.ONU.Serial, h.ONU.MAC))
 			case h.Kind == HouseONUElsewhere:
 				rep.Elsewhere = append(rep.Elsewhere, fmt.Sprintf("%s: ONU %s with this MAC is installed at house %s (%s)", where, h.ONU.Serial, h.OtherUnit, h.OtherCode))
 			default:
@@ -389,6 +407,9 @@ func (s *Service) RepairHouseONUs() (RepairReport, error) {
 	}
 	for _, l := range rep.Elsewhere {
 		s.log.Warn("register repair: left for the owner", "what", l)
+	}
+	for _, l := range rep.Mismatch {
+		s.log.Warn("register repair: ONU MAC differs from its house's, left for the owner", "what", l)
 	}
 	for _, l := range append(append([]string{}, rep.Missing...), rep.Other...) {
 		s.log.Warn("register repair: house ONU not in the register", "what", l)

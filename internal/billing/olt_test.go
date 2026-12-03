@@ -390,6 +390,11 @@ func TestAccountOnAnOLTMACIsWarnedNotBlocked(t *testing.T) {
 		for k, x := range d.Equipment { // a house of those days had no ONU in the register
 			if x.MAC == macOLT {
 				delete(d.Equipment, k)
+				for id, ev := range d.EquipmentEvents { // its history goes with it (Postgres keeps them tied)
+					if ev.EquipmentID == k {
+						delete(d.EquipmentEvents, id)
+					}
+				}
 			}
 		}
 		d.Equipment["legacy"] = store.Equipment{ID: "legacy", Kind: store.KindOLT, Name: "Block A OLT", MAC: macOLT, Status: store.EqInstalled, SiteID: e.site}
