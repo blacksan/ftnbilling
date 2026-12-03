@@ -20,7 +20,7 @@ import (
 //	/admin/network?view=list  the same data as cards, with "View on Google Maps" links
 //	/admin/network/map.json   the data both views and static/netmap.js read (any signed-in role, like the routers list)
 //
-// The old pages stay: Live now (/admin/live) and the server drawing (/admin/map, "Topology") are tabs of this page.
+// The old pages stay: Live now (/admin/performance?tab=live) and the server drawing (/admin/map, "Topology") are tabs of this page.
 
 // Marker states, worst first. The Android app uses the same words (NetworkMarkerState).
 const (
@@ -353,7 +353,7 @@ func (s *Server) adminNetwork(w http.ResponseWriter, r *http.Request) {
 		{"map", "Map", "/admin/network", view == "map"},
 		{"list", "List", "/admin/network?view=list", view == "list"},
 		{"topology", "Topology", "/admin/map", false},
-		{"live", "Live now", "/admin/live", false},
+		{"live", "Live now", "/admin/performance?tab=live", false},
 	}
 	var nogps []netApt
 	for _, a := range d.Apartments {

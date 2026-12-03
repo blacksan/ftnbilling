@@ -40,12 +40,36 @@ func (s *Server) payRows(sc scope, status string, limit int) []payRow {
 	return out
 }
 
+// payTabHref is the address of a tab of the Payments page ("payments", the ledger, is the page itself).
+func payTabHref(tab string) string {
+	if tab == "payments" {
+		return "/admin/payments"
+	}
+	return "/admin/payments?tab=" + tab
+}
+
+// adminPaymentsPage is the Money page: the ledger, Unmatched, Orders and Vouchers, each served by the handler it
+// had as a page of its own.
+func (s *Server) adminPaymentsPage(w http.ResponseWriter, r *http.Request) {
+	switch tabOf(r, "payments", "payments", "unmatched", "orders", "vouchers") {
+	case "unmatched":
+		s.adminUnmatched(w, r)
+	case "orders":
+		s.adminOrders(w, r)
+	case "vouchers":
+		s.adminVouchers(w, r)
+	default:
+		s.adminPayments(w, r)
+	}
+}
+
 func (s *Server) adminPayments(w http.ResponseWriter, r *http.Request) {
 	p := s.page(r, "payments")
-	// /admin/payments?tab=unmatched is the address the overview hands out: the tab is the status or method filter.
+	// ?tab=mpesa|cash|voucher|refunded is the ledger's own filter, kept as an address; ?tab=unmatched, orders and
+	// vouchers are tabs of the page and never get here (adminPaymentsPage sends them to their own handler).
 	if q := r.URL.Query(); q.Get("tab") != "" && q.Get("status") == "" && q.Get("method") == "" {
 		switch t := q.Get("tab"); t {
-		case "unmatched", "refunded":
+		case "refunded":
 			q.Set("status", t)
 		case "mpesa", "cash", "voucher":
 			q.Set("method", t)
@@ -185,7 +209,7 @@ func (s *Server) adminRecordPost(w http.ResponseWriter, r *http.Request) {
 		PackageID: r.PostFormValue("package"), Force: r.PostFormValue("force") == "1", PaidAt: paid, Note: r.PostFormValue("note"),
 	})
 	if errors.Is(err, billing.ErrLowerPlan) {
-		s.back(w, r, "/admin/unmatched", "This house is active on a faster plan, so the payment was put in the Unmatched list instead of lowering the speed. Assign it there, or record it again with \"apply even if lower speed\" ticked.")
+		s.back(w, r, payTabHref("unmatched"), "This house is active on a faster plan, so the payment was put in the Unmatched list instead of lowering the speed. Assign it there, or record it again with \"apply even if lower speed\" ticked.")
 		return
 	}
 	if err != nil {
@@ -253,12 +277,12 @@ func (s *Server) adminUnmatchedAssign(w http.ResponseWriter, r *http.Request) {
 		s.render(w, "admin_assign_lower", p)
 		return
 	}
-	s.back(w, r, "/admin/unmatched", msgOr(err, "Payment assigned and applied"))
+	s.back(w, r, payTabHref("unmatched"), msgOr(err, "Payment assigned and applied"))
 }
 
 func (s *Server) adminUnmatchedResolve(w http.ResponseWriter, r *http.Request) {
 	err := s.svc.ResolvePayment(r.PostFormValue("key"), r.PostFormValue("status"), r.PostFormValue("note"))
-	s.back(w, r, "/admin/unmatched", msgOr(err, "Marked "+r.PostFormValue("status")))
+	s.back(w, r, payTabHref("unmatched"), msgOr(err, "Marked "+r.PostFormValue("status")))
 }
 
 // ---- orders, packages, vouchers ----------------------------------------------------------
@@ -286,5 +310,5 @@ func (s *Server) adminOrders(w http.ResponseWriter, r *http.Request) {
 func (s *Server) adminMarkPaid(w http.ResponseWriter, r *http.Request) {
 	id := r.PostFormValue("id")
 	err := s.svc.CompleteOrder(r.Context(), id, "MANUAL-"+strings.ToUpper(id))
-	s.back(w, r, "/admin/orders", msgOr(err, "Order marked paid"))
+	s.back(w, r, payTabHref("orders"), msgOr(err, "Order marked paid"))
 }

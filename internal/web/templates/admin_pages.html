@@ -68,7 +68,7 @@
 {{define "admin_accounts"}}{{template "ahead" .}}{{$d := .}}{{$c := .Data.Cnt}}
 <div class="stats">
 {{template "stat" (dict "K" "All subscribers" "V" .Data.Total "S" (printf "%d active" (index $c "active")) "Icon" "accounts" "Feature" true)}}
-{{template "stat" (dict "K" "Online" "V" .Data.Online "S" "connected right now" "Icon" "online" "Href" "/admin/live")}}
+{{template "stat" (dict "K" "Online" "V" .Data.Online "S" "connected right now" "Icon" "online" "Href" "/admin/performance?tab=live")}}
 {{template "stat" (dict "K" "Expiring in 7 days" "V" .Data.Expiring "S" "plans about to end" "Icon" "clock" "Tone" "warn" "Href" "/admin/accounts?tab=active")}}
 {{template "stat" (dict "K" "New this week" "V" .Data.Fresh "S" "accounts added" "Icon" "plus" "Tone" "info")}}
 {{template "stat" (dict "K" "At risk" "V" .Data.AtRisk "S" "active, unseen for 7 days" "Icon" "risk" "Tone" (cond (gt .Data.AtRisk 0) "bad" ""))}}
@@ -218,20 +218,19 @@
 {{else}}{{template "empty" (dict "Title" "Nothing new on the network." "Text" "Every device the routers can see already belongs to a house. New ONTs show up here the moment they connect.")}}{{end}}
 {{template "afoot" .}}{{end}}
 
-{{define "admin_payments"}}{{template "ahead" .}}{{$F := .Data.F}}{{$c := .Data.PCnt}}{{$d := .}}
+{{define "admin_payments"}}{{template "ahead" .}}{{template "m_tabs" .}}{{$F := .Data.F}}{{$c := .Data.PCnt}}{{$d := .}}
 <div class="stats">
 {{template "stat" (dict "K" "Today" "V" (kes .Data.PToday) "S" "money received" "Icon" "cash" "Feature" true)}}
 {{template "stat" (dict "K" "Last 7 days" "V" (kes .Data.PWeek) "S" "money received" "Icon" "cash")}}
 {{template "stat" (dict "K" "This month" "V" (kes .Data.PMonth) "S" "money received" "Icon" "cash" "Tone" "info")}}
 {{template "stat" (dict "K" "M-Pesa share" "V" (printf "%d%%" .Data.PShare) "S" "of this month" "Icon" "payments" "Tone" "ok")}}
-{{template "stat" (dict "K" "Unmatched" "V" (index $c "unmatched") "S" "need a house" "Icon" "unmatched" "Tone" (cond (gt (index $c "unmatched") 0) "warn" "") "Href" "/admin/unmatched")}}
+{{template "stat" (dict "K" "Unmatched" "V" (index $c "unmatched") "S" "need a house" "Icon" "unmatched" "Tone" (cond (gt (index $c "unmatched") 0) "warn" "") "Href" "/admin/payments?tab=unmatched")}}
 </div>
-<nav class="tabs" aria-label="Payment filter">
+<nav class="tabs sub" aria-label="Payment filter">
 <a class="tab" href="/admin/payments"{{if eq .Data.PTab "all"}} aria-current="page"{{end}}>All <span class="n">{{index $c "all"}}</span></a>
 <a class="tab" href="/admin/payments?method=mpesa"{{if eq .Data.PTab "mpesa"}} aria-current="page"{{end}}>M-Pesa <span class="n">{{index $c "mpesa"}}</span></a>
 <a class="tab" href="/admin/payments?method=cash"{{if eq .Data.PTab "cash"}} aria-current="page"{{end}}>Cash <span class="n">{{index $c "cash"}}</span></a>
 <a class="tab" href="/admin/payments?method=voucher"{{if eq .Data.PTab "voucher"}} aria-current="page"{{end}}>Voucher <span class="n">{{index $c "voucher"}}</span></a>
-<a class="tab" href="/admin/payments?status=unmatched"{{if eq .Data.PTab "unmatched"}} aria-current="page"{{end}}>Unmatched <span class="n">{{index $c "unmatched"}}</span></a>
 <a class="tab" href="/admin/payments?status=refunded"{{if eq .Data.PTab "refunded"}} aria-current="page"{{end}}>Refunded <span class="n">{{index $c "refunded"}}</span></a></nav>
 {{if or (eq .Data.PTab "voucher") (eq .Data.F.Method "voucher")}}<p class="muted u-measure">Voucher redemptions. The KES shown is the plan's price and is not counted in "Money in" or revenue.</p>{{end}}
 <details class="panel u-pad"><summary>Filter by date, method or text</summary>
@@ -261,7 +260,7 @@
 <div class="row"><label class="field">Note (optional)<input name="note"></label><label class="ck"><input type="checkbox" name="force" value="1"> apply even if lower speed</label><button>Record and apply</button></div></form>
 {{template "afoot" .}}{{end}}
 
-{{define "admin_unmatched"}}{{template "ahead" .}}{{$d := .}}
+{{define "admin_unmatched"}}{{template "ahead" .}}{{template "m_tabs" .}}{{$d := .}}
 <div class="stats">
 {{template "stat" (dict "K" "Waiting" "V" (len .Data.Open) "S" "payments to decide" "Icon" "unmatched" "Tone" (cond (gt (len .Data.Open) 0) "warn" "ok") "Feature" true)}}
 {{template "stat" (dict "K" "Decided" "V" (len .Data.Done) "S" "refunded or ignored" "Icon" "check")}}
@@ -288,7 +287,7 @@
 <ul><li><b>Add time at the current plan</b>: the house keeps {{.Data.Cur.Name}} and its expiry moves later by {{.Data.Want.Name}}'s duration. Nothing gets slower.</li>
 <li><b>Switch to the slower plan</b>: the house drops to {{.Data.Want.Name}} now, with the remaining time and the new time at that speed.</li></ul>
 <form method="post" action="/admin/unmatched/assign" class="f"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="key" value="{{.Data.Key}}"><input type="hidden" name="account" value="{{.Data.Account}}"><input type="hidden" name="package" value="{{.Data.Package}}"><input type="hidden" name="note" value="{{.Data.Note}}"><input type="hidden" name="dup" value="{{.Data.Dup}}">
-<div class="btns"><button name="lower" value="extend">Add time at the current plan</button><button class="ghost" name="lower" value="switch">Switch to the slower plan</button><a class="btn ghost" href="/admin/unmatched">Cancel</a></div></form></div>
+<div class="btns"><button name="lower" value="extend">Add time at the current plan</button><button class="ghost" name="lower" value="switch">Switch to the slower plan</button><a class="btn ghost" href="/admin/payments?tab=unmatched">Cancel</a></div></form></div>
 {{template "afoot" .}}{{end}}
 
 {{define "admin_assign_dup"}}{{template "ahead" .}}{{$d := .}}
@@ -297,10 +296,10 @@
 <form method="post" action="/admin/unmatched/resolve" class="f"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="key" value="{{.Data.Key}}"><input type="hidden" name="status" value="ignored"><input type="hidden" name="note" value="{{.Data.DupNote}} ({{.Data.Manual}}); not credited twice">
 <button>It is the same money: mark it ignored</button></form>
 <form method="post" action="/admin/unmatched/assign" class="f mt-2"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="key" value="{{.Data.Key}}"><input type="hidden" name="account" value="{{.Data.Account}}"><input type="hidden" name="package" value="{{.Data.Package}}"><input type="hidden" name="note" value="{{.Data.Note}}"><input type="hidden" name="lower" value="{{.Data.Lower}}"><input type="hidden" name="dup" value="1">
-<div class="btns"><button class="ghost">The customer paid again: assign it anyway</button><a class="btn ghost" href="/admin/unmatched">Cancel</a></div></form></div>
+<div class="btns"><button class="ghost">The customer paid again: assign it anyway</button><a class="btn ghost" href="/admin/payments?tab=unmatched">Cancel</a></div></form></div>
 {{template "afoot" .}}{{end}}
 
-{{define "admin_orders"}}{{template "ahead" .}}{{$d := .}}
+{{define "admin_orders"}}{{template "ahead" .}}{{template "m_tabs" .}}{{$d := .}}
 <p class="muted u-measure">Checkouts started from the payment page. A pending or failed order can be marked paid by hand if you saw the money; it is then recorded as MANUAL-&lt;order&gt;; when the real M-Pesa confirmation of that money arrives it is listed as an ignored duplicate of it and is not credited a second time. Prefer Record payment so the real code is kept. Pending orders expire after 15 minutes; a late payment still completes them.</p>
 {{if .Data.Orders}}<div class="tw tall"><table class="rs"><thead><tr>{{if .Data.ShowSite}}<th>Router</th>{{end}}<th>Time</th><th>Order</th><th>House number</th><th>Payer</th><th>Plan</th><th class="n">KES</th><th>Method</th><th>Status</th><th>Receipt</th><th></th></tr></thead><tbody>
 {{range .Data.Orders}}<tr>{{if $d.Data.ShowSite}}<td data-label="Router">{{index $d.Data.SiteNames .SiteID}}</td>{{end}}<td data-label="Time">{{eat .CreatedAt}}</td><td data-label="Order" class="mono">{{.ID}}</td><td data-label="House number" class="wrap">{{acctWhere (acctOf $d.Data.AcctMap .AccountID)}}</td><td data-label="Payer">{{phone .Phone}}</td><td data-label="Plan" class="wrap">{{(pkgOf $d.Data.PkgMap .PackageID).Name}}</td><td class="n money" data-label="KES">{{num .AmountKES}}</td><td data-label="Method">{{method .Method}}</td><td data-label="Status"><span class="pill {{.Status}}">{{label .Status}}</span>{{if .Reason}} <span class="muted">{{.Reason}}</span>{{end}}</td><td data-label="Receipt" class="mono">{{.Receipt}}</td>
@@ -338,7 +337,7 @@
 <label class="field half">Mbps<input name="speed" type="number" min="1" placeholder="e.g. 10" required></label><label class="field half">Price (KES)<input name="price" type="number" min="0" placeholder="e.g. 2500" required></label>{{template "dlg_foot" (dict "B" "Add plan")}}</form></div></dialog>
 {{template "afoot" .}}{{end}}
 
-{{define "admin_vouchers"}}{{template "ahead" .}}{{$d := .}}
+{{define "admin_vouchers"}}{{template "ahead" .}}{{template "m_tabs" .}}{{$d := .}}
 {{/* making vouchers is a dialog, opened from the header's Make vouchers (#d-vouchers) */}}
 <dialog class="modal dlg" id="d-vouchers" aria-labelledby="d-vouchers-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-vouchers" "T" "Make vouchers" "S" "The codes print on a sheet you can cut up.")}}
 <form method="post" action="/admin/vouchers/generate" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}">{{if .Site}}<input type="hidden" name="site" value="{{.Site}}">{{else}}<label class="field">Router<select name="site"><option value="">Any router</option>{{range .Sites}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>{{end}}
@@ -389,7 +388,7 @@
 {{template "afoot" .}}{{end}}
 
 {{define "admin_print"}}<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Vouchers {{.Batch}}</title><link rel="stylesheet" href="{{static "tokens.css"}}"><link rel="stylesheet" href="{{static "app.css"}}"><script src="{{static "theme.js"}}"></script><script src="{{static "app.js"}}" defer></script></head><body class="vprint">
-<p class="np"><a href="/admin/vouchers">Back</a> &middot; <button type="button" data-print>Print</button> &middot; unused vouchers in batch {{.Batch}}</p>
+<p class="np"><a href="/admin/payments?tab=vouchers">Back</a> &middot; <button type="button" data-print>Print</button> &middot; unused vouchers in batch {{.Batch}}</p>
 <div class="vg">{{$d := .}}{{range .Vouchers}}<div class="v"><div class="vb"><img src="/brand/logo-dark-text.svg" alt="{{$d.Brand}}"></div><b>{{.Code}}</b>{{with index $d.Pkgs .PackageID}}{{.Name}} &middot; {{dur .DurationMin}} &middot; {{.SpeedMbps}} Mbps{{end}}</div>{{end}}</div>
 </body></html>{{end}}
 

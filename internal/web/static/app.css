@@ -179,6 +179,12 @@ a.stat:hover{background:var(--surface-2)}
 .panel h2 .n{display:inline-block;margin-left:6px;min-width:20px;padding:0 7px;border-radius:var(--r-pill);background:var(--brand-soft);color:var(--brand-ink);font:600 var(--fs-12)/20px var(--f-sans);letter-spacing:0;text-align:center;vertical-align:middle}
 .feed li span::first-letter{text-transform:uppercase}
 .tabs .tab[aria-current=page] .n,.tabs .tab[aria-selected=true] .n{background:none;color:inherit}
+/* a second, lighter row inside a tab: it filters what the tab shows (Live: who; Payments: how it was paid), so it
+   must not read as another place to go. Same links and keys, no fill until selected, an underline in the brand colour. */
+.tabs.sub{gap:var(--sp-1);margin:0 0 var(--sp-3)}
+.tabs.sub a.tab,.tabs.sub button.tab{min-height:var(--ctl-sm);padding:0 12px;background:transparent;color:var(--muted)}
+.tabs.sub a.tab:hover,.tabs.sub button.tab:hover{background:var(--surface);color:var(--ink)}
+.tabs.sub .tab[aria-current=page],.tabs.sub .tab[aria-selected=true],.tabs.sub .tab[aria-current=page]:hover{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:inset 0 -2px 0 var(--brand)}
 
 /* ---- panels, cards ----------------------------------------------------------- */
 .panel,.card{background:var(--surface);border:0;border-radius:var(--r-card);padding:var(--pad-y) var(--pad-x);margin:0 0 var(--gap-card);min-width:0}
@@ -888,8 +894,10 @@ button.danger-text{color:var(--bad)}
    (a heading, a notice, a stat row, a filter), a card holding a table, chart, map, code block or
    stat row, and any child marked .wide. A spanning child splits the deck into balanced runs above
    and below it. .nospan keeps a card in its column even though it holds a small table or chart.
-   A deck of two cards uses at most two columns, so two cards never leave an empty third column. */
-.deck{columns:23rem 3;column-gap:var(--gap-card);column-fill:balance;orphans:1;widows:1;margin:0 0 var(--gap-card)}
+   A deck of two cards uses at most two columns, three at most three, four at most four, so a few cards never leave an
+   empty column; the column count itself comes from the width (23rem and up, four at most). */
+.deck{columns:23rem 4;column-gap:var(--gap-card);column-fill:balance;orphans:1;widows:1;margin:0 0 var(--gap-card)}
+.deck:not(:has(>:nth-child(4))){column-count:3}
 .deck:not(:has(>:nth-child(3))){column-count:2}
 /* every child stays whole in one column (the three spellings cover Chromium, Firefox and Safari),
    and only carries space below it, so no card starts a column with a gap above it */
@@ -947,6 +955,8 @@ button.danger-text{color:var(--bad)}
   .side summary{height:24px;min-height:0;margin-top:var(--sp-1);padding:0 14px;overflow:hidden;white-space:nowrap}
   .side details>div{margin-top:0;gap:0}
   .side .acct{overflow:hidden}
+  /* a 768px-high laptop: the 13 items and 4 headings need 580px, so the wordmark gives back 20px of the 560 left */
+  @media(max-height:800px){.side .brandlogo{width:64px}}
   .navs::-webkit-scrollbar{width:8px}
   .navs::-webkit-scrollbar-track{margin-block:8px}
   .navs::-webkit-scrollbar-thumb{background-color:var(--line-strong);border-width:2px}

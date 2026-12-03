@@ -16,7 +16,6 @@ import (
 )
 
 func (s *Server) metricsRoutes(get, post func(string, http.HandlerFunc)) {
-	get("/admin/metrics", s.adminMetrics)
 	get("/admin/metrics.csv", s.adminMetricsCSV)
 	get("/admin/metrics/flat", s.adminMetricsFlat)
 	post("/admin/metrics/demo", s.adminMetricsDemo)
@@ -122,7 +121,9 @@ func (s *Server) adminMetrics(w http.ResponseWriter, r *http.Request) {
 	loss := chart.LineChart(chart.LineOpts{T: rep.Loss.T, XLayout: lay, Unit: "% packets lost", Height: 200,
 		Series: []chart.LineSeries{{Name: "loss", Color: chart.ColCap, Vals: rep.Loss.Vals["loss"]}}, Empty: "No ping data yet."})
 
+	tabs, tab, tabName := pg.Data["MTabs"], pg.Data["MTab"], pg.Data["MLabel"] // the page's own data replaces the shell's; the tab strip stays
 	pg.Data = map[string]any{
+		"MTabs": tabs, "MTab": tab, "MLabel": tabName,
 		"R": rep, "Periods": metrics.Periods, "Period": string(period), "Sort": sortKey,
 		"WANChart": wan, "OLTChart": olt, "TopChart": topChart, "SvcChart": svcBars(rep.Services),
 		"LatChart": latency, "LossChart": loss, "Busy": chart.HourBars(rep.Busy),
@@ -223,7 +224,7 @@ func (s *Server) adminMetricsDemo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	col.SeedDemo(s.svc.Now(), days)
-	s.back(w, r, "/admin/metrics?period="+url.QueryEscape(r.PostFormValue("period")), "Demo history generated ("+strconv.Itoa(days)+" days)")
+	s.back(w, r, "/admin/performance?tab=usage&period="+url.QueryEscape(r.PostFormValue("period")), "Demo history generated ("+strconv.Itoa(days)+" days)")
 }
 
 var _ = time.Second

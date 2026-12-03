@@ -98,8 +98,10 @@
   --sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:20px;--sp-6:24px;--sp-8:32px;--sp-10:40px;
   /* radius: small boxes 14, cards 24, dialogs 28; buttons, inputs, nav items and bars are full pills */
   --r1:14px;--r2:24px;--r3:24px;--r4:28px;--r-pill:999px;
-  /* page content column: capped and centred so cards never stretch edge to edge */
-  --page-w:1320px;
+  /* page content column: capped and centred so cards never stretch edge to edge. 1920x1080 is the primary screen: with
+     the open rail the column there is 1660px, so the cap is 1560px and the page uses it. The deck and the Overview add
+     columns as the column grows (a card stays 370 to 520px wide); 2560x1440 gets a wider cap and one more column. */
+  --page-w:1560px;
   --shadow:var(--lift);
   --ease:cubic-bezier(.2,.7,.2,1);
 }
@@ -116,6 +118,7 @@
   --row-h:38px;--kv-pad:6px;--nv-h:36px;--top-h:56px;--gap:12px;
   --bento-row:144px;--well-h:92px;
 }
+@media(min-width:2200px){:root{--page-w:1880px}}
 
 /* Brand logo: the inline "brandlogo" partial (layout.html). Colours follow the theme: globe and
    CONNECT in the brand teal, "odin" in the ink colour, bolt in gold, city lights in warm white.

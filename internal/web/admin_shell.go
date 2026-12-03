@@ -28,11 +28,9 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 		}
 	}
 	get("/admin", s.adminDashboard)
-	get("/admin/live", s.adminLive)
 	get("/admin/live.json", s.adminLiveJSON)
 	get("/admin/map", s.adminMap)
 	get("/admin/search.json", s.adminSearchJSON)
-	get("/admin/audit", s.adminAudit)
 	get("/admin/accounts/status.json", s.adminAccountStatus)
 	get("/admin/site/select", s.adminSiteSelect)
 	post("/admin/accounts/move", s.adminAccountMove)
@@ -50,19 +48,16 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	post("/admin/accounts/package", s.adminAccountPackage)
 	post("/admin/accounts/endplan", s.adminAccountEndPlan)
 	post("/admin/accounts/delete", s.adminAccountDelete)
-	get("/admin/payments", s.adminPayments)
+	get("/admin/payments", s.adminPaymentsPage)
 	get("/admin/payments.csv", s.adminPaymentsCSV)
 	get("/admin/payments/record", s.adminRecordForm)
 	post("/admin/payments/record", s.adminRecordPost)
-	get("/admin/unmatched", s.adminUnmatched)
 	post("/admin/unmatched/assign", s.adminUnmatchedAssign)
 	post("/admin/unmatched/resolve", s.adminUnmatchedResolve)
-	get("/admin/orders", s.adminOrders)
 	post("/admin/orders/markpaid", s.adminMarkPaid)
 	get("/admin/packages", s.adminPackages)
 	post("/admin/packages/save", s.adminSavePackage)
 	post("/admin/packages/delete", s.adminDeletePackage)
-	get("/admin/vouchers", s.adminVouchers)
 	post("/admin/vouchers/generate", s.adminGenVouchers)
 	get("/admin/vouchers/print", s.adminPrintVouchers)
 	s.securityRoutes(get, post)
@@ -74,10 +69,12 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	s.opsRoutes(get, post)
 	s.onuRoutes(get, post)
 	s.oltRoutes(get, post)
+	s.navMergeRoutes(get)
 }
 
 type adminPage struct {
 	Brand, Active, CSRF, Flash string
+	Nav                        string       // the sidebar item this page lights up (several pages are tabs of one item)
 	User, Role                 string       // who is signed in
 	Sites                      []store.Site // live buildings, for the switcher
 	Site                       string       // selected building id, "" = all
@@ -109,7 +106,7 @@ type adminPage struct {
 }
 
 func (s *Server) page(r *http.Request, active string) adminPage {
-	p := adminPage{Brand: s.cfg.BrandName, Active: active, CSRF: csrfOf(r), Flash: r.URL.Query().Get("msg"), Data: map[string]any{}}
+	p := adminPage{Brand: s.cfg.BrandName, Active: active, Nav: navKey(active), CSRF: csrfOf(r), Flash: r.URL.Query().Get("msg"), Data: map[string]any{}}
 	if u, ok := userOf(r); ok {
 		p.User, p.Role = u.Username, u.Role
 	}
@@ -162,6 +159,7 @@ func (s *Server) page(r *http.Request, active string) adminPage {
 			}
 		}
 	})
+	p.tabsFor(s.hasOps())
 	return p
 }
 

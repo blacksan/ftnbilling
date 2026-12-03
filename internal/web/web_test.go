@@ -391,7 +391,7 @@ func TestMetricsPageRendersEmptyWithRouterDown(t *testing.T) {
 	a := newApp(t, false)
 	a.rt.SetFail(io.ErrUnexpectedEOF)
 	for _, p := range []string{"today", "7d", "30d", "month", "bogus"} {
-		h := a.adminGet(t, "/admin/metrics?period="+p)
+		h := a.adminGet(t, "/admin/performance?tab=usage&period="+p)
 		for _, want := range []string{"no data yet", "<svg", "Busy hours", "WAN this month vs fair-use limit"} {
 			if !strings.Contains(h, want) {
 				t.Errorf("%s: empty page lacks %q", p, want)
@@ -414,7 +414,7 @@ func TestMetricsPageWithDemoDataDrillDownSortAndCSV(t *testing.T) {
 		a.svc.ExtendAccount(context.Background(), acct.ID, a.pkgID("Monthly 20 Mbps"), "", false)
 	}
 	a.adminPost(t, "/admin/metrics/demo", url.Values{"period": {"7d"}})
-	h := a.adminGet(t, "/admin/metrics?period=7d")
+	h := a.adminGet(t, "/admin/performance?tab=usage&period=7d")
 	for _, want := range []string{"Top 10 houses by download", "Services", "YouTube", "Flat 3B", "Mbps", "Download GB", "Time at cap", "Busy hours", "capacity 500"} {
 		if !strings.Contains(h, want) {
 			t.Errorf("demo page lacks %q", want)
@@ -436,7 +436,7 @@ func TestMetricsPageWithDemoDataDrillDownSortAndCSV(t *testing.T) {
 	if n := strings.Count(h, "<svg"); n < 7 {
 		t.Errorf("only %d charts", n)
 	}
-	if !strings.Contains(a.adminGet(t, "/admin/metrics?period=today&sort=peak"), "sort=down") {
+	if !strings.Contains(a.adminGet(t, "/admin/performance?tab=usage&period=today&sort=peak"), "sort=down") {
 		t.Error("sort links")
 	}
 	acct := a.account(t, "Flat 3B")
@@ -486,8 +486,8 @@ func TestNoTaxWordingAnywhere(t *testing.T) {
 		return h
 	}
 	pages := []string{"/admin", "/admin/accounts", "/admin/accounts/view?code=" + acct.Code, "/admin/devices", "/admin/payments", "/admin/payments.csv",
-		"/admin/payments/record", "/admin/unmatched", "/admin/orders", "/admin/packages", "/admin/vouchers", "/admin/settings",
-		"/admin/metrics", "/admin/metrics/flat?code=" + acct.Code, "/admin/metrics.csv"}
+		"/admin/payments/record", "/admin/payments?tab=unmatched", "/admin/payments?tab=orders", "/admin/packages", "/admin/payments?tab=vouchers", "/admin/settings",
+		"/admin/performance?tab=usage", "/admin/performance?tab=live", "/admin/performance?tab=uptime", "/admin/security?tab=users", "/admin/security?tab=audit", "/admin/settings/alerts", "/admin/metrics/flat?code=" + acct.Code, "/admin/metrics.csv"}
 	for _, p := range pages {
 		if m := banned.FindString(scrub(a.adminGet(t, p))); m != "" {
 			t.Errorf("%s contains %q", p, m)

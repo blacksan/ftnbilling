@@ -1,4 +1,4 @@
-{{define "admin_audit"}}{{template "ahead" .}}
+{{define "admin_audit"}}{{template "ahead" .}}{{template "m_tabs" .}}
 <div class="stats">
 {{template "stat" (dict "K" "Last 24 hours" "V" .Data.Today "S" "changes by people" "Icon" "audit" "Feature" true)}}
 {{template "stat" (dict "K" "Last 7 days" "V" .Data.Week "S" "changes by people" "Icon" "audit" "Tone" "info")}}

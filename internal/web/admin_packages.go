@@ -97,7 +97,7 @@ func (s *Server) adminGenVouchers(w http.ResponseWriter, r *http.Request) {
 	n, _ := strconv.Atoi(r.PostFormValue("count"))
 	batch, _, err := s.svc.GenerateVouchers(r.PostFormValue("package"), strings.TrimSpace(r.PostFormValue("site")), n)
 	if err != nil {
-		s.back(w, r, "/admin/vouchers", "Error: "+err.Error())
+		s.back(w, r, payTabHref("vouchers"), "Error: "+err.Error())
 		return
 	}
 	http.Redirect(w, r, "/admin/vouchers/print?batch="+batch, http.StatusSeeOther)

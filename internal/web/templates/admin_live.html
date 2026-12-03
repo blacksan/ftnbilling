@@ -1,4 +1,4 @@
-{{define "admin_live"}}{{template "ahead" .}}{{$L := .Data.L}}
+{{define "admin_live"}}{{template "ahead" .}}{{template "m_tabs" .}}{{$L := .Data.L}}
 <div data-live="/admin/live.json">
 <div class="stats">
 {{template "stat" (dict "K" "Houses online" "V" $L.FlatsOnline "Key" "online" "S" "pulling traffic now" "Icon" "online" "Feature" true)}}
@@ -6,7 +6,7 @@
 {{template "stat" (dict "K" "Upload" "V" (bps $L.Up) "Key" "up" "S" "all houses together" "Icon" "metrics")}}
 {{template "stat" (dict "K" "Busiest house" "V" (cond (ne $L.Busiest "") $L.Busiest "None") "Key" "busiest" "S" "right now" "Icon" "pulse" "Tone" "warn")}}
 </div>
-<div class="tabs" role="tablist" aria-label="Who is connected">
+<div class="tabs sub" role="tablist" aria-label="Who is connected">
 <button type="button" class="tab" role="tab" data-livetab="all" aria-selected="true">Everyone <span class="n">{{len $L.Rows}}</span></button>
 <button type="button" class="tab" role="tab" data-livetab="flats" aria-selected="false">Houses <span class="n">{{$L.FlatsOnline}}</span></button>
 <button type="button" class="tab" role="tab" data-livetab="unregistered" aria-selected="false">Not registered <span class="n">{{$L.Unregistered}}</span></button>

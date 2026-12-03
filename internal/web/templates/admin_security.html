@@ -1,7 +1,8 @@
-{{define "admin_security"}}{{template "ahead" .}}
-{{with .Data.Reveal}}<div class="card u-brandline"><b>{{.Title}}</b><p class="muted">{{.Note}}</p>
+{{define "sec_reveal"}}{{with .Data.Reveal}}<div class="card u-brandline"><b>{{.Title}}</b><p class="muted">{{.Note}}</p>
 <pre class="out u-fs16">{{range .Lines}}{{.}}
-{{end}}</pre></div>{{end}}
+{{end}}</pre></div>{{end}}{{end}}
+{{define "admin_security"}}{{template "ahead" .}}{{template "m_tabs" .}}
+{{template "sec_reveal" .}}
 {{/* read first: who you are, and your password and recovery codes; each change is a dialog */}}
 <div class="deck">
 <section class="panel rc" aria-labelledby="se-you-h"><header class="ch">{{template "chic" "accounts"}}<h2 id="se-you-h">You</h2></header>
@@ -37,8 +38,10 @@
 {{range .Data.Devices}}<tr>{{if $.Data.IsOwner}}<td>{{.Owner}}</td>{{end}}<td>{{.Name}}</td><td>{{.Model}}</td><td>{{.AppVersion}}</td><td>{{eat .CreatedAt}}</td><td>{{if not .LastSeenAt.IsZero}}{{eat .LastSeenAt}}{{end}}</td><td>{{.LastIP}}</td>
 <td>{{if .RevokedAt.IsZero}}<form class="i" method="post" action="/admin/security/devices/revoke"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button class="lnk">Sign out</button></form>{{else}}<span class="pill refunded">Signed out</span> <span class="muted">{{.RevokedReason}}</span>{{end}}</td></tr>
 {{end}}</table></div>{{else}}{{template "empty" (dict "Title" "No phones have signed in." "Text" "Phones signed in to the Odin admin app show here, with the last time each was seen.")}}{{end}}
+{{template "afoot" .}}{{end}}
 
-{{if .Data.IsOwner}}
+{{/* the Users tab (owners): the people who can sign in; each change is a dialog and needs your password and a code */}}
+{{define "admin_security_users"}}{{template "ahead" .}}{{template "m_tabs" .}}{{template "sec_reveal" .}}
 <div class="sechead"><h2 class="ttl-h">Users</h2><a class="btn" href="#d-user-add" data-open="d-user-add" aria-haspopup="dialog">Add a user</a></div>
 <div class="tw"><table><tr><th>Name</th><th>Role</th><th>Authenticator</th><th>State</th><th></th></tr>
 {{range .Data.Users}}<tr><td>{{.Username}}</td><td><span class="pill applied">{{label .Role}}</span></td><td>{{if .Enrolled}}set up{{else}}<span class="bad">not yet</span>{{end}}</td><td>{{if .Disabled}}<span class="pill refunded">Disabled</span>{{else}}<span class="pill applied">Active</span>{{end}}</td>
@@ -55,8 +58,4 @@
 <label class="half">Role<select name="role">{{range .Data.Roles}}<option{{if eq . "operator"}} selected{{end}}>{{.}}</option>{{end}}</select></label>
 <label>Their password (12+ characters)<input type="password" name="password" autocomplete="new-password" required></label>
 <label>Your password<input type="password" name="current_password" autocomplete="current-password" required></label><label>Authenticator code<input type="text" name="totp" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code" required></label>{{template "dlg_foot" (dict "B" "Create")}}</form></div></dialog>
-
-<h3>Audit log</h3>
-<p>Who changed what is kept on its own page: <a href="/admin/audit">see the audit trail</a>.</p>
-{{end}}
 {{template "afoot" .}}{{end}}

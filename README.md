@@ -53,7 +53,7 @@ Keep package prices unique: Paybill payments are matched to a package by amount.
 
 The data file has a format version. A data file from the earlier PIN/subscriber version makes the app **refuse to start** with a clear message (it will not guess a migration). Move the old `ispbill.json` away and start fresh, then create the accounts.
 
-## Metrics and quality of experience (`/admin/metrics`)
+## Metrics and quality of experience (`/admin/performance?tab=usage`)
 
 Server-rendered, with inline SVG charts, readable on a phone and a laptop. It shows "no data yet" instead of failing when the router cannot be reached. With `ROUTER_MOCK=true` the page has a "Generate demo history" button and the live collector produces synthetic numbers.
 
@@ -137,8 +137,8 @@ the remote-WinBox devices' network; the installer also takes `MGMT_PORT`, UDP
 The server checks every router every 30 seconds (a TCP connection to the router's API through the tunnel). A router is **down** after 3 failed checks in a row and **up** again after 2 good ones. Each outage is logged with a cause: `no-handshake` (the WireGuard handshake is older than 3 minutes: power or internet at the router), `tunnel-up-rest-down` (the tunnel works but the router does not answer) or `unknown`.
 
 - **Fleet overview** (`/admin/fleet`): one tile per router, reloads every 30 seconds. It is the start page when "All routers" is selected and there is more than one router.
-- **Uptime** (`/admin/uptime`): 30 or 90 days of daily availability, the tunnel round-trip time and the outage list.
-- **Alerts** (`/admin/alerts`): the rules, their settings, a Send test button for each channel, mute, and the history.
+- **Uptime** (`/admin/performance?tab=uptime`, the third tab of Performance beside Live and Usage): 30 or 90 days of daily availability, the tunnel round-trip time and the outage list.
+- **Alerts** (`/admin/settings/alerts`, an area of Settings): the rules, their settings, a Send test button for each channel, mute, and the history.
 - **Messages** (`/admin/messages`): everything the server sent or tried to send, with retry and cancel.
 
 ### Alert settings

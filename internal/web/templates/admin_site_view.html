@@ -24,7 +24,7 @@
 {{if $X.Model}}<dt>Hardware</dt><dd>{{$X.Model}} <span class="muted">RouterOS {{$X.Version}}{{if $X.Temp}}, {{$X.Temp}}{{end}}</span></dd>{{end}}
 <dt>Equipment</dt><dd><a href="/admin/routers/view?id={{$s.ID}}&amp;tab=equipment">{{$X.Equip}}</a></dd>
 {{if $X.UnregOnline}}<dt>Devices not registered</dt><dd><a href="/admin/routers/view?id={{$s.ID}}&amp;tab=clients">{{$X.UnregOnline}} online now</a></dd>{{end}}
-{{if $X.OpenAlerts}}<dt>Open alerts</dt><dd><a href="/admin/alerts">{{$X.OpenAlerts}}</a></dd>{{end}}</dl></section>
+{{if $X.OpenAlerts}}<dt>Open alerts</dt><dd><a href="/admin/settings/alerts">{{$X.OpenAlerts}}</a></dd>{{end}}</dl></section>
 {{with .Data.Rep}}<section class="panel"><h2>Houses and money</h2><dl class="kv">
 <dt>Houses</dt><dd>{{.Flats}} <span class="muted">{{.Occupied}} with a customer record, {{.Vacant}} without</span></dd>
 <dt>Active</dt><dd>{{.Active}} <span class="muted">{{.Expired}} expired, {{.Suspended}} suspended, {{.New}} new</span></dd>

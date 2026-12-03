@@ -36,8 +36,7 @@ func (s *Server) hasOps() bool { return s.ops.Fleet != nil }
 
 func (s *Server) opsRoutes(get, post func(string, http.HandlerFunc)) {
 	get("/admin/fleet", s.adminFleet)
-	get("/admin/uptime", s.adminUptime)
-	get("/admin/alerts", s.adminAlerts)
+	get("/admin/settings/alerts", s.adminAlerts)
 	post("/admin/alerts/settings", s.adminAlertSettings)
 	post("/admin/alerts/test", s.adminAlertTest)
 	post("/admin/alerts/mute", s.adminAlertMute)

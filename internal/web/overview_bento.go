@@ -239,7 +239,7 @@ func (s *Server) buildBento(sc scope, now time.Time, ov billing.Overview, md ovM
 			}
 			r.Sub = how + " · " + hm
 		case "unmatched":
-			r.Title, r.Amt, r.Pill, r.Href = "Not matched to a house yet", amt, "unmatched", "/admin/unmatched"
+			r.Title, r.Amt, r.Pill, r.Href = "Not matched to a house yet", amt, "unmatched", "/admin/payments?tab=unmatched"
 			if how == "" {
 				how = "Payment"
 			}

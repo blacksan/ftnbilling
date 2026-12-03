@@ -158,13 +158,13 @@ func TestFleetPageAndLanding(t *testing.T) {
 	}
 	// All + metrics goes to the fleet page.
 	r.cookie = nil
-	resp = r.admin("GET", "/admin/metrics", nil)
+	resp = r.admin("GET", "/admin/performance?tab=usage", nil)
 	resp.Body.Close()
 	if resp.StatusCode != 303 || resp.Header.Get("Location") != "/admin/routers" {
 		t.Fatalf("metrics with All: %d %s", resp.StatusCode, resp.Header.Get("Location"))
 	}
 	// Sidebar entries exist.
-	for _, want := range []string{`href="/admin/uptime"`, `href="/admin/alerts"`, `href="/admin/messages"`} {
+	for _, want := range []string{`href="/admin/performance"`, `href="/admin/settings/alerts"`, `href="/admin/messages"`} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("sidebar lacks %s", want)
 		}
@@ -180,13 +180,13 @@ func TestUptimePage(t *testing.T) {
 	r.dial["10.99.0.2:8081"] = false
 	r.mu.Unlock()
 	r.probe(3)
-	page := r.adminGet(t, "/admin/uptime?site="+a.ID+"&days=30")
+	page := r.adminGet(t, "/admin/performance?tab=uptime&site="+a.ID+"&days=30")
 	for _, want := range []string{"Availability, last 30 days", `class="ustrip"`, ">Ongoing<", "Alpha Court", "All routers", "Beta Heights", "Tunnel round-trip time"} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("uptime page lacks %q", want)
 		}
 	}
-	if !strings.Contains(r.adminGet(t, "/admin/uptime?site="+a.ID+"&days=90"), "last 90 days") {
+	if !strings.Contains(r.adminGet(t, "/admin/performance?tab=uptime&site="+a.ID+"&days=90"), "last 90 days") {
 		t.Fatal("90 day selector")
 	}
 }
@@ -194,7 +194,7 @@ func TestUptimePage(t *testing.T) {
 func TestAlertsSettingsTestAndMute(t *testing.T) {
 	r := newOpsRig(t)
 	a := r.joined(t, "Alpha Court", "10.99.0.2", true)
-	page := r.adminGet(t, "/admin/alerts")
+	page := r.adminGet(t, "/admin/settings/alerts")
 	for _, want := range []string{"Open alerts", "Router offline", "WAN saturated", "Packet loss", "High latency", "OLT port down", "Send test", "Mute a router"} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("alerts page lacks %q", want)
@@ -238,7 +238,7 @@ func TestAlertsSettingsTestAndMute(t *testing.T) {
 	// mute and unmute
 	resp = r.admin("POST", "/admin/alerts/mute", url.Values{"site": {a.ID}, "hours": {"4"}})
 	resp.Body.Close()
-	if len(r.ops.Alerts.Mutes()) != 1 || !strings.Contains(r.adminGet(t, "/admin/alerts"), "muted until") {
+	if len(r.ops.Alerts.Mutes()) != 1 || !strings.Contains(r.adminGet(t, "/admin/settings/alerts"), "muted until") {
 		t.Fatal("mute")
 	}
 	resp = r.admin("POST", "/admin/alerts/unmute", url.Values{"site": {a.ID}})

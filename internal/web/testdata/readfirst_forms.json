@@ -175,6 +175,9 @@
    "POST /admin/security/recovery [] _csrf:hidden, current_password:password required=, totp:text required=",
    "POST /admin/security/sessions/revoke [] _csrf:hidden, all:hidden value=1"
   ],
+  "security users": [
+   "status 403"
+  ],
   "subscriber": [
    "status 200",
    "POST /admin/accounts/apartment [data-apt-move= data-confirm=Move this customer? The old router loses their lease and queue.] _csrf:hidden, apartment_id:select required= options=\u003cid\u003e, id:hidden value=\u003cid\u003e, site:select options=|\u003cid\u003e, unit:text required=",
@@ -396,7 +399,12 @@
    "POST /admin/routers/create [data-ajax=router] _csrf:hidden, apartment:checkbox value=\u003cid\u003e, customerports:text, fup:text, lanports:text, lansubnet:text, name:text required= maxlength=60, olt:text, oltcap:text, pppoepass:password, pppoeuser:text, subnet:text, support:text, vlan:number min=0 max=4094, wan:text, wanaddr:text, wancap:text, wandns:text, wangw:text, wanmode:select options=dhcp|static|pppoe",
    "POST /admin/security/password [] _csrf:hidden, confirm_password:password required=, current_password:password required=, new_password:password required=, totp:text required=",
    "POST /admin/security/recovery [] _csrf:hidden, current_password:password required=, totp:text required=",
-   "POST /admin/security/sessions/revoke [] _csrf:hidden, all:hidden value=1",
+   "POST /admin/security/sessions/revoke [] _csrf:hidden, all:hidden value=1"
+  ],
+  "security users": [
+   "status 200",
+   "POST /admin/accounts/create [data-ajax=customer] _csrf:hidden, activate:checkbox value=1, apartment_id:select required= options=|\u003cid\u003e, equipment_id:select required= options=|\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, phone:text, site:select options=|\u003cid\u003e, tenant:text, unit:text required=",
+   "POST /admin/routers/create [data-ajax=router] _csrf:hidden, apartment:checkbox value=\u003cid\u003e, customerports:text, fup:text, lanports:text, lansubnet:text, name:text required= maxlength=60, olt:text, oltcap:text, pppoepass:password, pppoeuser:text, subnet:text, support:text, vlan:number min=0 max=4094, wan:text, wanaddr:text, wancap:text, wandns:text, wangw:text, wanmode:select options=dhcp|static|pppoe",
    "POST /admin/security/users/create [] _csrf:hidden, current_password:password required=, password:password required=, role:select options=owner|operator|viewer, totp:text required=, username:text required=",
    "POST /admin/security/users/disable [] _csrf:hidden, current_password:password, id:hidden value=\u003cid\u003e, totp:text required=",
    "POST /admin/security/users/disable [] _csrf:hidden, current_password:password, id:hidden value=\u003cid\u003e, totp:text required=",
@@ -557,6 +565,9 @@
    "POST /admin/security/password [] _csrf:hidden, confirm_password:password required=, current_password:password required=, new_password:password required=, totp:text required=",
    "POST /admin/security/recovery [] _csrf:hidden, current_password:password required=, totp:text required=",
    "POST /admin/security/sessions/revoke [] _csrf:hidden, all:hidden value=1"
+  ],
+  "security users": [
+   "status 403"
   ],
   "subscriber": [
    "status 200",
