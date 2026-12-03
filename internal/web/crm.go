@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"ispbill/internal/acs"
 	"ispbill/internal/billing"
 	"ispbill/internal/store"
 )
@@ -506,6 +507,28 @@ func (s *Server) adminEquipmentImport(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) adminEquipmentAssign(w http.ResponseWriter, r *http.Request) {
 	id := r.PostFormValue("id")
+	to := r.PostFormValue("next")
+	if !strings.HasPrefix(to, "/admin/") {
+		to = "/admin/equipment/view?id=" + url.QueryEscape(id)
+	}
+	// Optional Wi-Fi name and password for the house, typed when an ONU is bound to it. Checked before the install so
+	// a bad name or password does not leave the box installed without it.
+	ssid, pass := strings.TrimSpace(r.PostFormValue("wifi_ssid")), r.PostFormValue("wifi_password")
+	wantWiFi := ssid != "" || pass != ""
+	if wantWiFi {
+		if s.acs == nil {
+			s.back(w, r, to, "Error: ONU management is off, so the Wi-Fi name and password cannot be saved. Leave them empty.")
+			return
+		}
+		if m := acs.ValidSSID(ssid); m != "" {
+			s.back(w, r, to, "Error: "+m)
+			return
+		}
+		if m := acs.ValidPassphrase(pass); m != "" {
+			s.back(w, r, to, "Error: "+m)
+			return
+		}
+	}
 	var err error
 	if old := r.PostFormValue("old"); old != "" {
 		// an ONU given to a house: the form says what the house's current ONU becomes, as Replace the ONU does
@@ -513,11 +536,18 @@ func (s *Server) adminEquipmentAssign(w http.ResponseWriter, r *http.Request) {
 	} else {
 		err = s.svc.AssignEquipment(r.Context(), id, r.PostFormValue("account"), r.PostFormValue("site"), r.PostFormValue("use_mac") == "1")
 	}
-	to := r.PostFormValue("next")
-	if !strings.HasPrefix(to, "/admin/") {
-		to = "/admin/equipment/view?id=" + url.QueryEscape(id)
+	if err != nil || !wantWiFi {
+		s.back(w, r, to, msgOr(err, "Installed"))
+		return
 	}
-	s.back(w, r, to, msgOr(err, "Installed"))
+	// The Wi-Fi goes to the ONU over TR-069 (the V-SOL profile has wifi-mng-via-non-omci), not by OLT commands.
+	if acct := r.PostFormValue("account"); acct == "" {
+		s.back(w, r, to, "Installed. The Wi-Fi name and password were not saved: they belong to a house.")
+	} else if werr := s.acs.SaveHomeWiFi(s.actorOf(r), realIP(r), acct, ssid, pass); werr != nil {
+		s.back(w, r, to, "Installed, but the Wi-Fi was not saved: "+werr.Error())
+	} else {
+		s.back(w, r, to, "Installed. The Wi-Fi name and password are sent to the ONU when it reports in.")
+	}
 }
 
 func (s *Server) adminEquipmentReturn(w http.ResponseWriter, r *http.Request) {
