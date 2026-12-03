@@ -49,6 +49,8 @@ import ke.co.ftw.ftnadmin.core.network.UserInfo
 import ke.co.ftw.ftnadmin.domain.Account
 import ke.co.ftw.ftnadmin.ui.components.ApartmentField
 import ke.co.ftw.ftnadmin.ui.components.ApartmentPickerSheet
+import ke.co.ftw.ftnadmin.ui.components.OnuField
+import ke.co.ftw.ftnadmin.ui.components.OnuPickerSheet
 import ke.co.ftw.ftnadmin.ui.designsystem.component.AppTopBar
 import ke.co.ftw.ftnadmin.ui.designsystem.component.CenteredLoading
 import ke.co.ftw.ftnadmin.ui.designsystem.component.CheckRow
@@ -84,7 +86,7 @@ import ke.co.ftw.ftnadmin.ui.onu.WifiViewModel
 @Composable
 fun CustomerDetailScreen(id: String, user: UserInfo, onBack: () -> Unit, onOpenOther: (String) -> Unit, openEditMac: Boolean = false) {
     val container = LocalContainer.current
-    val vm: CustomerDetailViewModel = viewModel(key = "detail-$id", factory = vmFactory { CustomerDetailViewModel(id, container.accounts, container.apartments) })
+    val vm: CustomerDetailViewModel = viewModel(key = "detail-$id", factory = vmFactory { CustomerDetailViewModel(id, container.accounts, container.apartments, container.equipment) })
     val wifiVm: WifiViewModel = viewModel(key = "wifi-$id", factory = vmFactory { WifiViewModel(id, container.onu) })
     val wifiUi by wifiVm.state.collectAsStateWithLifecycle()
     val ui by vm.state.collectAsStateWithLifecycle()
@@ -102,7 +104,7 @@ fun CustomerDetailScreen(id: String, user: UserInfo, onBack: () -> Unit, onOpenO
         }
     }
     val title = customerBarTitle((ui.account as? Loadable.Ready)?.value, stringResource(R.string.customer))
-    // Arriving from the Network "Change MAC" action: open the MAC dialog once, when the account has loaded.
+    // Arriving from the Network "Replace the ONU" action: open that dialog once, when the account has loaded.
     var macOpened by rememberSaveable { mutableStateOf(false) }
     val loaded = ui.account is Loadable.Ready
     LaunchedEffect(openEditMac, loaded) {
@@ -138,7 +140,7 @@ fun CustomerDetailScreen(id: String, user: UserInfo, onBack: () -> Unit, onOpenO
                             }
                             FilledTonalButton(onClick = { vm.open(DetailDialog.ChangePackage) }, enabled = !ui.busy) { Text(stringResource(R.string.change_plan)) }
                             FilledTonalButton(onClick = { vm.open(DetailDialog.EditDetails) }, enabled = !ui.busy) { Text(stringResource(R.string.edit_details)) }
-                            FilledTonalButton(onClick = { vm.open(DetailDialog.EditMac) }, enabled = !ui.busy) { Text(stringResource(R.string.edit_mac)) }
+                            FilledTonalButton(onClick = { vm.open(DetailDialog.EditMac) }, enabled = !ui.busy) { Text(stringResource(R.string.replace_the_onu)) }
                             FilledTonalButton(onClick = vm::openMove, enabled = !ui.busy) { Text(stringResource(R.string.move_house)) }
                             OutlinedButton(
                                 onClick = { vm.open(DetailDialog.ConfirmSuspend(!acc.suspended)) },
@@ -302,7 +304,7 @@ private fun DetailDialogs(ui: DetailUiState, vm: CustomerDetailViewModel, onOpen
             onDismiss = vm::dismiss,
         ) { pkg, _, keep -> vm.changePackage(pkg, keep) }
         DetailDialog.EditDetails -> DetailsSheet(account, ui, vm)
-        DetailDialog.EditMac -> MacSheet(account, ui, vm, onOpenOther)
+        DetailDialog.EditMac -> ReplaceOnuSheet(account, ui, vm, onOpenOther)
         DetailDialog.Move -> MoveSheet(account, ui, vm)
         is DetailDialog.ConfirmSuspend -> AlertDialog(
             onDismissRequest = vm::dismiss,
@@ -407,32 +409,56 @@ private fun DetailsSheet(account: Account, ui: DetailUiState, vm: CustomerDetail
     }
 }
 
+/** Replace the ONU: another ONU chosen from the register (searchable by serial or MAC). A MAC is never typed here. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MacSheet(account: Account, ui: DetailUiState, vm: CustomerDetailViewModel, onOpenOther: (String) -> Unit) {
+private fun ReplaceOnuSheet(account: Account, ui: DetailUiState, vm: CustomerDetailViewModel, onOpenOther: (String) -> Unit) {
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    val onus = (ui.onus as? Loadable.Ready)?.value.orEmpty()
     FormSheet(
-        title = stringResource(R.string.edit_mac_for, account.unitLabel.ifBlank { account.code }),
+        title = stringResource(R.string.replace_the_onu_for, account.unitLabel.ifBlank { account.code }),
         onDismiss = vm::dismiss,
-        confirmLabel = stringResource(if (ui.busy) R.string.saving else R.string.action_save),
-        onConfirm = vm::saveMac,
-        confirmEnabled = !ui.busy && ui.macFieldError == null && ui.macInput.isNotBlank(),
+        confirmLabel = stringResource(if (ui.busy) R.string.saving else R.string.replace_the_onu),
+        onConfirm = vm::replaceOnu,
+        confirmEnabled = !ui.busy && ui.onuId != null,
     ) {
         Text(
-            stringResource(R.string.mac_hint),
+            stringResource(R.string.replace_the_onu_hint),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        OdinTextField(
-            value = ui.macInput,
-            onValueChange = vm::onMacInput,
-            label = { Text(stringResource(R.string.mac_address)) },
-            placeholder = { Text("AA:BB:CC:DD:EE:FF") },
-            singleLine = true,
-            isError = ui.macFieldError != null || ui.macOwner != null,
-            supportingText = { ui.macFieldError?.let { Text(it) } },
-            textStyle = LocalTextStyle.current.copy(fontFamily = GeistMono),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, capitalization = KeyboardCapitalization.Characters),
-            modifier = Modifier.fillMaxWidth(),
-        )
+        when (val o = ui.onus) {
+            Loadable.Loading -> LoadingSpinner()
+            is Loadable.Failed -> Text(o.message, color = MaterialTheme.colorScheme.error)
+            is Loadable.Ready -> {
+                OnuField(selected = onus.firstOrNull { it.id == ui.onuId }, onClick = { choosing = true }, isError = ui.macOwner != null)
+                if (o.value.isEmpty()) {
+                    Text(stringResource(R.string.no_onu_in_stock), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        if (choosing) {
+            OnuPickerSheet(
+                onus = onus,
+                selectedId = ui.onuId,
+                onSelect = { o ->
+                    vm.pickOnu(o)
+                    choosing = false
+                },
+                onDismiss = { choosing = false },
+            )
+        }
+        Text(stringResource(R.string.old_onu_becomes), style = MaterialTheme.typography.titleSmall)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                "returned" to R.string.old_onu_returned,
+                "faulty" to R.string.old_onu_faulty,
+                "in_stock" to R.string.old_onu_in_stock,
+                "retired" to R.string.old_onu_retired,
+            ).forEach { (v, label) ->
+                PillChip(selected = ui.oldStatus == v, onClick = { vm.onOldStatus(v) }, label = { Text(stringResource(label)) })
+            }
+        }
         ui.macOwner?.let { MacConflictNotice(it, onOpen = { id -> vm.dismiss(); onOpenOther(id) }) }
         ui.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
     }

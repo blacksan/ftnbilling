@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"ispbill/internal/billing/onutest"
 	"ispbill/internal/config"
 	"ispbill/internal/routeros"
 	"ispbill/internal/sites"
@@ -391,6 +392,15 @@ func TestRegistrationsAreDecidedInNewDevicesAndCounted(t *testing.T) {
 	resp.Body.Close()
 	if !strings.Contains(resp.Header.Get("Location"), "Error") {
 		t.Errorf("approve without a MAC: %s", resp.Header.Get("Location"))
+	}
+	// the device must be an ONU of the register
+	resp = adm("/admin/registrations/approve", url.Values{"id": {wanjiku.ID}, "mac": {"00:E0:4C:68:01:02"}})
+	resp.Body.Close()
+	if !strings.Contains(resp.Header.Get("Location"), "not+an+ONU+in+stock") {
+		t.Errorf("approve with a device the register does not know: %s", resp.Header.Get("Location"))
+	}
+	if _, err := onutest.ONU(c.svc, "00:E0:4C:68:01:02"); err != nil {
+		t.Fatal(err)
 	}
 	resp = adm("/admin/registrations/approve", url.Values{"id": {wanjiku.ID}, "mac": {"00:E0:4C:68:01:02"}})
 	resp.Body.Close()

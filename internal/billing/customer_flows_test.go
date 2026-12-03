@@ -21,10 +21,10 @@ func TestCustomerFlow_ChangeMACOfflineTwiceThenRestart(t *testing.T) {
 	e.payAt(t, a, "1 Day")
 	e.reconcile(t)
 	e.rt.SetFail(errors.New("tunnel down"))
-	if err := e.svc.ChangeMAC(context.Background(), a.ID, macB2); err != nil {
+	if err := testChangeMAC(e.svc, context.Background(), a.ID, macB2); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.svc.ChangeMAC(context.Background(), a.ID, macC); err != nil {
+	if err := testChangeMAC(e.svc, context.Background(), a.ID, macC); err != nil {
 		t.Fatal(err)
 	}
 	if n := len(e.svc.PendingTasks()); n != 1 {
@@ -93,7 +93,7 @@ func TestCustomerFlow_DeleteOfflineThenRecreateSameMAC(t *testing.T) {
 	if err := e.svc.DeleteAccount(context.Background(), a.ID, a.Code); err != nil {
 		t.Fatal(err)
 	}
-	n, err := e.svc.CreateAccount(AccountInput{SiteID: e.site, Flat: "Flat 1", MAC: macA})
+	n, err := testAcct(e.svc, AccountInput{SiteID: e.site, Flat: "Flat 1", MAC: macA})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +136,7 @@ func TestCustomerFlow_ConcurrentSweepAndAdminActions(t *testing.T) {
 	macs := []string{macB2, macC, macA}
 	for i := 0; i < 30; i++ {
 		_ = e.svc.SetSuspended(ctx, a.ID, i%2 == 0)
-		_ = e.svc.ChangeMAC(ctx, a.ID, macs[i%3])
+		_ = testChangeMAC(e.svc, ctx, a.ID, macs[i%3])
 		_ = e.svc.ChangePackage(ctx, a.ID, e.pkg([]string{"1 Day", "1 Week"}[i%2]).ID, true)
 	}
 	close(stop)
@@ -309,7 +309,7 @@ func TestCustomerFlow_AdminActionBlocksOnDeadRouter(t *testing.T) {
 	e.reconcile(t)
 	e.svc.routers = recSource{map[string]routeros.Client{e.site: slow{e.rt, 9500 * time.Millisecond}}}
 	start := time.Now()
-	if err := e.svc.ChangeMAC(context.Background(), a.ID, macB2); err != nil {
+	if err := testChangeMAC(e.svc, context.Background(), a.ID, macB2); err != nil {
 		t.Fatal(err)
 	}
 	el := time.Since(start)

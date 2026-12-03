@@ -216,6 +216,9 @@ func TestUnassignedRegistrationIsAssignedThenApproved(t *testing.T) {
 	}
 	e.dynLease(macHuawei, "10.5.50.11", "ont", "bound")
 	e.reconcile(t)
+	if _, err := testONU(e.svc, macHuawei); err != nil { // the device is an ONU of the register
+		t.Fatal(err)
+	}
 	if a, err := e.svc.ApproveRegistration(context.Background(), reg.ID, macHuawei, "owner"); err != nil || a.Unit != "B4" {
 		t.Fatalf("%+v %v", a, err)
 	}
@@ -327,6 +330,9 @@ func TestApproveLinksTheExistingCustomerWithTheSamePhone(t *testing.T) {
 	e.dynLease(macHuawei, "10.5.50.11", "ont", "bound")
 	e.reconcile(t)
 	reg, _ := e.svc.SubmitRegistration(e.regIn("Returning T", "0712345678", "B4"))
+	if _, err := testONU(e.svc, macHuawei); err != nil { // the device is an ONU of the register
+		t.Fatal(err)
+	}
 	a, err := e.svc.ApproveRegistration(context.Background(), reg.ID, macHuawei, "owner")
 	if err != nil || a.CustomerID != old.ID {
 		t.Fatalf("existing customer not linked: %+v %v", a, err)
@@ -347,6 +353,9 @@ func TestApproveLinksTheExistingCustomerWithTheSamePhone(t *testing.T) {
 	e.reconcile(t)
 	reg2, err := e.svc.SubmitRegistration(e.regIn("Lives Elsewhere", "0722222222", "B5"))
 	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := testONU(e.svc, macNew); err != nil { // the device is an ONU of the register
 		t.Fatal(err)
 	}
 	a2, err := e.svc.ApproveRegistration(context.Background(), reg2.ID, macNew, "owner")
@@ -386,6 +395,12 @@ func TestApproveRegistrationMakesTheAccountAndLiftsTheWall(t *testing.T) {
 	}
 	if _, err := e.svc.ApproveRegistration(context.Background(), reg.ID, "", "owner"); !errors.Is(err, ErrRegNeedsMAC) {
 		t.Fatalf("approving without a device: %v", err)
+	}
+	if _, err := e.svc.ApproveRegistration(context.Background(), reg.ID, macHuawei, "owner"); !errors.Is(err, ErrONUNotInRegister) {
+		t.Fatalf("a device the register does not know is refused: %v", err)
+	}
+	if _, err := testONU(e.svc, macHuawei); err != nil { // the device is an ONU of the register
+		t.Fatal(err)
 	}
 	a, err := e.svc.ApproveRegistration(context.Background(), reg.ID, macHuawei, "owner")
 	if err != nil {
@@ -455,6 +470,9 @@ func TestApproveRegistrationKeepsTheAccountRules(t *testing.T) {
 		t.Fatalf("accounts: %d", nAcct)
 	}
 	// a free MAC works afterwards
+	if _, err := testONU(e.svc, macNew); err != nil { // the device is an ONU of the register
+		t.Fatal(err)
+	}
 	if _, err := e.svc.ApproveRegistration(context.Background(), reg.ID, macNew, "owner"); err != nil {
 		t.Fatal(err)
 	}

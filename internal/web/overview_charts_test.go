@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"ispbill/internal/billing"
+	"ispbill/internal/billing/onutest"
 	"ispbill/internal/store"
 )
 
@@ -20,7 +21,7 @@ func TestOverviewChartGroupsAndAvailabilityPanels(t *testing.T) {
 		t.Error("Money charts without any payment")
 	}
 	r.probe(3)
-	acct, err := r.svc.CreateAccount(billing.AccountInput{SiteID: a.ID, Flat: "B4", MAC: "AA:BB:CC:00:00:44"})
+	acct, err := onutest.Account(r.svc, billing.AccountInput{SiteID: a.ID, Flat: "B4", MAC: "AA:BB:CC:00:00:44"})
 	if err != nil {
 		t.Fatal(err)
 	}

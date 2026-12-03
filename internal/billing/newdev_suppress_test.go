@@ -47,7 +47,7 @@ func TestNewDevicesSuppressWhatTheServerAlreadyKnows(t *testing.T) {
 	}
 
 	// Link the ONU to a house: its WAN and management MACs go; the unknown device stays.
-	acct, err := e.svc.CreateAccount(AccountInput{ApartmentID: apt.ID, SiteID: e.site, Unit: "H707", MAC: macHuawei})
+	acct, err := testAcct(e.svc, AccountInput{ApartmentID: apt.ID, SiteID: e.site, Unit: "H707", MAC: macHuawei})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func TestNewDevicesSuppressACSKnownMACsOfALinkedONU(t *testing.T) {
 	e := newEnv(t)
 	e.ipoe(t, store.AccessIPoE)
 	apt := e.apt(t, "MG One", e.site)
-	acct, err := e.svc.CreateAccount(AccountInput{ApartmentID: apt.ID, SiteID: e.site, Unit: "H707", MAC: macHuawei})
+	acct, err := testAcct(e.svc, AccountInput{ApartmentID: apt.ID, SiteID: e.site, Unit: "H707", MAC: macHuawei})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +112,7 @@ func TestNewDevicesClosedAccountDoesNotSuppress(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	acct, err := e.svc.CreateAccount(AccountInput{ApartmentID: apt.ID, SiteID: e.site, Unit: "H707", MAC: macHuawei})
+	acct, err := testAcct(e.svc, AccountInput{ApartmentID: apt.ID, SiteID: e.site, Unit: "H707", MAC: macHuawei})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,11 +166,11 @@ func TestNewDevicesAmbiguousNearMatchDoesNotSuppress(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a1, err := e.svc.CreateAccount(AccountInput{ApartmentID: apt1.ID, SiteID: e.site, Unit: "H1", MAC: macHuawei})
+	a1, err := testAcct(e.svc, AccountInput{ApartmentID: apt1.ID, SiteID: e.site, Unit: "H1", MAC: macHuawei})
 	if err != nil {
 		t.Fatal(err)
 	}
-	a2, err := e.svc.CreateAccount(AccountInput{ApartmentID: apt2.ID, SiteID: e.site, Unit: "H2", MAC: "00:E0:FC:12:34:57"})
+	a2, err := testAcct(e.svc, AccountInput{ApartmentID: apt2.ID, SiteID: e.site, Unit: "H2", MAC: "00:E0:FC:12:34:57"})
 	if err != nil {
 		t.Fatal(err)
 	}

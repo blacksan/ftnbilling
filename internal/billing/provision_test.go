@@ -378,7 +378,7 @@ func TestIPoEEventsReachTheRouterInOneTaskRun(t *testing.T) {
 		t.Fatalf("%v", q)
 	}
 	// MAC change: the lease follows
-	if err := e.svc.ChangeMAC(ctx, b.ID, "AA:BB:CC:DD:EE:B9"); err != nil {
+	if err := testChangeMAC(e.svc, ctx, b.ID, "AA:BB:CC:DD:EE:B9"); err != nil {
 		t.Fatal(err)
 	}
 	if l := find(t, e.rt.Table("/ip/dhcp-server/lease"), "address", e.get(b).IP); l["mac-address"] != "AA:BB:CC:DD:EE:B9" {
@@ -503,7 +503,7 @@ func TestMoveAccountReallocatesAddress(t *testing.T) {
 	if err := e.svc.DeleteAccount(context.Background(), a.ID, a.Code); err != nil {
 		t.Fatal(err)
 	}
-	n, err := e.svc.CreateAccount(AccountInput{ApartmentID: store.MigratedApartmentID(e.site), SiteID: b, Flat: "Flat Y", MAC: macA})
+	n, err := testAcct(e.svc, AccountInput{ApartmentID: store.MigratedApartmentID(e.site), SiteID: b, Flat: "Flat Y", MAC: macA})
 	if err != nil || n.IP != "10.5.50.61" {
 		t.Fatalf("%+v %v", n, err)
 	}
@@ -514,19 +514,16 @@ func TestEquipmentMACCannotClaimAnotherFlatsMAC(t *testing.T) {
 	b, _ := e.addSite(t, "Block B")
 	a := e.flat(t, "Flat 1", macA)
 	bf := e.flatAt(t, b, "Flat 1", macC)
-	ont, err := e.svc.SaveEquipment(EquipmentInput{Kind: store.KindONT, Serial: "ZX1", MAC: macA})
-	if err != nil {
-		t.Fatal(err)
-	}
+	ont, _ := e.svc.ONTByMAC(macA) // Flat 1's own ONU
 	var dup *DuplicateMACError
-	if err := e.svc.AssignEquipment(context.Background(), ont.ID, bf.ID, "", true); !errors.As(err, &dup) || dup.AccountID != a.ID || dup.SiteName == "" {
+	if err := e.svc.SwapONU(context.Background(), bf.ID, ont.ID, "", ""); !errors.As(err, &dup) || dup.AccountID != a.ID || dup.SiteName == "" {
 		t.Fatalf("assigning an ONT whose MAC is another building's flat: %v", err)
 	}
 	if got := e.get(bf); got.MAC != macC {
 		t.Fatal("MAC must not change on refusal")
 	}
 	// A second equipment item with the same MAC is refused too.
-	if _, err := e.svc.SaveEquipment(EquipmentInput{Kind: store.KindONT, Serial: "ZX2", MAC: macA}); !errors.Is(err, ErrDuplicateEquipmentMAC) {
-		t.Fatalf("%v", err)
+	if _, err := e.svc.SaveEquipment(EquipmentInput{Kind: store.KindONT, Serial: "ZX2", MAC: macA}); !errors.Is(err, ErrDuplicateEquipmentMAC) || !strings.Contains(err.Error(), ont.Serial) {
+		t.Fatalf("the refusal names the ONU that has the MAC: %v", err)
 	}
 }

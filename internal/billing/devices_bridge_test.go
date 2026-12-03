@@ -175,19 +175,19 @@ func TestAccountsCannotUseTheRoutersOwnMAC(t *testing.T) {
 	e.reconcile(t) // the pass reads the router's interfaces
 	a := e.flat(t, "Flat 1", macA)
 	ctx := context.Background()
-	if err := e.svc.ChangeMAC(ctx, a.ID, macRouterPort); err == nil || err.Error() != "That MAC belongs to the router itself" {
+	if err := testChangeMAC(e.svc, ctx, a.ID, macRouterPort); err == nil || err.Error() != "That MAC belongs to the router itself" {
 		t.Fatalf("ChangeMAC: %v", err)
 	}
 	if _, err := e.svc.AttachDevice(ctx, e.site, macRouterPort, a.ID); !errors.Is(err, ErrRouterOwnMAC) {
 		t.Fatalf("AttachDevice: %v", err)
 	}
-	if _, err := e.svc.CreateFromDevice(ctx, DeviceAccountInput{SiteID: e.site, Unit: "B2", MAC: macRouterPort}); !errors.Is(err, ErrRouterOwnMAC) {
+	if _, err := testFromDevice(e.svc, ctx, DeviceAccountInput{SiteID: e.site, Unit: "B2", MAC: macRouterPort}); !errors.Is(err, ErrRouterOwnMAC) {
 		t.Fatalf("CreateFromDevice: %v", err)
 	}
 	if got, _ := e.svc.GetAccount(a.ID); got.MAC != macA {
 		t.Fatalf("MAC changed to %s", got.MAC)
 	}
-	if err := e.svc.ChangeMAC(ctx, a.ID, macHuawei); err != nil {
+	if err := testChangeMAC(e.svc, ctx, a.ID, macHuawei); err != nil {
 		t.Fatalf("an ordinary MAC was refused: %v", err)
 	}
 }

@@ -542,16 +542,28 @@ func (s *Server) apiONUInventory(w http.ResponseWriter, r *http.Request, c *apiC
 // ---- the register (ONUs) ----
 
 func (s *Server) apiEquipmentList(w http.ResponseWriter, r *http.Request, c *apiCtx) {
-	kind, status := r.URL.Query().Get("kind"), r.URL.Query().Get("status")
+	qv := r.URL.Query()
+	kind, status, q := qv.Get("kind"), qv.Get("status"), strings.TrimSpace(qv.Get("q"))
+	// assignable=1: the ONUs a house can be given (the ONU chooser): kind ont, in stock, with a WAN MAC, by serial.
+	assignable := qv.Get("assignable") == "1" || qv.Get("assignable") == "true"
+	if assignable {
+		kind, status = store.KindONT, store.EqInStock
+	}
 	raw := []store.Equipment{}
 	s.st.View(func(d *store.Data) {
 		for _, e := range d.Equipment {
-			if (kind == "" || e.Kind == kind) && (status == "" || e.Status == status) {
+			if (kind == "" || e.Kind == kind) && (status == "" || e.Status == status) && (!assignable || e.MAC != "") && billing.MatchONU(e, q) {
 				raw = append(raw, e)
 			}
 		}
 	})
-	sort.Slice(raw, func(i, j int) bool { return raw[i].CreatedAt.After(raw[j].CreatedAt) })
+	if assignable {
+		sort.Slice(raw, func(i, j int) bool {
+			return raw[i].Serial < raw[j].Serial || (raw[i].Serial == raw[j].Serial && raw[i].ID < raw[j].ID)
+		})
+	} else {
+		sort.Slice(raw, func(i, j int) bool { return raw[i].CreatedAt.After(raw[j].CreatedAt) })
+	}
 	items := make([]apiEquipment, 0, len(raw))
 	for _, e := range raw {
 		items = append(items, s.equipDTO(e)) // never the sealed OLT password

@@ -102,7 +102,7 @@ func TestIPoEManagesStaticARP(t *testing.T) {
 		t.Fatalf("%d writes", n)
 	}
 	// An ONT swap moves the ARP entry too.
-	if err := e.svc.ChangeMAC(context.Background(), a.ID, macC); err != nil {
+	if err := testChangeMAC(e.svc, context.Background(), a.ID, macC); err != nil {
 		t.Fatal(err)
 	}
 	e.reconcile(t)

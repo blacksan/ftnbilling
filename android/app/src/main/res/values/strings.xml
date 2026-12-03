@@ -24,7 +24,7 @@
     <string name="action_extend">Extend</string>
     <string name="change_plan">Change plan</string>
     <string name="edit_details">Edit details</string>
-    <string name="edit_mac">Edit MAC</string>
+    <string name="edit_mac">Replace the ONU</string>
     <string name="move_house">Move house</string>
     <string name="action_unsuspend">Unsuspend</string>
     <string name="action_suspend">Suspend</string>
@@ -102,7 +102,7 @@
     <string name="no_interfaces">No interfaces reported.</string>
     <string name="collapse">Collapse</string>
     <string name="expand">Expand</string>
-    <string name="change_mac">Change MAC</string>
+    <string name="change_mac">Replace the ONU</string>
     <string name="unmatched">Unmatched</string>
     <string name="record_payment">Record payment</string>
     <string name="today">Today</string>
@@ -797,4 +797,25 @@
     <string name="home_this_week">this week</string>
     <string name="home_now">now</string>
     <string name="home_new_subscribers_desc">New subscribers per week for 12 weeks. This week %1$d, %2$d in all.</string>
+    <!-- The register rule: a house's device is an ONU chosen from the register, never a typed MAC. -->
+    <string name="onu_from_the_register">ONU from the register</string>
+    <string name="choose_the_onu">Choose the ONU</string>
+    <string name="onu_field_desc">ONU from the register: %1$s</string>
+    <string name="onu_choose_hint">Search by serial or MAC. Its WAN MAC becomes the house MAC.</string>
+    <string name="onu_picker_search_hint">Serial or MAC, e.g. V2605 or 7C:87</string>
+    <string name="no_onu_in_stock">No ONU in stock. Add it to the register first (Equipment, ONU).</string>
+    <string name="onu_picker_no_matches">No ONU in stock matches. Add it to the register first.</string>
+    <string name="model_not_recorded">Model not recorded</string>
+    <string name="onu_step_title">ONU</string>
+    <string name="replace_the_onu">Replace the ONU</string>
+    <string name="replace_the_onu_for">Replace the ONU of house %1$s</string>
+    <string name="replace_the_onu_hint">Choose the new ONU from the register. The router switches to its WAN MAC and the old ONU is unlinked. A wrong MAC is corrected on the ONU in the register, not here.</string>
+    <string name="old_onu_becomes">Old ONU becomes</string>
+    <string name="old_onu_returned">Returned</string>
+    <string name="old_onu_faulty">Faulty</string>
+    <string name="old_onu_in_stock">In stock</string>
+    <string name="old_onu_retired">Retired</string>
+    <string name="onu_replaced">ONU replaced</string>
+    <string name="refresh_onus">Read the register again</string>
+    <string name="add_onu_to_register">Add it to the ONU register</string>
 </resources>

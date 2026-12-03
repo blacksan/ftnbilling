@@ -116,7 +116,7 @@ func (e *env) pkg(name string) store.Package {
 
 func (e *env) flat(t *testing.T, label, mac string) store.Account {
 	t.Helper()
-	a, err := e.svc.CreateAccount(AccountInput{SiteID: e.site, Flat: label, MAC: mac})
+	a, err := testAcct(e.svc, AccountInput{SiteID: e.site, Flat: label, MAC: mac})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,23 +215,23 @@ func TestSeededPackages(t *testing.T) {
 
 func TestCreateAccountRules(t *testing.T) {
 	e := newEnv(t)
-	a, err := e.svc.CreateAccount(AccountInput{SiteID: e.site, Flat: " Flat   3B ", MAC: "aa-bb-cc-dd-ee-01", Tenant: "Jane", Phone: "0712345678", Notes: "n"})
+	a, err := testAcct(e.svc, AccountInput{SiteID: e.site, Flat: " Flat   3B ", MAC: "aa-bb-cc-dd-ee-01", Tenant: "Jane", Phone: "0712345678", Notes: "n"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if a.Flat != "Flat 3B" || a.MAC != mac1 || len(a.Code) != 6 || a.Phone != "254712345678" {
 		t.Fatalf("%+v", a)
 	}
-	if _, err := e.svc.CreateAccount(AccountInput{SiteID: e.site, Flat: "Flat 4A", MAC: mac1}); err == nil || !strings.Contains(err.Error(), "already belongs") {
+	if _, err := testAcct(e.svc, AccountInput{SiteID: e.site, Flat: "Flat 4A", MAC: mac1}); err == nil || !strings.Contains(err.Error(), "already belongs") {
 		t.Fatalf("duplicate MAC: %v", err)
 	}
-	if _, err := e.svc.CreateAccount(AccountInput{SiteID: e.site, Flat: "flat 3b", MAC: "AA:BB:CC:DD:EE:02"}); err == nil {
+	if _, err := testAcct(e.svc, AccountInput{SiteID: e.site, Flat: "flat 3b", MAC: "AA:BB:CC:DD:EE:02"}); err == nil {
 		t.Fatal("duplicate flat label")
 	}
-	if _, err := e.svc.CreateAccount(AccountInput{SiteID: e.site, Flat: "", MAC: "AA:BB:CC:DD:EE:02"}); err == nil {
+	if _, err := testAcct(e.svc, AccountInput{SiteID: e.site, Flat: "", MAC: "AA:BB:CC:DD:EE:02"}); err == nil {
 		t.Fatal("flat required")
 	}
-	if _, err := e.svc.CreateAccount(AccountInput{SiteID: e.site, Flat: "X", MAC: "nonsense"}); err == nil {
+	if _, err := testAcct(e.svc, AccountInput{SiteID: e.site, Flat: "X", MAC: "nonsense"}); err == nil {
 		t.Fatal("mac required")
 	}
 	// Code is immutable through every edit path.

@@ -33,7 +33,7 @@ func TestChangeMACClearsTheConflictFlag(t *testing.T) {
 	}
 	// Re-check while the other flat still owns the MAC: refused, still flagged.
 	var dup *DuplicateMACError
-	if err := e.svc.ChangeMAC(ctx, flagged.ID, mac1); !errors.As(err, &dup) || dup.AccountID != owner.ID {
+	if err := testChangeMAC(e.svc, ctx, flagged.ID, mac1); !errors.As(err, &dup) || dup.AccountID != owner.ID {
 		t.Fatalf("re-check with an owner: %v", err)
 	}
 	if !e.get(flagged).MACConflict {
@@ -41,26 +41,26 @@ func TestChangeMACClearsTheConflictFlag(t *testing.T) {
 	}
 	// Fix: give it a free MAC. The flag clears, and the MAC is now protected.
 	const fixed = "AA:BB:CC:DD:EE:51"
-	if err := e.svc.ChangeMAC(ctx, flagged.ID, fixed); err != nil {
+	if err := testChangeMAC(e.svc, ctx, flagged.ID, fixed); err != nil {
 		t.Fatal(err)
 	}
 	if a := e.get(flagged); a.MACConflict || a.MAC != fixed {
 		t.Fatalf("after the fix: %+v", a)
 	}
-	_, err := e.svc.CreateAccount(AccountInput{SiteID: e.site, Flat: "Flat 7", MAC: fixed})
+	_, err := testAcct(e.svc, AccountInput{SiteID: e.site, Flat: "Flat 7", MAC: fixed})
 	if !errors.As(err, &dup) || dup.AccountID != flagged.ID || dup.SiteID != b {
 		t.Fatalf("the fixed MAC must be protected: %v", err)
 	}
 	// Re-check where the MAC turned out to be free (the other owner was closed): same MAC clears the flag.
 	e.flag(t, flagged.ID, "AA:BB:CC:DD:EE:52")
-	if err := e.svc.ChangeMAC(ctx, flagged.ID, "AA:BB:CC:DD:EE:52"); err != nil {
+	if err := testChangeMAC(e.svc, ctx, flagged.ID, "AA:BB:CC:DD:EE:52"); err != nil {
 		t.Fatalf("re-check of a free MAC: %v", err)
 	}
 	if a := e.get(flagged); a.MACConflict || a.MAC != "AA:BB:CC:DD:EE:52" {
 		t.Fatalf("after the re-check: %+v", a)
 	}
 	// An unflagged account given its own MAC again is still "no change".
-	if err := e.svc.ChangeMAC(ctx, flagged.ID, "AA:BB:CC:DD:EE:52"); err != nil {
+	if err := testChangeMAC(e.svc, ctx, flagged.ID, "AA:BB:CC:DD:EE:52"); err != nil {
 		t.Fatalf("no-op: %v", err)
 	}
 }
@@ -76,7 +76,10 @@ func TestAssignEquipmentClearsTheConflictFlag(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := e.svc.AssignEquipment(ctx, ont.ID, flagged.ID, "", true); err != nil {
+	if err := e.svc.AssignEquipment(ctx, ont.ID, flagged.ID, "", true); !errors.Is(err, ErrHouseHasONU) {
+		t.Fatalf("the house has an ONU: what it becomes must be said: %v", err)
+	}
+	if err := e.svc.AssignONU(ctx, ont.ID, flagged.ID, store.EqReturned); err != nil {
 		t.Fatal(err)
 	}
 	if a := e.get(flagged); a.MACConflict || a.MAC != "AA:BB:CC:DD:EE:61" {

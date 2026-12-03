@@ -1,6 +1,7 @@
 package web_test
 
 import (
+	"ispbill/internal/billing"
 	"strings"
 	"testing"
 	"time"
@@ -129,12 +130,15 @@ func TestAPIOLTTreeClassAndConfirm(t *testing.T) {
 	if g := r.call(r.oper.Access, "POST", "/accounts", map[string]any{"apartment_id": aptA, "unit": "N0", "mac": tOLTMAC}, nil); g.Status != 400 {
 		t.Fatalf("POST /accounts on an OLT MAC: %d %s", g.Status, g.Raw)
 	}
-	cf := r.call(r.oper.Access, "POST", "/unregistered/create", mk("6C:1F:F7:BB:46:94", nil), nil)
-	if cf.Status != 409 || !strings.Contains(string(cf.Raw), "confirm_required") || !strings.Contains(string(cf.Raw), "never asked for an address") {
-		t.Fatalf("no confirmation: %d %s", cf.Status, cf.Raw)
+	// the register rule: a device the register does not know is refused, confirmed or not; once it is in the
+	// register it is made a customer with no confirmation
+	raw := map[string]string{"X-Test-Raw": "1"}
+	cf := r.call(r.oper.Access, "POST", "/unregistered/create", mk("6C:1F:F7:BB:46:94", map[string]any{"confirm_no_address": true}), raw)
+	if cf.Status != 400 || !strings.Contains(string(cf.Raw), billing.ErrONUNotInRegister.Error()) || !strings.Contains(string(cf.Raw), `"equipment_id"`) {
+		t.Fatalf("a device the register does not know: %d %s", cf.Status, cf.Raw)
 	}
-	if ok := r.call(r.oper.Access, "POST", "/unregistered/create", mk("6C:1F:F7:BB:46:94", map[string]any{"confirm_no_address": true}), nil); ok.Status != 201 {
-		t.Fatalf("confirmed: %d %s", ok.Status, ok.Raw)
+	if ok := r.call(r.oper.Access, "POST", "/unregistered/create", mk("6C:1F:F7:BB:46:94", nil), nil); ok.Status != 201 {
+		t.Fatalf("in the register: %d %s", ok.Status, ok.Raw)
 	}
 	// the ONU of the register is made a customer through its equipment id (the pair is used)
 	if ok := r.call(r.oper.Access, "POST", "/unregistered/create", mk(tONUMAC, map[string]any{"unit": "N2", "equipment_id": onuID}), nil); ok.Status != 201 {

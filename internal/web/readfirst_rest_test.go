@@ -190,7 +190,7 @@ func newRFRig(t *testing.T) *rfRig {
 			eq[e.Serial] = e.ID
 		}
 	})
-	a.adminPost(t, "/admin/equipment/assign", url.Values{"id": {eq["ZTEGHOUSE001"]}, "account": {acct.ID}})
+	a.adminPost(t, "/admin/equipment/assign", url.Values{"id": {eq["ZTEGHOUSE001"]}, "account": {acct.ID}, "old": {"returned"}})
 	a.svc.RecordUnmatched(billing.UnmatchedInput{Key: "SHLUNMATCH1", Method: "mpesa-c2b", AmountKES: 500, BillRef: "NOPE", Note: "unknown account"})
 	a.adminPost(t, "/admin/vouchers/generate", url.Values{"site": {a.site}, "package": {a.pkgID("1 Day")}, "count": {"3"}})
 	r.cust, r.ont, r.ontIn, r.sw, r.olt, r.apt, r.acc = cust, eq["ZTEGSTOCK001"], eq["ZTEGHOUSE001"], eq["SW-0001"], a.oltID(t), a.aptID(t), acct.Code

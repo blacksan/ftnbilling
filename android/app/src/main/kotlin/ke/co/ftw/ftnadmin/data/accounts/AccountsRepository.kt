@@ -28,8 +28,9 @@ class AccountsRepository(private val api: ApiClient) {
 
     /**
      * Creates a customer account in an apartment (API v6: `apartment_id` and `unit` are required) and, when [activate] is set, applies [packageId] straight away
-     * (API v4 `POST /accounts`). The server tries the router once before answering, so the
-     * returned account's `router` says whether it is already provisioned or queued.
+     * (API v4 `POST /accounts`). The house's device is the ONU [equipmentId] chosen from the register (in stock, with a WAN MAC): its
+     * WAN MAC becomes the house MAC. No MAC is ever typed. The server tries the router once before answering, so the returned
+     * account's `router` says whether it is already provisioned or queued.
      */
     suspend fun create(
         apartmentId: String,
@@ -37,12 +38,10 @@ class AccountsRepository(private val api: ApiClient) {
         unit: String,
         tenant: String?,
         phone: String?,
-        mac: String,
+        equipmentId: String,
         packageId: String?,
         activate: Boolean,
         note: String? = null,
-        /** The operator said yes to a device that never asked for an address (after a 409 confirm_required). */
-        confirmNoAddress: Boolean = false,
     ): Account = api.post(
         "accounts",
         body = buildJsonObject {
@@ -52,11 +51,10 @@ class AccountsRepository(private val api: ApiClient) {
             put("unit", unit.trim())
             putIfNotBlank("tenant", tenant?.trim())
             putIfNotBlank("phone", phone?.trim())
-            put("mac", mac)
+            put("equipment_id", equipmentId)
             putIfNotBlank("package_id", packageId)
             put("activate", activate)
             putIfNotBlank("note", note)
-            if (confirmNoAddress) put("confirm_no_address", true)
         },
     )
 
@@ -107,9 +105,17 @@ class AccountsRepository(private val api: ApiClient) {
         },
     )
 
-    /** [mac] must already be normalised (see MacAddress). A 409 `mac_in_use` carries the owner. */
-    suspend fun changeMac(id: String, mac: String): Account =
-        api.put("accounts", id, "mac", body = buildJsonObject { put("mac", mac) })
+    /**
+     * Replace the ONU: the house gets the ONU [equipmentId] from the register (in stock, with a WAN MAC) and the router switches to its
+     * WAN MAC; the old ONU becomes [oldStatus] (returned, faulty, in_stock or retired). A 409 `mac_in_use` carries the owner.
+     */
+    suspend fun replaceOnu(id: String, equipmentId: String, oldStatus: String = "returned"): Account = api.post(
+        "accounts", id, "onu", "swap",
+        body = buildJsonObject {
+            put("equipment_id", equipmentId)
+            put("old_status", oldStatus)
+        },
+    )
 
     suspend fun reconcile(id: String) = api.send("POST", "accounts", id, "reconcile")
 }

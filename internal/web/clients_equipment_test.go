@@ -18,8 +18,12 @@ func TestAPIClients_InstalledONUIsStillTheCustomer(t *testing.T) {
 	a := r.pinCode(t, r.acct(t, r.A, "House 707", "AA:BB:CC:DD:EE:01"), "QX7KP2")
 	now := time.Now()
 	if err := r.st.Update(func(d *store.Data) error {
-		d.Equipment["onu707"] = store.Equipment{ID: "onu707", Kind: store.KindONT, Serial: "ZTEG707", MAC: a.MAC, Status: store.EqInstalled,
-			AccountID: a.ID, SiteID: r.A.ID, InstalledAt: now, CreatedAt: now}
+		for k, e := range d.Equipment { // the house's ONU, from the register
+			if e.AccountID == a.ID {
+				e.Serial = "ZTEG707"
+				d.Equipment[k] = e
+			}
+		}
 		d.Equipment["onuret"] = store.Equipment{ID: "onuret", Kind: store.KindONT, Serial: "ZTEGRET", MAC: "3C:07:54:00:00:09", Status: store.EqReturned, CreatedAt: now}
 		return nil
 	}); err != nil {

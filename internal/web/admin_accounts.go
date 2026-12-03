@@ -119,7 +119,22 @@ func (s *Server) adminAccounts(w http.ResponseWriter, r *http.Request) {
 	}
 	p.Data["Rows"], p.Data["Tab"], p.Data["Cnt"], p.Data["Q"] = rows, tab, cnt, q
 	p.Data["Total"], p.Data["Online"], p.Data["Expiring"], p.Data["Fresh"], p.Data["AtRisk"] = len(all), online, expiring, fresh, atRisk
-	p.Data["FormMAC"] = r.URL.Query().Get("mac")
+	// Deep links: ?onu=<register id> opens Add customer with that ONU chosen. The older ?mac= is mapped to the
+	// register: the in-stock ONU with that WAN MAC is chosen; a MAC the register does not know opens Add ONU with it.
+	formONU := r.URL.Query().Get("onu")
+	if m := strings.TrimSpace(r.URL.Query().Get("mac")); m != "" && formONU == "" {
+		e, ok := s.svc.ONTByMAC(m)
+		switch {
+		case ok && e.Status == store.EqInStock:
+			formONU = e.ID
+		case !ok:
+			if n, err := billing.NormalizeMAC(m); err == nil {
+				http.Redirect(w, r, "/admin/equipment?tab=onu&add_mac="+url.QueryEscape(n)+"#add", http.StatusSeeOther)
+				return
+			}
+		}
+	}
+	p.Data["FormONU"] = formONU
 	p.Data["FormFlat"] = r.URL.Query().Get("flat")
 	p.Data["FormSite"] = r.URL.Query().Get("site")
 	s.render(w, "admin_accounts", p)
@@ -233,7 +248,7 @@ func (s *Server) adminAccountCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil && a.ID == "" {
-		s.back(w, r, "/admin/accounts?mac="+url.QueryEscape(in.MAC)+"&flat="+url.QueryEscape(in.Flat)+"&apartment="+url.QueryEscape(in.ApartmentID), "Error: "+err.Error())
+		s.back(w, r, "/admin/accounts?onu="+url.QueryEscape(in.EquipmentID)+"&flat="+url.QueryEscape(in.Flat)+"&apartment="+url.QueryEscape(in.ApartmentID), "Error: "+err.Error())
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), routeros.DefaultTimeout)
@@ -390,10 +405,23 @@ func (s *Server) adminAccountUpdate(w http.ResponseWriter, r *http.Request) {
 	s.back(w, r, s.accountURL(id), msgOr(err, "Details saved"))
 }
 
+// adminAccountMAC was "enter the new ONU's MAC by hand". A house's device now changes only by Replace the ONU with
+// an ONU of the register; an old form that still posts a typed MAC gets the rule in words.
 func (s *Server) adminAccountMAC(w http.ResponseWriter, r *http.Request) {
+	s.back(w, r, s.accountURL(r.PostFormValue("id")), "Error: "+billing.ErrChooseONU.Error())
+}
+
+// adminAccountInstallONU is the to-do "Install it at this house": the register ONU whose WAN MAC is the house's MAC
+// (in stock, returned or faulty) is installed at the house.
+func (s *Server) adminAccountInstallONU(w http.ResponseWriter, r *http.Request) {
 	id := r.PostFormValue("id")
-	err := s.svc.ChangeMAC(r.Context(), id, r.PostFormValue("mac"))
-	s.back(w, r, s.accountURL(id), msgOr(err, "ONU MAC updated. The old session is being ended."))
+	err := s.svc.InstallHouseONU(r.Context(), id)
+	if err == nil {
+		if a, ok := s.svc.GetAccount(id); ok {
+			s.acsAutoLink(a.SiteID)
+		}
+	}
+	s.back(w, r, s.accountURL(id), msgOr(err, "The ONU is installed at this house in the register."))
 }
 
 func (s *Server) adminAccountSuspend(w http.ResponseWriter, r *http.Request) {

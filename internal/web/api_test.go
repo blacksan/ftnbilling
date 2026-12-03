@@ -14,6 +14,7 @@ import (
 
 	"ispbill/internal/authn"
 	"ispbill/internal/billing"
+	"ispbill/internal/billing/onutest"
 	"ispbill/internal/store"
 )
 
@@ -55,6 +56,9 @@ func (r reply) errCode(t testing.TB) string {
 }
 
 func (m *multi) call(tok, method, path string, body any, hdr map[string]string) reply {
+	if hdr["X-Test-Raw"] == "" {
+		body = apiFillONU(m.svc, method, path, body)
+	}
 	var rd io.Reader
 	if body != nil {
 		switch b := body.(type) {
@@ -119,7 +123,7 @@ func newAPIRig(t *testing.T) *apiRig {
 
 func (r *apiRig) acct(t *testing.T, site store.Site, flat, mac string) store.Account {
 	t.Helper()
-	a, err := r.svc.CreateAccount(billing.AccountInput{SiteID: site.ID, Flat: flat, MAC: mac})
+	a, err := onutest.Account(r.svc, billing.AccountInput{SiteID: site.ID, Flat: flat, MAC: mac})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1085,7 +1089,8 @@ func TestAPIAccountDetailDevicesAndWhatsApp(t *testing.T) {
 	if !ok || dev["mac"] != "00:E0:4C:68:01:02" || dev["vendor"] != "Realtek" || dev["online"] != false || dev["port"] != "" {
 		t.Fatalf("device: %v", d["device"])
 	}
-	if eq, ok := d["equipment"].([]any); !ok || len(eq) != 0 {
+	// the house's ONU, chosen from the register when the house was made
+	if eq, ok := d["equipment"].([]any); !ok || len(eq) != 1 || eq[0].(map[string]any)["kind"] != "ont" || eq[0].(map[string]any)["mac"] != "00:E0:4C:68:01:02" {
 		t.Fatalf("equipment: %v", d["equipment"])
 	}
 	if _, has := d["router"].(map[string]any)["port"]; !has {
@@ -1117,4 +1122,43 @@ func TestAPIAccountDetailDevicesAndWhatsApp(t *testing.T) {
 	if j := p.JSON(t); p.Status != 200 || j["wa_same_phone"] != true || j["whatsapp"] == "254744777888" || j["whatsapp"] != j["phone"] {
 		t.Fatalf("flag with a number: %s", p.Raw)
 	}
+}
+
+// apiFillONU is fillONU for the JSON API: a test body's typed "mac" becomes the ONU of the register with that MAC
+// (added when needed), chosen by equipment_id where the endpoint takes one. A call with the X-Test-Raw header is
+// left as it is (the tests of the refusal itself). The caller's map is never changed: a copy is returned, so tests that
+// send one body from several goroutines do not race.
+func apiFillONU(svc *billing.Service, method, path string, body any) any {
+	in, ok := body.(map[string]any)
+	if !ok {
+		return body
+	}
+	mac, _ := in["mac"].(string)
+	if mac == "" || in["equipment_id"] != nil {
+		return body
+	}
+	b := make(map[string]any, len(in)+1)
+	for k, v := range in {
+		b[k] = v
+	}
+	setID := false
+	switch {
+	case method == "POST" && (path == "/accounts" || path == "/unregistered/create"):
+		setID = path == "/accounts"
+	case method == "PUT" && strings.HasPrefix(path, "/accounts/") && strings.HasSuffix(path, "/mac"):
+		setID = true
+	case method == "POST" && (path == "/unregistered/attach" || strings.HasPrefix(path, "/registrations/") || strings.Contains(path, "/bench")):
+	default:
+		return body
+	}
+	id, err := onutest.ONU(svc, mac)
+	if err != nil { // another goroutine of the same test added it first
+		if e, ok := svc.ONTByMAC(mac); ok {
+			id, err = e.ID, nil
+		}
+	}
+	if err == nil && setID {
+		b["equipment_id"] = id
+	}
+	return b
 }

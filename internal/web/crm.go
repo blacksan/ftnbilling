@@ -310,6 +310,18 @@ func (s *Server) accountCards(d map[string]any, a store.Account, sc scope) {
 	sort.Slice(stock, func(i, j int) bool { return stock[i].Kind+stock[i].Serial < stock[j].Kind+stock[j].Serial })
 	sort.Slice(notes, func(i, j int) bool { return notes[i].Time.After(notes[j].Time) })
 	d["Cust"], d["Custs"], d["Equip"], d["Stock"], d["Splitters"], d["Notes"] = cust, custs, eq, stock, splitters, notes
+	// The house's own ONU is shown once: one row with its serial, WAN MAC, model, status and last seen, not again as
+	// a separate "house MAC" line. Other equipment stays listed.
+	var house store.Equipment
+	for _, e := range eq {
+		if e.Kind == store.KindONT && e.Status == store.EqInstalled && a.MAC != "" && strings.EqualFold(e.MAC, a.MAC) {
+			house = e
+		}
+	}
+	d["HouseONU"], d["OtherEquip"] = house, len(eq) > 0 && !(len(eq) == 1 && house.ID != "")
+	if h, bad := s.svc.HouseONUIssueOf(a.ID); bad {
+		d["ONUIssue"] = h
+	}
 	d["Place"] = s.placements(eq)
 	d["OLTMACWarn"] = ""
 	s.st.View(func(dd *store.Data) {
@@ -401,6 +413,7 @@ func (s *Server) adminEquipmentView(w http.ResponseWriter, r *http.Request) {
 	}
 	p.Data["PONMax"] = ponMax
 	p.Data["AcctGroups"], p.Data["AcctFiltered"] = groupHouses(accts, aptNames, served)
+	p.Data["Offer"] = r.URL.Query().Get("offer") == "1"
 	s.render(w, "admin_equipment_view", p)
 }
 
@@ -438,7 +451,37 @@ func (s *Server) adminEquipmentSave(w http.ResponseWriter, r *http.Request) {
 		s.back(w, r, to, "Error: "+err.Error())
 		return
 	}
-	s.back(w, r, "/admin/equipment/view?id="+url.QueryEscape(e.ID), "Saved")
+	msg := "Saved"
+	switch {
+	case in.ID == "" && e.Kind == store.KindONT && e.Status == store.EqInstalled:
+		if a, ok := s.svc.GetAccount(e.AccountID); ok {
+			msg = "ONU added to the register and installed at house " + houseLabel(a.Unit) + " (" + a.Code + "): its WAN MAC is that house's MAC."
+			s.acsAutoLink(a.SiteID)
+		}
+	case in.ID == "" && e.Kind == store.KindONT && e.Status == store.EqInStock && e.MAC != "":
+		msg = "ONU added to the register, in stock. Add a subscriber with this ONU when it is installed."
+	}
+	if done := r.PostFormValue("done"); in.ID == "" && strings.HasPrefix(done, "/admin/") {
+		s.back(w, r, stripMsg(done), msg)
+		return
+	}
+	to := "/admin/equipment/view?id=" + url.QueryEscape(e.ID)
+	if in.ID == "" && e.Kind == store.KindONT && e.Status == store.EqInStock && e.MAC != "" {
+		to += "&offer=1" // the page offers "Add a subscriber with this ONU"
+	}
+	s.back(w, r, to, msg)
+}
+
+// stripMsg drops a msg parameter from an admin address (a page address sent back by a form).
+func stripMsg(to string) string {
+	u, err := url.Parse(to)
+	if err != nil {
+		return to
+	}
+	q := u.Query()
+	q.Del("msg")
+	u.RawQuery = q.Encode()
+	return u.String()
 }
 
 // tr069SerialChanged: does the form's TR-069 serial differ from the stored one (normalised)?
@@ -463,7 +506,13 @@ func (s *Server) adminEquipmentImport(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) adminEquipmentAssign(w http.ResponseWriter, r *http.Request) {
 	id := r.PostFormValue("id")
-	err := s.svc.AssignEquipment(r.Context(), id, r.PostFormValue("account"), r.PostFormValue("site"), r.PostFormValue("use_mac") == "1")
+	var err error
+	if old := r.PostFormValue("old"); old != "" {
+		// an ONU given to a house: the form says what the house's current ONU becomes, as Replace the ONU does
+		err = s.svc.AssignONU(r.Context(), id, r.PostFormValue("account"), old)
+	} else {
+		err = s.svc.AssignEquipment(r.Context(), id, r.PostFormValue("account"), r.PostFormValue("site"), r.PostFormValue("use_mac") == "1")
+	}
 	to := r.PostFormValue("next")
 	if !strings.HasPrefix(to, "/admin/") {
 		to = "/admin/equipment/view?id=" + url.QueryEscape(id)

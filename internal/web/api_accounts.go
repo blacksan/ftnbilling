@@ -337,8 +337,14 @@ func (s *Server) apiAccountCreate(w http.ResponseWriter, r *http.Request, c *api
 	if strings.TrimSpace(req.Unit) == "" {
 		fields["unit"] = "a house number is required, e.g. B4"
 	}
+	// The house's device is an ONU chosen from the register (equipment_id). A mac sent alone is refused; one sent
+	// with the ONU must be its WAN MAC (older apps send both).
+	if strings.TrimSpace(req.EquipmentID) == "" {
+		onuRequiredErr(w, billing.ErrChooseONU.Error())
+		return
+	}
 	mac, merr := billing.NormalizeMAC(req.MAC)
-	if req.EquipmentID != "" && strings.TrimSpace(req.MAC) == "" {
+	if strings.TrimSpace(req.MAC) == "" {
 		merr, mac = nil, "" // the ONU's own WAN MAC is used
 	}
 	if merr != nil {
@@ -463,27 +469,38 @@ func (s *Server) apiAccountPatch(w http.ResponseWriter, r *http.Request, c *apiC
 	s.respondAccount(w, http.StatusOK, a.ID)
 }
 
+// apiAccountMAC is the old "change the house MAC" call. A typed MAC is no longer accepted: the house gets another
+// ONU from the register (equipment_id, the same as POST /accounts/{id}/onu/swap with old "returned").
 func (s *Server) apiAccountMAC(w http.ResponseWriter, r *http.Request, c *apiCtx) {
 	a, ok := s.accountOr404(w, r.PathValue("id"))
 	if !ok {
 		return
 	}
 	var req struct {
-		MAC string `json:"mac"`
+		MAC         string `json:"mac"`
+		EquipmentID string `json:"equipment_id"`
 	}
 	if !decode(w, r, &req, false) {
 		return
 	}
-	mac, err := billing.NormalizeMAC(req.MAC)
-	if err != nil {
-		validationErr(w, map[string]string{"mac": "must be 12 hex digits, like AA:BB:CC:DD:EE:FF"})
+	if strings.TrimSpace(req.EquipmentID) == "" {
+		onuRequiredErr(w, billing.ErrChooseONU.Error())
 		return
 	}
-	if err := s.svc.ChangeMAC(r.Context(), a.ID, mac); err != nil {
-		s.billingErr(w, err, mac)
+	var e store.Equipment
+	s.st.View(func(d *store.Data) { e = d.Equipment[req.EquipmentID] })
+	if strings.TrimSpace(req.MAC) != "" {
+		if m, err := billing.NormalizeMAC(req.MAC); err != nil || !strings.EqualFold(m, e.MAC) {
+			onuRequiredErr(w, "The MAC sent is not the WAN MAC of the chosen ONU: choose the ONU only.")
+			return
+		}
+	}
+	if err := s.svc.SwapONU(r.Context(), a.ID, req.EquipmentID, store.EqReturned, "replaced from the app"); err != nil && !errors.Is(err, store.ErrNoChange) {
+		s.billingErr(w, err, e.MAC)
 		return
 	}
-	c.audit(s, "account "+a.Code+" MAC set to "+mac)
+	s.acsAutoLink(a.SiteID)
+	c.audit(s, "account "+a.Code+" ONU replaced with "+e.Serial)
 	s.respondAccount(w, http.StatusOK, a.ID)
 }
 

@@ -191,18 +191,20 @@
     if (o) {
       e.preventDefault();
       var dlg = $("#" + o.getAttribute("data-open"));
-      var pre = o.getAttribute("data-mac"); // "Create customer" on a New devices row
-      if (dlg && pre) {
-        var f = $("form", dlg);
-        $("input[name=mac]", f).value = pre;
-        var rsel = $("[data-router-select]", f); if (rsel && o.getAttribute("data-site")) rsel.value = o.getAttribute("data-site");
-        aptsFor(f, o.getAttribute("data-site"));
+      var pre = o.getAttribute("data-mac"), preEq = o.getAttribute("data-equipment"); // "Add a subscriber with this ONU"
+      var f = dlg && $("form", dlg);
+      if (f && (pre || preEq) && $("select[data-onu-select]", f)) {
+        var mi = $("input[name=mac]", f); if (mi && pre) mi.value = pre;
+        if (o.getAttribute("data-site")) { var rsel = $("[data-router-select]", f); if (rsel) rsel.value = o.getAttribute("data-site"); aptsFor(f, o.getAttribute("data-site")); } else aptsFor(f, "");
         var fl = o.getAttribute("data-flat"); if (fl) { var ui = $("input[name=unit]", f); if (ui) ui.value = fl; }
-        var cn = $("input[name=confirm_no_address]", f); if (cn) cn.value = "";
-        var osel = $("select[name=equipment_id]", f); // a device that is an ONU of the register: use that item
-        if (osel) { osel.value = o.getAttribute("data-equipment") || ""; }
-        if (o.getAttribute("data-equipment")) presetApts(f, (o.getAttribute("data-apts") || "").split(",").filter(Boolean));
-        step(f, "form"); devsFor(f);
+        var osel = $("select[data-onu-select]", f); // the ONU of the register this house gets
+        if (osel) {
+          osel.value = preEq || "";
+          osel.dispatchEvent(new Event("ftn:sync"));
+          var op = osel.options[osel.selectedIndex];
+          if (op && op.value) presetApts(f, (op.getAttribute("data-apts") || o.getAttribute("data-apts") || "").split(",").filter(Boolean));
+        }
+        if ($("[data-step]", f)) step(f, "form");
       } else if (dlg) {
         var f0 = $("form", dlg); if (f0) aptsFor(f0, ""); // not from a device row: show every apartment again
       }

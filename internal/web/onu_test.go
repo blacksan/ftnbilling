@@ -175,6 +175,21 @@ func TestONUInventoryFlowsOnWeb(t *testing.T) {
 	}
 	// add an existing house's ONU to the register from the ONU list
 	a.adminPost(t, "/admin/accounts/create", url.Values{"flat": {"Flat 8"}, "mac": {"AA:BB:CC:DD:EE:08"}})
+	if err := a.st.Update(func(d *store.Data) error { // a house made before the register rule: its ONU is not in the register
+		for k, e := range d.Equipment {
+			if e.MAC == "AA:BB:CC:DD:EE:08" {
+				delete(d.Equipment, k)
+				for id, ev := range d.EquipmentEvents { // its history goes with it (Postgres keeps them tied)
+					if ev.EquipmentID == k {
+						delete(d.EquipmentEvents, id)
+					}
+				}
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 	a.seedONU(t, "onu8", "LEGACY8", "", "AA:BB:CC:DD:EE:08")
 	a.acs.AutoLinkSite(a.site)
 	if l := a.adminPost(t, "/admin/onus/inventory", url.Values{"onu": {"onu8"}, "mac": {"AA:BB:CC:DD:EE:08"}}); strings.Contains(l, "Error") {

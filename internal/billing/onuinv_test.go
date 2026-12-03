@@ -28,7 +28,7 @@ func TestONUInventoryPairSwapAndCreate(t *testing.T) {
 		t.Fatal("a serial was accepted as a GPON serial of another item")
 	}
 	// creating a house from an inventory ONU: no MAC typed
-	a, err := e.svc.CreateAccount(AccountInput{ApartmentID: store.MigratedApartmentID(e.site), SiteID: e.site, Flat: "F1", EquipmentID: o1.ID})
+	a, err := testAcct(e.svc, AccountInput{ApartmentID: store.MigratedApartmentID(e.site), SiteID: e.site, Flat: "F1", EquipmentID: o1.ID})
 	if err != nil || !strings.EqualFold(a.MAC, macA) {
 		t.Fatalf("%+v %v", a, err)
 	}
@@ -41,7 +41,7 @@ func TestONUInventoryPairSwapAndCreate(t *testing.T) {
 		}
 	})
 	// the same ONU cannot be given again
-	if _, err := e.svc.CreateAccount(AccountInput{ApartmentID: store.MigratedApartmentID(e.site), SiteID: e.site, Flat: "F2", EquipmentID: o1.ID}); err == nil {
+	if _, err := testAcct(e.svc, AccountInput{ApartmentID: store.MigratedApartmentID(e.site), SiteID: e.site, Flat: "F2", EquipmentID: o1.ID}); err == nil {
 		t.Fatal("an installed ONU was given to a second house")
 	}
 	// swap: the house takes the other ONU, its MAC follows, the old one goes back in stock
@@ -112,7 +112,7 @@ func TestSwapONUUnlinksTheOldBox(t *testing.T) {
 	ctx := context.Background()
 	o1, _ := e.svc.SaveEquipment(EquipmentInput{Kind: "ont", Serial: "zte001", MAC: macA})
 	o2, _ := e.svc.SaveEquipment(EquipmentInput{Kind: "ont", Serial: "zte002", MAC: macB})
-	a, err := e.svc.CreateAccount(AccountInput{ApartmentID: store.MigratedApartmentID(e.site), SiteID: e.site, Flat: "F1", EquipmentID: o1.ID})
+	a, err := testAcct(e.svc, AccountInput{ApartmentID: store.MigratedApartmentID(e.site), SiteID: e.site, Flat: "F1", EquipmentID: o1.ID})
 	if err != nil {
 		t.Fatal(err)
 	}

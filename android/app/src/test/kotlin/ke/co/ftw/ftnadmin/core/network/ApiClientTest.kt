@@ -219,7 +219,7 @@ class ApiClientTest {
                 """{"mac":"AA:BB:CC:DD:EE:FF","account":{"id":"acc9","code":"FTN-0042","flat":"B4","site_id":"s2","site_name":"Kileleshwa Heights"}}""",
             ),
         )
-        val e = runCatching { AccountsRepository(api).changeMac("acc1", "AA:BB:CC:DD:EE:FF") }.exceptionOrNull() as ApiError
+        val e = runCatching { AccountsRepository(api).replaceOnu("acc1", "e1") }.exceptionOrNull() as ApiError
         assertEquals(409, e.status)
         assertEquals(ErrorCode.MAC_IN_USE, e.code)
         val owner = e.macOwner!!
@@ -229,8 +229,10 @@ class ApiClientTest {
         assertEquals("AA:BB:CC:DD:EE:FF", owner.mac)
 
         val req = server.takeRequest()
-        assertEquals("PUT", req.method)
-        assertEquals("/api/v1/accounts/acc1/mac", req.path)
+        assertEquals("POST", req.method)
+        assertEquals("/api/v1/accounts/acc1/onu/swap", req.path)
+        val body = req.body.readUtf8()
+        assertTrue(body, body.contains("\"equipment_id\":\"e1\"") && body.contains("\"old_status\":\"returned\"") && !body.contains("\"mac\""))
         assertEquals("Bearer acc-1", req.getHeader("Authorization"))
         assertNotNull("mutating calls carry an idempotency key", req.getHeader("Idempotency-Key"))
     }
@@ -245,9 +247,9 @@ class ApiClientTest {
 
     @Test fun validationFieldsAreExposed() = runBlocking {
         signedIn()
-        server.enqueue(error(400, "validation_failed", "Check the form.", """{"fields":{"mac":"not a MAC address"}}"""))
-        val e = runCatching { AccountsRepository(api).changeMac("a1", "zz") }.exceptionOrNull() as ApiError
-        assertEquals("not a MAC address", e.fieldErrors["mac"])
+        server.enqueue(error(400, "validation_failed", "Check the form.", """{"fields":{"equipment_id":"Choose the ONU from the register."}}"""))
+        val e = runCatching { AccountsRepository(api).replaceOnu("a1", "") }.exceptionOrNull() as ApiError
+        assertEquals("Choose the ONU from the register.", e.fieldErrors["equipment_id"])
     }
 
     @Test fun getsAreNotIdempotencyKeyed() = runBlocking {

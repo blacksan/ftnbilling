@@ -610,6 +610,7 @@ func (s *Service) MoveToApartment(ctx context.Context, in MoveInput) (store.Acco
 		was := a.Unit
 		a.ApartmentID, a.Unit, a.Flat = aptID, unit, unit
 		d.Accounts[a.ID] = a
+		followAccountSiteLocked(d, a)
 		delete(d.Devices, store.DeviceKey(a.SiteID, a.MAC))
 		s.enqueueLocked(d, a, "account moved in")
 		d.AddEvent(store.Event{Time: s.now(), SiteID: a.SiteID, Kind: "info", AccountID: a.ID,

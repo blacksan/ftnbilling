@@ -421,7 +421,7 @@ func (s *Service) Unregistered(siteID string, onlineOnly bool) []UnregDevice {
 					continue // the account is on this very router: not an unknown device
 				}
 				cls := classifyLocked(d, dv, false)
-				if knownDeviceLocked(d, dv, cls) {
+				if b == nil && knownDeviceLocked(d, dv, cls) { // a customer's ONU seen on another router stays listed (Move customer here)
 					continue // the server already knows it: an OLT of the register or a MAC of an ONU already in a house
 				}
 				devs = append(devs, dv)
@@ -700,14 +700,17 @@ func (s *Service) refreshDevices(ctx context.Context, site store.Site) error {
 	return nil
 }
 
-// AttachDevice makes an unregistered device the ONT of an existing flat. It
-// goes through ChangeMAC, so the one-MAC-one-account rule applies (the error
-// names the flat and building that owns the MAC) and the router task is queued
-// and run at once: the flat is online within seconds.
+// AttachDevice gives an existing house the device seen on a router, which must be an ONU of the register in stock:
+// it is Replace the ONU (SwapONU) with that ONU; the old ONU, if any, is marked returned. A device that is not an
+// in-stock ONU of the register is refused (ErrONUNotInRegister): it is added to the register first. The
+// one-MAC-one-account rule applies (the error names the house and building that owns the MAC).
 func (s *Service) AttachDevice(ctx context.Context, siteID, rawMAC, accountID string) (store.Account, error) {
 	mac, err := NormalizeMAC(rawMAC)
 	if err != nil {
 		return store.Account{}, err
+	}
+	if s.isRouterMAC(mac) {
+		return store.Account{}, ErrRouterOwnMAC
 	}
 	a, ok := s.GetAccount(accountID)
 	if !ok {
@@ -716,10 +719,16 @@ func (s *Service) AttachDevice(ctx context.Context, siteID, rawMAC, accountID st
 	// A MAC that is some other open account's ONT is refused first, and in
 	// words that say whether that account lives in another building.
 	var dupErr error
+	var onu store.Equipment
+	var inStock bool
 	s.st.View(func(d *store.Data) {
 		if owner, ok := d.AccountByMAC(mac); ok && owner.ID != accountID {
 			dupErr = duplicateMAC(d, owner, a.ApartmentID)
 		}
+		if dupErr == nil {
+			dupErr = oltMACLocked(d, mac)
+		}
+		onu, inStock = stockONTForMACLocked(d, mac)
 	})
 	if dupErr != nil {
 		return store.Account{}, dupErr
@@ -727,24 +736,36 @@ func (s *Service) AttachDevice(ctx context.Context, siteID, rawMAC, accountID st
 	if siteID != "" && a.SiteID != siteID {
 		return store.Account{}, errors.New("that account is served by another router than the device: pick an account of this router")
 	}
-	if err := s.ChangeMAC(ctx, accountID, mac); err != nil {
+	if !inStock {
+		return store.Account{}, ErrONUNotInRegister
+	}
+	if err := s.SwapONU(ctx, accountID, onu.ID, store.EqReturned, "replaced from New devices"); err != nil {
 		return store.Account{}, err
 	}
 	a, _ = s.GetAccount(accountID)
 	return a, nil
 }
 
-// DeviceAccountInput creates an account from an unregistered device.
+// DeviceAccountInput creates an account from a device seen on a router (New devices, an approved registration).
 type DeviceAccountInput struct {
 	SiteID, ApartmentID, Unit, MAC, Flat, Tenant, Phone, PackageID string
-	ConfirmNoAddress                                               bool
+	// EquipmentID: the register ONU the device is. Empty: the in-stock register ONU whose WAN MAC is MAC.
+	EquipmentID      string
+	ConfirmNoAddress bool
 }
 
-// CreateFromDevice creates a flat with the device's MAC. A package, when
-// given, is set as the flat's plan (no time is granted: it is paid for as
-// usual); the router gets the lease and queue at once.
+// CreateFromDevice creates a house with the device seen on a router. The device must be an ONU of the register in
+// stock (ErrONUNotInRegister otherwise): the house gets that ONU. A package, when given, is set as the flat's plan
+// (no time is granted: it is paid for as usual); the router gets the lease and queue at once.
 func (s *Service) CreateFromDevice(ctx context.Context, in DeviceAccountInput) (store.Account, error) {
-	a, _, err := s.CreateCustomer(ctx, AddCustomerInput{SiteID: in.SiteID, ApartmentID: in.ApartmentID, Unit: in.Unit, MAC: in.MAC, Flat: in.Flat, Tenant: in.Tenant, Phone: in.Phone, PackageID: in.PackageID, ConfirmNoAddress: in.ConfirmNoAddress})
+	if in.EquipmentID == "" {
+		e, err := s.DeviceONU(in.MAC)
+		if err != nil {
+			return store.Account{}, err
+		}
+		in.EquipmentID = e.ID // not in stock: CreateAccount says who has it
+	}
+	a, _, err := s.CreateCustomer(ctx, AddCustomerInput{SiteID: in.SiteID, ApartmentID: in.ApartmentID, Unit: in.Unit, MAC: in.MAC, Flat: in.Flat, Tenant: in.Tenant, Phone: in.Phone, PackageID: in.PackageID, EquipmentID: in.EquipmentID})
 	return a, err
 }
 
@@ -754,9 +775,9 @@ type AddCustomerInput struct {
 	// ApartmentID, SiteID (the router: empty = the apartment's only router) and
 	// Unit say where the customer lives. Flat is the older name of Unit.
 	ApartmentID, SiteID, Unit, Flat, Tenant, Phone, MAC, PackageID string
-	// EquipmentID: an ONU of the register (in stock) given to the house; its WAN MAC becomes the house MAC.
+	// EquipmentID: the ONU of the register (in stock) given to the house; its WAN MAC becomes the house MAC. Required.
 	EquipmentID string
-	// ConfirmNoAddress: see AccountInput.
+	// ConfirmNoAddress: no longer needed (see AccountInput).
 	ConfirmNoAddress bool
 	// Activate grants the package's time at once (an admin grant, like
 	// ExtendAccount). Without it the package is only set as the flat's plan
@@ -822,18 +843,6 @@ func (s *Service) CreateCustomer(ctx context.Context, in AddCustomerInput) (stor
 	s.runAccountSiteNoCap(rc, a.ID)
 	a, _ = s.GetAccount(a.ID)
 	return a, s.AccountRouterState(a.ID), nil
-}
-
-// neverAskedForAddressLocked: the MAC is on the router's unknown-device list only because the bridge saw it (no
-// lease, no ARP row, no portal visit) and it is not an ONU of the register. Making a customer of it needs a
-// confirmation: a bridge-only MAC is as likely a switch, a camera or an OLT as an ONU.
-func neverAskedForAddressLocked(d *store.Data, siteID, mac string) bool {
-	dv, ok := d.Devices[store.DeviceKey(siteID, mac)]
-	if !ok || dv.IP != "" || dv.Source != "bridge" {
-		return false
-	}
-	_, inv := d.ONTByMAC(mac)
-	return !inv
 }
 
 // ---- classification --------------------------------------------------------------------------------------

@@ -210,6 +210,7 @@ func (s *Service) MoveAccount(ctx context.Context, id, toSiteID string) error {
 			return err
 		}
 		d.Accounts[id] = a
+		followAccountSiteLocked(d, a)
 		delete(d.Devices, store.DeviceKey(toSiteID, a.MAC))
 		for k, o := range d.Orders {
 			if o.AccountID == id && (o.Status == store.OrderPending || o.Status == store.OrderExpired) {

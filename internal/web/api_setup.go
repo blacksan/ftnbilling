@@ -477,21 +477,36 @@ func (s *Server) apiBenchTestFlat(w http.ResponseWriter, r *http.Request, c *api
 		return
 	}
 	var req struct {
-		MAC       string `json:"mac"`
-		PackageID string `json:"package_id"`
+		MAC         string `json:"mac"`
+		EquipmentID string `json:"equipment_id"`
+		PackageID   string `json:"package_id"`
 	}
 	if !decode(w, r, &req, false) {
-		return
-	}
-	mac, err := billing.NormalizeMAC(req.MAC)
-	if err != nil {
-		validationErr(w, map[string]string{"mac": "must be 12 hex digits, like AA:BB:CC:DD:EE:FF"})
 		return
 	}
 	if req.PackageID == "" {
 		validationErr(w, map[string]string{"package_id": "choose a package"})
 		return
 	}
+	// The bench house's device is an ONU of the register too: its equipment_id, or the register ONU whose WAN MAC
+	// the mac is. A MAC the register does not know is refused: add the ONU to the register first.
+	var onu store.Equipment
+	found := false
+	if req.EquipmentID != "" {
+		s.st.View(func(d *store.Data) { onu, found = d.Equipment[req.EquipmentID] })
+		found = found && onu.Kind == store.KindONT
+	} else if strings.TrimSpace(req.MAC) != "" {
+		if _, err := billing.NormalizeMAC(req.MAC); err != nil {
+			validationErr(w, map[string]string{"mac": "must be 12 hex digits, like AA:BB:CC:DD:EE:FF"})
+			return
+		}
+		onu, found = s.svc.ONTByMAC(req.MAC)
+	}
+	if !found {
+		onuRequiredErr(w, billing.ErrChooseONU.Error())
+		return
+	}
+	mac := onu.MAC
 	var existing store.Account
 	s.st.View(func(d *store.Data) {
 		for _, a := range d.AccountList() {
@@ -502,8 +517,8 @@ func (s *Server) apiBenchTestFlat(w http.ResponseWriter, r *http.Request, c *api
 	})
 	var id string
 	if existing.ID != "" {
-		if existing.MAC != mac {
-			if err := s.svc.ChangeMAC(r.Context(), existing.ID, mac); err != nil {
+		if !strings.EqualFold(existing.MAC, mac) || onu.AccountID != existing.ID {
+			if err := s.svc.SwapONU(r.Context(), existing.ID, onu.ID, store.EqInStock, "bench test"); err != nil && !errors.Is(err, store.ErrNoChange) {
 				s.billingErr(w, err, mac)
 				return
 			}
@@ -514,7 +529,7 @@ func (s *Server) apiBenchTestFlat(w http.ResponseWriter, r *http.Request, c *api
 		}
 		id = existing.ID
 	} else {
-		a, _, err := s.svc.CreateCustomer(r.Context(), billing.AddCustomerInput{SiteID: st.ID, Flat: benchFlat, MAC: mac, PackageID: req.PackageID, Activate: true, Note: "bench test", ConfirmNoAddress: true})
+		a, _, err := s.svc.CreateCustomer(r.Context(), billing.AddCustomerInput{SiteID: st.ID, Flat: benchFlat, EquipmentID: onu.ID, PackageID: req.PackageID, Activate: true, Note: "bench test"})
 		if err != nil {
 			s.billingErr(w, err, mac)
 			return

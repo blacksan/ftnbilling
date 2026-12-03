@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"ispbill/internal/billing"
+	"ispbill/internal/billing/onutest"
 	"ispbill/internal/config"
 	"ispbill/internal/metrics"
 	"ispbill/internal/sites"
@@ -172,7 +173,7 @@ func wipeScenario(t *testing.T, dir string, env func(string) string, open func()
 	if err != nil {
 		t.Fatalf("create a router after the wipe: %v", err)
 	}
-	acct, err := svc.CreateAccount(billing.AccountInput{SiteID: site.ID, Flat: "Flat 1", MAC: "AA:BB:CC:DD:EE:01"})
+	acct, err := onutest.Account(svc, billing.AccountInput{SiteID: site.ID, Flat: "Flat 1", MAC: "AA:BB:CC:DD:EE:01"})
 	if err != nil {
 		t.Fatalf("create a flat after the wipe: %v", err)
 	}

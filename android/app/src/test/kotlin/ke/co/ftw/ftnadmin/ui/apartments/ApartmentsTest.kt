@@ -9,7 +9,7 @@ import ke.co.ftw.ftnadmin.core.network.SessionManager
 import ke.co.ftw.ftnadmin.core.network.UserInfo
 import ke.co.ftw.ftnadmin.data.accounts.AccountsRepository
 import ke.co.ftw.ftnadmin.data.apartments.ApartmentsRepository
-import ke.co.ftw.ftnadmin.data.routers.RouterLiveRepository
+import ke.co.ftw.ftnadmin.data.equipment.EquipmentRepository
 import ke.co.ftw.ftnadmin.data.sites.NewDevicesRepository
 import ke.co.ftw.ftnadmin.data.sites.SitesRepository
 import ke.co.ftw.ftnadmin.domain.Account
@@ -213,19 +213,22 @@ class ApartmentsTest {
         routes["GET /api/v1/apartments"] = ok(apartments)
         routes["GET /api/v1/routers/r1/clients"] = ok("""{"items":[],"counts":{}}""")
         routes["GET /api/v1/routers/r2/clients"] = ok("""{"items":[],"counts":{}}""")
+        routes["GET /api/v1/equipment"] = ok(
+            """{"items":[{"id":"e1","kind":"ont","serial":"V26051300488","mac":"68:22:9F:12:7C:87","model":"V2804N","status":"in_stock"}]}""",
+        )
     }
 
     private fun addVm(router: String? = null) = main.track(AddCustomerViewModel(
-        AccountsRepository(api), RouterLiveRepository(api), SitesRepository(api), ApartmentsRepository(api),
+        AccountsRepository(api), EquipmentRepository(api), SitesRepository(api), ApartmentsRepository(api),
         initialRouterId = router, initialMac = null, pollMs = 10, maxPolls = 3,
     ))
 
     @Test fun addCustomerNeedsAnApartmentAndTakesTheOnlyRouterByItself() = runTest(main.dispatcher) {
         addRoutes("""{"items":[$apt,{"id":"ap2","name":"Hilltop","routers":[{"site_id":"r1","router_id":"r1"},{"site_id":"r2","router_id":"r2"}]}]}""")
         val vm = addVm()
-        await(vm.state) { it.apartments is Loadable.Ready }
+        await(vm.state) { it.apartments is Loadable.Ready && it.onus is Loadable.Ready }
         vm.onUnit("B4")
-        vm.onMac("AA:BB:CC:DD:EE:09")
+        vm.pickOnu((vm.state.value.onus as Loadable.Ready).value.single())
         assertFalse("no apartment chosen yet", vm.state.value.canSubmit)
         vm.onApartment("ap1")
         await(vm.state) { it.routerId == "r1" && it.packages is Loadable.Ready }
@@ -252,10 +255,10 @@ class ApartmentsTest {
             """{"mac":"AA:BB:CC:DD:EE:09","belongs_to":{"account_id":"a9","code":"FTN-9","customer":"Wanjiru","apartment":{"id":"ap7","name":"Hilltop"},"unit":"D2","site_id":"r2","site_name":"Lavington"}}""",
         )
         val vm = addVm(router = "r1")
-        await(vm.state) { it.apartmentId == "ap1" && it.packages is Loadable.Ready }
+        await(vm.state) { it.apartmentId == "ap1" && it.packages is Loadable.Ready && it.onus is Loadable.Ready }
         vm.onUnit("B4")
         vm.onPackage("p1")
-        vm.onMac("AA:BB:CC:DD:EE:09")
+        vm.pickOnu((vm.state.value.onus as Loadable.Ready).value.single())
         vm.submit()
         await(vm.state) { !it.submitting && it.macOther != null }
         assertEquals("Belongs to Wanjiru (Hilltop, house number D2)", vm.state.value.macOther!!.text)
@@ -265,26 +268,27 @@ class ApartmentsTest {
         assertTrue(body, body.contains("\"apartment_id\":\"ap1\"") && body.contains("\"unit\":\"B4\""))
     }
 
-    @Test fun addCustomerAsksToConfirmADeviceThatNeverAskedForAnAddressThenResendsWithIt() = runTest(main.dispatcher) {
+    @Test fun addCustomerSendsTheOnuChosenFromTheRegisterNeverATypedMac() = runTest(main.dispatcher) {
         addRoutes("""{"items":[$apt]}""")
-        routes["POST /api/v1/accounts"] = err(409, "confirm_required", msg = "This device has never asked for an address.")
+        routes["POST /api/v1/accounts"] = err(
+            400, "validation_failed",
+            """{"fields":{"equipment_id":"Choose the ONU from the register. If it is not there yet, add it to the register first.","mac":"Choose the ONU from the register. If it is not there yet, add it to the register first."}}""",
+            msg = "Choose the ONU from the register. If it is not there yet, add it to the register first.",
+        )
         val vm = addVm(router = "r1")
-        await(vm.state) { it.apartmentId == "ap1" && it.packages is Loadable.Ready }
+        await(vm.state) { it.apartmentId == "ap1" && it.packages is Loadable.Ready && it.onus is Loadable.Ready }
         vm.onUnit("B4")
         vm.onPackage("p1")
-        vm.onMac("AA:BB:CC:DD:EE:09")
+        assertFalse("no ONU chosen: nothing to send", vm.state.value.canSubmit)
+        vm.pickOnu((vm.state.value.onus as Loadable.Ready).value.single())
+        assertTrue(vm.state.value.canSubmit)
         vm.submit()
-        await(vm.state) { !it.submitting && it.confirmNoAddress }
-        assertNull("the prompt is not a generic error", vm.state.value.error)
-        assertNull(vm.state.value.added)
-        routes["POST /api/v1/accounts"] = ok("""{"id":"a7","flat":"B4","unit":"B4","code":"FTN-7"}""")
-        vm.confirmCreateWithoutAddress()
-        await(vm.state) { it.added != null }
-        assertFalse(vm.state.value.confirmNoAddress)
-        val posts = requests("POST /api/v1/accounts")
-        assertEquals(2, posts.size)
-        assertFalse(posts[0].body.readUtf8().contains("confirm_no_address"))
-        assertTrue(posts[1].body.readUtf8().contains("\"confirm_no_address\":true"))
+        await(vm.state) { !it.submitting && it.error != null }
+        assertEquals("the server's words, as they are", "Choose the ONU from the register. If it is not there yet, add it to the register first.", vm.state.value.error)
+        val body = requests("POST /api/v1/accounts").single().body.readUtf8()
+        assertTrue(body, body.contains("\"equipment_id\":\"e1\"") && !body.contains("\"mac\"") && !body.contains("confirm_no_address"))
+        val q = requests("GET /api/v1/equipment").first().requestUrl!!
+        assertEquals("the chooser reads the ONUs a house can be given", "1", q.queryParameter("assignable"))
     }
 
     // ---- New devices ----
@@ -334,6 +338,28 @@ class ApartmentsTest {
         assertNull(vm.state.value.sheet!!.error)
         val body = requests("POST /api/v1/unregistered/create").single().body.readUtf8()
         assertTrue(body, body.contains("\"apartment_id\":\"ap1\"") && body.contains("\"unit\":\"B4\""))
+    }
+
+    @Test fun createOnADeviceNotInTheRegisterShowsTheServersWordsAndOffersTheRegister() = runTest(main.dispatcher) {
+        try {
+            routes["GET /api/v1/unregistered"] = ok("""{"items":[{"site_id":"r1","router_id":"r1","router_name":"Kilimani","mac":"AA:BB:CC:DD:EE:07","online":true}]}""")
+            routes["GET /api/v1/packages"] = ok("""{"items":[]}""")
+            routes["GET /api/v1/apartments"] = ok("""{"items":[$apt]}""")
+            val words = "This device is not an ONU in stock in the register. Add it to the register first, then give it to a house."
+            routes["POST /api/v1/unregistered/create"] = err(400, "validation_failed", """{"fields":{"equipment_id":"$words","mac":"$words"}}""", msg = words)
+            val vm = devicesVm()
+            await(vm.state) { it.devices is Loadable.Ready }
+            vm.open((vm.state.value.devices as Loadable.Ready<List<NewDevice>>).value.single())
+            await(vm.state) { it.sheet?.apartmentId == "ap1" }
+            vm.setFlat("B7")
+            vm.create()
+            await(vm.state) { it.sheet?.busy == false && it.sheet?.error != null }
+            val sh = vm.state.value.sheet!!
+            assertEquals("the server's words, without a field name in front", words, sh.error)
+            assertTrue("the sheet offers the ONU register", sh.notInRegister)
+        } finally {
+            main.cancelViewModels()
+        }
     }
 
     // ---- GPS location ----

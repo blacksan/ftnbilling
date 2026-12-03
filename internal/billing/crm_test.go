@@ -2,6 +2,7 @@ package billing
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -108,12 +109,9 @@ func TestDeleteAccountClosesInsteadOfErasing(t *testing.T) {
 	a := e.flat(t, "Flat 1", mac1)
 	c := e.customer(t, "Alice", "0711000001")
 	e.svc.LinkCustomer(a.ID, c.ID, time.Time{})
-	ont, err := e.svc.SaveEquipment(EquipmentInput{Kind: "ont", Serial: "sn-1", MAC: mac1})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := e.svc.AssignEquipment(context.Background(), ont.ID, a.ID, "", false); err != nil {
-		t.Fatal(err)
+	ont, ok := e.svc.ONTByMAC(mac1) // the house's ONU, installed when the house was made
+	if !ok || ont.AccountID != a.ID || ont.Status != store.EqInstalled {
+		t.Fatalf("the house's ONU: %+v", ont)
 	}
 	e.pay(t, a, "1 Day", "10.5.50.20")
 	if err := e.svc.DeleteAccount(context.Background(), a.ID, "WRONG"); err == nil {
@@ -147,11 +145,20 @@ func TestDeleteAccountClosesInsteadOfErasing(t *testing.T) {
 		}
 	})
 	for i := 0; i < 50; i++ {
-		if n, err := e.svc.CreateAccount(AccountInput{SiteID: e.site, Flat: "Flat X", MAC: mac1}); err == nil {
+		if n, err := testAcct(e.svc, AccountInput{SiteID: e.site, Flat: "Flat X", MAC: mac1}); err == nil {
 			if n.Code == a.Code {
 				t.Fatal("code reused")
 			}
-			e.st.Update(func(d *store.Data) error { delete(d.Accounts, n.ID); return nil })
+			e.st.Update(func(d *store.Data) error {
+				delete(d.Accounts, n.ID)
+				for k, x := range d.Equipment { // its ONU goes back in stock with it
+					if x.AccountID == n.ID {
+						x.AccountID, x.Status = "", store.EqInStock
+						d.Equipment[k] = x
+					}
+				}
+				return nil
+			})
 		} else {
 			t.Fatalf("MAC of a closed account should be free: %v", err)
 		}
@@ -200,7 +207,10 @@ func TestEquipmentLifecycle(t *testing.T) {
 	if _, err := e.svc.SaveEquipment(EquipmentInput{Kind: "ont", Serial: "ZTE123"}); err == nil || !strings.Contains(err.Error(), "already") {
 		t.Fatalf("duplicate serial: %v", err)
 	}
-	if err := e.svc.AssignEquipment(ctx, ont.ID, a.ID, "", true); err != nil {
+	if err := e.svc.AssignEquipment(ctx, ont.ID, a.ID, "", true); !errors.Is(err, ErrHouseHasONU) {
+		t.Fatalf("the house has an ONU: what it becomes must be said: %v", err)
+	}
+	if err := e.svc.AssignONU(ctx, ont.ID, a.ID, store.EqReturned); err != nil {
 		t.Fatal(err)
 	}
 	if got := e.get(a); got.MAC != "AA:BB:CC:DD:EE:02" {

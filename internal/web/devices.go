@@ -339,9 +339,21 @@ func (s *Server) adminRegApprove(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	mac := strings.TrimSpace(r.PostFormValue("mac_typed"))
-	if mac == "" {
-		mac = r.PostFormValue("mac")
+	// The device is an ONU of the register: one seen on the router (mac, a candidate that must be in the register) or
+	// one chosen from the register (equipment_id). A typed MAC (an old form's mac_typed) is not accepted.
+	if strings.TrimSpace(r.PostFormValue("mac_typed")) != "" {
+		s.back(w, r, "/admin/devices", "Error: "+billing.ErrChooseONU.Error())
+		return
+	}
+	mac := r.PostFormValue("mac")
+	if eid := strings.TrimSpace(r.PostFormValue("equipment_id")); eid != "" {
+		var e store.Equipment
+		s.st.View(func(d *store.Data) { e = d.Equipment[eid] })
+		if e.Kind != store.KindONT || e.MAC == "" {
+			s.back(w, r, "/admin/devices", "Error: "+billing.ErrChooseONU.Error())
+			return
+		}
+		mac = e.MAC
 	}
 	a, err := s.svc.ApproveRegistration(r.Context(), id, mac, s.actorOf(r))
 	if err != nil {

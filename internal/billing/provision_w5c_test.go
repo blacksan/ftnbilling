@@ -14,7 +14,7 @@ func TestCreateCustomer(t *testing.T) {
 		e := newEnv(t)
 		e.ipoe(t, store.AccessIPoE)
 		pk := e.pkg("1 Week")
-		a, rs, err := e.svc.CreateCustomer(ctx, AddCustomerInput{SiteID: e.site, Flat: "Flat 4", Tenant: "Amina", MAC: macA, PackageID: pk.ID, Activate: true, Note: "cash"})
+		a, rs, err := testCust(e.svc, ctx, AddCustomerInput{SiteID: e.site, Flat: "Flat 4", Tenant: "Amina", MAC: macA, PackageID: pk.ID, Activate: true, Note: "cash"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -27,7 +27,7 @@ func TestCreateCustomer(t *testing.T) {
 	})
 	t.Run("activate needs a package", func(t *testing.T) {
 		e := newEnv(t)
-		if _, _, err := e.svc.CreateCustomer(ctx, AddCustomerInput{SiteID: e.site, Flat: "Flat 4", MAC: macA, Activate: true}); err == nil {
+		if _, _, err := testCust(e.svc, ctx, AddCustomerInput{SiteID: e.site, Flat: "Flat 4", MAC: macA, Activate: true}); err == nil {
 			t.Fatal("expected an error")
 		}
 		if _, ok := e.svc.AccountByMAC(macA); ok {
@@ -38,7 +38,7 @@ func TestCreateCustomer(t *testing.T) {
 		e := newEnv(t)
 		e.ipoe(t, store.AccessIPoE)
 		first := e.flat(t, "Flat 1", macA)
-		_, _, err := e.svc.CreateCustomer(ctx, AddCustomerInput{SiteID: e.site, Flat: "Flat 2", MAC: macA})
+		_, _, err := testCust(e.svc, ctx, AddCustomerInput{SiteID: e.site, Flat: "Flat 2", MAC: macA})
 		var dup *DuplicateMACError
 		if !errors.As(err, &dup) || dup.Code != first.Code || dup.Flat != "Flat 1" || dup.SiteName != "Block A" {
 			t.Fatalf("%v", err)
@@ -48,7 +48,7 @@ func TestCreateCustomer(t *testing.T) {
 		e := newEnv(t)
 		e.ipoe(t, store.AccessIPoE)
 		e.rt.SetFail(errors.New("tunnel down"))
-		a, rs, err := e.svc.CreateCustomer(ctx, AddCustomerInput{SiteID: e.site, Flat: "Flat 5", MAC: macB2})
+		a, rs, err := testCust(e.svc, ctx, AddCustomerInput{SiteID: e.site, Flat: "Flat 5", MAC: macB2})
 		if err != nil {
 			t.Fatal(err)
 		}
