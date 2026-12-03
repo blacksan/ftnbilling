@@ -87,6 +87,14 @@ func run(log *slog.Logger) error {
 	if err := svc.SeedPackages(); err != nil {
 		return err
 	}
+	// The register rule (a house's device is an ONU of the register installed there): existing data is brought under
+	// it once per start. Idempotent; houses it cannot fix keep working and are listed for the owner.
+	if rep, err := svc.RepairHouseONUs(); err != nil {
+		log.Warn("register repair failed", "err", err)
+	} else {
+		log.Info("register repair", "matched", len(rep.Matched), "relinked", len(rep.Relinked), "restocked", len(rep.Restocked),
+			"other_house", len(rep.Elsewhere), "not_in_register", len(rep.Missing)+len(rep.Other))
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()

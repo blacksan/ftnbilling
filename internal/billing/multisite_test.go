@@ -14,7 +14,7 @@ import (
 
 func (e *env) flatAt(t *testing.T, site, label, mac string) store.Account {
 	t.Helper()
-	a, err := e.svc.CreateAccount(AccountInput{SiteID: site, Flat: label, MAC: mac})
+	a, err := testAcct(e.svc, AccountInput{SiteID: site, Flat: label, MAC: mac})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func TestSameFlatInTwoSitesButMACIsGlobal(t *testing.T) {
 	if got, ok := e.svc.AccountByMAC(mac1); !ok || got.ID != a1.ID {
 		t.Fatal("global lookup")
 	}
-	_, err := e.svc.CreateAccount(AccountInput{SiteID: b, Flat: "Flat 2", MAC: "aa-bb-cc-dd-ee-01"})
+	_, err := testAcct(e.svc, AccountInput{SiteID: b, Flat: "Flat 2", MAC: "aa-bb-cc-dd-ee-01"})
 	var dup *DuplicateMACError
 	if !errors.Is(err, ErrDuplicateMAC) || !errors.Is(err, store.ErrDuplicateMAC) || !errors.As(err, &dup) {
 		t.Fatalf("duplicate MAC in another building: %v", err)
@@ -50,27 +50,27 @@ func TestSameFlatInTwoSitesButMACIsGlobal(t *testing.T) {
 	if dup.AccountID != a1.ID || dup.Code != a1.Code || dup.Flat != "Flat 1" || dup.SiteID != e.site || dup.SiteName == "" {
 		t.Fatalf("owner details: %+v", dup)
 	}
-	if err := e.svc.ChangeMAC(context.Background(), b1.ID, mac1); !errors.As(err, &dup) || dup.AccountID != a1.ID {
+	if err := testChangeMAC(e.svc, context.Background(), b1.ID, mac1); !errors.As(err, &dup) || dup.AccountID != a1.ID {
 		t.Fatalf("ChangeMAC onto another building's MAC: %v", err)
 	}
 	// Closing the owner frees the MAC for any building.
 	if err := e.svc.DeleteAccount(context.Background(), a1.ID, a1.Code); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.svc.CreateAccount(AccountInput{SiteID: b, Flat: "Flat 2", MAC: mac1}); err != nil {
+	if _, err := testAcct(e.svc, AccountInput{SiteID: b, Flat: "Flat 2", MAC: mac1}); err != nil {
 		t.Fatalf("MAC of a closed account must be free: %v", err)
 	}
 	// Still unique inside a building.
-	if _, err := e.svc.CreateAccount(AccountInput{SiteID: b, Flat: "flat 1", MAC: "AA:BB:CC:DD:EE:09"}); err == nil {
+	if _, err := testAcct(e.svc, AccountInput{SiteID: b, Flat: "flat 1", MAC: "AA:BB:CC:DD:EE:09"}); err == nil {
 		t.Fatal("duplicate label inside a building")
 	}
-	if _, err := e.svc.CreateAccount(AccountInput{SiteID: b, Flat: "Flat 3", MAC: mac1}); !errors.Is(err, ErrDuplicateMAC) {
+	if _, err := testAcct(e.svc, AccountInput{SiteID: b, Flat: "Flat 3", MAC: mac1}); !errors.Is(err, ErrDuplicateMAC) {
 		t.Fatalf("duplicate MAC inside a building: %v", err)
 	}
-	if _, err := e.svc.CreateAccount(AccountInput{SiteID: "nope", Flat: "Flat 2", MAC: "AA:BB:CC:DD:EE:0A"}); !errors.Is(err, ErrNoSite) {
+	if _, err := testAcct(e.svc, AccountInput{SiteID: "nope", Flat: "Flat 2", MAC: "AA:BB:CC:DD:EE:0A"}); !errors.Is(err, ErrNoSite) {
 		t.Fatalf("unknown site: %v", err)
 	}
-	if _, err := e.svc.CreateAccount(AccountInput{Flat: "Flat 2", MAC: "AA:BB:CC:DD:EE:0A"}); !errors.Is(err, ErrNoApartment) {
+	if _, err := testAcct(e.svc, AccountInput{Flat: "Flat 2", MAC: "AA:BB:CC:DD:EE:0A"}); !errors.Is(err, ErrNoApartment) {
 		t.Fatalf("missing apartment: %v", err)
 	}
 	// Unknown-device lists are per building too.

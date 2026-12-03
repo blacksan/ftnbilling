@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"ispbill/internal/billing"
+	"ispbill/internal/billing/onutest"
 	"ispbill/internal/payments"
 	"ispbill/internal/routeros"
 	"ispbill/internal/store"
@@ -131,7 +132,7 @@ func newRig(t *testing.T) *rig {
 	r := &rig{svc: svc, st: st, h: h, site: site, rt: rt, fd: fd, now: time.Date(2026, 11, 17, 21, 30, 5, 0, time.UTC)}
 	svc.SetClock(r.clock)
 	svc.SeedPackages()
-	a, err := svc.CreateAccount(billing.AccountInput{SiteID: site, Flat: "Flat 3B", MAC: ontMAC})
+	a, err := onutest.Account(svc, billing.AccountInput{SiteID: site, Flat: "Flat 3B", MAC: ontMAC})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -419,7 +420,7 @@ func TestC2BAmountMatchesTheAccountsOwnSitePrices(t *testing.T) {
 	svc.SetClock(func() time.Time { return r.now })
 	mp := payments.NewMpesa(payments.MpesaConfig{PublicBaseURL: "https://example.org", Enabled: true}, svc, r.st, log)
 	mp.SetClock(func() time.Time { return r.now })
-	bAcct, err := svc.CreateAccount(billing.AccountInput{SiteID: siteB, Flat: "Flat 3B", MAC: "AA:BB:CC:DD:EE:0B"})
+	bAcct, err := onutest.Account(svc, billing.AccountInput{SiteID: siteB, Flat: "Flat 3B", MAC: "AA:BB:CC:DD:EE:0B"})
 	if err != nil {
 		t.Fatal(err)
 	}

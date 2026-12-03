@@ -140,6 +140,13 @@ func TestPossibleONTSwapSuggestion(t *testing.T) {
 	_ = a
 	// One tap: replace the MAC. The flat gets its lease at once.
 	acct := got[0].Suggested
+	// The register rule: a device the register does not know is refused; once added, it replaces the house's ONU.
+	if _, err := e.svc.AttachDevice(context.Background(), e.site, macNew, acct.ID); !errors.Is(err, ErrONUNotInRegister) {
+		t.Fatalf("an unknown device must be added to the register first: %v", err)
+	}
+	if _, err := testONU(e.svc, macNew); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := e.svc.AttachDevice(context.Background(), e.site, macNew, acct.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +215,7 @@ func TestDismissStaysDismissedAndCreateFromDevice(t *testing.T) {
 	}
 	// Create an account from the remaining device, with a package.
 	pk := e.pkg("1 Week")
-	a, err := e.svc.CreateFromDevice(context.Background(), DeviceAccountInput{SiteID: e.site, MAC: macNew, Flat: "Flat 7", Tenant: "Wanjiru", PackageID: pk.ID})
+	a, err := testFromDevice(e.svc, context.Background(), DeviceAccountInput{SiteID: e.site, MAC: macNew, Flat: "Flat 7", Tenant: "Wanjiru", PackageID: pk.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,7 +237,7 @@ func TestDismissStaysDismissedAndCreateFromDevice(t *testing.T) {
 func TestCreateFromDeviceWithABadPackageCreatesNothing(t *testing.T) {
 	e := newEnv(t)
 	e.ipoe(t, store.AccessIPoE)
-	_, err := e.svc.CreateFromDevice(context.Background(), DeviceAccountInput{SiteID: e.site, MAC: "00:15:EB:00:00:77", Flat: "Flat 9", PackageID: "nope"})
+	_, err := testFromDevice(e.svc, context.Background(), DeviceAccountInput{SiteID: e.site, MAC: "00:15:EB:00:00:77", Flat: "Flat 9", PackageID: "nope"})
 	if err == nil {
 		t.Fatal("expected an error")
 	}

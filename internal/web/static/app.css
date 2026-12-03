@@ -580,6 +580,7 @@ body.vprint{background:#fff;color:#000;padding:16px;font:14px var(--f-sans)}
 .aptrow-addr{color:var(--ink-2);font-size:var(--fs-13)}
 .aptrow-meta{color:var(--muted);font-size:var(--fs-12)}
 .aptpick-empty{margin:var(--sp-3) 0 0}
+.aptpick-foot{margin:var(--sp-3) 0 0;font-size:var(--fs-13)}
 
 /* ---- equipment tree: router > OLT > PON > ONU (Lattice Teal tokens only) ---- */
 .eqtree{display:flex;flex-direction:column;gap:var(--sp-4)}

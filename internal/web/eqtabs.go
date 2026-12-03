@@ -273,8 +273,20 @@ func (s *Server) eqONUs(w http.ResponseWriter, r *http.Request) {
 				row.OLTLabel = store.OLTLabel(o)
 			}
 			if n, ok := info[e.ID]; ok {
-				row.House, row.Code, row.Customer, row.Apartment = n.House, n.Code, n.Customer, n.Apartment
 				row.TR069, row.CheckIn, row.Held, row.Online = n.TR069, n.TR069Inform, n.TR069Held, n.Online
+			}
+			// The house comes from the register's own link (AccountID), the same source as the subscriber page's
+			// equipment card, so the two never disagree.
+			if a, ok := d.Accounts[e.AccountID]; ok && e.AccountID != "" {
+				row.House, row.Code, row.Apartment = firstNonEmptyStr(a.Unit, a.Flat), a.Code, d.Apartments[a.ApartmentID].Name
+				if c, ok := d.Customers[a.CustomerID]; ok && c.Name != "" {
+					row.Customer = c.Name
+				} else {
+					row.Customer = a.Tenant
+				}
+				if row.Router == "" {
+					row.Router = names[a.SiteID]
+				}
 			}
 			if q != "" && !(store.ContainsFold(e.Serial, q) || store.ContainsFold(e.GPONSerial, q) || store.ContainsFold(e.TR069Serial, q) || store.ContainsFold(e.MAC, q) ||
 				store.ContainsFold(strings.ReplaceAll(e.MAC, ":", ""), strings.ReplaceAll(q, ":", "")) || store.ContainsFold(e.Model, q) ||
@@ -307,8 +319,18 @@ func (s *Server) eqONUs(w http.ResponseWriter, r *http.Request) {
 		p.Data["Unknown"] = unk
 	}
 	p.Data["AddBack"] = "/admin/equipment?tab=onu"
-	// "Add to inventory" from an unknown ONU opens this page with the form prefilled.
+	// "Add to inventory" from an unknown ONU, and "Add to the register" from a device seen on a router, open this page
+	// with the form prefilled (#add opens the dialog).
 	p.Data["AddSerial"], p.Data["AddModel"] = prefillText(qv.Get("add_serial")), prefillText(qv.Get("add_model"))
+	if m, err := billing.NormalizeMAC(qv.Get("add_mac")); err == nil {
+		p.Data["AddMAC"] = m
+	}
+	p.Data["AddVendor"] = prefillText(qv.Get("add_vendor"))
+	if as := qv.Get("add_site"); sc.Has(as) {
+		p.Data["AddSite"] = as // the router the device was seen on
+	}
+	// Houses whose ONU is not (rightly) in the register: the owner clears them here or on each subscriber page.
+	p.Data["HouseIssues"] = s.svc.HouseONUIssues(sc.Has)
 	s.render(w, "admin_equipment_onus", p)
 }
 
@@ -377,4 +399,13 @@ func prefillText(v string) string {
 		v = v[:64]
 	}
 	return v
+}
+
+func firstNonEmptyStr(v ...string) string {
+	for _, x := range v {
+		if x != "" {
+			return x
+		}
+	}
+	return ""
 }

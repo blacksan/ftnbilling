@@ -44,6 +44,7 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	post("/admin/accounts/create", s.adminAccountCreate)
 	post("/admin/accounts/update", s.adminAccountUpdate)
 	post("/admin/accounts/mac", s.adminAccountMAC)
+	post("/admin/accounts/installonu", s.adminAccountInstallONU)
 	post("/admin/accounts/suspend", s.adminAccountSuspend)
 	post("/admin/accounts/extend", s.adminAccountExtend)
 	post("/admin/accounts/package", s.adminAccountPackage)

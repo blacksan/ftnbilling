@@ -312,11 +312,17 @@ func TestAccountPageListsTheDevicesOnTheAccount(t *testing.T) {
 	a.adminPost(t, "/admin/accounts/create", url.Values{"flat": {"Flat 5"}, "mac": {"00:E0:4C:68:01:02"}})
 	acct := a.account(t, "Flat 5")
 	page := a.adminGet(t, "/admin/accounts/view?code="+acct.Code)
-	// the read-first Equipment card: the house MAC with its vendor and state, then the register's items
-	for _, want := range []string{`id="c-eq-h">Equipment</h2>`, "00:E0:4C:68:01:02", "Realtek", "House MAC", "not seen yet", "none installed"} {
+	// the read-first Equipment card: the house's ONU once (serial, WAN MAC, model, status, last seen, vendor), then
+	// the register's other items
+	for _, want := range []string{`id="c-eq-h">Equipment</h2>`, "<dt>ONU</dt>", "T00E04C680102", "00:E0:4C:68:01:02", "Realtek", "not seen yet", "none installed"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("page lacks %q", want)
 		}
+	}
+	card := page[strings.Index(page, `id="c-eq-h"`):]
+	card = card[:strings.Index(card, "</section>")]
+	if n := strings.Count(card, "00:E0:4C:68:01:02"); n != 1 || strings.Contains(card, "House MAC") {
+		t.Errorf("the house's ONU MAC must be shown once, in the ONU row (%d times):\n%s", n, card)
 	}
 	if strings.Contains(page, "Equipment at this") {
 		t.Error("the old card title is still there")

@@ -41,7 +41,7 @@ func TestONUManagementMACIsEquipmentNotACustomerDevice(t *testing.T) {
 		t.Fatalf("the management MAC counts as a new device: %d", n)
 	}
 	// never a customer: create and attach refuse it
-	if _, err := e.svc.CreateAccount(AccountInput{ApartmentID: apt.ID, SiteID: e.site, Unit: "P1", MAC: macONUMgmt}); !errors.Is(err, ErrONUMgmtMAC) {
+	if _, err := testAcct(e.svc, AccountInput{ApartmentID: apt.ID, SiteID: e.site, Unit: "P1", MAC: macONUMgmt}); !errors.Is(err, ErrONUMgmtMAC) {
 		t.Fatalf("create accepted it: %v", err)
 	}
 	// the sticky class survives a pass that only sees the MAC at layer 2 (no lease any more)
@@ -78,7 +78,7 @@ func TestAnAccountsMACIsNeverReclassifiedAsONUManagement(t *testing.T) {
 	e := newEnv(t)
 	e.ipoe(t, store.AccessIPoE)
 	apt := e.apt(t, "MG One", e.site)
-	a, err := e.svc.CreateAccount(AccountInput{ApartmentID: apt.ID, SiteID: e.site, Unit: "P1", MAC: macONUMgmt})
+	a, err := testAcct(e.svc, AccountInput{ApartmentID: apt.ID, SiteID: e.site, Unit: "P1", MAC: macONUMgmt})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +112,7 @@ func TestARegisterWANMACOnTheManagementNetworkIsStillTheONU(t *testing.T) {
 	if c := unregByMAC(e)[macONUWAN].Class; c.Class != ClassONU || !c.Creatable {
 		t.Fatalf("%+v", c)
 	}
-	if _, err := e.svc.CreateAccount(AccountInput{ApartmentID: apt.ID, SiteID: e.site, Unit: "P1", MAC: macONUWAN}); errors.Is(err, ErrONUMgmtMAC) {
+	if _, err := testAcct(e.svc, AccountInput{ApartmentID: apt.ID, SiteID: e.site, Unit: "P1", MAC: macONUWAN}); errors.Is(err, ErrONUMgmtMAC) {
 		t.Fatalf("the ONU's own WAN MAC was refused: %v", err)
 	}
 }

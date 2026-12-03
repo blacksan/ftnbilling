@@ -34,11 +34,14 @@ func (s *Service) installONTLocked(d *store.Data, equipID string, a store.Accoun
 	if !ok || e.Kind != store.KindONT {
 		return ErrNotFound
 	}
-	if e.Status != store.EqInStock {
-		return fmt.Errorf("this ONU is %s; only an ONU in stock can be given to a house", strings.ReplaceAll(e.Status, "_", " "))
-	}
 	if e.MAC == "" {
 		return errors.New("this ONU has no WAN MAC in the register yet: add it first (the MAC the router sees, not the label's)")
+	}
+	if other, ok := d.AccountByMAC(e.MAC); ok && other.ID != a.ID {
+		return duplicateMAC(d, other, a.ApartmentID) // says which house has it
+	}
+	if e.Status != store.EqInStock {
+		return fmt.Errorf("this ONU is %s; only an ONU in stock can be given to a house", strings.ReplaceAll(e.Status, "_", " "))
 	}
 	if err := s.changeMACLocked(d, a.ID, e.MAC); err != nil {
 		return err
@@ -84,8 +87,9 @@ func (s *Service) SwapONU(ctx context.Context, accountID, newEquipID, oldStatus,
 	return err
 }
 
-// UseReportedMAC trusts the WAN MAC an ONU reported over TR-069 over the register: the house's ONT item and the
-// house get that MAC. It is the one-click answer to a MAC mismatch warning.
+// UseReportedMAC trusts the WAN MAC an ONU reported over TR-069 over the register: the house's ONU in the register
+// and the house get that MAC together. It is the one-click answer to a MAC mismatch warning. A house whose ONU is
+// not in the register is refused (ErrHouseONUNotInRegister): the register is corrected first, never the house alone.
 func (s *Service) UseReportedMAC(ctx context.Context, accountID, rawMAC string) error {
 	mac, err := NormalizeMAC(rawMAC)
 	if err != nil {
@@ -99,22 +103,28 @@ func (s *Service) UseReportedMAC(ctx context.Context, accountID, rawMAC string) 
 		if !ok {
 			return ErrNotFound
 		}
+		e, ok := ONTOfAccount(d, accountID)
+		if !ok {
+			return ErrHouseONUNotInRegister
+		}
 		if err := oltMACLocked(d, mac); err != nil {
 			return err
 		}
-		for _, o := range d.Equipment {
-			if o.Status != store.EqRetired && strings.EqualFold(o.MAC, mac) && !(o.Kind == store.KindONT && o.AccountID == accountID) {
-				return fmt.Errorf("%w (%s %s)", ErrDuplicateEquipmentMAC, o.Kind, o.Serial)
-			}
+		if err := onuMgmtMACLocked(d, mac); err != nil {
+			return err
 		}
-		if e, ok := ONTOfAccount(d, accountID); ok {
-			e.MAC, e.UpdatedAt = mac, s.now()
-			d.Equipment[e.ID] = e
-			addEqEvent(d, e, store.EqEvEdited, e.Status, e.Status, "WAN MAC set to the one the ONU reported: "+mac, s.now())
+		if err := uniqueRegisterMACLocked(d, e.ID, mac); err != nil {
+			return err
+		}
+		if strings.EqualFold(e.MAC, mac) && strings.EqualFold(a.MAC, mac) {
+			return store.ErrNoChange
 		}
 		if err := s.changeMACLocked(d, a.ID, mac); err != nil {
 			return err
 		}
+		e.MAC, e.UpdatedAt = mac, s.now()
+		d.Equipment[e.ID] = e
+		addEqEvent(d, e, store.EqEvEdited, e.Status, e.Status, "WAN MAC set to the one the ONU reported: "+mac, s.now())
 		return nil
 	})
 	if err == nil {

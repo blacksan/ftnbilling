@@ -309,7 +309,7 @@ func TestReadFirstSubscriberPage(t *testing.T) {
 	}
 	for id, action := range map[string]string{
 		"d-plan": "/admin/accounts/package", "d-time": "/admin/accounts/extend", "d-details": "/admin/accounts/update",
-		"d-location": "/admin/accounts/location", "replace-ont": "/admin/accounts/mac", "d-link": "/admin/accounts/customer",
+		"d-location": "/admin/accounts/location", "replace-ont": "/admin/accounts/swaponu", "d-link": "/admin/accounts/customer",
 		"d-endplan": "/admin/accounts/endplan", "d-delete": "/admin/accounts/delete",
 	} {
 		i := strings.Index(p, `<dialog class="modal dlg" id="`+id+`"`)

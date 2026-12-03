@@ -89,7 +89,11 @@ func (s *Service) SaveEquipment(in EquipmentInput) (store.Equipment, error) {
 		}
 		mac = m
 	}
+	if kind == store.KindONT && mac != "" && s.isRouterMAC(mac) {
+		return store.Equipment{}, ErrRouterOwnMAC
+	}
 	var out store.Equipment
+	houseMAC := ""
 	err := s.st.Update(func(d *store.Data) error {
 		if in.SiteID != "" {
 			if st, ok := d.Sites[in.SiteID]; !ok || st.Removed {
@@ -151,11 +155,35 @@ func (s *Service) SaveEquipment(in EquipmentInput) (store.Equipment, error) {
 		if kind != store.KindONT {
 			e.OLTID, e.PONPort = "", 0
 		}
+		// An ONU's WAN MAC is never the MAC of a router, an OLT or the ONU-management network.
+		if kind == store.KindONT && mac != "" && !strings.EqualFold(e.MAC, mac) {
+			if err := oltMACLocked(d, mac); err != nil {
+				return err
+			}
+			if err := onuMgmtMACLocked(d, mac); err != nil {
+				return err
+			}
+		}
 		if mac != "" && e.Status != store.EqRetired {
-			for _, o := range d.Equipment {
-				if o.ID != e.ID && o.Status != store.EqRetired && strings.EqualFold(o.MAC, mac) {
-					return fmt.Errorf("%w (%s %s)", ErrDuplicateEquipmentMAC, o.Kind, o.Serial)
+			if err := uniqueRegisterMACLocked(d, e.ID, mac); err != nil {
+				return err
+			}
+		}
+		// The register rule both ways: an installed ONU is at a house whose MAC is its WAN MAC.
+		installedONT := exists && e.Kind == store.KindONT && e.Status == store.EqInstalled
+		if exists && e.Status == store.EqInstalled && (e.Kind == store.KindONT) != (kind == store.KindONT) {
+			return errors.New("this item is installed: remove it first, then change what kind of equipment it is")
+		}
+		houseMAC = "" // the house whose MAC follows this edit
+		if installedONT && e.AccountID != "" {
+			if mac == "" {
+				return errors.New("an ONU at a house keeps its WAN MAC: correct it, or use Replace the ONU on the subscriber page")
+			}
+			if _, live := d.Accounts[e.AccountID]; live && !strings.EqualFold(d.Accounts[e.AccountID].MAC, mac) {
+				if err := s.changeMACLocked(d, e.AccountID, mac); err != nil {
+					return err
 				}
+				houseMAC = e.AccountID
 			}
 		}
 		oldSite := e.SiteID
@@ -175,13 +203,66 @@ func (s *Service) SaveEquipment(in EquipmentInput) (store.Equipment, error) {
 			addEqEvent(d, e, store.EqEvReceived, "", e.Status, "added to the register", now)
 		case oldSite != e.SiteID:
 			addEqEvent(d, e, store.EqEvMoved, e.Status, e.Status, "router changed", now)
+		case houseMAC != "":
+			addEqEvent(d, e, store.EqEvEdited, e.Status, e.Status, "WAN MAC corrected to "+mac+"; the house follows", now)
 		default:
 			addEqEvent(d, e, store.EqEvEdited, e.Status, e.Status, "details edited", now)
+		}
+		// An ONU in stock whose WAN MAC is a house's MAC is that house's ONU: it is installed there (the house was
+		// made before its ONU was in the register).
+		if kind == store.KindONT && e.Status == store.EqInStock && mac != "" {
+			if a, ok := d.AccountByMAC(mac); ok {
+				if _, has := ONTOfAccount(d, a.ID); !has {
+					from := e.Status
+					e.AccountID, e.SiteID, e.Status, e.InstalledAt, e.UpdatedAt = a.ID, a.SiteID, store.EqInstalled, now, now
+					d.Equipment[e.ID] = e
+					addEqEvent(d, e, store.EqEvAssigned, from, e.Status, "installed at the house that has its WAN MAC", now)
+				}
+			}
 		}
 		out = e
 		return nil
 	})
+	if err == nil && houseMAC != "" {
+		s.runAccountSite(context.Background(), houseMAC)
+	}
 	return out, err
+}
+
+// RegisterMACError: another live (not retired) item of the register has that MAC. errors.Is matches
+// ErrDuplicateEquipmentMAC.
+type RegisterMACError struct {
+	Kind, Serial, ID string
+}
+
+func (e *RegisterMACError) Error() string {
+	what := e.Kind
+	switch e.Kind {
+	case store.KindONT:
+		what = "ONU"
+	case store.KindOLT:
+		what = "OLT"
+	}
+	serial := e.Serial
+	if serial == "" {
+		serial = "(no serial)"
+	}
+	return fmt.Sprintf("That MAC is already in the register on %s %s. One MAC is one item: correct that one, or check the MAC.", what, serial)
+}
+
+func (e *RegisterMACError) Is(target error) bool { return target == ErrDuplicateEquipmentMAC }
+
+// uniqueRegisterMACLocked refuses a MAC another live item of the register (not exceptID) already has.
+func uniqueRegisterMACLocked(d *store.Data, exceptID, mac string) error {
+	if mac == "" {
+		return nil
+	}
+	for _, o := range d.Equipment {
+		if o.ID != exceptID && o.Status != store.EqRetired && strings.EqualFold(o.MAC, mac) {
+			return &RegisterMACError{Kind: o.Kind, Serial: firstNonEmpty(o.Serial, o.Name), ID: o.ID}
+		}
+	}
+	return nil
 }
 
 // changeMACLocked is ChangeMAC's body inside an Update.
@@ -211,12 +292,25 @@ func (s *Service) changeMACLocked(d *store.Data, id, mac string) error {
 	return nil
 }
 
-// AssignEquipment installs an item at a flat (accountID) or at a building
-// (siteID, no account). With useAsMAC, an ONT that has a MAC becomes the
-// account's ONT MAC (like ChangeMAC).
+// AssignEquipment installs an item at a flat (accountID) or at a building (siteID, no account). An ONU (kind ont)
+// goes only to a house and becomes its device (SwapONU: its WAN MAC becomes the house MAC, a previous ONU is
+// returned); useAsMAC is kept for older callers and no longer matters.
 func (s *Service) AssignEquipment(ctx context.Context, id, accountID, siteID string, useAsMAC bool) error {
-	macChanged := ""
-	err := s.st.Update(func(d *store.Data) error {
+	_ = useAsMAC
+	var cur store.Equipment
+	var found bool
+	s.st.View(func(d *store.Data) { cur, found = d.Equipment[id] })
+	if found && cur.Kind == store.KindONT && cur.Status != store.EqInstalled && cur.Status != store.EqRetired {
+		// An ONU is installed only at a house, and it becomes the house's device: Replace the ONU.
+		if accountID == "" {
+			return errors.New("an ONU is installed at a house, not at a router: choose the house")
+		}
+		if cur.Status != store.EqInStock {
+			return fmt.Errorf("this ONU is %s; mark it in stock (after a reset) before it goes to a house", strings.ReplaceAll(cur.Status, "_", " "))
+		}
+		return s.SwapONU(ctx, accountID, id, store.EqReturned, "installed from the register")
+	}
+	return s.st.Update(func(d *store.Data) error {
 		e, ok := d.Equipment[id]
 		if !ok {
 			return ErrNotFound
@@ -236,12 +330,6 @@ func (s *Service) AssignEquipment(ctx context.Context, id, accountID, siteID str
 				return errors.New("a splitter is shared by several houses: set it as the house's splitter in the location card")
 			}
 			e.AccountID, e.SiteID = a.ID, a.SiteID
-			if useAsMAC && e.Kind == store.KindONT && e.MAC != "" {
-				if err := s.changeMACLocked(d, a.ID, e.MAC); err != nil {
-					return err
-				}
-				macChanged = a.ID
-			}
 		case siteID != "":
 			if st, ok := d.Sites[siteID]; !ok || st.Removed {
 				return ErrNoSite
@@ -255,10 +343,6 @@ func (s *Service) AssignEquipment(ctx context.Context, id, accountID, siteID str
 		addEqEvent(d, e, store.EqEvAssigned, from, e.Status, "", now)
 		return nil
 	})
-	if err == nil && macChanged != "" {
-		s.runAccountSite(ctx, macChanged)
-	}
-	return err
 }
 
 // returnLocked takes an item off its flat and gives it a new status.

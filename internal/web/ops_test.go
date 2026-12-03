@@ -16,6 +16,7 @@ import (
 
 	"ispbill/internal/alerts"
 	"ispbill/internal/billing"
+	"ispbill/internal/billing/onutest"
 	"ispbill/internal/config"
 	"ispbill/internal/fleet"
 	"ispbill/internal/metrics"
@@ -301,7 +302,7 @@ func TestOutageNoticeButton(t *testing.T) {
 	b := r.joined(t, "Beta Heights", "10.99.0.3", false)
 	r.joined(t, "Alpha Court", "10.99.0.2", true)
 	for i, wa := range []string{"254711000001", "254711000002", ""} {
-		if _, err := r.svc.CreateAccount(billing.AccountInput{SiteID: b.ID, Flat: "Flat " + string(rune('A'+i)), MAC: "AA:BB:CC:00:00:0" + string(rune('1'+i)), WhatsApp: wa}); err != nil {
+		if _, err := onutest.Account(r.svc, billing.AccountInput{SiteID: b.ID, Flat: "Flat " + string(rune('A'+i)), MAC: "AA:BB:CC:00:00:0" + string(rune('1'+i)), WhatsApp: wa}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -340,7 +341,7 @@ func TestAccountWhatsAppForm(t *testing.T) {
 	r := newOpsRig(t)
 	a := r.joined(t, "Alpha Court", "10.99.0.2", true)
 	r.selectSite(t, a.ID)
-	acct, err := r.svc.CreateAccount(billing.AccountInput{SiteID: a.ID, Flat: "Flat 1", MAC: "AA:BB:CC:00:00:01", Phone: "0712345678"})
+	acct, err := onutest.Account(r.svc, billing.AccountInput{SiteID: a.ID, Flat: "Flat 1", MAC: "AA:BB:CC:00:00:01", Phone: "0712345678"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -385,7 +386,7 @@ func TestAccountWhatsAppForm(t *testing.T) {
 func TestWhatsAppWebhookRoutes(t *testing.T) {
 	r := newOpsRig(t)
 	a := r.joined(t, "Alpha Court", "10.99.0.2", true)
-	acct, _ := r.svc.CreateAccount(billing.AccountInput{SiteID: a.ID, Flat: "Flat 1", MAC: "AA:BB:CC:00:00:01", WhatsApp: "0712345678"})
+	acct, _ := onutest.Account(r.svc, billing.AccountInput{SiteID: a.ID, Flat: "Flat 1", MAC: "AA:BB:CC:00:00:01", WhatsApp: "0712345678"})
 	get := func(q string) (int, string) {
 		resp, err := http.Get(r.ts.URL + "/wa/webhook?" + q)
 		if err != nil {

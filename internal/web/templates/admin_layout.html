@@ -78,6 +78,7 @@
 {{define "m_addcustomer"}}<dialog class="modal" id="addcustomer" aria-labelledby="ac-t"><form method="post" action="/admin/accounts/create" class="mcard" data-ajax="customer"><input type="hidden" name="_csrf" value="{{.CSRF}}">
 <header><h2 id="ac-t">Add customer</h2><button type="button" class="ibtn" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
 <div class="f" data-step="form">
+{{template "onu_choose" (dict "ID" "ac-onu" "Name" "equipment_id" "Label" "ONU from the register" "Stock" .Data.ONUStock "Sel" "" "Hint" "Search by serial or MAC. Its WAN MAC becomes the house MAC; the apartment follows its PON port.")}}
 <div class="two"><label class="field half">Name<input name="tenant" autocomplete="off" placeholder="e.g. Jane Wanjiru"></label><label class="field half">Phone<input name="phone" inputmode="tel" autocomplete="off" placeholder="e.g. 0712 345 678"></label></div>
 <div class="two"><label class="field half">Apartment<select name="apartment_id" required data-apt-select><option value="">Choose an apartment</option>{{range .Data.AptOpts}}<option value="{{.ID}}" data-routers="{{range $i, $r := .Routers}}{{if $i}},{{end}}{{$r}}{{end}}" data-address="{{.Address}}" data-subs="{{.Subscribers}}" data-router-names="{{range $i, $r := .RouterNames}}{{if $i}}, {{end}}{{$r}}{{end}}">{{.Name}}</option>{{end}}</select></label>
 <label class="field half">House number<input name="unit" required autocomplete="off" placeholder="e.g. B4"></label></div>
@@ -85,16 +86,18 @@
 <fieldset class="field u-bare"><legend class="u-legend">Plan</legend>
 <div class="pkgs">{{range .Pkgs}}<label class="pkg"><input type="radio" name="package" value="{{.ID}}"><b>{{.Name}}</b><span>{{.SpeedMbps}} Mbps &middot; {{dur .DurationMin}}</span><em>{{kes .PriceKES}}</em></label>{{else}}<p class="muted">No plans yet. <a href="/admin/packages">Create one</a> first.</p>{{end}}</div></fieldset>
 <label class="field" data-router-field>Router<select name="site" data-router-select><option value="">Choose a router</option>{{range .Sites}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select><span class="hint" data-router-hint>Only if the apartment has several routers.</span></label>
-{{if .Data.ONUStock}}<div class="field"><label for="ac-onu">ONU from the register</label><select id="ac-onu" name="equipment_id"><option value="">None: type the MAC below</option>{{range .Data.ONUStock}}<option value="{{.ID}}" data-apts="{{range $i, $a := .ApartmentIDs}}{{if $i}},{{end}}{{$a}}{{end}}" data-mac="{{.MAC}}">{{.Serial}}{{if .Model}} ({{.Model}}){{end}} {{.MAC}}</option>{{end}}</select><small class="muted" data-onu-hint>Its WAN MAC becomes the house MAC; leave the MAC empty. The apartment is preselected from its PON port.</small></div>{{end}}
-<input type="hidden" name="confirm_no_address" value="">
-<div class="field"><label for="ac-mac">MAC address of the ONU</label><input id="ac-mac" name="mac" {{if not .Data.ONUStock}}required {{end}}autocomplete="off" spellcheck="false" placeholder="e.g. AA:BB:CC:DD:EE:FF" class="mono">
-<span class="hint" data-mac-hint>Pick a device this router can see, or paste the MAC.</span><div class="devlist" data-devlist></div></div>
 <label class="ck"><input type="checkbox" name="activate" value="1"><span><b>Activate now</b><small>Gives the first period free. Leave off if they pay by M-Pesa.</small></span></label>
 </div>
 <div class="prov" data-step="status" hidden aria-live="polite"></div>
 <footer data-step="form"><button type="button" class="btn ghost" data-close>Cancel</button><button type="submit" class="btn">Add customer</button></footer>
 <footer data-step="status" hidden><a class="btn ghost" data-view-account href="/admin/accounts">Open customer</a><button type="button" class="btn" data-again>Add another</button></footer>
 </form></dialog>{{end}}
+
+{{/* onu_choose: the ONU chooser. A required select of the in-stock ONUs of the register (serial, WAN MAC, model);
+     apt-picker.js turns it into a searchable pop-up (serial or MAC). Without JS it is a plain select. A house's device
+     is never typed: an ONU that is not in the list is added to the register first. */}}
+{{define "onu_choose"}}<div class="field" data-onu-field><label for="{{.ID}}">{{.Label}}</label><select id="{{.ID}}" name="{{.Name}}"{{if not .Optional}} required{{end}} data-onu-select><option value="">Choose the ONU</option>{{range .Stock}}<option value="{{.ID}}" data-apts="{{range $i, $a := .ApartmentIDs}}{{if $i}},{{end}}{{$a}}{{end}}" data-serial="{{.Serial}}" data-mac="{{.MAC}}" data-model="{{.Model}}"{{if eq .ID $.Sel}} selected{{end}}>{{.Serial}} &middot; {{.MAC}}{{if .Model}} &middot; {{.Model}}{{end}}</option>{{end}}</select>
+{{if .Stock}}<span class="hint">{{.Hint}}</span>{{else}}<span class="hint" role="note">No ONU in stock. <a href="/admin/equipment?tab=onu#add">Add it to the register</a> first.</span>{{end}}</div>{{end}}
 
 {{define "m_addrouter"}}<dialog class="modal" id="addrouter" aria-labelledby="ar-t"><form method="post" action="/admin/routers/create" class="mcard" data-ajax="router"><input type="hidden" name="_csrf" value="{{.CSRF}}">
 <header><h2 id="ar-t">Add router</h2><button type="button" class="ibtn" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>

@@ -201,11 +201,10 @@ type AccountInput struct {
 	// WhatsApp is the tenant's WhatsApp number; WASamePhone copies Phone instead.
 	WhatsApp    string
 	WASamePhone bool
-	// ConfirmNoAddress: the operator confirmed that a device which never asked for an address (seen only at layer 2)
-	// really is the customer's ONU. Without it CreateAccount refuses with ErrConfirmNoAddress.
+	// ConfirmNoAddress is no longer needed: the device is always an ONU of the register. Kept so older callers compile.
 	ConfirmNoAddress bool
-	// EquipmentID: an ONU of the register (in stock) to give the house. Its WAN MAC becomes the house MAC
-	// (MAC may then be empty); a MAC typed as well must be the same.
+	// EquipmentID: the ONU of the register (in stock, with a WAN MAC) given to the house. Required: its WAN MAC
+	// becomes the house MAC. MAC may be empty; a MAC sent as well must be that ONU's MAC.
 	EquipmentID string
 }
 
@@ -286,8 +285,10 @@ func (s *Service) SetWhatsApp(id, raw string, samePhone, optOut bool) error {
 	})
 }
 
-// CreateAccount makes a new account (admin only). The MAC must be unique, the
-// unit must be free in the apartment, and the router must serve the apartment.
+// CreateAccount makes a new account (admin only). The house's device is an ONU of the register, chosen by its id
+// (EquipmentID): it must be in stock and have a WAN MAC, which becomes the house MAC. A MAC sent alone is refused
+// (ErrChooseONU); a MAC sent with the ONU must be that ONU's MAC. The unit must be free in the apartment, and the
+// router must serve the apartment.
 func (s *Service) CreateAccount(in AccountInput) (store.Account, error) {
 	unit := cleanText(in.Unit, 40)
 	if unit == "" {
@@ -296,23 +297,24 @@ func (s *Service) CreateAccount(in AccountInput) (store.Account, error) {
 	if unit == "" {
 		return store.Account{}, errors.New("the house number is required, e.g. B4")
 	}
-	if in.EquipmentID != "" {
-		var eqMAC string
-		s.st.View(func(d *store.Data) { eqMAC = d.Equipment[in.EquipmentID].MAC })
-		if eqMAC == "" {
-			return store.Account{}, errors.New("choose an ONU from the register that has a WAN MAC")
-		}
-		if strings.TrimSpace(in.MAC) != "" {
-			if m, err := NormalizeMAC(in.MAC); err != nil || !strings.EqualFold(m, eqMAC) {
-				return store.Account{}, errors.New("the MAC typed is not the MAC of the chosen ONU")
-			}
-		}
-		in.MAC = eqMAC
+	if strings.TrimSpace(in.EquipmentID) == "" {
+		return store.Account{}, ErrChooseONU
 	}
-	mac, err := NormalizeMAC(in.MAC)
-	if err != nil {
-		return store.Account{}, err
+	var eq store.Equipment
+	var found bool
+	s.st.View(func(d *store.Data) { eq, found = d.Equipment[in.EquipmentID] })
+	if !found || eq.Kind != store.KindONT {
+		return store.Account{}, ErrChooseONU
 	}
+	if eq.MAC == "" {
+		return store.Account{}, errors.New("this ONU has no WAN MAC in the register yet: add it on the ONU first (the MAC the router sees, not the label's)")
+	}
+	if strings.TrimSpace(in.MAC) != "" {
+		if m, err := NormalizeMAC(in.MAC); err != nil || !strings.EqualFold(m, eq.MAC) {
+			return store.Account{}, errors.New("the MAC sent is not the WAN MAC of the chosen ONU: choose the ONU only")
+		}
+	}
+	mac := eq.MAC
 	if s.isRouterMAC(mac) {
 		return store.Account{}, ErrRouterOwnMAC
 	}
@@ -333,22 +335,24 @@ func (s *Service) CreateAccount(in AccountInput) (store.Account, error) {
 		if err := oltMACLocked(d, mac); err != nil {
 			return err
 		}
-		if err := onuMgmtMACLocked(d, mac); err != nil {
-			return err
-		}
 		if other, ok := d.AccountByMAC(mac); ok {
 			return duplicateMAC(d, other, aptID)
 		}
-		if in.EquipmentID == "" && !in.ConfirmNoAddress && neverAskedForAddressLocked(d, siteID, mac) {
-			return ErrConfirmNoAddress
+		e, ok := d.Equipment[in.EquipmentID]
+		if !ok || e.Kind != store.KindONT || !strings.EqualFold(e.MAC, mac) {
+			return ErrChooseONU
+		}
+		if e.Status != store.EqInStock {
+			return fmt.Errorf("ONU %s is %s; only an ONU in stock can be given to a house", e.Serial, strings.ReplaceAll(e.Status, "_", " "))
 		}
 		if err := unitTakenLocked(d, aptID, unit, ""); err != nil {
 			return err
 		}
+		now := s.now()
 		a = store.Account{
 			ID: RandomID(), SiteID: siteID, ApartmentID: aptID, Code: s.uniqueCode(d), Flat: unit, Unit: unit, MAC: mac,
 			Tenant: cleanText(in.Tenant, 60), Phone: phone, Notes: cleanText(in.Notes, 300), WhatsApp: wa,
-			WASamePhone: in.WASamePhone, CreatedAt: s.now(),
+			WASamePhone: in.WASamePhone, CreatedAt: now,
 		}
 		// A flat gets its fixed address now, and the router a task.
 		pl, err := s.PlanFor(d.Sites[siteID])
@@ -361,26 +365,20 @@ func (s *Service) CreateAccount(in AccountInput) (store.Account, error) {
 		d.Accounts[a.ID] = a
 		delete(d.Devices, store.DeviceKey(a.SiteID, mac))
 		s.enqueueLocked(d, a, "account created")
-		if in.EquipmentID != "" {
-			e := d.Equipment[in.EquipmentID]
-			if e.Kind != store.KindONT || e.Status != store.EqInStock {
-				return errors.New("that ONU is not in stock")
-			}
-			from := e.Status
-			e.AccountID, e.SiteID, e.Status, e.InstalledAt, e.UpdatedAt = a.ID, a.SiteID, store.EqInstalled, s.now(), s.now()
-			d.Equipment[e.ID] = e
-			addEqEvent(d, e, store.EqEvAssigned, from, e.Status, "given to a new house", s.now())
-		}
+		from := e.Status
+		e.AccountID, e.SiteID, e.Status, e.InstalledAt, e.UpdatedAt = a.ID, a.SiteID, store.EqInstalled, now, now
+		d.Equipment[e.ID] = e
+		addEqEvent(d, e, store.EqEvAssigned, from, e.Status, "given to a new house", now)
 		return nil
 	})
 	if err == nil {
-		s.log.Info("account created", "site", a.SiteID, "apartment", a.ApartmentID, "code", a.Code, "unit", a.Unit, "mac", a.MAC)
+		s.log.Info("account created", "site", a.SiteID, "apartment", a.ApartmentID, "code", a.Code, "unit", a.Unit, "mac", a.MAC, "onu", eq.Serial)
 	}
 	return a, err
 }
 
 // UpdateAccount edits the unit, tenant, phone and notes. Code and MAC are not
-// touched (use ChangeMAC for an ONT swap); the apartment and router change
+// touched (Replace the ONU: SwapONU); the apartment and router change
 // with MoveToApartment.
 // ValidateAccountEdit checks the fields UpdateAccount would refuse for their own form (no store access), so a
 // caller that does something irreversible first (a move) can refuse the whole request up front.
@@ -422,54 +420,6 @@ func (s *Service) UpdateAccount(id, flat, tenant, phone, notes string) error {
 		d.Accounts[id] = a
 		return nil
 	})
-}
-
-// ChangeMAC moves an account to a new ONT: the flat's lease on the router is
-// rewritten for the new MAC (a queued task, retried until done).
-func (s *Service) ChangeMAC(ctx context.Context, id, rawMAC string) error {
-	mac, err := NormalizeMAC(rawMAC)
-	if err != nil {
-		return err
-	}
-	if s.isRouterMAC(mac) {
-		return ErrRouterOwnMAC
-	}
-	err = s.st.Update(func(d *store.Data) error {
-		a, ok := d.Accounts[id]
-		if !ok {
-			return ErrNotFound
-		}
-		if err := oltMACLocked(d, mac); err != nil {
-			return err
-		}
-		if err := onuMgmtMACLocked(d, mac); err != nil {
-			return err
-		}
-		if other, ok := d.AccountByMAC(mac); ok && other.ID != id {
-			return duplicateMAC(d, other, a.ApartmentID)
-		}
-		if strings.EqualFold(a.MAC, mac) && !a.MACConflict {
-			return store.ErrNoChange
-		}
-		// Writing a MAC always puts the account back under the uniqueness
-		// rule (clears a migration's MACConflict flag). The same MAC on a
-		// flagged account is a re-check: it clears the flag if the MAC is
-		// free (checked above) and was refused otherwise.
-		msg := fmt.Sprintf("%s: ONT MAC changed %s -> %s", a.Flat, a.MAC, mac)
-		if strings.EqualFold(a.MAC, mac) {
-			msg = fmt.Sprintf("%s: ONT MAC %s checked, no other house uses it", a.Flat, mac)
-		}
-		d.AddEvent(store.Event{Time: s.now(), SiteID: a.SiteID, Kind: "info", AccountID: id, Msg: msg})
-		a.MAC, a.MACConflict = mac, false
-		d.Accounts[id] = a
-		delete(d.Devices, store.DeviceKey(a.SiteID, mac))
-		s.enqueueLocked(d, a, "MAC changed")
-		return nil
-	})
-	if err == nil {
-		s.runAccountSite(ctx, id)
-	}
-	return err
 }
 
 // SetSuspended suspends or unsuspends an account. Suspending puts the flat's

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"ispbill/internal/acs"
+	"ispbill/internal/billing/onutest"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -166,9 +167,9 @@ func (m *multi) selectSite(t *testing.T, id string) {
 func TestAdminSwitcherFiltersLists(t *testing.T) {
 	m := newMulti(t)
 	A, B := m.addSite(t, "Alpha"), m.addSite(t, "Beta")
-	m.svc.CreateAccount(billing.AccountInput{SiteID: A.ID, Flat: "Flat A1", MAC: "AA:BB:CC:00:00:01"})
-	m.svc.CreateAccount(billing.AccountInput{SiteID: B.ID, Flat: "Flat B1", MAC: "AA:BB:CC:00:00:0B"})
-	m.svc.CreateAccount(billing.AccountInput{SiteID: B.ID, Flat: "Flat B2", MAC: "AA:BB:CC:00:00:02"})
+	onutest.Account(m.svc, billing.AccountInput{SiteID: A.ID, Flat: "Flat A1", MAC: "AA:BB:CC:00:00:01"})
+	onutest.Account(m.svc, billing.AccountInput{SiteID: B.ID, Flat: "Flat B1", MAC: "AA:BB:CC:00:00:0B"})
+	onutest.Account(m.svc, billing.AccountInput{SiteID: B.ID, Flat: "Flat B2", MAC: "AA:BB:CC:00:00:02"})
 
 	html := m.adminGet(t, "/admin/accounts") // no cookie, two buildings: all
 	for _, f := range []string{"House A1", "House B1", "House B2", "<th>Router</th>"} {
@@ -202,7 +203,7 @@ func TestAdminSwitcherFiltersLists(t *testing.T) {
 func TestMoveAccountThroughTheAdmin(t *testing.T) {
 	m := newMulti(t)
 	A, B := m.addSite(t, "Alpha"), m.addSite(t, "Beta")
-	a, _ := m.svc.CreateAccount(billing.AccountInput{SiteID: A.ID, Flat: "Flat 1", MAC: "AA:BB:CC:00:00:09"})
+	a, _ := onutest.Account(m.svc, billing.AccountInput{SiteID: A.ID, Flat: "Flat 1", MAC: "AA:BB:CC:00:00:09"})
 	// Router moves stay inside the apartment: Beta must serve it first.
 	if err := m.svc.LinkRouter(a.ApartmentID, B.ID); err != nil {
 		t.Fatal(err)

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -481,24 +480,15 @@ func (s *Server) adminAccountONURefresh(w http.ResponseWriter, r *http.Request) 
 	s.back(w, r, s.accountURL(id), msgOr(err, "Asked the ONU to report its Wi-Fi."))
 }
 
-// onuStock lists the ONUs of the register that can be given to a new house: in stock, with a WAN MAC.
-// onuStockItem is an in-stock ONU with the apartments its PON port serves (for the Add customer dialog to preselect).
-type onuStockItem struct {
-	store.Equipment
-	ApartmentIDs []string
-}
+// onuStock lists the ONUs of the register that can be given to a house: in stock, with a WAN MAC, each with the
+// apartments its PON port serves (for the Add customer dialog to preselect).
+func (s *Server) onuStock() []billing.ONUChoice { return s.svc.ONUStock("") }
 
-func (s *Server) onuStock() []onuStockItem {
-	var out []onuStockItem
-	s.st.View(func(d *store.Data) {
-		for _, e := range d.Equipment {
-			if e.Kind == store.KindONT && e.Status == store.EqInStock && e.MAC != "" {
-				out = append(out, onuStockItem{e, billing.ONUApartmentIDs(d, e)})
-			}
-		}
-	})
-	sort.Slice(out, func(i, j int) bool { return out[i].Serial < out[j].Serial })
-	return out
+// acsAutoLink asks the ACS to link the router's ONUs again (after a house got another ONU).
+func (s *Server) acsAutoLink(siteID string) {
+	if s.acs != nil {
+		s.acs.AutoLinkSite(siteID)
+	}
 }
 
 func (s *Server) adminAccountSwapONU(w http.ResponseWriter, r *http.Request) {
@@ -530,7 +520,7 @@ func (s *Server) adminONUInventory(w http.ResponseWriter, r *http.Request) {
 		s.back(w, r, to, "Error: "+err.Error())
 		return
 	}
-	if v.AccountID != "" {
+	if v.AccountID != "" && e.Status != store.EqInstalled { // SaveEquipment installs it at the house that has its WAN MAC
 		if a, ok := s.svc.GetAccount(v.AccountID); ok && strings.EqualFold(a.MAC, e.MAC) {
 			err = s.svc.AssignEquipment(r.Context(), e.ID, a.ID, "", false)
 		}
@@ -553,5 +543,5 @@ func (s *Server) adminONUUseMAC(w http.ResponseWriter, r *http.Request) {
 			s.acs.AutoLinkSite(a.SiteID)
 		}
 	}
-	s.back(w, r, to, msgOr(err, "The house now uses the MAC the ONU reported."))
+	s.back(w, r, to, msgOr(err, "The ONU in the register and the house now use the MAC the ONU reported."))
 }

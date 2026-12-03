@@ -21,7 +21,7 @@ func (e *env) apt(t *testing.T, name string, sites ...string) store.Apartment {
 
 func (e *env) unitAt(t *testing.T, apt store.Apartment, site, unit, mac string) store.Account {
 	t.Helper()
-	a, err := e.svc.CreateAccount(AccountInput{ApartmentID: apt.ID, SiteID: site, Unit: unit, MAC: mac})
+	a, err := testAcct(e.svc, AccountInput{ApartmentID: apt.ID, SiteID: site, Unit: unit, MAC: mac})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestUnitIsUniquePerApartmentAmongOpenAccounts(t *testing.T) {
 	two := e.apt(t, "Tower Two", b)
 	a := e.unitAt(t, one, "", "B4", mac1)
 	var taken *UnitTakenError
-	if _, err := e.svc.CreateAccount(AccountInput{ApartmentID: one.ID, Unit: " b4 ", MAC: macA}); !errors.As(err, &taken) || !errors.Is(err, store.ErrDuplicateUnit) {
+	if _, err := testAcct(e.svc, AccountInput{ApartmentID: one.ID, Unit: " b4 ", MAC: macA}); !errors.As(err, &taken) || !errors.Is(err, store.ErrDuplicateUnit) {
 		t.Fatalf("same unit, other case: %v", err)
 	}
 	// Another apartment may use the same label, even on the same router.
@@ -107,10 +107,10 @@ func TestRouterOfAnAccountMustServeItsApartment(t *testing.T) {
 	c, _ := e.addSite(t, "Block C")
 	big := e.apt(t, "Big Tower", e.site, b)
 	// Two routers: the router must be named, and must be one of the apartment's.
-	if _, err := e.svc.CreateAccount(AccountInput{ApartmentID: big.ID, Unit: "1", MAC: mac1}); !errors.Is(err, ErrChooseRouter) {
+	if _, err := testAcct(e.svc, AccountInput{ApartmentID: big.ID, Unit: "1", MAC: mac1}); !errors.Is(err, ErrChooseRouter) {
 		t.Fatalf("%v", err)
 	}
-	if _, err := e.svc.CreateAccount(AccountInput{ApartmentID: big.ID, SiteID: c, Unit: "1", MAC: mac1}); !errors.Is(err, ErrRouterNotLinked) {
+	if _, err := testAcct(e.svc, AccountInput{ApartmentID: big.ID, SiteID: c, Unit: "1", MAC: mac1}); !errors.Is(err, ErrRouterNotLinked) {
 		t.Fatalf("%v", err)
 	}
 	if a := e.unitAt(t, big, b, "1", mac1); a.SiteID != b || a.ApartmentID != big.ID {
@@ -123,7 +123,7 @@ func TestRouterOfAnAccountMustServeItsApartment(t *testing.T) {
 	}
 	// No router at all.
 	none := e.apt(t, "Empty")
-	if _, err := e.svc.CreateAccount(AccountInput{ApartmentID: none.ID, Unit: "1", MAC: macB2}); !errors.Is(err, ErrApartmentNoRoute) {
+	if _, err := testAcct(e.svc, AccountInput{ApartmentID: none.ID, Unit: "1", MAC: macB2}); !errors.Is(err, ErrApartmentNoRoute) {
 		t.Fatalf("%v", err)
 	}
 	// A router serves several apartments.
@@ -298,12 +298,12 @@ func TestAttachAndCreateRefuseAMACOfAnotherBuilding(t *testing.T) {
 	if got := e.get(nine); got.MAC != macC {
 		t.Fatal("MAC changed despite the refusal")
 	}
-	_, err = e.svc.CreateFromDevice(ctx, DeviceAccountInput{SiteID: b, MAC: macA, Unit: "Flat 10"})
+	_, err = testFromDevice(e.svc, ctx, DeviceAccountInput{SiteID: b, MAC: macA, Unit: "Flat 10"})
 	if !errors.Is(err, ErrMACOtherBuilding) {
 		t.Fatalf("create: %v", err)
 	}
 	// In the same apartment it is the ordinary duplicate.
-	_, err = e.svc.CreateAccount(AccountInput{SiteID: e.site, Unit: "Flat 5", MAC: macA})
+	_, err = testAcct(e.svc, AccountInput{SiteID: e.site, Unit: "Flat 5", MAC: macA})
 	if !errors.Is(err, ErrDuplicateMAC) || errors.Is(err, ErrMACOtherBuilding) {
 		t.Fatalf("same building: %v", err)
 	}

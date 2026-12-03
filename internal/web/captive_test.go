@@ -18,6 +18,7 @@ import (
 
 	"ispbill/internal/authn"
 	"ispbill/internal/billing"
+	"ispbill/internal/billing/onutest"
 	"ispbill/internal/config"
 	"ispbill/internal/metrics"
 	"ispbill/internal/payments"
@@ -151,7 +152,7 @@ func newCaptiveCfg(t *testing.T, mpesaOn bool, mod func(*config.Config)) *captiv
 	c.rt.SeedRow("/interface/bridge", routeros.Row{"name": "br-customers", "comment": "odin: customer bridge"})
 	c.setPeer(site.ID, capWANIP)
 
-	c.acct, err = svc.CreateAccount(billing.AccountInput{ApartmentID: apt, SiteID: site.ID, Flat: "Flat 4B", MAC: "AA:BB:CC:11:22:33", Tenant: "Wanjiru", Phone: "0712 345 678"})
+	c.acct, err = onutest.Account(svc, billing.AccountInput{ApartmentID: apt, SiteID: site.ID, Flat: "Flat 4B", MAC: "AA:BB:CC:11:22:33", Tenant: "Wanjiru", Phone: "0712 345 678"})
 	if err != nil {
 		t.Fatal(err)
 	}

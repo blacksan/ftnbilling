@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"ispbill/internal/billing"
+	"ispbill/internal/billing/onutest"
 	"ispbill/internal/store"
 )
 
@@ -70,7 +71,7 @@ func TestAPIApartmentsCRUDAndContacts(t *testing.T) {
 		t.Fatalf("two routers: %v", rt)
 	}
 	// Unlinking refused while open accounts of the apartment are on the router.
-	a, err := r.svc.CreateAccount(billing.AccountInput{ApartmentID: id, SiteID: r.B.ID, Unit: "B4", MAC: "AA:BB:CC:00:A1:01"})
+	a, err := onutest.Account(r.svc, billing.AccountInput{ApartmentID: id, SiteID: r.B.ID, Unit: "B4", MAC: "AA:BB:CC:00:A1:01"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +199,7 @@ func TestAdminApartmentPages(t *testing.T) {
 		t.Errorf("bad phone accepted: %s", loc)
 	}
 	// List shows flats and the nav tab.
-	m.svc.CreateAccount(billing.AccountInput{ApartmentID: id, Unit: "B4", MAC: "AA:BB:CC:00:C1:01"})
+	onutest.Account(m.svc, billing.AccountInput{ApartmentID: id, Unit: "B4", MAC: "AA:BB:CC:00:C1:01"})
 	list := m.adminGet(t, "/admin/apartments")
 	if !strings.Contains(list, "MG One Central") || !strings.Contains(list, `href="/admin/apartments"`) || !strings.Contains(list, "0 / 1") {
 		t.Errorf("list: missing name, nav or flats")
@@ -229,7 +230,7 @@ func TestAdminApartmentPages(t *testing.T) {
 func TestAdminDevicesBelongsToAndMove(t *testing.T) {
 	m := newMulti(t)
 	A, B := m.addSite(t, "Alpha"), m.addSite(t, "Beta")
-	acct, err := m.svc.CreateAccount(billing.AccountInput{SiteID: A.ID, Flat: "A-1", Tenant: "Wanjiru", MAC: "AA:BB:CC:00:D1:01"})
+	acct, err := onutest.Account(m.svc, billing.AccountInput{SiteID: A.ID, Flat: "A-1", Tenant: "Wanjiru", MAC: "AA:BB:CC:00:D1:01"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -253,7 +254,7 @@ func TestAdminDevicesBelongsToAndMove(t *testing.T) {
 		t.Fatalf("account not moved: %+v", got)
 	}
 	// Attach from the form is refused the same way for another customer's MAC.
-	other, _ := m.svc.CreateAccount(billing.AccountInput{SiteID: A.ID, Flat: "A-2", MAC: "AA:BB:CC:00:D1:02"})
+	other, _ := onutest.Account(m.svc, billing.AccountInput{SiteID: A.ID, Flat: "A-2", MAC: "AA:BB:CC:00:D1:02"})
 	if l := m.adminPost(t, "/admin/devices/attach", url.Values{"site": {A.ID}, "mac": {got.MAC}, "account": {other.ID}}); !strings.Contains(l, "Error") {
 		t.Errorf("attach a MAC of another apartment: %s", l)
 	}
@@ -463,7 +464,7 @@ func TestAdminAccountsNameOnTopPlaceBelow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := m.svc.CreateAccount(billing.AccountInput{ApartmentID: apt.ID, SiteID: A.ID, Unit: "A-1", Tenant: "Wanjiru", MAC: "AA:BB:CC:00:D1:02"})
+	a, err := onutest.Account(m.svc, billing.AccountInput{ApartmentID: apt.ID, SiteID: A.ID, Unit: "A-1", Tenant: "Wanjiru", MAC: "AA:BB:CC:00:D1:02"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -483,7 +484,7 @@ func TestAccountDetailsKeepHouseNumberAndApartmentCardIsOnlyPlace(t *testing.T) 
 	m := newMulti(t)
 	A := m.addSite(t, "Alpha")
 	m.addSite(t, "Beta")
-	acct, err := m.svc.CreateAccount(billing.AccountInput{SiteID: A.ID, Flat: "A-1", Tenant: "Wanjiru", MAC: "AA:BB:CC:00:E1:01"})
+	acct, err := onutest.Account(m.svc, billing.AccountInput{SiteID: A.ID, Flat: "A-1", Tenant: "Wanjiru", MAC: "AA:BB:CC:00:E1:01"})
 	if err != nil {
 		t.Fatal(err)
 	}

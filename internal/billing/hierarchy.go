@@ -171,7 +171,15 @@ func (s *Service) Tree(siteOK func(siteID string) bool) EquipmentTree {
 			for _, o := range d.UnplacedOLTs() {
 				t.UnplacedOLTs = append(t.UnplacedOLTs, olt(o))
 			}
-			for _, e := range d.UnplacedONUs() {
+		}
+		// An ONU with no OLT recorded yet is listed by its own router (an installed one: its house's router), so a
+		// view of one router still shows where its houses' ONUs are.
+		for _, e := range d.UnplacedONUs() {
+			site := e.SiteID
+			if a, ok := d.Accounts[e.AccountID]; ok && e.AccountID != "" {
+				site = a.SiteID
+			}
+			if siteOK == nil || siteOK(site) {
 				t.UnplacedONUs = append(t.UnplacedONUs, onu(e))
 			}
 		}

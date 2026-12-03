@@ -16,6 +16,7 @@ import (
 	"ispbill/internal/acs"
 	"ispbill/internal/authn"
 	"ispbill/internal/billing"
+	"ispbill/internal/billing/onutest"
 	"ispbill/internal/config"
 	"ispbill/internal/metrics"
 	"ispbill/internal/payments"
@@ -152,6 +153,23 @@ func aptOf(t *testing.T, st *store.Store, siteID string) string {
 	return id
 }
 
+// fillONU makes a test's typed MAC the ONU of the register it names, as a person does under the register rule: the
+// ONU is added to the register (or the one with that MAC is used) and chosen. A form that sends "raw" is left as it
+// is (the tests of the refusal itself).
+func fillONU(svc *billing.Service, path string, f url.Values) {
+	if f == nil || f.Get("raw") == "1" || f.Get("mac") == "" || f.Get("equipment_id") != "" {
+		return
+	}
+	switch path {
+	case "/admin/accounts/create", "/admin/devices/create":
+		if id, err := onutest.ONU(svc, f.Get("mac")); err == nil {
+			f.Set("equipment_id", id)
+		}
+	case "/admin/devices/attach", "/admin/registrations/approve":
+		_, _ = onutest.ONU(svc, f.Get("mac")) // the device seen is an ONU of the register
+	}
+}
+
 // fillApartment adds the apartment of the form's router (or of the only
 // apartment there is) to an add-customer post, as the form's select would.
 func fillApartment(st *store.Store, path string, f url.Values) {
@@ -192,6 +210,7 @@ func (a *app) admin(method, path string, form url.Values) *http.Response {
 		}
 		form.Set("_csrf", a.br.CSRF)
 		fillApartment(a.st, path, form)
+		fillONU(a.svc, path, form)
 		rd = strings.NewReader(form.Encode())
 	}
 	req, _ := http.NewRequest(method, a.ts.URL+path, rd)
@@ -326,11 +345,30 @@ func TestUnregisteredDeviceCanBecomeOrAttachToAnAccount(t *testing.T) {
 	a := newApp(t, true)
 	a.svc.NoteDevice(a.site, "AA:BB:CC:DD:EE:77", "10.5.50.9", "portal")
 	list := a.adminGet(t, "/admin/devices")
-	if !strings.Contains(list, "AA:BB:CC:DD:EE:77") || !strings.Contains(list, "10.5.50.9") || !strings.Contains(list, `data-open="addcustomer"`) || !strings.Contains(list, "Attach") {
+	// A device the register does not know: its one action is Add to the register (the Add ONU dialog with its MAC).
+	if !strings.Contains(list, "AA:BB:CC:DD:EE:77") || !strings.Contains(list, "10.5.50.9") || !strings.Contains(list, "add_mac=AA%3aBB%3aCC%3aDD%3aEE%3a77") ||
+		strings.Contains(list, `data-open="addcustomer" data-site`) || strings.Contains(list, `u-inflex">Give to a house`) {
 		t.Fatalf("unregistered list: %s", list)
 	}
-	// One click: create an account for the MAC.
-	loc := a.adminPost(t, "/admin/devices/create", url.Values{"mac": {"AA:BB:CC:DD:EE:77"}, "flat": {"Flat 3B"}})
+	if loc := a.adminPost(t, "/admin/devices/create", url.Values{"mac": {"AA:BB:CC:DD:EE:77"}, "flat": {"Flat 3B"}, "raw": {"1"}}); !strings.Contains(loc, "Error") {
+		t.Fatalf("a typed MAC made a house: %s", loc)
+	}
+	// The Add ONU dialog opens prefilled; once saved, the page offers Add a subscriber with this ONU.
+	if p := a.adminGet(t, "/admin/equipment?tab=onu&add_mac=AA:BB:CC:DD:EE:77"); !strings.Contains(p, `name="mac" value="AA:BB:CC:DD:EE:77"`) {
+		t.Fatal("Add ONU is not prefilled with the device's MAC")
+	}
+	loc := a.adminPost(t, "/admin/equipment/save", url.Values{"kind": {"ont"}, "serial": {"NEW77"}, "mac": {"AA:BB:CC:DD:EE:77"}})
+	if !strings.Contains(loc, "offer=1") {
+		t.Fatalf("save: %s", loc)
+	}
+	if p := a.adminGet(t, strings.Split(loc, "&msg=")[0]); !strings.Contains(p, "Add a subscriber with this ONU") || !strings.Contains(p, `data-open="addcustomer" data-equipment="`) {
+		t.Fatal("the saved ONU's page does not offer Add a subscriber with this ONU")
+	}
+	if l := a.adminGet(t, "/admin/devices"); !strings.Contains(l, "Add a subscriber with this ONU") || !strings.Contains(l, `u-inflex">Give to a house`) {
+		t.Fatalf("the device is now an ONU of the register: %s", l)
+	}
+	// One click: create an account for the ONU.
+	loc = a.adminPost(t, "/admin/devices/create", url.Values{"mac": {"AA:BB:CC:DD:EE:77"}, "flat": {"Flat 3B"}})
 	if !strings.Contains(loc, "/admin/accounts/view?code=") || !strings.Contains(loc, "Account created") {
 		t.Fatal(loc)
 	}

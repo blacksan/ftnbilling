@@ -34,7 +34,7 @@ func TestPossibleOLTIsClassifiedCountedAndNeverAttached(t *testing.T) {
 	if n := e.svc.UnregisteredOnline(nil); n != 1 {
 		t.Fatalf("a possible OLT is a new device to look at: count %d", n)
 	}
-	_, err := e.svc.CreateAccount(AccountInput{ApartmentID: apt.ID, SiteID: e.site, Unit: "P1", MAC: macPossible})
+	_, err := testAcct(e.svc, AccountInput{ApartmentID: apt.ID, SiteID: e.site, Unit: "P1", MAC: macPossible})
 	if !errors.Is(err, ErrOLTMAC) {
 		t.Fatalf("a possible OLT's MAC was accepted for a customer: %v", err)
 	}

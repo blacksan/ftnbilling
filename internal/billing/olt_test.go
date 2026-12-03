@@ -85,7 +85,7 @@ func TestSaveOLTValidationAndMACUniqueness(t *testing.T) {
 		}
 	}
 	// an ONT item with the OLT's MAC is refused by the register, an OLT with a house's MAC is refused too
-	if _, err := e.svc.SaveEquipment(EquipmentInput{Kind: "ont", Serial: "z", MAC: macOLT}); !errors.Is(err, ErrDuplicateEquipmentMAC) {
+	if _, err := e.svc.SaveEquipment(EquipmentInput{Kind: "ont", Serial: "z", MAC: macOLT}); !errors.Is(err, ErrOLTMAC) {
 		t.Fatalf("ONT with the OLT's MAC: %v", err)
 	}
 	e.unitAt(t, aptA, e.site, "H1", macA)
@@ -132,7 +132,7 @@ func TestPONMappingAndONUPlacementWarnings(t *testing.T) {
 	if ids := e.svc.PlacementOf(onu.ID).ApartmentIDs; len(ids) != 1 || ids[0] != aptA.ID {
 		t.Fatalf("preselect %v", ids)
 	}
-	a, err := e.svc.CreateAccount(AccountInput{ApartmentID: aptA.ID, SiteID: e.site, Unit: "A1", EquipmentID: onu.ID})
+	a, err := testAcct(e.svc, AccountInput{ApartmentID: aptA.ID, SiteID: e.site, Unit: "A1", EquipmentID: onu.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,12 +167,12 @@ func TestAccountsRefuseAnOLTMAC(t *testing.T) {
 	apt := e.apt(t, "MG One", e.site)
 	e.olt(t, OLTInput{Name: "Block A OLT", MAC: macOLT, RouterPort: "ether3"})
 	var oe *OLTMACError
-	_, err := e.svc.CreateAccount(AccountInput{ApartmentID: apt.ID, SiteID: e.site, Unit: "X1", MAC: macOLT})
+	_, err := testAcct(e.svc, AccountInput{ApartmentID: apt.ID, SiteID: e.site, Unit: "X1", MAC: macOLT})
 	if !errors.Is(err, ErrOLTMAC) || !errors.As(err, &oe) || err.Error() != "That MAC belongs to OLT Block A OLT" {
 		t.Fatalf("create: %v", err)
 	}
 	h := e.unitAt(t, apt, e.site, "X2", macA)
-	if err := e.svc.ChangeMAC(ctx, h.ID, macOLT); !errors.Is(err, ErrOLTMAC) {
+	if err := testChangeMAC(e.svc, ctx, h.ID, macOLT); !errors.Is(err, ErrOLTMAC) {
 		t.Fatalf("change: %v", err)
 	}
 	if _, err := e.svc.AttachDevice(ctx, e.site, macOLT, h.ID); !errors.Is(err, ErrOLTMAC) {
@@ -200,7 +200,7 @@ func TestAccountsRefuseAnOLTMAC(t *testing.T) {
 		}
 		return nil
 	})
-	if _, err := e.svc.CreateAccount(AccountInput{ApartmentID: apt.ID, SiteID: e.site, Unit: "X3", MAC: macOLT}); err != nil {
+	if _, err := testAcct(e.svc, AccountInput{ApartmentID: apt.ID, SiteID: e.site, Unit: "X3", MAC: macOLT}); err != nil {
 		t.Fatalf("retired OLT still blocks: %v", err)
 	}
 }
@@ -246,7 +246,9 @@ func TestClassificationOfNewDevices(t *testing.T) {
 	}
 }
 
-func TestCreateCustomerOnABridgeOnlyDeviceNeedsConfirmation(t *testing.T) {
+// A bridge-only device (it never asked for an address) used to need a confirmation. Under the register rule the
+// question is gone: nothing is made from a MAC alone, and an ONU of the register needs no confirmation.
+func TestCreateCustomerOnABridgeOnlyDeviceNeedsTheRegister(t *testing.T) {
 	e := newEnv(t)
 	e.ipoe(t, store.AccessIPoE)
 	apt := e.apt(t, "MG One", e.site)
@@ -254,22 +256,23 @@ func TestCreateCustomerOnABridgeOnlyDeviceNeedsConfirmation(t *testing.T) {
 	e.dynLease(macHuawei, "10.5.50.11", "HG8010H", "bound")
 	e.reconcile(t)
 	ctx := context.Background()
-	in := AddCustomerInput{ApartmentID: apt.ID, SiteID: e.site, Unit: "C1", MAC: macThinkPad}
-	_, _, err := e.svc.CreateCustomer(ctx, in)
-	if !errors.Is(err, ErrConfirmNoAddress) {
-		t.Fatalf("want the confirmation error, got %v", err)
+	in := AddCustomerInput{ApartmentID: apt.ID, SiteID: e.site, Unit: "C1", MAC: macThinkPad, ConfirmNoAddress: true}
+	if _, _, err := e.svc.CreateCustomer(ctx, in); !errors.Is(err, ErrChooseONU) {
+		t.Fatalf("a MAC alone, even confirmed: %v", err)
+	}
+	if _, err := e.svc.CreateFromDevice(ctx, DeviceAccountInput{ApartmentID: apt.ID, SiteID: e.site, Unit: "C1", MAC: macThinkPad}); !errors.Is(err, ErrONUNotInRegister) {
+		t.Fatalf("a device the register does not know: %v", err)
 	}
 	e.svc.st.View(func(d *store.Data) {
 		if _, ok := d.AccountByMAC(macThinkPad); ok {
-			t.Fatal("an account was made without the confirmation")
+			t.Fatal("an account was made from a typed MAC")
 		}
 	})
-	in.ConfirmNoAddress = true
-	if _, _, err := e.svc.CreateCustomer(ctx, in); err != nil {
-		t.Fatalf("confirmed: %v", err)
+	// in the register: no confirmation needed
+	if _, _, err := testCust(e.svc, ctx, AddCustomerInput{ApartmentID: apt.ID, SiteID: e.site, Unit: "C1", MAC: macThinkPad}); err != nil {
+		t.Fatalf("register ONU: %v", err)
 	}
-	// a device that asked for an address needs no confirmation
-	if _, _, err := e.svc.CreateCustomer(ctx, AddCustomerInput{ApartmentID: apt.ID, SiteID: e.site, Unit: "C2", MAC: macHuawei}); err != nil {
+	if _, _, err := testCust(e.svc, ctx, AddCustomerInput{ApartmentID: apt.ID, SiteID: e.site, Unit: "C2", MAC: macHuawei}); err != nil {
 		t.Fatalf("lease device: %v", err)
 	}
 }
@@ -284,7 +287,7 @@ func TestEquipmentTreeShape(t *testing.T) {
 	onu1, _ := e.svc.SaveEquipment(EquipmentInput{Kind: "ont", Serial: "Z1", MAC: macONU, SetPlacement: true, OLTID: o.ID, PONPort: 1})
 	e.svc.SaveEquipment(EquipmentInput{Kind: "ont", Serial: "Z2", MAC: macB, SetPlacement: true, OLTID: o.ID})
 	e.svc.SaveEquipment(EquipmentInput{Kind: "ont", Serial: "Z3", MAC: macC})
-	if _, err := e.svc.CreateAccount(AccountInput{ApartmentID: aptA.ID, SiteID: e.site, Unit: "A1", Tenant: "Jane", EquipmentID: onu1.ID}); err != nil {
+	if _, err := testAcct(e.svc, AccountInput{ApartmentID: aptA.ID, SiteID: e.site, Unit: "A1", Tenant: "Jane", EquipmentID: onu1.ID}); err != nil {
 		t.Fatal(err)
 	}
 	tr := e.svc.Tree(nil)
@@ -384,6 +387,11 @@ func TestAccountOnAnOLTMACIsWarnedNotBlocked(t *testing.T) {
 	// order 1: the house first, then an OLT item that the old SaveEquipment let through (written straight to the store)
 	h1 := e.unitAt(t, apt, e.site, "D56552", macOLT)
 	if err := e.svc.st.Update(func(d *store.Data) error {
+		for k, x := range d.Equipment { // a house of those days had no ONU in the register
+			if x.MAC == macOLT {
+				delete(d.Equipment, k)
+			}
+		}
 		d.Equipment["legacy"] = store.Equipment{ID: "legacy", Kind: store.KindOLT, Name: "Block A OLT", MAC: macOLT, Status: store.EqInstalled, SiteID: e.site}
 		return nil
 	}); err != nil {
@@ -411,7 +419,7 @@ func TestAccountOnAnOLTMACIsWarnedNotBlocked(t *testing.T) {
 		}
 	})
 	// the account is still served: Replace the ONT fixes it
-	if err := e.svc.ChangeMAC(context.Background(), h1.ID, macONU); err != nil {
+	if err := testChangeMAC(e.svc, context.Background(), h1.ID, macONU); err != nil {
 		t.Fatal(err)
 	}
 	check(0)

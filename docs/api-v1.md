@@ -56,9 +56,9 @@ Read:
 Write (role operator/owner):
 | Path | Body | Result |
 |---|---|---|
-| POST `/accounts` | `{site_id,flat,mac,tenant?,phone?,notes?}` | 201 `Account`; 409 `mac_in_use`/`flat_in_use` |
+| POST `/accounts` | `{apartment_id,unit,equipment_id,mac?,tenant?,phone?,notes?}`: `equipment_id` (an in-stock ONU of the register with a WAN MAC) is required; its WAN MAC becomes the house MAC. A `mac` sent alone is refused; one sent with `equipment_id` must be that ONU's MAC | 201 `Account`; 400 `validation_failed` with `message` and `fields.equipment_id` and `fields.mac` = "Choose the ONU from the register. If it is not there yet, add it to the register first."; 409 `mac_in_use`/`flat_in_use` |
 | PATCH `/accounts/{id}` | `{flat?,tenant?,phone?,notes?}` | `Account` |
-| PUT `/accounts/{id}/mac` | `{mac}` | `Account`; 409 `mac_in_use`; 400 `validation_failed` |
+| PUT `/accounts/{id}/mac` | `{equipment_id, mac?}`: the house gets another ONU of the register (the same as `POST /accounts/{id}/onu/swap` with the old ONU `returned`). A typed `mac` alone is refused | `Account`; 400 `validation_failed` (the register rule, as above); 409 `mac_in_use` |
 | POST `/accounts/{id}/suspend`, `/unsuspend` | – | `Account` |
 | POST `/accounts/{id}/package` | `{package_id,keep_time?}` (default `true`: keep the paid time; `false` starts the new package fresh from now) | `Account` |
 | POST `/accounts/{id}/extend` | `{package_id,note?,force?}` | `Account`; 409 `lower_plan_active` (this is also "activate") |
@@ -89,10 +89,12 @@ Supersedes the `GET /unregistered` row above. `GET /unregistered?site=&online=` 
 |---|---|---|
 | POST `/sites/{id}/unregistered/refresh` | – | 202 `{queued:true}` |
 | POST `/unregistered/attach` | `{site_id,mac,account_id}` | `Account`; 409 `mac_in_use` (details name the owning flat) |
-| POST `/unregistered/create` | `{site_id,mac,flat,tenant?,phone?,package_id?,activate?}` (a package is only the plan; `activate:true` grants its first period free, like `POST /accounts`) | 201 `Account`; 409 `mac_in_use` / `flat_in_use` |
+| POST `/unregistered/create` | `{site_id,mac,flat,tenant?,phone?,package_id?,activate?,equipment_id?}` (a package is only the plan; `activate:true` grants its first period free, like `POST /accounts`). The device must be an ONU of the register (its `equipment_id`, or the register ONU whose WAN MAC is `mac`) | 201 `Account`; 400 `validation_failed` "This device is not an ONU in stock in the register..." for a device the register does not know; 409 `mac_in_use` / `flat_in_use` |
 | POST `/unregistered/dismiss` | `{site_id,mac}` | 204 |
 
-`attach` goes through the same rule as `PUT /accounts/{id}/mac`: one MAC can never be on more than one open account in any router.
+`attach` replaces the house's ONU with the device, which must be an in-stock ONU of the register (400 `validation_failed` otherwise); one MAC can never be on more than one open account in any router.
+
+**The register rule (2026-12):** a house's MAC is always the WAN MAC of an ONU of the equipment register installed at that house. No call puts a typed MAC on a house; `confirm_no_address` is ignored. The ONU chooser reads `GET /equipment?assignable=1&q=` (in-stock ONUs with a WAN MAC, by serial; `q` matches part of a serial, the model or the MAC with or without separators, any case). A wrong MAC is corrected on the ONU in the register (the web ONU page): the house follows. A register MAC is unique (400 names the other item) and is never a router's or an OLT's MAC.
 
 ## Addendum J: assumptions fixed by the server (v2)
 

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"ispbill/internal/billing"
+	"ispbill/internal/billing/onutest"
 	"ispbill/internal/config"
 	"ispbill/internal/store"
 )
@@ -34,11 +35,11 @@ func TestSameUnitInTwoApartmentsOfOneRouterIsAskedNotGuessed(t *testing.T) {
 	m, R, _ := wgRig(t, "Riverside")
 	p1 := aptOf(t, m.st, R.ID)
 	p2 := apartmentFor(t, m.st, R.ID, "Riverside Annex")
-	a1, err := m.svc.CreateAccount(billing.AccountInput{ApartmentID: p1, SiteID: R.ID, Unit: "A1", MAC: "AA:BB:CC:00:E1:01"})
+	a1, err := onutest.Account(m.svc, billing.AccountInput{ApartmentID: p1, SiteID: R.ID, Unit: "A1", MAC: "AA:BB:CC:00:E1:01"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = m.svc.CreateAccount(billing.AccountInput{ApartmentID: p2, SiteID: R.ID, Unit: "A1", MAC: "AA:BB:CC:00:E1:02"})
+	_, err = onutest.Account(m.svc, billing.AccountInput{ApartmentID: p2, SiteID: R.ID, Unit: "A1", MAC: "AA:BB:CC:00:E1:02"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +81,7 @@ func TestSameUnitInTwoApartmentsOfOneRouterIsAskedNotGuessed(t *testing.T) {
 // A visitor whose device is on another router than the account's is told so, and no payment starts.
 func TestPayAtTheWrongRouterShowsWhereYouAreAndTakesNoPayment(t *testing.T) {
 	m, R, B := wgRig(t, "Riverside")
-	acct, err := m.svc.CreateAccount(billing.AccountInput{ApartmentID: aptOf(t, m.st, B.ID), SiteID: B.ID, Unit: "B1", MAC: "AA:BB:CC:00:E2:01"})
+	acct, err := onutest.Account(m.svc, billing.AccountInput{ApartmentID: aptOf(t, m.st, B.ID), SiteID: B.ID, Unit: "B1", MAC: "AA:BB:CC:00:E2:01"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +104,7 @@ func TestPayAtTheWrongRouterShowsWhereYouAreAndTakesNoPayment(t *testing.T) {
 		}
 	})
 	// The same account paid from its own router works as before.
-	own, _ := m.svc.CreateAccount(billing.AccountInput{ApartmentID: aptOf(t, m.st, R.ID), SiteID: R.ID, Unit: "R1", MAC: "AA:BB:CC:00:E2:02"})
+	own, _ := onutest.Account(m.svc, billing.AccountInput{ApartmentID: aptOf(t, m.st, R.ID), SiteID: R.ID, Unit: "R1", MAC: "AA:BB:CC:00:E2:02"})
 	if r = m.payPost("/pay/find", url.Values{"code": {own.Code}}); r.StatusCode != 200 {
 		t.Fatalf("own router: %d", r.StatusCode)
 	}

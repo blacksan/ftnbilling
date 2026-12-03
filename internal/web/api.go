@@ -79,6 +79,12 @@ func apiErr(w http.ResponseWriter, status int, code, msg string, details map[str
 	writeJSON(w, status, map[string]any{"error": apiError{code, msg, details}})
 }
 
+// onuRequiredErr: a house's device is chosen from the ONU register (equipment_id); a typed MAC is not accepted. The
+// message is on equipment_id and on mac too, so an older app that only knows the mac field shows it there.
+func onuRequiredErr(w http.ResponseWriter, msg string) {
+	apiErr(w, http.StatusBadRequest, codeValidation, msg, map[string]any{"fields": map[string]any{"equipment_id": msg, "mac": msg}})
+}
+
 func validationErr(w http.ResponseWriter, fields map[string]string) {
 	f := map[string]any{}
 	for k, v := range fields {
@@ -412,6 +418,8 @@ func (s *Server) billingErr(w http.ResponseWriter, err error, mac string) {
 	var blocked *billing.RouterBlockedError
 	var fe *billing.FieldError
 	switch {
+	case errors.Is(err, billing.ErrChooseONU), errors.Is(err, billing.ErrONUNotInRegister), errors.Is(err, billing.ErrHouseONUNotInRegister):
+		onuRequiredErr(w, err.Error())
 	case errors.As(err, &dup) && dup.OtherBuilding:
 		apiMACOtherBuilding(w, dup, mac)
 	case errors.As(err, &fe):

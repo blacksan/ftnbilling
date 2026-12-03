@@ -265,11 +265,13 @@ func (s *Server) apiUnregAttach(w http.ResponseWriter, r *http.Request, c *apiCt
 		validationErr(w, map[string]string{"account_id": "that account is in another router"})
 		return
 	}
-	// The same rule as PUT /accounts/{id}/mac: one MAC, one open account, anywhere.
-	if err := s.svc.ChangeMAC(r.Context(), a.ID, mac); err != nil {
+	// The device must be an ONU of the register in stock: the house gets it (Replace the ONU). One MAC, one open
+	// account, anywhere.
+	if _, err := s.svc.AttachDevice(r.Context(), req.SiteID, mac, a.ID); err != nil {
 		s.billingErr(w, err, mac)
 		return
 	}
+	s.acsAutoLink(a.SiteID)
 	c.audit(s, "device "+mac+" attached to account "+a.Code)
 	s.respondAccount(w, http.StatusOK, a.ID)
 }
@@ -324,6 +326,17 @@ func (s *Server) apiUnregCreate(w http.ResponseWriter, r *http.Request, c *apiCt
 	}
 	// The same door as POST /accounts: a package is set as the plan and the tenant pays for it; free time only
 	// when "activate" says so. A package that cannot be set refuses the request before anything is made.
+	// The device must be an ONU of the register in stock (its equipment_id, or the one whose WAN MAC it is): a device
+	// the register does not know is added to the register first.
+	if req.EquipmentID == "" {
+		e, err := s.svc.DeviceONU(mac)
+		if err != nil {
+			s.billingErr(w, err, mac)
+			return
+		}
+		req.EquipmentID = e.ID // not in stock: refused below with what holds it
+
+	}
 	a, _, err := s.svc.CreateCustomer(r.Context(), billing.AddCustomerInput{ApartmentID: req.ApartmentID, SiteID: req.SiteID, Unit: req.Unit, Flat: req.Unit,
 		MAC: mac, Tenant: req.Tenant, Phone: req.Phone, PackageID: req.PackageID, Activate: req.Activate,
 		EquipmentID: req.EquipmentID, ConfirmNoAddress: req.ConfirmNoAddress})

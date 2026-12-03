@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"ispbill/internal/billing"
+	"ispbill/internal/billing/onutest"
 	"ispbill/internal/store"
 )
 
@@ -17,11 +18,11 @@ func uiRig(t *testing.T) (*multi, string, string) {
 	t.Helper()
 	m := newMulti(t)
 	a, b := m.addSite(t, "Alpha Court"), m.addSite(t, "Beta Heights")
-	acct, err := m.svc.CreateAccount(billing.AccountInput{SiteID: a.ID, Flat: "Flat A1", Tenant: "Wanjiru", Phone: "0712345678", MAC: "AA:BB:CC:00:00:01"})
+	acct, err := onutest.Account(m.svc, billing.AccountInput{SiteID: a.ID, Flat: "Flat A1", Tenant: "Wanjiru", Phone: "0712345678", MAC: "AA:BB:CC:00:00:01"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := m.svc.CreateAccount(billing.AccountInput{SiteID: b.ID, Flat: "Flat B1", MAC: "AA:BB:CC:00:00:0B"}); err != nil {
+	if _, err := onutest.Account(m.svc, billing.AccountInput{SiteID: b.ID, Flat: "Flat B1", MAC: "AA:BB:CC:00:00:0B"}); err != nil {
 		t.Fatal(err)
 	}
 	return m, a.ID, acct.Code
@@ -167,6 +168,7 @@ func (m *multi) postJSON(t *testing.T, path string, f url.Values) (int, map[stri
 	t.Helper()
 	f.Set("_csrf", m.br.CSRF)
 	fillApartment(m.st, path, f)
+	fillONU(m.svc, path, f)
 	req, _ := newJSONReq(m.ts.URL+path, f)
 	req.AddCookie(m.br.Cookie)
 	if m.cookie != nil {
@@ -204,7 +206,7 @@ func TestAddCustomerOneFormFlow(t *testing.T) {
 		t.Errorf("no-JS create: %s", loc)
 	}
 	// The dialog is on the page for people who may write.
-	if h := m.adminGet(t, "/admin/accounts"); !strings.Contains(h, `id="addcustomer"`) || !strings.Contains(h, `name="mac"`) || !strings.Contains(h, "Activate now") {
+	if h := m.adminGet(t, "/admin/accounts"); !strings.Contains(h, `id="addcustomer"`) || !strings.Contains(h, `name="equipment_id" required data-onu-select`) || strings.Contains(h, `id="ac-mac"`) || !strings.Contains(h, "Activate now") {
 		t.Error("Add customer dialog missing")
 	}
 }

@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"encoding/json"
+	"ispbill/internal/billing"
 	"net/http"
 	"net/url"
 	"strings"
@@ -150,7 +151,7 @@ func TestNewDevicesClassificationAndOLTGuard(t *testing.T) {
 	a.seedBridgeDevice(t, tONUMAC, "ether5")
 	a.seedBridgeDevice(t, "6C:1F:F7:BB:46:94", "ether5")
 	page := a.adminGet(t, "/admin/devices")
-	for _, want := range []string{"ONU F601 · ZTEG1", `data-equipment=`, `data-noaddr="1"`} {
+	for _, want := range []string{"ONU F601 · ZTEG1", `data-equipment=`, "Add a subscriber with this ONU", `add_mac=6C%3a1F%3aF7%3aBB%3a46%3a94`, ">Add to the register</a>"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("devices page lacks %q", want)
 		}
@@ -161,8 +162,8 @@ func TestNewDevicesClassificationAndOLTGuard(t *testing.T) {
 	}
 	// server guard: a customer on the OLT's MAC is refused, in the dialog's JSON and for attach
 	apt := a.aptID(t)
-	r := a.admin("POST", "/admin/accounts/create", url.Values{"unit": {"X1"}, "mac": {tOLTMAC}, "apartment_id": {apt}})
-	if loc := r.Header.Get("Location"); !strings.Contains(loc, "That+MAC+belongs+to+OLT+Block+A+OLT") {
+	r := a.admin("POST", "/admin/accounts/create", url.Values{"unit": {"X1"}, "mac": {tOLTMAC}, "apartment_id": {apt}, "raw": {"1"}})
+	if loc := r.Header.Get("Location"); !strings.Contains(loc, "Choose+the+ONU+from+the+register") {
 		t.Fatalf("create on OLT MAC: %d %s", r.StatusCode, loc)
 	}
 	a.adminPost(t, "/admin/accounts/create", url.Values{"unit": {"X2"}, "mac": {"AA:BB:CC:DD:EE:02"}, "apartment_id": {apt}})
@@ -174,29 +175,34 @@ func TestNewDevicesClassificationAndOLTGuard(t *testing.T) {
 	}
 }
 
-func TestCreateOnABridgeOnlyDeviceAsksForConfirmation(t *testing.T) {
+// A device that never asked for an address used to need a confirmation. Under the register rule nothing is made from
+// a MAC: the dialog refuses it in plain words, and once the ONU is in the register it is chosen, with no question.
+func TestCreateOnABridgeOnlyDeviceNeedsTheRegister(t *testing.T) {
 	a := newONUApp(t)
 	const mac = "6C:1F:F7:BB:46:94"
 	a.seedBridgeDevice(t, mac, "ether5")
 	apt := a.aptID(t)
-	form := url.Values{"unit": {"C1"}, "mac": {mac}, "apartment_id": {apt}}
+	form := url.Values{"unit": {"C1"}, "mac": {mac}, "apartment_id": {apt}, "confirm_no_address": {"1"}, "raw": {"1"}}
 	r := a.adminJSON(t, "POST", "/admin/accounts/create", form)
 	var j map[string]any
 	if err := json.Unmarshal([]byte(body(t, r)), &j); err != nil {
 		t.Fatal(err)
 	}
-	if j["ok"] != false || j["confirm"] != true || !strings.Contains(j["error"].(string), "never asked for an address") {
+	if j["ok"] != false || j["confirm"] != nil || j["error"] != billing.ErrChooseONU.Error() {
 		t.Fatalf("%v", j)
 	}
 	a.st.View(func(d *store.Data) {
 		if _, ok := d.AccountByMAC(mac); ok {
-			t.Fatal("created without confirming")
+			t.Fatal("created from a typed MAC")
 		}
 	})
-	form.Set("confirm_no_address", "1")
+	a.adminPost(t, "/admin/equipment/save", url.Values{"kind": {"ont"}, "serial": {"BR1"}, "mac": {mac}})
+	var eq string
+	a.st.View(func(d *store.Data) { e, _ := d.ONTBySerial("BR1"); eq = e.ID })
+	form = url.Values{"unit": {"C1"}, "equipment_id": {eq}, "apartment_id": {apt}}
 	r = a.adminJSON(t, "POST", "/admin/accounts/create", form)
 	if err := json.Unmarshal([]byte(body(t, r)), &j); err != nil || j["ok"] != true {
-		t.Fatalf("confirmed: %v %v", j, err)
+		t.Fatalf("register ONU: %v %v", j, err)
 	}
 }
 
