@@ -26,8 +26,8 @@
 {{template "stat" (dict "K" "Online now" "V" $a.Online "S" "connected" "Icon" "online")}}
 {{template "stat" (dict "K" "Routers" "V" (len $a.Routers) "S" "serving this apartment" "Icon" "sites" "Tone" (cond (gt (len $a.Routers) 0) "info" "warn"))}}
 </div>
-<div class="grid c2">
-<section class="panel"><h2>Routers</h2><table class="rs">
+<div class="deck">
+<section class="panel nospan"><h2>Routers</h2><table class="rs">
 {{range $a.Routers}}<tr><td class="wrap" data-label="Router"><a href="/admin/routers/view?id={{.ID}}">{{.Name}}</a></td><td class="muted" data-label="Houses">{{index $a.AccountRouters .ID}} houses</td>
 <td>{{if $d.CanWrite}}<form method="post" action="/admin/apartments/unlink" class="i" data-confirm="Stop {{.Name}} serving {{$a.Name}}?"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="id" value="{{$a.ID}}"><input type="hidden" name="site" value="{{.ID}}"><button class="ghost sm">Unlink</button></form>{{end}}</td></tr>
 {{else}}<tr><td class="muted">No router serves this apartment, so none of its houses can be provisioned.</td></tr>{{end}}</table>
@@ -45,9 +45,11 @@
 {{range $a.Accounts}}<tr><td class="who"><b><a href="/admin/accounts/view?code={{.Code}}">{{.Unit}}</a></b><span>{{.Code}}</span></td><td data-label="Customer" class="wrap">{{.Tenant}}</td>{{if gt (len $a.Routers) 1}}<td data-label="Router" class="wrap">{{index $a.RouterOf .ID}}</td>{{end}}
 <td data-label="State"><span class="pill {{state .}}">{{label (state .)}}</span></td><td data-label="Problem">{{with index $d.Data.Issue .ID}}<span class="bad">{{.}}</span>{{end}}</td></tr>{{end}}</tbody></table></div>
 {{else}}<p class="muted nil">No houses yet. Use Add customer and pick this apartment.</p>{{end}}</section>
+<div class="deck">
 {{template "apt_equipment" .}}
 {{if $d.CanWrite}}<section class="mt-4 panel danger"><h2 class="bad">Remove apartment</h2>{{if $a.Accounts}}<p class="muted u-sub">{{len $a.Accounts}} house{{if ne (len $a.Accounts) 1}}s belong{{else}} belongs{{end}} to it. Move or close {{if eq (len $a.Accounts) 1}}it{{else}}them{{end}} first (open or closed accounts both block removal).</p>{{else}}<p class="muted u-sub">Only when no account, open or closed, belongs to it.</p>{{end}}
 <form method="post" action="/admin/apartments/delete" class="f" data-confirm="Remove {{$a.Name}}?"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="id" value="{{$a.ID}}"><button{{if $a.Accounts}} disabled title="Not possible while houses belong to it"{{end}}>Remove</button></form></section>{{end}}
+</div>
 {{template "afoot" .}}{{end}}
 
 {{define "contactfields"}}<fieldset class="mt-3 panel"><legend>{{.Title}} (optional)</legend>

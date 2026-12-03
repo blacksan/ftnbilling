@@ -2,8 +2,8 @@
 {{with .Data.Reveal}}<div class="card u-brandline"><b>{{.Title}}</b><p class="muted">{{.Note}}</p>
 <pre class="out u-fs16">{{range .Lines}}{{.}}
 {{end}}</pre></div>{{end}}
-<div class="grid2">
-<div class="card"><b>You</b><table class="mt-2"><tr><td>User</td><td>{{.Data.Me.Username}}</td></tr><tr><td>Role</td><td><span class="pill applied">{{label .Data.Me.Role}}</span></td></tr>
+<div class="deck">
+<div class="card nospan"><b>You</b><table class="mt-2"><tr><td>User</td><td>{{.Data.Me.Username}}</td></tr><tr><td>Role</td><td><span class="pill applied">{{label .Data.Me.Role}}</span></td></tr>
 <tr><td>Authenticator</td><td>{{if .Data.Enrolled}}<span class="ok">set up</span>, {{.Data.CodesLeft}} recovery codes left{{else}}<span class="bad">not set up</span>{{end}}</td></tr></table></div>
 <div class="card"><b>Change password</b>
 <form method="post" action="/admin/security/password" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}">

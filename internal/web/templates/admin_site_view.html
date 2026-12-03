@@ -13,7 +13,7 @@
 {{template "stat" (dict "K" "CPU" "V" $X.CPU "S" (printf "memory %s %s" $X.Mem $X.MemSub) "Icon" "sites")}}
 {{template "stat" (dict "K" "Uptime" "V" $X.Uptime "S" "since last boot" "Icon" "clock")}}
 </div>
-<div class="grid c2">
+<div class="deck">
 <section class="panel"><h2>Connection</h2><dl class="kv">
 {{with .Data.CustPort}}{{if .Text}}<dt>Customer port</dt><dd data-cport="{{.State}}">{{.Text}}</dd>{{end}}{{end}}
 <dt>Router API</dt><dd>{{if .Data.Status.RESTOK}}<span class="ok">reachable</span>{{else}}<span class="bad">not reachable</span> <span class="muted">{{.Data.Status.RESTErr}}</span>{{end}}</dd>
@@ -30,7 +30,7 @@
 <dt>Active</dt><dd>{{.Active}} <span class="muted">{{.Expired}} expired, {{.Suspended}} suspended, {{.New}} new</span></dd>
 <dt>Revenue this month</dt><dd><span class="money">{{kes .ThisMonth}}</span> <span class="muted">last month {{kes .LastMonth}}</span></dd>
 </dl></section>{{end}}
-</div>
+{{with .Data.Rep}}<section class="panel nospan"><h2>Revenue by month</h2>{{if .Months}}<div class="tw u-flat"><table class="rs"><thead><tr><th>Month</th><th class="n">Payments</th><th class="n">KES</th></tr></thead><tbody>{{range .Months}}<tr><td data-label="Month">{{month .Month}}</td><td class="n" data-label="Payments">{{.Payments}}</td><td class="n money" data-label="KES">{{num .KES}}</td></tr>{{end}}</tbody></table></div>{{else}}<p class="muted nil">No payments through this router yet.</p>{{end}}</section>{{end}}
 {{with .Data.WF}}{{if .On}}<section class="panel" data-webfig><div class="panel-h"><h2>WebFig access</h2><form method="post" action="/admin/routers/webfig"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}"><button class="ghost sm"{{if not $X.Reachable}} disabled title="The router is not reachable right now"{{end}}>Open WebFig</button></form></div>
 <p class="muted">Opens through the server on its own address and asks for your password and code again.{{if not $X.Reachable}} Not available while the router is unreachable.{{end}}</p>
 {{if .Sessions}}<div class="tw u-flat"><table class="rs"><thead><tr><th>Who</th><th>From</th><th>Opened</th><th>Ends by</th><th></th></tr></thead><tbody>
@@ -39,7 +39,7 @@
 {{else}}<p class="muted nil">No WebFig session is open on this router.</p>{{end}}
 {{if .Activity}}<h3>Recent activity</h3><ul class="checks">{{range .Activity}}<li><span class="muted">{{eat .Time}}</span> {{.Msg}} <span class="muted">{{.Actor}}{{if .IP}} from {{.IP}}{{end}}</span></li>{{end}}</ul>{{end}}
 <p class="muted">A session is tied to one browser and router. It ends after 30 minutes idle or 2 hours.</p></section>{{end}}{{end}}
-{{with .Data.Rep}}<section class="panel"><h2>Revenue by month</h2>{{if .Months}}<div class="tw u-flat"><table class="rs"><thead><tr><th>Month</th><th class="n">Payments</th><th class="n">KES</th></tr></thead><tbody>{{range .Months}}<tr><td data-label="Month">{{month .Month}}</td><td class="n" data-label="Payments">{{.Payments}}</td><td class="n money" data-label="KES">{{num .KES}}</td></tr>{{end}}</tbody></table></div>{{else}}<p class="muted nil">No payments through this router yet.</p>{{end}}</section>{{end}}
+</div>
 </div>
 {{with .Data.Avail}}{{template "availpanel" .}}{{end}}
 
@@ -97,7 +97,7 @@
 <button>Save plans</button></form></section>
 
 {{else if eq $tab "profile"}}
-<div class="grid c2">
+<div class="deck">
 <section class="panel"><h2>Details</h2>
 <form method="post" action="/admin/routers/update" class="f mt-3"{{if $s.WGPublicKey}} data-plumb{{if .Data.Pause.Paused}} data-paused{{end}} data-olt-default="sfp-sfpplus1" data-olt="{{.Data.Eff.OLTInterface}}" data-vlan="{{.Data.Eff.VLANID}}" data-lanports="{{.Data.Eff.LANPorts}}" data-name="{{$s.Name}}"{{end}}><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}"><input type="hidden" name="confirm" value=""><input type="hidden" name="confirmname" value=""><input type="hidden" name="orig_lanports" value="{{.Data.Eff.LANPorts}}"><input type="hidden" name="orig_customerports" value="{{.Data.Eff.CustomerPorts}}"><input type="hidden" name="orig_olt" value="{{.Data.Eff.OLTInterface}}"><input type="hidden" name="orig_vlan" value="{{.Data.Eff.VLANID}}">
 {{template "sitefields" $s}}
@@ -112,7 +112,7 @@
 </div>
 
 {{else}}
-<div class="grid c2">
+<div class="deck">
 <section class="panel"><h2>Router actions</h2>
 <form method="post" action="/admin/routers/sync" class="mt-3 f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}"><button class="ghost">Reconcile now</button></form>
 <form method="post" action="/admin/routers/disable" class="mt-3 f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}"><input type="hidden" name="disable" value="{{if $s.Disabled}}0{{else}}1{{end}}"><button class="ghost">{{if $s.Disabled}}Resume this router{{else}}Pause this router{{end}}</button><p class="muted">Paused: no collection or router changes; tenants cannot buy.</p></form>

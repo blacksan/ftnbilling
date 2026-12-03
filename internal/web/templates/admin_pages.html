@@ -9,18 +9,10 @@
 {{template "stat" (dict "K" "Routers online" "V" $o.RoutersOnline "Of" (printf "of %d" $o.RoutersTotal) "S" (printf "%d need a look" (sub $o.RoutersTotal $o.RoutersOnline)) "Icon" "sites" "Tone" "info" "Href" "/admin/routers")}}
 {{template "stat" (dict "K" "Unmatched" "V" $o.Unmatched "S" "payments to assign" "Icon" "unmatched" "Tone" (cond (gt $o.Unmatched 0) "warn" "") "Href" "/admin/unmatched")}}
 </div>
-<div class="grid c21">
-<div class="stack-col">
+<div class="deck">
 <section class="panel" aria-labelledby="h-today"><div class="panel-h"><h2 id="h-today">Today</h2><a href="/admin/payments">All payments</a></div>
 {{if $o.Feed}}<ul class="feed">{{range $o.Feed}}<li><time>{{.Time}}</time><span>{{if .Href}}<a href="{{.Href}}">{{template "feedtext" .}}</a>{{else}}{{template "feedtext" .}}{{end}}</span></li>{{end}}</ul>
 {{else}}<p class="muted">Quiet so far. Payments and plan changes show here as they happen.</p>{{end}}</section>
-<section class="panel" aria-labelledby="h-renew"><div class="panel-h"><h2 id="h-renew">Renewals in 48 hours</h2><a href="/admin/accounts?tab=active">Subscribers</a></div>
-{{if $o.Renewals}}<div class="tw u-flat"><table class="rs"><thead><tr><th>House number</th><th>Plan</th><th>Router</th><th>Ends</th><th class="n">Left</th></tr></thead><tbody>
-{{range $o.Renewals}}<tr><td class="who" data-label="House number"><b><a href="/admin/accounts/view?code={{.Code}}">{{.Flat}}</a></b><span>{{.Tenant}}</span></td><td data-label="Plan" class="wrap">{{.Package}}</td><td data-label="Router">{{.Router}}</td><td data-label="Ends">{{.Expires}}</td><td class="n" data-label="Left">{{.Left}}</td></tr>{{end}}</tbody></table></div>
-{{else}}<p class="muted nil">Nobody's plan ends in the next two days.</p>{{end}}</section>
-<section class="panel" aria-labelledby="h-exp"><div class="panel-h"><h2 id="h-exp">Plans ending, next 14 days</h2></div>{{$o.Expiries}}</section>
-</div>
-<div class="stack-col">
 <section class="panel" aria-labelledby="h-next"><div class="panel-h"><h2 id="h-next">What's next</h2></div>
 {{if $o.Next}}<div class="next">{{range $o.Next}}<a href="{{.Href}}"><span>{{.Text}}</span><b>{{.Count}}</b></a>{{end}}</div>{{else}}<p class="muted">All clear. Nothing needs you right now.</p>{{end}}</section>
 <section class="panel" aria-labelledby="h-busy"><div class="panel-h"><h2 id="h-busy">Busiest routers</h2><a href="/admin/routers">All routers</a></div>
@@ -28,7 +20,12 @@
 {{else}}<p class="muted nil">No router has reported traffic yet.</p>{{end}}</section>
 <section class="panel" aria-labelledby="h-health"><div class="panel-h"><h2 id="h-health">Subscriber health</h2></div>
 <dl class="kv"><dt>Active, not seen for 7 days</dt><dd>{{$o.AtRisk}}</dd><dt>Plans ending in 7 days</dt><dd>{{$o.Expiring7}}</dd><dt>Gone for over 30 days</dt><dd>{{$o.Churned}}</dd></dl></section>
-</div></div>
+<section class="panel nospan" aria-labelledby="h-exp"><div class="panel-h"><h2 id="h-exp">Plans ending, next 14 days</h2></div>{{$o.Expiries}}</section>
+<section class="panel" aria-labelledby="h-renew"><div class="panel-h"><h2 id="h-renew">Renewals in 48 hours</h2><a href="/admin/accounts?tab=active">Subscribers</a></div>
+{{if $o.Renewals}}<div class="tw u-flat"><table class="rs"><thead><tr><th>House number</th><th>Plan</th><th>Router</th><th>Ends</th><th class="n">Left</th></tr></thead><tbody>
+{{range $o.Renewals}}<tr><td class="who" data-label="House number"><b><a href="/admin/accounts/view?code={{.Code}}">{{.Flat}}</a></b><span>{{.Tenant}}</span></td><td data-label="Plan" class="wrap">{{.Package}}</td><td data-label="Router">{{.Router}}</td><td data-label="Ends">{{.Expires}}</td><td class="n" data-label="Left">{{.Left}}</td></tr>{{end}}</tbody></table></div>
+{{else}}<p class="muted nil">Nobody's plan ends in the next two days.</p>{{end}}</section>
+</div>
 {{template "ovgroup" (dict "Key" "money" "Title" "Money" "Charts" $o.Money)}}
 {{template "ovgroup" (dict "Key" "network" "Title" "Network" "Charts" $o.Network)}}
 {{if $o.Tasks}}<section class="panel" aria-labelledby="h-tasks"><div class="panel-h"><h2 id="h-tasks">Pending router actions</h2></div>
@@ -78,7 +75,7 @@
 <nav class="tabs" aria-label="Customer sections">{{range $t := (seq "overview|Overview" "payments|Payments" "usage|Usage" "events|Events")}}{{$k := index (split $t "|") 0}}{{$l := index (split $t "|") 1}}<a class="tab" href="/admin/accounts/view?code={{$A.Code}}&amp;tab={{$k}}"{{if eq $k $tab}} aria-current="page"{{end}}>{{$l}}</a>{{end}}</nav>
 {{if eq $tab "overview"}}
 {{if .Data.OLTMACWarn}}<div class="flag warn" role="alert">{{.Data.OLTMACWarn}}</div>{{end}}
-<div class="acct-mason">
+<div class="deck">
 <section class="panel"><h2>Details</h2><form method="post" action="/admin/accounts/update" class="mt-3 f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$A.ID}}">
 <div class="two"><label class="field">Tenant<input name="tenant" value="{{$A.Tenant}}"></label><label class="field half">Phone<input name="phone" value="{{$A.Phone}}" inputmode="tel"></label><label class="field half">WhatsApp<input name="whatsapp" value="{{$A.WhatsApp}}" inputmode="tel" placeholder="e.g. 0712 345 678"></label></div>
 <div class="two"><label class="ck half"><input type="checkbox" name="wa_same" value="1"{{if $A.WASamePhone}} checked{{end}}> WhatsApp is the same as the phone</label>
@@ -114,8 +111,11 @@
 {{template "acct_cards_top" .}}
 </div>
 {{template "acct_cards" .}}
+<div class="deck">
+{{template "acct_notes" .}}
 <section class="panel danger"><h2 class="bad">Delete account</h2><p class="muted u-sub">Removes the house and its router entries. Payments stay in the ledger. Type the account code <b>{{$A.Code}}</b> to confirm.</p>
 <form method="post" action="/admin/accounts/delete" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$A.ID}}"><input class="upper" name="confirm" placeholder="type code" required autocomplete="off" aria-label="Account code"><button>Delete account</button></form></section>
+</div>
 {{else if eq $tab "payments"}}
 {{if .Data.Payments}}<div class="tw"><table class="rs"><thead><tr><th>Paid at</th><th>Receipt</th><th>Method</th><th class="n">Amount</th><th>Plan</th><th>Status</th><th>Note</th></tr></thead><tbody>
 {{range .Data.Payments}}<tr><td data-label="Paid at">{{eats .PaidAt}}</td><td data-label="Receipt" class="mono">{{.Key}}</td><td data-label="Method">{{method .Method}}</td><td class="n money" data-label="Amount">{{num .AmountKES}}</td><td data-label="Plan" class="wrap">{{(pkgOf $d.Data.PkgMap .PackageID).Name}}</td><td data-label="Status"><span class="pill {{.Status}}">{{label .Status}}</span></td><td data-label="Note" class="pnote">{{.Note}}</td></tr>{{end}}</tbody></table></div>
@@ -309,8 +309,8 @@
 {{template "afoot" .}}{{end}}
 
 {{define "admin_settings"}}{{template "ahead" .}}{{template "set_tabs" .}}
+<div class="deck">
 <section class="panel"><h2>Sign-in</h2><p class="muted u-mt2">Passwords, the authenticator, signed-in browsers and phones, and users are managed on <a href="/admin/security">Security</a>. Locked out? On the server run <code>sudo ftnbilling-admin-reset</code> (add <code>--generate</code> for a new random password).</p></section>
-<div class="grid c2">
 <section class="panel"><h2>Lifecycle rules</h2><table class="mt-2 kvt">
 <tr><td>Reminder before expiry</td><td>{{if .Data.Policy.ReminderDays}}{{.Data.Policy.ReminderDays}} days before (plans longer than that){{else}}off{{end}} <code>REMINDER_DAYS</code></td></tr>
 <tr><td>Reminder on expiry</td><td>{{if .Data.Policy.ReminderOnExpiry}}on{{else}}off{{end}} <code>REMINDER_ON_EXPIRY</code></td></tr>
