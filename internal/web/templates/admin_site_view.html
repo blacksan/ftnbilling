@@ -40,6 +40,7 @@
 {{if .Activity}}<h3>Recent activity</h3><ul class="checks">{{range .Activity}}<li><span class="muted">{{eat .Time}}</span> {{.Msg}} <span class="muted">{{.Actor}}{{if .IP}} from {{.IP}}{{end}}</span></li>{{end}}</ul>{{end}}
 <p class="muted">A session is tied to one browser and router. It ends after 30 minutes idle or 2 hours.</p></section>{{end}}{{end}}
 </div>
+</div>
 {{with .Data.Avail}}{{template "availpanel" .}}{{end}}
 
 {{else if eq $tab "setup"}}

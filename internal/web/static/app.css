@@ -714,6 +714,7 @@ main#main:has(>.f,>.card>form.f:only-of-type,>.panel>form.f:only-of-type)>:is(p.
    the compact filter rows and in-table forms are not .f forms. */
 .f,.f fieldset,.f legend,.card:has(>form.f)>:is(b,h2,h3,p),.panel:has(>form.f)>:is(b,h2,h3,p){text-align:center}
 main#main:has(>.f,>.card>form.f:only-of-type,>.panel>form.f:only-of-type)>p.muted{text-align:center}
+main#main:has(>.deck.pair)>p.muted{text-align:center}
 .f :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),select){text-align:center;text-align-last:center}
 .f textarea{text-align:center}
 .f :is(pre,table,.tw,.mono.u-pre,.cmdbox,.copyline,.note,.flash,.banner,.flag,.chartbox,.pkgs){text-align:left}
