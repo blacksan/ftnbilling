@@ -17,10 +17,6 @@ import (
 type setGroup struct {
 	ID, Title, Icon, Lead string
 	Fields                []settings.Field
-	// Carry holds the section's switches outside this group that are on. A
-	// switch the form leaves out is saved as off (saveSection), so a group
-	// dialog posts these as hidden inputs to keep them on.
-	Carry []settings.Field
 	// Secret: the group holds a secret (or, for email, the mail login), so the
 	// dialog asks for the admin password.
 	Secret bool
@@ -133,11 +129,6 @@ func setGroups(section string, fields []settings.Field, production bool) []setGr
 			}
 			if k == "mpesa.callback_token" && production {
 				g.Reregister = true
-			}
-		}
-		for _, f := range fields {
-			if !in[f.Key] && f.Kind == settings.KBool && f.Value == "true" {
-				g.Carry = append(g.Carry, f)
 			}
 		}
 		if len(g.Fields) > 0 {
@@ -326,7 +317,7 @@ func (s *Server) settingsCards(p adminPage) []setCard {
 			gen.Pill, gen.Tone = "Backup old", "expired"
 		}
 	}
-	if s.cfg.TestMode {
+	if s.cfg.TestMode && gen.Pill != "Problem" {
 		gen.Pill, gen.Tone = "Test payments on", "failed"
 	}
 	cards = append(cards, gen)

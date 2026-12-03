@@ -272,7 +272,6 @@ form.i,form.inline{display:inline}
 details>summary{cursor:pointer;font-weight:500;color:var(--ink-2)}
 .card details,.panel details{margin-top:8px}
 pre.out{background:var(--surface-2);border:0;border-radius:var(--r1);padding:var(--sp-3) var(--sp-4);overflow:auto;max-height:420px;font:var(--fs-13)/1.5 var(--f-mono);margin:var(--sp-2) 0 0}
-.cbu small{display:block;margin-top:8px}.cbu code{display:block;font-size:12px}
 .copyline{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-3)}
 .copyline>button,.copyline>.btn{justify-self:stretch;width:100%;min-width:0;white-space:normal}
 .copyline textarea,.copyline input{width:100%;font:13px/1.45 var(--f-mono);min-height:44px}
@@ -513,7 +512,6 @@ pre.code{background:var(--surface-2);border:0;border-radius:var(--r1);padding:va
 .chk-list{display:grid;gap:var(--sp-1);margin:0;padding:0;list-style:none}
 .chk-list label{display:flex;align-items:center;gap:var(--sp-2);min-height:44px;font-weight:500}
 .together{display:block;white-space:normal}
-.btn.danger-ghost{background:transparent;color:var(--bad);border-color:var(--bad)}
 
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media print{.side,.top,.hero .act,#toasts,.scrim{display:none!important}.shell{display:block}main#main{padding:0}body{background:#fff;color:#000}}
@@ -692,7 +690,6 @@ main#main:has(>.f,>.card>form.f:only-of-type,>.panel>form.f:only-of-type)>:is(p.
    the compact filter rows and in-table forms are not .f forms. */
 .f,.f fieldset,.f legend,.card:has(>form.f)>:is(b,h2,h3,p),.panel:has(>form.f)>:is(b,h2,h3,p){text-align:center}
 main#main:has(>.f,>.card>form.f:only-of-type,>.panel>form.f:only-of-type)>p.muted{text-align:center}
-main#main:has(>.deck.pair)>p.muted{text-align:center}
 .f :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),select){text-align:center;text-align-last:center}
 .f textarea{text-align:center}
 .f :is(pre,table,.tw,.mono.u-pre,.cmdbox,.copyline,.note,.flash,.banner,.flag,.chartbox,.pkgs){text-align:left}
@@ -838,8 +835,8 @@ form.filter button{min-height:var(--ctl-h);padding:0 var(--sp-5)}
    (.f p, .tw td, .tile b, .f legend ...) the way the attribute did. */
 :root .u-m0.u-m0{margin:0}:root .u-sub.u-sub{margin:6px 0 10px}:root .u-sub12.u-sub12{margin:6px 0 12px}
 :root .u-mt1.u-mt1{margin:4px 0 0}:root .u-mt2.u-mt2{margin:6px 0 0}:root .u-mt3.u-mt3{margin:10px 0 0}
-:root .u-my1.u-my1{margin:4px 0}:root .u-my2.u-my2{margin:6px 0}:root .u-sub2.u-sub2{margin:4px 0 8px}:root .u-mb0.u-mb0{margin-bottom:0}
-:root .u-mb2.u-mb2{margin:0 0 6px}:root .u-mb3.u-mb3{margin:0 0 10px}:root .u-ml3.u-ml3{margin:0 0 0 12px}
+:root .u-my1.u-my1{margin:4px 0}:root .u-sub2.u-sub2{margin:4px 0 8px}:root .u-mb0.u-mb0{margin-bottom:0}
+:root .u-mb2.u-mb2{margin:0 0 6px}:root .u-ml3.u-ml3{margin:0 0 0 12px}
 :root .u-inline.u-inline{display:inline}:root .u-inflex.u-inflex{display:inline-flex}:root .u-flat.u-flat{border:0;margin:0}
 :root .u-bare.u-bare{border:0;padding:0;margin:0}:root .u-wrap.u-wrap{white-space:normal}:root .u-pre.u-pre{white-space:pre-wrap}
 :root .u-break.u-break{overflow-wrap:anywhere}:root .u-measure.u-measure{max-width:70ch}:root .u-measure76.u-measure76{max-width:76ch}
@@ -848,7 +845,7 @@ form.filter button{min-height:var(--ctl-h);padding:0 var(--sp-5)}
 :root .u-legend.u-legend{font:600 13px var(--f-sans);padding:0;margin-bottom:6px}:root .u-big.u-big{font-size:19px}:root .u-fs18.u-fs18{font-size:18px}
 :root .u-fs16.u-fs16{font-size:16px}:root .u-pop.u-pop{position:absolute;right:0;z-index:5;min-width:280px}
 :root .u-pop300.u-pop300{position:absolute;right:0;z-index:5;min-width:300px}:root .u-off.u-off{opacity:.45;cursor:not-allowed}
-:root .u-warn.u-warn{color:var(--warn)}:root .u-ink.u-ink{color:var(--ink)}:root .u-brandline.u-brandline{box-shadow:inset 0 0 0 2px var(--brand)}
+:root .u-warn.u-warn{color:var(--warn)}:root .u-brandline.u-brandline{box-shadow:inset 0 0 0 2px var(--brand)}
 :root .tw.u-flat.u-flat{padding:0;background:none}
 button.danger-text{color:var(--bad)}
 /* panel headings: room before the first row */
@@ -881,9 +878,6 @@ button.danger-text{color:var(--bad)}
    A deck of two cards uses at most two columns, so two cards never leave an empty third column. */
 .deck{columns:24rem 3;column-gap:var(--sp-4);column-fill:balance;orphans:1;widows:1;margin:0 0 var(--sp-4)}
 .deck:not(:has(>:nth-child(3))){column-count:2}
-/* .pair: at most two columns, for a tall form beside its short helper cards (settings pages); three columns
-   there would leave the helpers stacked in the second column and the third one empty */
-.deck.pair{column-count:2}
 /* every child stays whole in one column (the three spellings cover Chromium, Firefox and Safari),
    and only carries space below it, so no card starts a column with a gap above it */
 .deck>*{break-inside:avoid;-webkit-column-break-inside:avoid;page-break-inside:avoid;margin:0 0 var(--sp-4);min-width:0}
@@ -1232,7 +1226,7 @@ dl.kv .pill{vertical-align:1px}
 .rmenu :is(a,button){display:flex;width:100%;min-height:44px;align-items:center;justify-content:flex-start;padding:0 14px;border:0;border-radius:var(--r-pill);background:none;color:var(--ink);font:500 var(--fs-14) var(--f-sans);text-align:left;text-decoration:none;white-space:normal;cursor:pointer}
 .rmenu :is(a,button):is(:hover,:focus-visible){background:var(--surface-2);filter:none;text-decoration:none}
 .rmenu :is(a,button):focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
-.rmenu form{margin:0}
+.rmenu form{display:contents}
 .rmenu hr{border:0;border-top:1px solid var(--line);margin:6px 10px}
 .rmenu .danger{color:var(--bad)}
 
@@ -1275,7 +1269,7 @@ dialog.sheet .mcard{display:flex;flex-direction:column;height:100%;max-height:no
 @media(max-width:640px){dialog.sheet .mcard{border-radius:0;padding:var(--sp-5)}}
 
 /* first-time setup: one centred form, plain section headings */
-.f.firstrun{margin-inline:auto}
+.f.firstrun{margin-inline:auto;padding:var(--sp-6);max-width:calc(var(--form-w) + 2*var(--sp-6))}
 .f.firstrun .shsec{grid-column:1/-1;text-align:center;margin-top:var(--sp-3)}
 .f.firstrun .shsec:first-of-type{margin-top:0}
 .firstrun-note{text-align:center;font-size:var(--fs-13)}
@@ -1291,7 +1285,16 @@ a.scard:hover .go{background:var(--surface-3);color:var(--ink)}
 .toolrow b{margin-right:var(--sp-2)}
 .ibtn.copied{background:var(--brand-soft);color:var(--brand-ink)}
 dl.kv>div:has(>dd.cbv)>dt{flex:none;min-width:8.5rem}
-.f.firstrun{padding:var(--sp-6)}
-.f.firstrun{max-width:calc(var(--form-w) + 2*var(--sp-6))}
 /* without script a menu item only changes the #target: the open menu gives way to the dialog it named */
 :root:has(dialog.dlg:target:not([open])) .rmenu:popover-open{display:none}
+/* a browser without popover: the More menu's items stay in the action bar as a row of plain buttons */
+@supports not selector(:popover-open){
+  .rmenu{position:static;inset:auto;margin:0;min-width:0;max-width:none;padding:0;background:none;box-shadow:none;display:flex;flex-wrap:wrap;gap:var(--sp-2)}
+  .rmenu :is(a,button){width:auto;min-height:36px}
+  .rmenu hr{display:none}
+  .btn.more{display:none}
+}
+/* the side panel reads down its left edge, like its radio cards */
+.sheetf .f,.sheetf .f :is(label,legend,small,p){text-align:left}
+.sheetf .f :is(input:not([type=checkbox]):not([type=radio]),select,textarea){text-align:left;text-align-last:auto}
+.sheetf .f label.ck{justify-content:flex-start}

@@ -125,22 +125,34 @@ func TestReadFirstKCBGroupSaveKeepsTheRest(t *testing.T) {
 	if strings.Contains(page, `class="f card setf firstrun"`) {
 		t.Fatal("a configured area still shows the first-time form")
 	}
-	// The API addresses group: only the two addresses, plus the switches that are on.
+	// The API addresses group: only the two addresses, marked as a part of the section, and no switch.
 	action, v := dialogForm(t, page, "g-kcbbuni-api")
-	if action != "/admin/settings/kcbbuni" || v.Has("kcb.consumer_key") || v.Has("kcb.shortcode") {
+	if action != "/admin/settings/kcbbuni" || v.Has("kcb.consumer_key") || v.Has("kcb.shortcode") || v.Get("_partial") != "1" {
 		t.Fatalf("api group form: %s %v", action, v)
 	}
-	if v.Get("kcb.enabled") != "1" || v.Get("kcb.shared_shortcode") != "1" {
-		t.Fatalf("the switches that are on must ride along: %v", v)
+	if v.Has("kcb.enabled") || v.Has("kcb.shared_shortcode") || v.Has("_bool") {
+		t.Fatalf("the api group must not send switches: %v", v)
+	}
+	// Someone turns the shared short code off elsewhere after this dialog was rendered: the dialog's save must
+	// leave it off, and leave collection on.
+	if _, msg, _ := r.post("/admin/settings/kcbbuni", url.Values{"_partial": {"1"}, "_bool": {"kcb.shared_shortcode"}}); !strings.Contains(msg, "kcb.shared_shortcode") {
+		t.Fatalf("turning the shared short code off: %q", msg)
 	}
 	v.Set("kcb.base_url", "https://api.buni.kcbgroup.com")
 	if _, msg, _ := r.post(action, v); !strings.HasPrefix(msg, "Saved: kcb.base_url.") {
 		t.Fatalf("group save changed more than the address: %q", msg)
 	}
 	c := r.m.Effective()
-	if !c.KCBBuniEnabled || !c.KCBBuniSharedShortcode || c.KCBBuniConsumerKey != "ckey12345" || c.KCBBuniConsumerSecret != "csecret12345" ||
+	if !c.KCBBuniEnabled || c.KCBBuniSharedShortcode || c.KCBBuniConsumerKey != "ckey12345" || c.KCBBuniConsumerSecret != "csecret12345" ||
 		c.KCBBuniShortcode != "522533" || c.KCBBuniBaseURL != "https://api.buni.kcbgroup.com" {
-		t.Fatalf("a group save wiped other settings: %+v", c)
+		t.Fatalf("a group save changed other settings: %+v", c)
+	}
+	// The same the other way round: a switch turned on after the render stays on.
+	r.post("/admin/settings/kcbbuni", url.Values{"_partial": {"1"}, "_bool": {"kcb.shared_shortcode"}, "kcb.shared_shortcode": {"1"}})
+	v.Set("kcb.base_url", "https://uat.buni.kcbgroup.com")
+	r.post(action, v)
+	if c := r.m.Effective(); !c.KCBBuniSharedShortcode || !c.KCBBuniEnabled {
+		t.Fatalf("a switch turned on elsewhere was turned off by a group save: %+v", c)
 	}
 	// The keys group sent as it is (secrets empty) changes nothing and needs no password.
 	_, v = dialogForm(t, r.get(t, "/admin/settings/kcbbuni"), "g-kcbbuni-keys")
@@ -153,14 +165,25 @@ func TestReadFirstKCBGroupSaveKeepsTheRest(t *testing.T) {
 	if c := r.m.Effective(); c.KCBBuniConsumerKey != "ckey12345" || !c.KCBBuniEnabled {
 		t.Fatalf("keys group wiped a key or a switch: %+v", c)
 	}
-	// Turning collection off in its own group is still possible.
+	// Turning collection off in its own group is still possible: the dialog lists the switches it shows.
 	_, v = dialogForm(t, r.get(t, "/admin/settings/kcbbuni"), "g-kcbbuni-collect")
+	if got := strings.Join(v["_bool"], ","); got != "kcb.enabled,kcb.shared_shortcode" || v.Get("kcb.enabled") != "1" {
+		t.Fatalf("collect group form: %v", v)
+	}
 	v.Del("kcb.enabled")
 	if _, msg, _ := r.post("/admin/settings/kcbbuni", v); !strings.Contains(msg, "kcb.enabled") {
 		t.Fatalf("switch off: %q", msg)
 	}
 	if c := r.m.Effective(); c.KCBBuniEnabled || !c.KCBBuniSharedShortcode {
 		t.Fatalf("switching collection off: %+v", c)
+	}
+	// A post without _partial (the API, an old form) is the whole section, as before: a switch it leaves out is off.
+	r.post("/admin/settings/kcbbuni", url.Values{"_partial": {"1"}, "_bool": {"kcb.enabled"}, "kcb.enabled": {"1"}})
+	if _, msg, _ := r.post("/admin/settings/kcbbuni", url.Values{"kcb.shortcode": {"522534"}}); !strings.Contains(msg, "kcb.enabled") || !strings.Contains(msg, "kcb.shared_shortcode") {
+		t.Fatalf("a whole-section post must save the missing switches as off: %q", msg)
+	}
+	if c := r.m.Effective(); c.KCBBuniEnabled || c.KCBBuniSharedShortcode || c.KCBBuniShortcode != "522534" {
+		t.Fatalf("whole-section post: %+v", c)
 	}
 }
 
@@ -173,7 +196,7 @@ func TestReadFirstEmailGroupSaveKeepsTheRest(t *testing.T) {
 		t.Fatalf("first save: %q", msg)
 	}
 	action, v := dialogForm(t, r.get(t, "/admin/settings/email"), "g-email-sending")
-	if v.Get("smtp.implicit") != "1" || v.Has("smtp.host") || v.Has("smtp.pass") {
+	if v.Has("smtp.implicit") || v.Get("_partial") != "1" || v.Has("smtp.host") || v.Has("smtp.pass") {
 		t.Fatalf("sending group form: %v", v)
 	}
 	v.Set("smtp.from", "billing@example.com")
@@ -243,8 +266,8 @@ func TestReadFirstSetupFormUntilConfigured(t *testing.T) {
 	if !strings.Contains(page, `class="f card setf firstrun"`) || !strings.Contains(page, `name="kcb.consumer_key"`) || !strings.Contains(page, `name="kcb.token_url"`) {
 		t.Fatal("an area with no credentials does not open as the first-time form")
 	}
-	if strings.Contains(page, `id="g-kcbbuni-keys"`) == false {
-		t.Fatal("group dialogs missing")
+	if strings.Contains(page, `id="g-kcbbuni-keys"`) {
+		t.Fatal("the first-time page carries group dialogs nothing opens")
 	}
 }
 

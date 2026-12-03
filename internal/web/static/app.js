@@ -234,12 +234,13 @@
     doc.addEventListener("submit", function (e) {
       var d = e.target.closest && e.target.closest("dialog.dlg");
       if (!d || e.defaultPrevented || !d.id) return;
-      try { sessionStorage.setItem(KEY, JSON.stringify({ p: location.pathname, id: d.id })); } catch (err) {}
+      try { sessionStorage.setItem(KEY, JSON.stringify({ p: location.pathname + location.search, id: d.id, t: Date.now() })); } catch (err) {}
     });
     var memo = null;
     try { memo = JSON.parse(sessionStorage.getItem(KEY) || "null"); sessionStorage.removeItem(KEY); } catch (err) {}
     var fl = $("[data-flash]");
-    if (memo && fl && fl.classList.contains("bad") && memo.p === location.pathname) {
+    /* the flash's ?msg= was already taken off the address above, so path and query compare as they were sent */
+    if (memo && fl && fl.classList.contains("bad") && memo.p === location.pathname + location.search && Date.now() - (memo.t || 0) < 60000) {
       var dl = $("#" + memo.id);
       if (dl && dl.tagName === "DIALOG") {
         var box = $(".mcard", dl) || dl, note = el("div", "flash bad", fl.textContent);

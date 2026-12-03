@@ -114,13 +114,13 @@
 {{if .Data.OLTMACWarn}}<div class="flag warn" role="alert">{{.Data.OLTMACWarn}}</div>{{end}}
 {{if .Data.Problem}}<p class="flash bad" role="status">{{.Data.Problem}}</p>{{end}}
 <div class="deck">
-<section class="panel rc" aria-labelledby="c-sub-h"><header class="ch">{{template "chic" "accounts"}}<h2 id="c-sub-h">Subscriber</h2><a class="ch-act" href="#d-details" data-open="d-details" aria-haspopup="dialog" aria-label="Edit the subscriber">Edit</a></header>
+<section class="panel rc" aria-labelledby="c-sub-h"><header class="ch">{{template "chic" "accounts"}}<h2 id="c-sub-h">Subscriber</h2><a class="ibtn sm" href="#d-details" data-open="d-details" aria-haspopup="dialog" aria-label="Edit the subscriber" title="Edit">{{template "si" "pencil"}}</a></header>
 <dl class="kv"><div><dt>Tenant</dt><dd>{{if $A.Tenant}}{{$A.Tenant}}{{else}}<span class="muted">vacant</span>{{end}}</dd></div>
 <div><dt>Phone</dt><dd>{{if $A.Phone}}{{phone $A.Phone}}{{else}}<span class="muted">not set</span>{{end}}</dd></div>
 <div><dt>WhatsApp</dt><dd>{{if $A.WASamePhone}}same as phone{{else if $A.WhatsApp}}{{phone $A.WhatsApp}}{{else}}<span class="muted">none</span>{{end}}{{if $A.WAOptOut}} &middot; <span class="unset">opted out</span>{{end}}</dd></div>
 <div><dt>Customer record</dt><dd>{{if .Data.Cust.ID}}<a href="/admin/customers/view?id={{.Data.Cust.ID}}">{{.Data.Cust.Name}}</a>{{else}}<span class="muted">{{if $A.Tenant}}not linked{{else}}vacant{{end}}</span>{{end}}</dd></div>
-{{if $A.Notes}}<div><dt>Notes</dt><dd class="pre">{{$A.Notes}}</dd></div>{{end}}</dl></section>
-<section class="panel rc" aria-labelledby="c-loc-h"><header class="ch">{{template "chic" "apartments"}}<h2 id="c-loc-h">Location</h2><a class="ch-act" href="#d-location" data-open="d-location" aria-haspopup="dialog" aria-label="Edit the location">Edit</a></header>
+{{if $A.Notes}}<div><dt>Account note</dt><dd class="pre">{{$A.Notes}}</dd></div>{{end}}</dl></section>
+<section class="panel rc" aria-labelledby="c-loc-h"><header class="ch">{{template "chic" "apartments"}}<h2 id="c-loc-h">Location</h2><a class="ibtn sm" href="#d-location" data-open="d-location" aria-haspopup="dialog" aria-label="Edit the location" title="Edit">{{template "si" "pencil"}}</a></header>
 <dl class="kv"><div><dt>Apartment</dt><dd>{{if $A.ApartmentID}}<a href="/admin/apartments/view?id={{$A.ApartmentID}}">{{.Data.AptName}}</a>{{else}}<span class="bad">No apartment yet</span>{{end}}</dd></div>
 <div><dt>House</dt><dd>{{if $A.Unit}}{{$A.Unit}}{{else}}<span class="muted">not set</span>{{end}}{{if $A.Floor}} &middot; floor {{$A.Floor}}{{end}}</dd></div>
 <div><dt>Fibre box</dt><dd>{{if or $A.ODB $A.SplitterID}}{{if $A.ODB}}ODB {{$A.ODB}}{{end}}{{range .Data.Splitters}}{{if eq .ID $A.SplitterID}}{{if $A.ODB}} &middot; {{end}}splitter {{if .Serial}}{{.Serial}}{{else}}{{.Model}}{{end}}{{end}}{{end}}{{if $A.SplitterPort}} &middot; port {{$A.SplitterPort}}{{end}}{{else}}<span class="muted">not recorded</span>{{end}}</dd></div>

@@ -80,8 +80,19 @@ func (s *Server) saveSection(w http.ResponseWriter, r *http.Request, section, to
 	}
 	values := map[string]string{}
 	needPass := false
+	// A form that edits part of a section (the read-first group dialogs) says so with _partial and lists the
+	// switches it shows in _bool: a switch it does not show is left as saved. A form without _partial is the
+	// whole section, as before: a switch it leaves out is saved as off.
+	partial := r.PostFormValue("_partial") == "1"
+	shown := map[string]bool{}
+	for _, k := range r.PostForm["_bool"] {
+		shown[k] = true
+	}
 	for _, f := range s.setm.Fields(section) {
 		if f.Kind == settings.KBool {
+			if partial && !shown[f.Key] {
+				continue
+			}
 			if r.PostFormValue(f.Key) == "1" {
 				values[f.Key] = "true"
 			} else {

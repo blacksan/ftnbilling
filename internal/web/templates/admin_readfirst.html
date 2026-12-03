@@ -44,19 +44,19 @@
 
 {{define "set_rereg"}}<label class="ck"><input type="checkbox" name="confirm_reregister" value="1"> Production: I understand the callback URLs must be registered again with Safaricom (old token works 7 days)</label>{{end}}
 
-{{/* set_dlg: the dialog that edits one group. Only the group's fields are sent; a field the form leaves out keeps
-     its saved value (secrets: empty keeps), and the section's switches that are on ride along as hidden inputs. */}}
+{{/* set_dlg: the dialog that edits one group. Only the group's fields are sent, marked _partial: a field or switch
+     the form leaves out keeps its saved value (secrets: empty keeps). Each switch shown names itself in _bool. */}}
 {{define "set_dlg"}}{{$g := .G}}{{$P := .P}}{{$id := printf "g-%s" $g.ID}}
 {{if $g.Sheet}}<dialog class="sheet dlg" id="{{$id}}" aria-labelledby="{{$id}}-t"><div class="mcard">
 <header class="dh sh-h"><div><h2 id="{{$id}}-t">{{$g.Title}}</h2>{{if $g.Lead}}<p>{{$g.Lead}}</p>{{end}}</div><a class="btn ghost sm" href="#main" data-close>Close</a></header>
 <form method="post" action="{{.Action}}" class="setf sheetf"><input type="hidden" name="_csrf" value="{{$P.CSRF}}"><input type="hidden" name="next" value="{{$P.Data.Next}}">
-{{range $g.Carry}}<input type="hidden" name="{{.Key}}" value="1">{{end}}
+<input type="hidden" name="_partial" value="1">
 {{range $g.Fields}}{{if eq .Kind "select"}}{{template "set_radios" .}}{{else}}{{if eq .Key "mpesa.initiator"}}<div class="shsec"><h3>Receipt check login</h3><p class="muted">Only needed when confirmation is on. Save it, then test it with Test receipt confirmation (under More) before you turn confirmation on.</p></div>{{end}}<div class="f">{{template "set_field" (dict "F" .)}}</div>{{end}}{{end}}
 {{if $g.Secret}}<div class="f">{{template "set_pass"}}</div>{{end}}
 <div class="dfoot sheet-foot"><a class="btn ghost" href="#main" data-close>Cancel</a><button>Save {{$g.Title | lowerish}}</button></div></form></div></dialog>
 {{else}}<dialog class="modal dlg" id="{{$id}}" aria-labelledby="{{$id}}-t"><div class="mcard">{{template "dlg_head" (dict "ID" $id "T" $g.Title "S" $g.Lead)}}
 <form method="post" action="{{.Action}}" class="f setf"><input type="hidden" name="_csrf" value="{{$P.CSRF}}"><input type="hidden" name="next" value="{{$P.Data.Next}}">
-{{range $g.Carry}}<input type="hidden" name="{{.Key}}" value="1">{{end}}
+<input type="hidden" name="_partial" value="1">
 {{range $g.Fields}}{{template "set_field" (dict "F" .)}}{{end}}
 {{if $g.Reregister}}{{template "set_rereg"}}{{end}}
 {{if $g.Secret}}{{template "set_pass"}}{{end}}
@@ -71,7 +71,7 @@
 
 {{/* set_setup: the first-time form of an area that has none of its credentials yet: every field, under plain
      headings, one save button. Once a credential is saved the area shows its cards. */}}
-{{define "set_setup"}}{{$P := .P}}<form method="post" action="{{.Action}}" class="f card setf firstrun"><input type="hidden" name="_csrf" value="{{$P.CSRF}}"><input type="hidden" name="next" value="{{$P.Data.Next}}">
+{{define "set_setup"}}{{$P := .P}}<form method="post" action="{{.Action}}" class="f card setf firstrun"><input type="hidden" name="_csrf" value="{{$P.CSRF}}"><input type="hidden" name="next" value="{{$P.Data.Next}}"><input type="hidden" name="_partial" value="1">
 {{range $P.Data.Groups}}<div class="shsec"><h2>{{.Title}}</h2>{{if .Lead}}<p class="muted">{{.Lead}}</p>{{end}}</div>
 {{range .Fields}}{{template "set_field" (dict "F" .)}}{{end}}{{end}}
 <div class="shsec"><h2>Test</h2><p class="muted">{{.Test}}</p></div>

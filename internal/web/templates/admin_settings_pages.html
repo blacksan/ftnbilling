@@ -2,7 +2,7 @@
 <div class="ptl">{{template "rf_title" (dict "T" "WhatsApp" "Pill" .Data.Pill "Tone" .Data.Tone "Crumb" "WhatsApp" "Sub" "Business Cloud API")}}
 <div class="abar">{{if .Data.Configured}}<a class="btn" href="#d-watest" data-open="d-watest" aria-haspopup="dialog">Send a test</a>{{end}}</div></div>
 {{if .Data.Paused}}<div class="flash bad">WhatsApp sending is paused: {{.Data.Paused}}. Fix the token, then send a test to resume.</div>{{end}}
-{{template "rf_todo" (dict "L" .Data.Todo "W" "before WhatsApp works")}}
+{{if not .Data.Setup}}{{template "rf_todo" (dict "L" .Data.Todo "W" "before WhatsApp works")}}{{end}}
 {{if .Data.Setup}}{{template "set_setup" (dict "P" . "Action" "/admin/settings/whatsapp" "Test" "After saving, Send a test (top right) sends a template message to an admin number.")}}
 {{else if .Data.Groups}}<div class="deck">
 {{range .Data.Groups}}{{if eq .ID "whatsapp-webhook"}}<section class="panel rc" aria-labelledby="{{.ID}}-h">{{template "set_ch" (dict "ID" .ID "I" .Icon "T" .Title "E" (printf "g-%s" .ID))}}
@@ -18,13 +18,13 @@
 <dl class="kv"><div><dt>Mode</dt><dd>{{label .Data.Notice.OutageNotice}}</dd></div><div><dt>Auto after</dt><dd>{{.Data.Notice.AutoMin}} minutes</dd></div></dl>
 <p class="muted rc-note">Manual: send from the alert. Auto: send after the outage lasts that long.</p></section>{{end}}
 </div>{{end}}
-{{range .Data.Groups}}{{template "set_dlg" (dict "G" . "P" $d "Action" "/admin/settings/whatsapp")}}{{end}}
+{{if not .Data.Setup}}{{range .Data.Groups}}{{template "set_dlg" (dict "G" . "P" $d "Action" "/admin/settings/whatsapp")}}{{end}}{{end}}
 {{if .Data.Configured}}<dialog class="modal dlg" id="d-watest" aria-labelledby="d-watest-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-watest" "T" "Send a test message" "S" "Tests go to admin numbers only.")}}
 <form method="post" action="/admin/settings/whatsapp/test" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}">
 <label>Template<select name="template">{{range .Data.Templates}}<option>{{.}}</option>{{end}}</select></label>
 <label>To<select name="to">{{range .Data.Numbers}}<option>{{.}}</option>{{end}}</select></label>{{template "dlg_foot" (dict "B" "Send test")}}</form></div></dialog>{{end}}
 {{if .Data.HasAlerts}}<dialog class="modal dlg" id="d-outage" aria-labelledby="d-outage-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-outage" "T" "Outage notices to tenants" "S" "Manual: send from the alert. Auto: send after the outage lasts that long.")}}
-<form method="post" action="/admin/settings/whatsapp" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}">
+<form method="post" action="/admin/settings/whatsapp" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="_partial" value="1">
 <label>Mode<select name="notice">{{$m := .Data.Notice.OutageNotice}}<option{{if eq $m "off"}} selected{{end}}>off</option><option{{if eq $m "manual"}} selected{{end}}>manual</option><option{{if eq $m "auto"}} selected{{end}}>auto</option></select></label>
 <label>Auto after (minutes)<input type="number" name="auto_min" value="{{.Data.Notice.AutoMin}}"></label>{{template "dlg_foot" (dict "B" "Save")}}</form></div></dialog>{{end}}
 {{template "afoot" .}}{{end}}
@@ -39,7 +39,7 @@
 {{if not .Data.Revealed}}<a role="menuitem" href="#d-reveal" data-open="d-reveal" aria-haspopup="dialog">Show with token</a>{{end}}
 <a role="menuitem" href="#d-token" data-open="d-token" aria-haspopup="dialog">{{if .Data.HasToken}}Replace the token{{else}}Create a token{{end}}</a></div></div></div>
 {{if and .Data.Enabled (not .Data.HTTPS)}}<div class="flash bad">Daraja only calls https:// addresses. Set the public URL to your https address.</div>{{end}}
-{{template "rf_todo" (dict "L" .Data.Todo "W" "before going live")}}
+{{if not .Data.Setup}}{{template "rf_todo" (dict "L" .Data.Todo "W" "before going live")}}{{end}}
 {{with .Data.RTest}}<section class="panel rc"><header class="ch">{{template "chic" "check"}}<h2>Receipt test for {{.Receipt}}</h2><span class="pill {{.Status}}">{{label .Status}}</span></header><p>{{.Verdict}}</p>{{if .Sent}}<details><summary>Daraja's immediate reply</summary><pre class="mono u-pre">{{.Sent}}</pre></details>{{end}}{{if .Raw}}<details open><summary>Daraja's answer, as received</summary><pre class="mono u-pre">{{.Raw}}</pre></details>{{end}}</section>{{end}}
 {{with .Data.Test}}<p class="testline" data-stk="{{.CheckoutID}}"><b>Test payment:</b> <span data-stk-status class="pill {{.Status}}">{{label .Status}}</span> <span data-stk-detail>{{.Detail}}</span></p>{{end}}
 {{if .Data.Setup}}{{template "set_setup" (dict "P" . "Action" "/admin/settings/mpesa" "Test" "After saving, Test key and secret (top right) asks Daraja for a token, and Send KES 1 test sends a prompt to your phone.")}}
@@ -48,9 +48,9 @@
 {{range .Data.Groups}}{{if eq .ID "mpesa-rules"}}<section class="panel rc" aria-labelledby="{{.ID}}-h">{{template "set_ch" (dict "ID" .ID "I" .Icon "T" .Title "E" (printf "g-%s" .ID))}}
 <dl class="kv">{{template "set_rows" .Fields}}<div><dt>Receipt confirmation</dt><dd>{{if $d.Data.ConfirmOn}}on{{else}}off{{end}}</dd></div></dl></section>
 {{else}}{{template "set_card" .}}{{end}}{{end}}
-{{template "mpesa_cb" .}}
-</div>{{end}}
-{{range .Data.Groups}}{{template "set_dlg" (dict "G" . "P" $d "Action" "/admin/settings/mpesa")}}{{end}}
+</div>
+<div class="deck">{{template "mpesa_cb" .}}</div>{{end}}
+{{if not .Data.Setup}}{{range .Data.Groups}}{{template "set_dlg" (dict "G" . "P" $d "Action" "/admin/settings/mpesa")}}{{end}}{{end}}
 <dialog class="modal dlg" id="d-stk" aria-labelledby="d-stk-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-stk" "T" "Send a KES 1 prompt" "S" (cond .Data.Production "Production: the KES 1 is real money. It is recorded as an unmatched payment noted \"settings test\"." "Sends an M-Pesa prompt to your phone through Daraja."))}}
 <form method="post" action="/admin/settings/mpesa/stk-test" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><label>Your phone<input name="phone" placeholder="0712 345 678" autocomplete="off"></label>{{template "dlg_foot" (dict "B" "Send KES 1 prompt")}}</form></div></dialog>
 <dialog class="modal dlg" id="d-receipt" aria-labelledby="d-receipt-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-receipt" "T" "Test receipt confirmation" "S" (printf "Receipt confirmation is %s." (cond .Data.ConfirmOn "on" "off")))}}
@@ -73,16 +73,16 @@
 <div class="deck">{{range .Data.Groups}}{{template "set_card" .}}{{end}}
 <section class="panel rc" aria-labelledby="how-h"><header class="ch">{{template "chic" "check"}}<h2 id="how-h">How it works</h2></header>
 <p class="muted rc-note">The customer enters their phone on the portal and approves the prompt, exactly as with Daraja. KCB posts the result back automatically — the same STK callback Daraja uses, nothing to register. Confirm your short code and invoice-number format with KCB at onboarding; production access needs a signed request letter to buni@kcbgroup.com. A restart finishes switching the collection provider.</p></section></div>{{end}}
-{{range .Data.Groups}}{{template "set_dlg" (dict "G" . "P" $d "Action" "/admin/settings/kcbbuni")}}{{end}}
+{{if not .Data.Setup}}{{range .Data.Groups}}{{template "set_dlg" (dict "G" . "P" $d "Action" "/admin/settings/kcbbuni")}}{{end}}{{end}}
 {{template "afoot" .}}{{end}}
 
 {{define "admin_settings_email"}}{{template "ahead" .}}{{template "set_banners" .}}{{$d := .}}
 <div class="ptl">{{template "rf_title" (dict "T" "Email" "Pill" (cond .Data.Configured "Set up" "Not set up") "Tone" (cond .Data.Configured "active" "failed") "Crumb" "Email" "Sub" "alert email, in addition to WhatsApp")}}
 <div class="abar">{{if .Data.Configured}}<a class="btn" href="#d-mailtest" data-open="d-mailtest" aria-haspopup="dialog">Send a test email</a>{{end}}</div></div>
-{{template "rf_todo" (dict "L" .Data.Todo "W" "before alert emails go out")}}
+{{if not .Data.Setup}}{{template "rf_todo" (dict "L" .Data.Todo "W" "before alert emails go out")}}{{end}}
 {{if .Data.Setup}}{{template "set_setup" (dict "P" . "Action" "/admin/settings/email" "Test" "After saving, Send a test email (top right) sends one through the mail server.")}}
 {{else}}<div class="deck">{{range .Data.Groups}}{{template "set_card" .}}{{end}}</div>{{end}}
-{{range .Data.Groups}}{{template "set_dlg" (dict "G" . "P" $d "Action" "/admin/settings/email")}}{{end}}
+{{if not .Data.Setup}}{{range .Data.Groups}}{{template "set_dlg" (dict "G" . "P" $d "Action" "/admin/settings/email")}}{{end}}{{end}}
 {{if .Data.Configured}}<dialog class="modal dlg" id="d-mailtest" aria-labelledby="d-mailtest-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-mailtest" "T" "Send a test email" "S" "Sent through the saved mail server.")}}
 <form method="post" action="/admin/settings/email/test" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><label>To<input name="to" value="{{range $i, $r := .Data.Recipients}}{{if eq $i 0}}{{$r}}{{end}}{{end}}" autocomplete="off"></label>{{template "dlg_foot" (dict "B" "Send test")}}</form></div></dialog>{{end}}
 {{template "afoot" .}}{{end}}
@@ -146,7 +146,7 @@
 {{template "afoot" .}}{{end}}
 
 {{/* the M-Pesa callback addresses, each with a copy button */}}
-{{define "mpesa_cb"}}{{$d := .}}<section class="panel rc wide" aria-labelledby="cb-h"><header class="ch">{{template "chic" "network"}}<h2 id="cb-h">Callback addresses</h2></header>
-<dl class="kv cbu">{{range (seq "STK result" "C2B validation" "C2B confirmation")}}{{$u := cond (eq . "STK result") $d.Data.URLStk (cond (eq . "C2B validation") $d.Data.URLVal $d.Data.URLConf)}}<div><dt>{{.}}</dt><dd class="cbv"><code>{{$u}}</code><button type="button" class="ibtn sm" data-copy="{{$u}}" aria-label="Copy the {{.}} address" title="Copy">{{template "si" "copy"}}</button></dd></div>{{end}}</dl>
-<p class="muted rc-note">{{if .Data.Revealed}}Shown with the token.{{else}}The token is hidden.{{end}} Show with token, Register C2B URLs and {{if .Data.HasToken}}Replace the token{{else}}Create a token{{end}} are under More.{{with .Data.PrevUntil}} The previous token still works until {{eat .}}.{{end}}</p>
+{{define "mpesa_cb"}}{{$d := .}}<section class="panel rc" aria-labelledby="cb-h"><header class="ch">{{template "chic" "network"}}<h2 id="cb-h">Callback addresses</h2></header>
+<dl class="kv">{{range (seq "STK result" "C2B validation" "C2B confirmation")}}{{$u := cond (eq . "STK result") $d.Data.URLStk (cond (eq . "C2B validation") $d.Data.URLVal $d.Data.URLConf)}}<div><dt>{{.}}</dt><dd class="cbv"><code>{{$u}}</code>{{if $d.Data.Revealed}}<button type="button" class="ibtn sm" data-copy="{{$u}}" aria-label="Copy the {{.}} address" title="Copy">{{template "si" "copy"}}</button>{{end}}</dd></div>{{end}}</dl>
+<p class="muted rc-note">{{if .Data.Revealed}}Shown with the token, ready to copy. Register C2B URLs and {{if .Data.HasToken}}Replace the token{{else}}Create a token{{end}} are under More.{{else}}The token is hidden, so there is nothing to copy yet: use Show with token (under More) to copy the full addresses. Register C2B URLs and {{if .Data.HasToken}}Replace the token{{else}}Create a token{{end}} are there too.{{end}}{{with .Data.PrevUntil}} The previous token still works until {{eat .}}.{{end}}</p>
 {{if .Data.Production}}<div class="flash bad"><b>Production warning.</b> Safaricom calls the URLs you registered, and it will not register new ones until the old ones are deleted (through the Daraja portal or Safaricom support: it answers "URLs are already registered"). Replacing or going back on the token changes the URLs. The old token keeps working for 7 days so payments are not lost, but you must get the new URLs registered inside that time. A second change before then ends the first grace period.</div>{{end}}</section>{{end}}
