@@ -142,10 +142,11 @@ func TestLastFourOfNationalIDHiddenFromViewersAndOperators(t *testing.T) {
 				}
 				continue
 			}
-			// The page also carries random hex (customer id, CSRF token) that can contain the four
-			// digits by chance; blank those out so only a real leak of the stored ID can match.
+			// The page also carries random hex (customer id, CSRF token, other ids and asset hashes) that
+			// can contain the four digits by chance; blank the known ones out and match the digits only as
+			// a whole token (as "ending <b>7305</b>" would show them), so only a real leak can match.
 			seen := csrfValue.ReplaceAllString(strings.ReplaceAll(page, cid, "·"), "$1")
-			if strings.Contains(seen, last4) || strings.Contains(page, "ending") {
+			if regexp.MustCompile(`(^|[^0-9A-Za-z.])`+last4+`([^0-9A-Za-z.]|$)`).MatchString(seen) || strings.Contains(seen, secret) || strings.Contains(page, "ending") {
 				t.Errorf("%s sees part of the ID on %s", name, p)
 			}
 			if !strings.Contains(page, "on file") && !strings.Contains(strings.ToLower(page), "on file") {

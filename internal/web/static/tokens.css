@@ -10,7 +10,7 @@
 /* ---- tokens: light (default) ------------------------------------------- */
 :root{
   color-scheme:light;
-  --bg:#F2F6F6;--surface:#FFFFFF;--surface-2:#EAF1F1;--surface-3:#E1EAEA;--bar:#FFFFFF;
+  --bg:#F2F6F6;--surface:#FFFFFF;--surface-2:#EAF1F1;--surface-3:#E1EAEA;--bar:#FFFFFF;--inset:#EEF3F3;
   --line:#DCE6E7;--line-strong:#6E868A;--field:#6E868A;
   --ink:#0E2A30;--ink-2:#2D474C;--muted:#4F686D;
   --brand:#1B8380;--on-brand:#FFFFFF;--brand-ink:#166E6B;--brand-soft:#E2F1F0;--brand-hi:#5CC8C2;--focus:#1B8380;
@@ -22,6 +22,7 @@
   --info:#1F5FBF;--info-soft:#E8F0FD;
   --chart-1:#1B8380;--chart-2:#8A6300;--chart-3:#B8628F;--chart-4:#6E868A;--chart-5:#1F5FBF;--chart-grid:#D3DFE0;
   --lift:0 12px 32px rgba(14,42,48,.14);
+  --edge:0 0 0 1px rgba(14,42,48,.06),0 2px 4px rgba(14,42,48,.05),0 10px 26px rgba(14,42,48,.09); /* a card: hairline, contact and soft drop */
   --hover:brightness(.92); /* hover darkens in light, so white text on teal keeps its contrast */
   --teal-50:#EDF7F7;--teal-100:#D2EDEC;--teal-200:#A6DAD8;--teal-300:#6FC0BE;--teal-400:#3FA2A0;--teal-500:#238683;--teal-600:#1A6D6B;--teal-700:#175756;--teal-800:#144645;--teal-900:#0F3433;
 }
@@ -29,7 +30,7 @@
 @media (prefers-color-scheme:dark){
   :root:not([data-theme=light]){
     color-scheme:dark;
-    --bg:#0A1316;--surface:#111D21;--surface-2:#172A2F;--surface-3:#1F363C;--bar:#1A2D32;
+    --bg:#0A1316;--surface:#111D21;--surface-2:#172A2F;--surface-3:#1F363C;--bar:#1A2D32;--inset:#0C171A;
     --line:#1E3238;--line-strong:#5F7B80;--field:#6B878B;
     --ink:#EAF3F2;--ink-2:#C3D4D3;--muted:#8CA5A8;
     --brand:#5CC8C2;--on-brand:#06282A;--brand-ink:#5CC8C2;--brand-soft:#143A3A;--brand-hi:#5CC8C2;--focus:#5CC8C2;
@@ -41,6 +42,7 @@
     --info:#7FB0FF;--info-soft:#14284A;
     --chart-1:#5CC8C2;--chart-2:#F4C43A;--chart-3:#E08BB8;--chart-4:#8CA5A8;--chart-5:#7FB0FF;--chart-grid:#24393F;
     --lift:0 12px 32px rgba(0,0,0,.45);
+    --edge:0 0 0 1px rgba(140,200,200,.10),inset 0 1px 0 rgba(255,255,255,.05),0 10px 24px rgba(0,0,0,.35);
     --hover:brightness(1.08);
     --teal-50:#EDF7F7;--teal-100:#D2EDEC;--teal-200:#A6DAD8;--teal-300:#6FC0BE;--teal-400:#3FA2A0;--teal-500:#238683;--teal-600:#1A6D6B;--teal-700:#175756;--teal-800:#144645;--teal-900:#0F3433;
   }
@@ -48,7 +50,7 @@
 /* ---- tokens: dark, chosen with the toggle -------------------------------- */
 :root[data-theme=dark]{
   color-scheme:dark;
-  --bg:#0A1316;--surface:#111D21;--surface-2:#172A2F;--surface-3:#1F363C;--bar:#1A2D32;
+  --bg:#0A1316;--surface:#111D21;--surface-2:#172A2F;--surface-3:#1F363C;--bar:#1A2D32;--inset:#0C171A;
   --line:#1E3238;--line-strong:#5F7B80;--field:#6B878B;
   --ink:#EAF3F2;--ink-2:#C3D4D3;--muted:#8CA5A8;
   --brand:#5CC8C2;--on-brand:#06282A;--brand-ink:#5CC8C2;--brand-soft:#143A3A;--brand-hi:#5CC8C2;--focus:#5CC8C2;
@@ -60,6 +62,7 @@
   --info:#7FB0FF;--info-soft:#14284A;
   --chart-1:#5CC8C2;--chart-2:#F4C43A;--chart-3:#E08BB8;--chart-4:#8CA5A8;--chart-5:#7FB0FF;--chart-grid:#24393F;
   --lift:0 12px 32px rgba(0,0,0,.45);
+  --edge:0 0 0 1px rgba(140,200,200,.10),inset 0 1px 0 rgba(255,255,255,.05),0 10px 24px rgba(0,0,0,.35);
   --hover:brightness(1.08);
   --teal-50:#EDF7F7;--teal-100:#D2EDEC;--teal-200:#A6DAD8;--teal-300:#6FC0BE;--teal-400:#3FA2A0;--teal-500:#238683;--teal-600:#1A6D6B;--teal-700:#175756;--teal-800:#144645;--teal-900:#0F3433;
 }
@@ -68,7 +71,7 @@
 @media print{
   :root:root:root{
     color-scheme:light;
-    --bg:#F2F6F6;--surface:#FFFFFF;--surface-2:#EAF1F1;--surface-3:#E1EAEA;--bar:#FFFFFF;
+    --bg:#F2F6F6;--surface:#FFFFFF;--surface-2:#EAF1F1;--surface-3:#E1EAEA;--bar:#FFFFFF;--inset:#EEF3F3;
     --line:#DCE6E7;--line-strong:#6E868A;--field:#6E868A;
     --ink:#0E2A30;--ink-2:#2D474C;--muted:#4F686D;
     --brand:#1B8380;--on-brand:#FFFFFF;--brand-ink:#166E6B;--brand-soft:#E2F1F0;--brand-hi:#5CC8C2;--focus:#1B8380;
@@ -81,7 +84,7 @@
     --chart-1:#1B8380;--chart-2:#8A6300;--chart-3:#B8628F;--chart-4:#6E868A;--chart-5:#1F5FBF;--chart-grid:#D3DFE0;
     --hover:brightness(.92); /* hover darkens in light, so white text on teal keeps its contrast */
     --teal-50:#EDF7F7;--teal-100:#D2EDEC;--teal-200:#A6DAD8;--teal-300:#6FC0BE;--teal-400:#3FA2A0;--teal-500:#238683;--teal-600:#1A6D6B;--teal-700:#175756;--teal-800:#144645;--teal-900:#0F3433;
-    --lift:none;--shadow:none;
+    --lift:none;--shadow:none;--edge:none;
   }
 }
 

@@ -24,7 +24,7 @@ type pageMeta struct {
 }
 
 var pageMetas = map[string]pageMeta{
-	"dashboard":     {"", "Overview", "/admin", "", "", "A quick read on money, routers and who needs you."},
+	"dashboard":     {"", "Overview", "/admin", "", "", ""},
 	"accounts":      {"Customers", "Subscribers", "/admin/accounts", "Your", "subscribers.", "Every house on the network: what they pay for, when it ends and whether the router has caught up."},
 	"apartments":    {"Customers", "Apartments", "/admin/apartments", "Your", "apartments.", "The apartments you serve, the routers that serve them, their houses and who looks after them."},
 	"devices":       {"Customers", "New devices", "/admin/devices", "New", "devices.", "Phones, ONUs and laptops the routers have seen that no house owns yet."},
@@ -92,16 +92,14 @@ func (p *adminPage) setHero(active string, now time.Time) {
 	}
 }
 
-// greeting is "Good evening," and the name, by the hour in Nairobi.
+// greeting is "Good morning,", "Good afternoon," or "Good evening," and the name, by the hour in Nairobi.
 func greeting(now time.Time, user string) (string, string) {
 	h := now.In(billing.EAT).Hour()
 	a := "Good evening,"
 	switch {
-	case h < 4:
-		a = "Still up,"
-	case h < 12:
+	case h >= 4 && h < 12:
 		a = "Good morning,"
-	case h < 17:
+	case h >= 12 && h < 17:
 		a = "Good afternoon,"
 	}
 	name := titleName(user)

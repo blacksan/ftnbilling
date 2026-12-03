@@ -54,10 +54,12 @@
     themeLabel();
   }
   function themeLabel() {
-    var b = $("[data-theme-btn]"); if (!b) return;
     var n = MODES[(MODES.indexOf(themeNow()) + 1) % 3];
-    b.setAttribute("aria-label", "Theme: " + LABEL[themeNow()] + ". Switch to " + LABEL[n]);
-    b.title = "Theme: " + LABEL[themeNow()];
+    $$("[data-theme-btn]").forEach(function (b) {
+      b.setAttribute("aria-label", "Theme: " + LABEL[themeNow()] + ". Switch to " + LABEL[n]);
+      b.title = "Theme: " + LABEL[themeNow()];
+      var t = b.querySelector("[data-theme-text]"); if (t) t.textContent = "Theme: " + LABEL[themeNow()];
+    });
   }
   doc.addEventListener("click", function (e) {
     var b = e.target.closest("[data-theme-btn]");
@@ -96,6 +98,37 @@
     if (saved[g] === false && !d.querySelector("[aria-current=page]")) d.open = false;
     d.addEventListener("toggle", function () { saved[g] = d.open; try { localStorage.setItem("ftn-nav", JSON.stringify(saved)); } catch (e) {} });
   });
+  /* the side rail's pin: keeps the rail open on every page (theme.js applies it before the first paint) */
+  function railPinned() { return root.getAttribute("data-rail") === "pinned"; }
+  function railPinLabel() {
+    $$("[data-rail-pin]").forEach(function (b) {
+      b.setAttribute("aria-pressed", railPinned() ? "true" : "false");
+      var t = railPinned() ? "Let the menu fold away" : "Keep the menu open";
+      b.setAttribute("aria-label", t); b.title = t;
+    });
+  }
+  doc.addEventListener("click", function (e) {
+    if (!e.target.closest("[data-rail-pin]")) return;
+    var on = !railPinned();
+    if (on) root.setAttribute("data-rail", "pinned"); else root.removeAttribute("data-rail");
+    try { if (on) localStorage.setItem("ftn-rail", "pinned"); else localStorage.removeItem("ftn-rail"); } catch (err) {}
+    railPinLabel();
+  });
+  railPinLabel();
+  /* the account menu is a popover attached to the chip at the foot of the rail: keep the chip's state in step */
+  var am = $("#acct-menu"), who = $(".acct .who");
+  if (am && who) {
+    who.setAttribute("aria-expanded", "false");
+    am.addEventListener("toggle", function (e) { who.setAttribute("aria-expanded", e.newState === "open" ? "true" : "false"); });
+    /* a browser without popover (Safari before 17, Firefox before 125) would show the menu open for good: toggle it here */
+    if (!HTMLElement.prototype.hasOwnProperty("popover")) {
+      var amSet = function (open) { am.hidden = !open; who.setAttribute("aria-expanded", open ? "true" : "false"); };
+      amSet(false);
+      who.addEventListener("click", function () { amSet(am.hidden); });
+      doc.addEventListener("click", function (e) { if (!am.hidden && !am.contains(e.target) && !who.contains(e.target)) amSet(false); });
+      doc.addEventListener("keydown", function (e) { if (e.key === "Escape" && !am.hidden) { amSet(false); who.focus(); } });
+    }
+  }
   var rs = $("#router-switch");
   if (rs) rs.addEventListener("change", function () { location.href = "/admin/site/select?site=" + enc(rs.value) + "&next=" + enc(rs.getAttribute("data-next") || "/admin"); });
   /* tab strips: bring the current tab into view and fade the edge that has more */
@@ -106,6 +139,31 @@
     edges(); t.addEventListener("scroll", edges, { passive: true }); window.addEventListener("resize", edges);
   });
   $$("select[data-goto]").forEach(function (s) { s.addEventListener("change", function () { location.href = s.value; }); });
+
+  /* Overview: the Today / Money / Network switch. The links work without script (?view=); with it the views switch in
+     place and the address follows, so a reload or a shared link opens the same view. */
+  var views = $$("[data-ov-view]");
+  if (views.length && $(".ovview")) {
+    views.forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        var v = a.getAttribute("data-ov-view"), box = $("#ov-" + v);
+        if (!box || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        e.preventDefault();
+        $$(".ovview").forEach(function (x) { x.hidden = x !== box; });
+        views.forEach(function (x) { if (x === a) x.setAttribute("aria-current", "page"); else x.removeAttribute("aria-current"); });
+        try { var u = new URL(location.href); if (v === "today") u.searchParams.delete("view"); else u.searchParams.set("view", v); history.replaceState(null, "", u.pathname + u.search + u.hash); } catch (err) {}
+      });
+    });
+  }
+  /* small segmented switches inside a card (Revenue: 30 days / 12 months): each button shows its pane */
+  doc.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-pane]"); if (!b) return;
+    var grp = b.parentNode, pane = $("#" + b.getAttribute("data-pane")); if (!pane) return;
+    $$("[data-pane]", grp).forEach(function (x) {
+      var on = x === b, p = $("#" + x.getAttribute("data-pane"));
+      x.setAttribute("aria-pressed", on ? "true" : "false"); if (p) p.hidden = !on;
+    });
+  });
 
   if (location.search.indexOf("add=1") >= 0) { var ar = $("#addrouter"); if (ar) setTimeout(function () { openDlg(ar); }, 50); }
 
