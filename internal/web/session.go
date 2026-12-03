@@ -281,6 +281,8 @@ func (s *Server) minRole(method, path string) string {
 		return store.RoleOwner // like GET /api/v1/audit: usernames, addresses and security events
 	case path == "/admin/vouchers/print":
 		return store.RoleOperator // unused voucher codes are prepaid value
+	case path == "/admin/equipment/delete":
+		return store.RoleOwner // a hard delete of a register item and its history
 	case path == "/admin/apartments/delete":
 		return store.RoleOwner // like DELETE /api/v1/apartments/{id}
 	case strings.HasPrefix(path, "/admin/sites/contacts"):

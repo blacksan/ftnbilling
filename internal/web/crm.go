@@ -38,6 +38,7 @@ func (s *Server) crmRoutes(get, post func(string, http.HandlerFunc)) {
 	post("/admin/equipment/assign", s.adminEquipmentAssign)
 	post("/admin/equipment/return", s.adminEquipmentReturn)
 	post("/admin/equipment/note", s.adminEquipmentNote)
+	post("/admin/equipment/delete", s.adminEquipmentDelete)
 	post("/admin/sites/profile", s.adminSiteProfile)
 	// Router contacts were replaced by the apartment's caretaker and landlord.
 	post("/admin/sites/contacts/save", s.adminContactGone)
@@ -558,6 +559,25 @@ func (s *Server) adminEquipmentReturn(w http.ResponseWriter, r *http.Request) {
 		to = "/admin/equipment/view?id=" + url.QueryEscape(id)
 	}
 	s.back(w, r, to, msgOr(err, "Updated"))
+}
+
+// adminEquipmentDelete removes an item from the register for good (Retire/Return keeps it). Owners only, with their
+// password. The OLT is not touched: the ONU must also be removed there.
+func (s *Server) adminEquipmentDelete(w http.ResponseWriter, r *http.Request) {
+	id := r.PostFormValue("id")
+	back := "/admin/equipment/view?id=" + url.QueryEscape(id)
+	if _, ok := s.ownerOnly(w, r, back); !ok {
+		return
+	}
+	if !s.reauth(w, r, back) {
+		return
+	}
+	e, err := s.svc.DeleteEquipment(id, s.actorOf(r), realIP(r))
+	if err != nil {
+		s.back(w, r, "/admin/equipment?tab=onu", "Error: "+err.Error())
+		return
+	}
+	s.back(w, r, "/admin/equipment?tab="+eqTabForKind(e.Kind), "Deleted "+strings.TrimSpace(e.Kind+" "+firstNonEmpty(e.Serial, e.MAC))+" from the register. Also remove the ONU from the OLT.")
 }
 
 func (s *Server) adminEquipmentNote(w http.ResponseWriter, r *http.Request) {
