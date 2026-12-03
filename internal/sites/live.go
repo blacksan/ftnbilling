@@ -985,43 +985,70 @@ func normOpt82(s string) string {
 }
 
 // CircuitIDCollision is one DHCP Option 82 circuit-id seen on more than one
-// distinct ONU MAC — the signature of a per-PON (not per-ONU) circuit-id, which
-// would make Option 82 unusable as a per-flat identity anchor.
+// distinct ONU MAC within the same DHCP server — the signature of a per-PON
+// (not per-ONU) circuit-id, which would make Option 82 unusable as a per-flat
+// identity anchor.
 type CircuitIDCollision struct {
+	Server    string
 	CircuitID string
 	MACs      []string // distinct, sorted
 }
 
 // CircuitIDCollisions scans live leases and returns every circuit-id that maps
-// to two or more distinct MACs. An empty result means every observed circuit-id
-// is unique to one MAC so far — i.e. the OLT is stamping per-ONU, and Option 82
-// is safe to trust as the identity anchor. This is the live uniqueness gate for
-// the Option 82 auth engine (see claude/option82-integration-design.md).
-func CircuitIDCollisions(leases []LiveLease) []CircuitIDCollision {
-	macsByID := map[string]map[string]struct{}{}
+// to two or more distinct MACs on the SAME DHCP server. An empty result means
+// every observed circuit-id is unique to one MAC per server so far — i.e. the
+// OLT is stamping per-ONU, and Option 82 is safe to trust as the identity
+// anchor. This is the live uniqueness gate for the Option 82 auth engine (see
+// claude/option82-integration-design.md).
+//
+// Scoping by server matters: a single ONU presents two MACs — its WAN/internet
+// lease on the customer server and its management/TR-069 lease on the mgmt
+// server — and both can carry the same circuit-id. Counting across servers
+// would flag that one ONU as a false per-PON collision. If servers is
+// non-empty, only leases on those servers are considered (e.g. the customer
+// internet server), so management leases never interfere.
+func CircuitIDCollisions(leases []LiveLease, servers ...string) []CircuitIDCollision {
+	only := map[string]bool{}
+	for _, s := range servers {
+		if s != "" {
+			only[s] = true
+		}
+	}
+	// key: server\x00circuit-id → set of distinct MACs
+	macsByKey := map[string]map[string]struct{}{}
 	for _, l := range leases {
 		id := normOpt82(l.CircuitID)
 		if id == "" || l.MAC == "" {
 			continue
 		}
-		if macsByID[id] == nil {
-			macsByID[id] = map[string]struct{}{}
+		if len(only) > 0 && !only[l.Server] {
+			continue
 		}
-		macsByID[id][l.MAC] = struct{}{}
+		key := l.Server + "\x00" + id
+		if macsByKey[key] == nil {
+			macsByKey[key] = map[string]struct{}{}
+		}
+		macsByKey[key][l.MAC] = struct{}{}
 	}
 	var out []CircuitIDCollision
-	for id, set := range macsByID {
+	for key, set := range macsByKey {
 		if len(set) < 2 {
 			continue
 		}
+		server, id, _ := strings.Cut(key, "\x00")
 		macs := make([]string, 0, len(set))
 		for m := range set {
 			macs = append(macs, m)
 		}
 		sort.Strings(macs)
-		out = append(out, CircuitIDCollision{CircuitID: id, MACs: macs})
+		out = append(out, CircuitIDCollision{Server: server, CircuitID: id, MACs: macs})
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].CircuitID < out[j].CircuitID })
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Server != out[j].Server {
+			return out[i].Server < out[j].Server
+		}
+		return out[i].CircuitID < out[j].CircuitID
+	})
 	return out
 }
 

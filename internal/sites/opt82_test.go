@@ -27,24 +27,36 @@ func TestNormOpt82(t *testing.T) {
 func TestCircuitIDCollisions(t *testing.T) {
 	// Each circuit-id unique to one MAC → per-ONU, no collisions.
 	unique := []LiveLease{
-		{MAC: "aa:bb:cc:dd:ee:01", CircuitID: "000000000111"},
-		{MAC: "aa:bb:cc:dd:ee:02", CircuitID: "000000000211"},
-		{MAC: "aa:bb:cc:dd:ee:03", CircuitID: ""},             // no tag yet — ignored
-		{MAC: "aa:bb:cc:dd:ee:04", CircuitID: "000000000000"}, // all-zero → absent
+		{MAC: "aa:bb:cc:dd:ee:01", Server: "odin-dhcp", CircuitID: "000000000111"},
+		{MAC: "aa:bb:cc:dd:ee:02", Server: "odin-dhcp", CircuitID: "000000000211"},
+		{MAC: "aa:bb:cc:dd:ee:03", Server: "odin-dhcp", CircuitID: ""},             // no tag yet — ignored
+		{MAC: "aa:bb:cc:dd:ee:04", Server: "odin-dhcp", CircuitID: "000000000000"}, // all-zero → absent
 	}
 	if got := CircuitIDCollisions(unique); len(got) != 0 {
 		t.Fatalf("unique circuit-ids reported collisions: %+v", got)
 	}
 
-	// Same circuit-id on two distinct MACs → per-PON signature, one collision.
-	shared := []LiveLease{
-		{MAC: "aa:bb:cc:dd:ee:01", CircuitID: "000000000111"},
-		{MAC: "aa:bb:cc:dd:ee:02", CircuitID: "000000000111"},
-		{MAC: "aa:bb:cc:dd:ee:02", CircuitID: "000000000111"}, // duplicate row, same MAC — not a collision on its own
-		{MAC: "aa:bb:cc:dd:ee:09", CircuitID: "000000000999"},
+	// One ONU's two interfaces (WAN + mgmt) share a circuit-id but sit on
+	// DIFFERENT servers → must NOT be a collision.
+	oneONU := []LiveLease{
+		{MAC: "68:22:9f:12:7e:10", Server: "odin-dhcp", CircuitID: "000000000111"},     // WAN / internet
+		{MAC: "68:22:9f:12:7e:11", Server: "odin-onu-dhcp", CircuitID: "000000000111"}, // mgmt / TR-069
 	}
-	got := CircuitIDCollisions(shared)
-	want := []CircuitIDCollision{{CircuitID: "000000000111", MACs: []string{"aa:bb:cc:dd:ee:01", "aa:bb:cc:dd:ee:02"}}}
+	if got := CircuitIDCollisions(oneONU); len(got) != 0 {
+		t.Fatalf("one ONU's WAN+mgmt leases falsely flagged: %+v", got)
+	}
+
+	// Two distinct flats, same circuit-id, same customer server → real per-PON
+	// collision. A duplicate row for one MAC must not count as two.
+	shared := []LiveLease{
+		{MAC: "aa:bb:cc:dd:ee:01", Server: "odin-dhcp", CircuitID: "000000000111"},
+		{MAC: "aa:bb:cc:dd:ee:02", Server: "odin-dhcp", CircuitID: "000000000111"},
+		{MAC: "aa:bb:cc:dd:ee:02", Server: "odin-dhcp", CircuitID: "000000000111"},     // duplicate row, same MAC
+		{MAC: "zz:zz:zz:zz:zz:99", Server: "odin-onu-dhcp", CircuitID: "000000000111"}, // mgmt server — different scope, ignored
+		{MAC: "aa:bb:cc:dd:ee:09", Server: "odin-dhcp", CircuitID: "000000000999"},
+	}
+	got := CircuitIDCollisions(shared, "odin-dhcp")
+	want := []CircuitIDCollision{{Server: "odin-dhcp", CircuitID: "000000000111", MACs: []string{"aa:bb:cc:dd:ee:01", "aa:bb:cc:dd:ee:02"}}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("collisions = %+v, want %+v", got, want)
 	}
