@@ -22,6 +22,7 @@ func (s *Server) toolsRoutes(get, post func(string, http.HandlerFunc)) {
 	post("/admin/tools/traceroute", s.toolsTraceroute)
 	post("/admin/tools/console", s.toolsConsole)
 	post("/admin/tools/olt-console", s.toolsOLTConsole)
+	post("/admin/tools/olt-creds", s.toolsOLTCreds)
 }
 
 type oltOpt struct{ ID, Name string }
@@ -74,6 +75,57 @@ func (s *Server) toolsRenderOLT(w http.ResponseWriter, r *http.Request, res []ol
 		"OLTResult": res, "OLTID": oltID, "OLTCmd": cmd,
 	}
 	s.render(w, "admin_tools", p)
+}
+
+// toolsRenderOLTCreds renders the Tools page with an OLT's revealed credentials,
+// which the template shows in a popup. The values are only ever in this one
+// response to the reveal POST — never on an ordinary page load.
+func (s *Server) toolsRenderOLTCreds(w http.ResponseWriter, r *http.Request, oltID string, c olt.Creds) {
+	p := s.page(r, "set-tools")
+	p.Data = map[string]any{
+		"Tabs": s.settingsTabs("tools"), "ActiveTab": "tools",
+		"Sites": s.toolSites(r), "OLTs": s.consoleOLTs(r), "Problems": s.problems(), "From": "router",
+		"OLTID":    oltID,
+		"OLTCreds": map[string]string{"User": c.User, "Login": c.Login, "Enable": c.Enable},
+	}
+	s.render(w, "admin_tools", p)
+}
+
+// toolsOLTCreds reveals an OLT's stored login and enable passwords to an operator
+// who needs to sign in to the device by hand (local/serial or web, or an OLT the
+// server can't reach). Operator role, the operator's own password re-checked,
+// OLT scope-checked; the reveal is audited in the service.
+func (s *Server) toolsOLTCreds(w http.ResponseWriter, r *http.Request) {
+	if u, _ := userOf(r); u.Role != store.RoleOwner && u.Role != store.RoleOperator {
+		s.toolsRenderOLT(w, r, nil, "", "", "Error: operator access is required to reveal OLT passwords")
+		return
+	}
+	oltID := r.PostFormValue("olt")
+	if s.olt == nil {
+		s.toolsRenderOLT(w, r, nil, oltID, "", "Error: OLT management is not available in this build")
+		return
+	}
+	inScope := false
+	for _, o := range s.consoleOLTs(r) {
+		if o.ID == oltID {
+			inScope = true
+		}
+	}
+	if !inScope {
+		s.toolsRenderOLT(w, r, nil, oltID, "", "Error: choose an OLT")
+		return
+	}
+	if msg := s.confirm(r, false); msg != "" {
+		s.toolsRenderOLT(w, r, nil, oltID, "", "Error: "+msg)
+		return
+	}
+	u, _ := userOf(r)
+	c, err := s.olt.Reveal(oltID, u.Username)
+	if err != nil {
+		s.toolsRenderOLT(w, r, nil, oltID, "", "Error: "+err.Error())
+		return
+	}
+	s.toolsRenderOLTCreds(w, r, oltID, c)
 }
 
 // toolsOLTConsole runs operator-typed commands on an OLT through an authenticated

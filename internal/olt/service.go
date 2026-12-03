@@ -297,6 +297,53 @@ func (s *Service) hostKeyAlert(id string, st store.OLTState) {
 	}
 }
 
+// Creds are an OLT's stored management credentials, decrypted for display. Enable
+// is "" when the OLT has no stored enable password.
+type Creds struct{ User, Login, Enable string }
+
+// Reveal decrypts and returns the OLT's stored login and enable passwords so an
+// operator can sign in to the device by hand — for local troubleshooting the
+// server-driven console can't do (a direct serial or web session, a device the
+// server can't reach). The caller must gate the operator role and re-check the
+// operator's own password; every reveal is audited. It opens no session to the
+// OLT: it only reads and decrypts what billing already stores.
+func (s *Service) Reveal(id, by string) (Creds, error) {
+	if s.o.Box == nil {
+		return Creds{}, ErrNoKey
+	}
+	var e store.Equipment
+	var st store.OLTState
+	var rerr error
+	s.o.Store.View(func(d *store.Data) {
+		var ok bool
+		if e, ok = d.Equipment[id]; !ok || e.Kind != store.KindOLT {
+			rerr = ErrNotFound
+			return
+		}
+		st = d.OLTStateOf(id).Clone()
+	})
+	if rerr != nil {
+		return Creds{}, rerr
+	}
+	if e.MgmtUser == "" || e.MgmtPass == "" {
+		return Creds{}, ErrNotConfigured
+	}
+	c := Creds{User: e.MgmtUser}
+	var err error
+	if c.Login, err = s.o.Box.OpenAAD(e.MgmtPass, mgmtAAD); err != nil {
+		return Creds{}, errors.New("the stored OLT password cannot be opened with this server's data key")
+	}
+	if st.Settings.EnablePass != "" {
+		if c.Enable, err = s.o.Box.OpenAAD(st.Settings.EnablePass, enableAAD); err != nil {
+			return Creds{}, errors.New("the stored enable password cannot be opened with this server's data key")
+		}
+	}
+	_ = s.upd(id, func(d *store.Data, e store.Equipment, _ *store.OLTState) {
+		s.audit(d, e, by, "OLT login and enable passwords revealed in Tools")
+	})
+	return c, nil
+}
+
 // ---- test, status, poll --------------------------------------------------------------------------------------------
 
 // TestConnection logs in and reads "show version". The result is kept as the OLT's status.

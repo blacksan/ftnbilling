@@ -119,8 +119,18 @@
 <form method="post" action="/admin/tools/olt-console" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}">
 <label>OLT<select name="olt">{{range .Data.OLTs}}<option value="{{.ID}}"{{if eq .ID $.Data.OLTID}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
 <label>Commands (one per line)<textarea name="cmd" rows="6" class="mono" placeholder="show dhcp-snooping configuration" autocomplete="off">{{.Data.OLTCmd}}</textarea></label>
-<div class="row"><button>Run</button><button name="preset" value="option82">Load Option 82 template</button></div></form>
-{{with .Data.OLTResult}}<div class="mt-2">{{range .}}<div class="mono"><b>{{.Cmd}}</b>{{if .Err}} <span class="bad">{{.Err}}</span>{{end}}</div>{{if .Out}}<pre class="out">{{.Out}}</pre>{{end}}{{end}}</div>{{end}}</div>{{end}}
+<div class="row"><button>Run</button><button name="preset" value="option82">Load Option 82 template</button><a class="btn ghost" href="#d-oltcreds" data-open="d-oltcreds" aria-haspopup="dialog">Show login passwords</a></div></form>
+{{with .Data.OLTResult}}<div class="mt-2">{{range .}}<div class="mono"><b>{{.Cmd}}</b>{{if .Err}} <span class="bad">{{.Err}}</span>{{end}}</div>{{if .Out}}<pre class="out">{{.Out}}</pre>{{end}}{{end}}</div>{{end}}
+<dialog class="modal dlg" id="d-oltcreds" aria-labelledby="d-oltcreds-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-oltcreds" "T" "Show the OLT login passwords" "S" "For signing in to the OLT by hand — a direct, SSH or web session the server-driven console can't do. Enter your own password; the reveal is logged.")}}
+<form method="post" action="/admin/tools/olt-creds" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}">
+<label>OLT<select name="olt">{{range .Data.OLTs}}<option value="{{.ID}}"{{if eq .ID $.Data.OLTID}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+<label>Your password<input type="password" name="current_password" autocomplete="current-password"></label>{{template "dlg_foot" (dict "B" "Show passwords")}}</form></div></dialog>
+{{with .Data.OLTCreds}}<span hidden data-autoopen="d-oltcreds-show"></span>
+<dialog class="modal dlg" id="d-oltcreds-show" aria-labelledby="d-oltcreds-show-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-oltcreds-show" "T" "OLT login passwords" "S" "Shown once, on this page. Use these to sign in to the OLT by hand. The web UI and SSH share this login; the enable password only raises the CLI to the privileged prompt.")}}
+<dl class="kv"><div><dt>Username</dt><dd class="cbv"><code>{{.User}}</code><button type="button" class="ibtn sm" data-copy="{{.User}}" aria-label="Copy the username" title="Copy">{{template "si" "copy"}}</button></dd></div>
+<div><dt>Login password</dt><dd class="cbv"><code>{{.Login}}</code><button type="button" class="ibtn sm" data-copy="{{.Login}}" aria-label="Copy the login password" title="Copy">{{template "si" "copy"}}</button></dd></div>
+<div><dt>Enable password</dt><dd class="cbv">{{if .Enable}}<code>{{.Enable}}</code><button type="button" class="ibtn sm" data-copy="{{.Enable}}" aria-label="Copy the enable password" title="Copy">{{template "si" "copy"}}</button>{{else}}<span class="muted">none set</span>{{end}}</dd></div></dl>
+<div class="dfoot"><a class="btn" href="#main" data-close>Done</a></div></div></dialog>{{end}}</div>{{end}}
 </div>
 {{end}}
 {{template "afoot" .}}{{end}}
