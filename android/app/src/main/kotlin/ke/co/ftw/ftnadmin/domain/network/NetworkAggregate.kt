@@ -37,6 +37,9 @@ data class LatencyPoint(val t: Instant, val ms: Double)
 data class NetworkAggregate(val throughput: List<ThroughputPoint>, val latency: List<LatencyPoint>) {
     val times: List<Instant> get() = throughput.map { it.t }
     val latencyTimes: List<Instant> get() = latency.map { it.t }
+
+    /** Mean latency over the buckets so far; null when there is no ping sample. */
+    val averageLatencyMs: Double? get() = latency.takeIf { it.isNotEmpty() }?.map { it.ms }?.average()
 }
 
 /** Start of the [stepS]-second bucket that holds [t]. */

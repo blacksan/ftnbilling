@@ -11,6 +11,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -80,6 +81,14 @@ internal fun Destinations(nav: NavHostController, user: UserInfo) {
                 onAlerts = openAlerts,
                 onNewDevices = { nav.navigate(NewDevicesRoute()) },
                 onUnmatchedPayments = { nav.navigate(PaymentsRoute(unmatched = true)) },
+                // The Payments tab, opened as the tab bar opens it (its state kept, no second copy on the stack).
+                onPayments = {
+                    nav.navigate(PaymentsRoute()) {
+                        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                },
             )
         }
         composable<NetworkRoute> {

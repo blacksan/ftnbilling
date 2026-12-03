@@ -14,10 +14,8 @@ import ke.co.ftw.ftnadmin.domain.network.aggregate
 import ke.co.ftw.ftnadmin.domain.network.bucketStart
 import ke.co.ftw.ftnadmin.domain.network.homeScope
 import ke.co.ftw.ftnadmin.domain.network.networkPerf
-import ke.co.ftw.ftnadmin.ui.home.networkSummary
 import ke.co.ftw.ftnadmin.domain.network.percentUp
 import ke.co.ftw.ftnadmin.domain.network.reachableRouters
-import ke.co.ftw.ftnadmin.ui.home.revenueSummary
 import ke.co.ftw.ftnadmin.ui.customers.CUSTOMER_FILTERS
 import ke.co.ftw.ftnadmin.ui.network.routerFootLine
 import ke.co.ftw.ftnadmin.ui.network.routerModelLine
@@ -160,13 +158,11 @@ class NetworkAggregateTest {
         assertEquals(50.0, percentUp(1, 2), 1e-9)
     }
 
-    @Test fun collapsedSummaries() {
-        assertEquals("KES 4,500 today", revenueSummary(4_500))
-        assertEquals("", revenueSummary(null))
-        assertEquals("105 Mbps · 18 ms", networkSummary(105_000_000, 18.2))
-        assertEquals("8.4 Mbps", networkSummary(8_400_000, null))
-        assertEquals("18 ms", networkSummary(null, 18.0))
-        assertEquals("", networkSummary(null, null))
+    @Test fun averageLatencyIsTheMeanOfTheBuckets() {
+        val t0 = Instant.parse("2026-12-02T09:00:00Z")
+        val agg = NetworkAggregate(emptyList(), listOf(LatencyPoint(t0, 10.0), LatencyPoint(t0.plusSeconds(300), 20.0)))
+        assertEquals(15.0, agg.averageLatencyMs!!, 1e-9)
+        assertEquals(null, NetworkAggregate(emptyList(), emptyList()).averageLatencyMs)
     }
 
     @Test fun customerFiltersAreExactlyAllActiveExpiredNew() {

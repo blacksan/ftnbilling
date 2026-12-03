@@ -3,14 +3,19 @@ package ke.co.ftw.ftnadmin.ui.home
 import ke.co.ftw.ftnadmin.data.routers.NetworkSeriesNow
 import ke.co.ftw.ftnadmin.data.routers.NetworkSeries
 import ke.co.ftw.ftnadmin.testing.MainDispatcherRule
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import ke.co.ftw.ftnadmin.core.prefs.Settings
 import ke.co.ftw.ftnadmin.core.network.ApiError
 import ke.co.ftw.ftnadmin.core.network.ErrorCode
 import ke.co.ftw.ftnadmin.data.routers.Availability
 import ke.co.ftw.ftnadmin.data.routers.Overview
 import ke.co.ftw.ftnadmin.data.routers.OverviewRevenue
+import ke.co.ftw.ftnadmin.domain.Account
+import ke.co.ftw.ftnadmin.domain.Page
+import ke.co.ftw.ftnadmin.domain.Payment
+import ke.co.ftw.ftnadmin.domain.PaymentPage
+import ke.co.ftw.ftnadmin.domain.PaymentTotals
 import ke.co.ftw.ftnadmin.domain.Qoe
+import ke.co.ftw.ftnadmin.domain.ServicePackage
+import ke.co.ftw.ftnadmin.domain.SiteAccounts
 import ke.co.ftw.ftnadmin.domain.QoeSeries
 import ke.co.ftw.ftnadmin.domain.Site
 import ke.co.ftw.ftnadmin.domain.WanStats
@@ -18,43 +23,34 @@ import ke.co.ftw.ftnadmin.domain.network.Inclusion
 import ke.co.ftw.ftnadmin.core.result.Loadable
 import ke.co.ftw.ftnadmin.ui.home.HomeSource
 import ke.co.ftw.ftnadmin.ui.home.HomeViewModel
-import java.io.File
 import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
-/** Home view model with a fake source: router-list failure, offline routers skipped, one performance run in flight. */
+/**
+ * Home view model with a fake source: router-list failure, offline routers skipped, one performance run in flight, and the
+ * Money cards' mapping (30 days of payment pages, the 12 monthly totals, new accounts per week, the picked view).
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
     @get:Rule val main = MainDispatcherRule()
 
-    private val settingsScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private lateinit var file: File
-    private lateinit var settings: Settings
+    /** 21:00 in Nairobi on 2 December 2026. */
     private val now = Instant.parse("2026-12-02T18:00:00Z")
-
-    @Before fun setUp() {
-        file = File.createTempFile("home-vm-settings", ".preferences_pb").also { it.delete() }
-        settings = Settings(PreferenceDataStoreFactory.create(scope = settingsScope, produceFile = { file }), settingsScope)
-    }
+    private val today = LocalDate.of(2026, 12, 2)
 
     @After fun tearDown() {
         main.cancelViewModels()
-        settingsScope.cancel()
-        file.delete()
     }
 
     private class FakeSource : HomeSource {
@@ -116,10 +112,39 @@ class HomeViewModelTest {
             seriesError?.let { throw it }
             return series ?: throw ApiError(404, ErrorCode.NOT_FOUND, ke.co.ftw.ftnadmin.domain.network.NO_SUCH_CALL)
         }
+
+        /** The ledger's pages for a range read (limit 200): the cursor is the page index. */
+        var paymentPages: List<List<Payment>> = listOf(emptyList())
+        /** The server's revenue total by month, for the limit=1 month requests. */
+        var monthTotals: Map<YearMonth, Long> = emptyMap()
+        var monthsFail = false
+        data class PaymentCall(val routerId: String?, val from: LocalDate, val to: LocalDate, val cursor: String?, val limit: Int)
+        val paymentCalls = mutableListOf<PaymentCall>()
+
+        override suspend fun payments(routerId: String?, from: LocalDate, to: LocalDate, cursor: String?, limit: Int): PaymentPage {
+            paymentCalls += PaymentCall(routerId, from, to, cursor, limit)
+            if (limit == 1) {
+                if (monthsFail) throw ApiError(503, ErrorCode.DB_UNAVAILABLE, "down")
+                return PaymentPage(totals = PaymentTotals(revenueKes = monthTotals[YearMonth.from(from)] ?: 0L))
+            }
+            val i = cursor?.toInt() ?: 0
+            val next = if (i + 1 < paymentPages.size) (i + 1).toString() else null
+            return PaymentPage(items = paymentPages[i], nextCursor = next)
+        }
+
+        var packageList: List<ServicePackage> = emptyList()
+        override suspend fun packages(): List<ServicePackage> = packageList
+
+        var accountPages: List<List<Account>> = listOf(emptyList())
+        override suspend fun accounts(routerId: String?, cursor: String?): Page<Account> {
+            val i = cursor?.toInt() ?: 0
+            val next = if (i + 1 < accountPages.size) (i + 1).toString() else null
+            return Page(items = accountPages[i], nextCursor = next)
+        }
     }
 
     private fun vm(source: HomeSource, sel: MutableStateFlow<String?> = MutableStateFlow(null)) =
-        main.track(HomeViewModel(source, sel, settings, pollMs = 60_000, clock = { now }))
+        main.track(HomeViewModel(source, sel, pollMs = 60_000, clock = { now }))
 
     @Test fun aFailedRouterListShowsAnErrorWithRetryNotASpinner() = runTest(main.dispatcher) {
         val src = FakeSource().apply { routersFail = true }
@@ -284,5 +309,123 @@ class HomeViewModelTest {
         assertTrue("perf is ${vm.state.value.perf}", vm.state.value.perf is Loadable.Failed)
         assertTrue(src.qoeCalls.isEmpty())
         vm.stopPolling()
+    }
+
+    private fun pay(key: String, kes: Long, at: String, status: String = "matched", method: String = "mpesa-stk", pkg: String = "p20") =
+        Payment(key = key, amountKes = kes, paidAt = at, status = status, method = method, packageId = pkg)
+
+    @Test fun theMoneyCardsReadEveryPageOfTheLast30Days() = runTest(main.dispatcher) {
+        val src = FakeSource().apply {
+            routerList = listOf(Site(id = "a", online = true, accounts = SiteAccounts(total = 27)))
+            paymentPages = listOf(
+                listOf(
+                    // 20:14 and 17:02 in Nairobi today; the unmatched one is listed but is not revenue.
+                    pay("k1", 1_500, "2026-12-02T17:14:00Z"),
+                    pay("k2", 2_500, "2026-12-02T14:02:00Z", method = "mpesa-c2b", pkg = "p40"),
+                    pay("k3", 500, "2026-12-02T12:40:00Z", status = "unmatched"),
+                ),
+                listOf(
+                    pay("k4", 1_000, "2026-12-01T09:00:00Z", method = "cash"),
+                    // A page that shifted repeats a payment: it counts once.
+                    pay("k4", 1_000, "2026-12-01T09:00:00Z", method = "cash"),
+                    pay("k5", 700, "2026-11-03T08:00:00Z"),
+                ),
+            )
+            packageList = listOf(ServicePackage(id = "p20", name = "Monthly 20 Mbps"))
+        }
+        val vm = vm(src)
+        vm.startPolling()
+        runCurrent()
+        val ranges = src.paymentCalls.filter { it.limit == PAGE_LIMIT }
+        assertEquals(listOf(null, "1"), ranges.map { it.cursor })
+        assertTrue(ranges.all { it.from == today.minusDays(29) && it.to == today && it.routerId == null })
+
+        val d = (vm.state.value.money as Loadable.Ready).value
+        assertEquals(30, d.dailyKes.size)
+        assertEquals(4_000L, d.dailyKes.last())
+        assertEquals(1_000L, d.dailyKes[28])
+        assertEquals(700L, d.dailyKes[0])
+        assertEquals(6_400L, d.totalKes)
+        assertEquals(listOf("k1", "k2", "k3"), d.today.map { it.key })
+        assertEquals(4_000L, d.todayKes)
+        assertEquals(listOf("mpesa", "cash"), d.byMethod.map { it.key })
+        assertEquals(listOf("p20", "p40"), d.byPlan.map { it.key })
+        assertEquals(mapOf("p20" to "Monthly 20 Mbps"), vm.state.value.planNames)
+        assertEquals(27, vm.state.value.housesTotal)
+        vm.stopPolling()
+    }
+
+    @Test fun theTwelveMonthsAreTheServerTotalsOfEachMonth() = runTest(main.dispatcher) {
+        val src = FakeSource().apply {
+            routerList = listOf(Site(id = "a", online = true))
+            monthTotals = mapOf(YearMonth.of(2026, 12) to 4_000L, YearMonth.of(2026, 11) to 58_000L, YearMonth.of(2026, 1) to 38_000L)
+        }
+        val vm = vm(src, MutableStateFlow("a"))
+        vm.startPolling()
+        runCurrent()
+        val monthCalls = src.paymentCalls.filter { it.limit == 1 }
+        assertEquals(12, monthCalls.size)
+        assertTrue(monthCalls.all { it.routerId == "a" })
+        // This month runs to today; earlier months to their last day.
+        assertTrue(monthCalls.any { it.from == LocalDate.of(2026, 12, 1) && it.to == today })
+        assertTrue(monthCalls.any { it.from == LocalDate.of(2026, 2, 1) && it.to == LocalDate.of(2026, 2, 28) })
+        val m = (vm.state.value.months as Loadable.Ready).value
+        assertEquals(YearMonth.of(2026, 1), m.first().month)
+        assertEquals(YearMonth.of(2026, 12), m.last().month)
+        assertEquals(listOf(38_000L, 58_000L, 4_000L), listOf(m.first().kes, m[10].kes, m.last().kes))
+        vm.stopPolling()
+    }
+
+    @Test fun aFailedMonthIsAnErrorForThatCardOnly() = runTest(main.dispatcher) {
+        val src = FakeSource().apply {
+            routerList = listOf(Site(id = "a", online = true))
+            monthsFail = true
+        }
+        val vm = vm(src)
+        vm.startPolling()
+        runCurrent()
+        assertTrue("months is ${vm.state.value.months}", vm.state.value.months is Loadable.Failed)
+        assertTrue(vm.state.value.money is Loadable.Ready)
+        assertTrue(vm.state.value.newPerWeek is Loadable.Ready)
+        assertTrue(vm.state.value.perf is Loadable.Ready)
+
+        src.monthsFail = false
+        vm.retry()
+        runCurrent()
+        assertTrue(vm.state.value.months is Loadable.Ready)
+        vm.stopPolling()
+    }
+
+    @Test fun newSubscribersAreCountedPerWeekFromEveryAccountPage() = runTest(main.dispatcher) {
+        val src = FakeSource().apply {
+            routerList = listOf(Site(id = "a", online = true))
+            accountPages = listOf(
+                listOf(Account(id = "1", createdAt = "2026-12-01T10:00:00Z"), Account(id = "2", createdAt = "2026-11-20T10:00:00Z")),
+                listOf(Account(id = "3", createdAt = "2026-11-30T10:00:00Z"), Account(id = "4", createdAt = "2025-01-01T10:00:00Z"), Account(id = "5")),
+            )
+        }
+        val vm = vm(src)
+        vm.startPolling()
+        runCurrent()
+        val w = (vm.state.value.newPerWeek as Loadable.Ready).value
+        assertEquals(12, w.size)
+        assertEquals(2, w.last())
+        assertEquals(1, w[10])
+        assertEquals(3, w.sum())
+        vm.stopPolling()
+    }
+
+    @Test fun theViewAndRangeSurviveARouterPick() = runTest(main.dispatcher) {
+        val src = FakeSource().apply { routerList = listOf(Site(id = "a", online = true)) }
+        val sel = MutableStateFlow<String?>(null)
+        val vm = vm(src, sel)
+        vm.setView(HomeView.Money)
+        vm.setRange(RevenueRange.Months12)
+        sel.value = "a"
+        runCurrent()
+        assertEquals("a", vm.state.value.routerId)
+        assertEquals(HomeView.Money, vm.state.value.view)
+        assertEquals(RevenueRange.Months12, vm.state.value.range)
+        assertTrue(vm.state.value.money is Loadable.Loading)
     }
 }

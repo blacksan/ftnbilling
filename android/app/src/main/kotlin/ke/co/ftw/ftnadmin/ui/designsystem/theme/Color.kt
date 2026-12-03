@@ -35,6 +35,8 @@ data class ExtendedColors(
     val cardHighlight: Color,
     /** Tint of the card shadow (the ink colour in light, black in dark). */
     val cardShadow: Color,
+    /** Recessed well inside a card (chart panels, the switch track on a card): the mock-up's INSET tone. */
+    val inset: Color,
     /** Living brand mark (ui/common/OdinLiveMark.kt, web tokens.css .brandlogo): the bolt, its flash glow, the city lights. */
     val markBolt: Color = Color(0xFFF4B43A),
     val markBoltGlow: Color = Color(0xFFFFD06E),
@@ -153,6 +155,7 @@ val OdinConnectBrand = Brand(
         cardOutline = Color(0x0F0E2A30),
         cardHighlight = Color(0x00FFFFFF),
         cardShadow = OdinColors.Ink,
+        inset = Color(0xFFEEF3F3),
         // The web logo's bolt gold (#F0AA2A) on the light page; the rest of the mark colours are the defaults.
         markBolt = Color(0xFFF0AA2A),
     ),
@@ -172,5 +175,6 @@ val OdinConnectBrand = Brand(
         // White at 7 %, as the mock-up's inset top highlight.
         cardHighlight = Color(0x12FFFFFF),
         cardShadow = Color(0xFF000000),
+        inset = Color(0xFF0C171A),
     ),
 )
