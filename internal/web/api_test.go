@@ -57,7 +57,7 @@ func (r reply) errCode(t testing.TB) string {
 
 func (m *multi) call(tok, method, path string, body any, hdr map[string]string) reply {
 	if hdr["X-Test-Raw"] == "" {
-		apiFillONU(m.svc, method, path, body)
+		body = apiFillONU(m.svc, method, path, body)
 	}
 	var rd io.Reader
 	if body != nil {
@@ -1126,15 +1126,20 @@ func TestAPIAccountDetailDevicesAndWhatsApp(t *testing.T) {
 
 // apiFillONU is fillONU for the JSON API: a test body's typed "mac" becomes the ONU of the register with that MAC
 // (added when needed), chosen by equipment_id where the endpoint takes one. A call with the X-Test-Raw header is
-// left as it is (the tests of the refusal itself).
-func apiFillONU(svc *billing.Service, method, path string, body any) {
-	b, ok := body.(map[string]any)
+// left as it is (the tests of the refusal itself). The caller's map is never changed: a copy is returned, so tests that
+// send one body from several goroutines do not race.
+func apiFillONU(svc *billing.Service, method, path string, body any) any {
+	in, ok := body.(map[string]any)
 	if !ok {
-		return
+		return body
 	}
-	mac, _ := b["mac"].(string)
-	if mac == "" || b["equipment_id"] != nil {
-		return
+	mac, _ := in["mac"].(string)
+	if mac == "" || in["equipment_id"] != nil {
+		return body
+	}
+	b := make(map[string]any, len(in)+1)
+	for k, v := range in {
+		b[k] = v
 	}
 	setID := false
 	switch {
@@ -1144,10 +1149,16 @@ func apiFillONU(svc *billing.Service, method, path string, body any) {
 		setID = true
 	case method == "POST" && (path == "/unregistered/attach" || strings.HasPrefix(path, "/registrations/") || strings.Contains(path, "/bench")):
 	default:
-		return
+		return body
 	}
 	id, err := onutest.ONU(svc, mac)
+	if err != nil { // another goroutine of the same test added it first
+		if e, ok := svc.ONTByMAC(mac); ok {
+			id, err = e.ID, nil
+		}
+	}
 	if err == nil && setID {
 		b["equipment_id"] = id
 	}
+	return b
 }
