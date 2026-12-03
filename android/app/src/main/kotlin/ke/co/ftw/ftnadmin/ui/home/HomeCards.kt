@@ -421,30 +421,32 @@ private fun TodayPaymentsRow(money: Loadable<PaymentDigest>, onPayments: () -> U
     }
     val unmatched = unmatchedToday(d.today)
     OdinCard(onClick = onPayments, modifier = modifier) {
-        Row(
+        Column(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = CompactCardPadding, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.Center,
         ) {
-            TintedIcon(OdinIcons.Payments, MaterialTheme.colorScheme.secondary, size = 32.dp, iconSize = 18.dp)
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.home_todays_payments), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
-                    pluralStringResource(R.plurals.home_payments_count, d.today.size, d.today.size),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                // Only when something needs matching: the payments that arrived today without a house.
-                if (unmatched.count > 0) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                TintedIcon(OdinIcons.Payments, MaterialTheme.colorScheme.secondary, size = 32.dp, iconSize = 18.dp)
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.home_todays_payments), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
-                        pluralStringResource(R.plurals.home_unmatched, unmatched.count, unmatched.count, formatKes(unmatched.kes)),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = AppTheme.extended.warning,
+                        pluralStringResource(R.plurals.home_payments_count, d.today.size, d.today.size),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
+                Text(formatKes(d.todayKes), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary, maxLines = 1, softWrap = false)
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text(formatKes(d.todayKes), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary, maxLines = 1, softWrap = false)
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Only when something needs matching: the payments that arrived today without a house, under the icon's text.
+            if (unmatched.count > 0) {
+                Text(
+                    pluralStringResource(R.plurals.home_unmatched, unmatched.count, unmatched.count, formatKes(unmatched.kes)),
+                    modifier = Modifier.padding(start = 42.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = AppTheme.extended.warning,
+                )
+            }
         }
     }
 }
