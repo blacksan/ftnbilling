@@ -154,3 +154,30 @@ func TestMergeClientsHostNamePrefersInternetLease(t *testing.T) {
 		}
 	}
 }
+
+func TestMergeClientsGroupsONUByHostName(t *testing.T) {
+	now := time.Now().UTC()
+	label, _ := store.CanonMAC("68:22:9F:12:7C:87")
+	svc, _ := store.CanonMAC("68:22:9F:12:7C:88")
+	mgmt, _ := store.CanonMAC("68:22:9F:12:7C:89")
+	host := "atadevice68:22:9F:12:7C:87"
+	leases := []LiveLease{
+		{IP: "10.6.1.10", MAC: mgmt, Host: host, Status: "bound", Server: ONUMgmtDHCPServer},
+		{IP: "10.5.50.10", MAC: svc, Host: host, Status: "bound", Server: "ftn-dhcp"},
+	}
+	// The operator may have stored the label, service or mgmt MAC: all resolve to the same ONU.
+	for name, stored := range map[string]string{"label": label, "service": svc, "mgmt": mgmt} {
+		acct := ClientAccount{ID: "a1", Code: "AAA", Flat: "Flat 1", MAC: stored, InSync: true}
+		all := MergeClients(ClientInput{Now: now, Tables: LiveTables{Leases: leases}, Accounts: []ClientAccount{acct}})
+		if len(all) != 1 {
+			t.Fatalf("%s: got %d clients, want 1 (no unregistered service/mgmt device): %+v", name, len(all), all)
+		}
+		c := all[0]
+		if c.IP != "10.5.50.10" || c.LeaseStatus != "bound" {
+			t.Fatalf("%s: ip=%q lease=%q, want internet lease 10.5.50.10 bound", name, c.IP, c.LeaseStatus)
+		}
+		if len(c.GroupMACs) != 1 || c.GroupMACs[0] != mgmt || len(c.GroupIPs) != 1 || c.GroupIPs[0] != "10.6.1.10" {
+			t.Fatalf("%s: group = %v %v, want the mgmt lease", name, c.GroupMACs, c.GroupIPs)
+		}
+	}
+}

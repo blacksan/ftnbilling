@@ -764,6 +764,11 @@ type Client struct {
 	UsageMonthBytes   uint64  `json:"usage_month_bytes"`
 	SuspendedOnRouter bool    `json:"suspended_on_router"`
 	InSync            bool    `json:"in_sync"`
+	// GroupMACs / GroupIPs are the other leases of the same ONU (its service, mgmt and any
+	// later per-VLAN MACs, found by the shared atadevice<label-MAC> host-name). The primary
+	// internet lease is the one in IP and is not repeated here.
+	GroupMACs []string `json:"group_macs,omitempty"`
+	GroupIPs  []string `json:"group_ips,omitempty"`
 	// Equipment is the register label of an unregistered device that is an ONU ("ONU <model> · <serial>"),
 	// EquipmentID its item; NotCreatable: that ONU is not in stock, so Create customer is not offered.
 	Equipment    string `json:"equipment,omitempty"`
@@ -817,18 +822,23 @@ type ClientInput struct {
 func MergeClients(in ClientInput) []Client {
 	leaseByMAC := map[string]LiveLease{}
 	leaseByIP := map[string]LiveLease{}
-	// leaseByHostMAC indexes leases by the MAC embedded in an "atadevice<MAC>"
-	// host-name (V-SOL HGU ONUs name their WAN and mgmt leases after the sticker
-	// MAC). A secondary match path: the exact lease MAC stays primary.
-	leaseByHostMAC := map[string]LiveLease{}
+	// onuGroups groups leases by the label MAC in their "atadevice<MAC>" host-name:
+	// one ONU presents several MACs (label, service label+1, mgmt label+2, ...) and
+	// the host-name is the same on all of them, so a group is one ONU. A lease that
+	// appears later under the same host-name joins the group with no code change.
+	onuGroups := map[string][]LiveLease{}
+	onuOfMAC := map[string]string{} // lease MAC -> group key
 	for _, l := range in.Tables.Leases {
 		if hm := hostNameMAC(l.Host); hm != "" {
-			// The WAN/internet lease wins over the ONU-mgmt lease (both carry the same
-			// host-name), then a bound row over a waiting one; ties keep the first row.
-			if old, ok := leaseByHostMAC[hm]; !ok || hostLeaseRank(l) > hostLeaseRank(old) {
-				leaseByHostMAC[hm] = l
+			onuGroups[hm] = append(onuGroups[hm], l)
+			if l.MAC != "" {
+				if _, ok := onuOfMAC[l.MAC]; !ok {
+					onuOfMAC[l.MAC] = hm
+				}
 			}
 		}
+	}
+	for _, l := range in.Tables.Leases {
 		if l.MAC != "" {
 			// a bound row wins over a waiting one for the same MAC
 			if old, ok := leaseByMAC[l.MAC]; !ok || (old.Status != "bound" && l.Status == "bound") {
@@ -875,14 +885,34 @@ func MergeClients(in ClientInput) []Client {
 			c.LeaseStatus = "none"
 		}
 		l, hasLease := leaseByMAC[mac]
-		// bindMAC is the MAC the router sees for this flat (the lease's own MAC),
-		// used for the bridge-host and ARP online signs.
-		bindMAC := mac
-		if !hasLease && mac != "" {
-			if hl, ok := leaseByHostMAC[mac]; ok && hl.MAC != "" {
-				l, hasLease, bindMAC = hl, true, hl.MAC
-				macs[hl.MAC] = true // the bound lease MAC is this flat's, not a new device
+		// The ONU group this account's MAC resolves to: the label MAC (the host-name
+		// MAC), or any MAC of a lease in the group. An exact lease that carries no
+		// atadevice host-name stays a plain exact-MAC match.
+		var group []LiveLease
+		if mac != "" && !(hasLease && hostNameMAC(l.Host) == "") {
+			if g, ok := onuGroups[mac]; ok {
+				group = g
+			} else if k, ok := onuOfMAC[mac]; ok {
+				group = onuGroups[k]
 			}
+		}
+		var groupMACs map[string]bool
+		if len(group) > 0 {
+			best := group[0]
+			for _, gl := range group[1:] {
+				if hostLeaseRank(gl) > hostLeaseRank(best) {
+					best = gl
+				}
+			}
+			l, hasLease = best, true
+			groupMACs = map[string]bool{}
+			for _, gl := range group {
+				if gl.MAC != "" {
+					groupMACs[gl.MAC] = true
+					macs[gl.MAC] = true // every MAC of the ONU is this flat's, not a new device
+				}
+			}
+			c.GroupMACs, c.GroupIPs = groupLists(group, l)
 		}
 		if !hasLease && a.IP != "" {
 			l, hasLease = leaseByIP[a.IP]
@@ -900,7 +930,12 @@ func MergeClients(in ClientInput) []Client {
 			}
 			c.CircuitID = l.CircuitID
 		}
-		h, hasHost := hostByMAC[bindMAC]
+		h, hasHost := hostByMAC[mac]
+		for gm := range groupMACs {
+			if gh, ok := hostByMAC[gm]; ok && !hasHost {
+				h, hasHost = gh, true
+			}
+		}
 		if hasHost {
 			c.Port = h.Port
 		}
@@ -911,7 +946,7 @@ func MergeClients(in ClientInput) []Client {
 		if liveNow {
 			c.DownBps, c.UpBps = int64(a.LiveDown), int64(a.LiveUp)
 		}
-		c.Online = liveNow || seen(a.LastSeen) || hasHost || (bindMAC != "" && arpOn[bindMAC])
+		c.Online = liveNow || seen(a.LastSeen) || hasHost || (mac != "" && arpOn[mac]) || anyMAC(groupMACs, arpOn)
 		if !a.LastSeen.IsZero() {
 			s := a.LastSeen.UTC().Format(time.RFC3339)
 			c.LastSeen = &s
@@ -981,6 +1016,31 @@ func MergeClients(in ClientInput) []Client {
 		return devs[i].MAC < devs[j].MAC
 	})
 	return append(out, devs...)
+}
+
+// groupLists returns the MACs and IPs of an ONU group's leases other than the primary one, sorted.
+func groupLists(group []LiveLease, primary LiveLease) (macs, ips []string) {
+	for _, gl := range group {
+		if gl.MAC != "" && gl.MAC != primary.MAC {
+			macs = append(macs, gl.MAC)
+		}
+		if gl.IP != "" && gl.IP != primary.IP {
+			ips = append(ips, gl.IP)
+		}
+	}
+	sort.Strings(macs)
+	sort.Strings(ips)
+	return macs, ips
+}
+
+// anyMAC reports whether any MAC of set is true in on.
+func anyMAC(set, on map[string]bool) bool {
+	for m := range set {
+		if on[m] {
+			return true
+		}
+	}
+	return false
 }
 
 // hostLeaseRank orders candidate leases for the host-name match: a lease on the
