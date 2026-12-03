@@ -240,8 +240,10 @@ func TestSettingsPagesRender(t *testing.T) {
 	r := newSetRig(t)
 	for _, p := range []string{"/admin/settings", "/admin/settings/whatsapp", "/admin/settings/mpesa", "/admin/settings/kcbbuni", "/admin/settings/email", "/admin/settings/equipment", "/admin/tools"} {
 		b := r.get(t, p)
-		if !strings.Contains(b, "Router tools") || !strings.Contains(b, ">General</a>") {
-			t.Errorf("%s: sidebar or tabs missing", p)
+		// every settings area links back to the Settings index (the index itself is the cards)
+		back := p == "/admin/tools" || (p == "/admin/settings" && strings.Contains(b, `class="panel rc scard"`)) || strings.Contains(b, `<a href="/admin/settings">Settings</a>`)
+		if !strings.Contains(b, "Router tools") || !back {
+			t.Errorf("%s: sidebar or the way back to Settings missing", p)
 		}
 	}
 	// The real callback token appears only after the password is given.

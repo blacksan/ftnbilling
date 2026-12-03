@@ -67,6 +67,7 @@ func (s *Server) settingsONU(w http.ResponseWriter, r *http.Request) {
 	p := s.page(r, "set-onu")
 	p.Data["Tabs"] = s.settingsTabs("onu")
 	p.Data["ActiveTab"] = "onu"
+	p.Group, p.Label, p.Href, p.Detail, p.Lead = "System", "Settings", "/admin/settings", "ONU management", ""
 	p.Data["On"] = s.acs != nil
 	if s.acs != nil {
 		port, url := s.mgr.ACSAddress()

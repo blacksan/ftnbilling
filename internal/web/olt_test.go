@@ -257,7 +257,7 @@ func TestAccountOnAnOLTMACShowsAWarningAndHighlightsReplaceTheONT(t *testing.T) 
 		return nil
 	})
 	page = a.adminGet(t, "/admin/accounts/view?code="+code)
-	for _, want := range []string{"This house&#39;s MAC is the OLT Block A OLT&#39;s MAC", "use Replace the ONT to set the ONU&#39;s WAN MAC", `class="panel hl"`} {
+	for _, want := range []string{"This house&#39;s MAC is the OLT Block A OLT&#39;s MAC", "use Replace the ONT to set the ONU&#39;s WAN MAC", `class="panel rc hl"`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("account card lacks %q", want)
 		}

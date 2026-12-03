@@ -200,8 +200,14 @@ func New(cfg config.Config, st *store.Store, au *authn.Service, svc *billing.Ser
 			}
 			return out
 		},
-		"lines":  func(v string) string { return strings.ReplaceAll(v, ",", "\n") },
-		"static": staticURL,
+		"lines": func(v string) string { return strings.ReplaceAll(v, ",", "\n") },
+		// read-first settings cards (settings_view.go)
+		"optTitle":  optTitle,
+		"listText":  func(v string) string { return strings.ReplaceAll(v, ",", ", ") },
+		"emptyText": emptyText,
+		"radioOpts": radioOpts,
+		"lowerish":  strings.ToLower,
+		"static":    staticURL,
 	}
 	s.tpl = template.Must(template.New("").Funcs(funcs).ParseFS(tplFS, "templates/*.html"))
 	return s
