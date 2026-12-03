@@ -334,6 +334,8 @@ class HomeViewModelTest {
             packageList = listOf(ServicePackage(id = "p20", name = "Monthly 20 Mbps"))
         }
         val vm = vm(src)
+        // Today on its 12-month range reads everything: the network (houses in scope), the 30 days and the history (plan names).
+        vm.setRange(RevenueRange.Months12)
         vm.startPolling()
         runCurrent()
         val ranges = src.paymentCalls.filter { it.limit == PAGE_LIMIT }
@@ -361,6 +363,7 @@ class HomeViewModelTest {
             monthTotals = mapOf(YearMonth.of(2026, 12) to 4_000L, YearMonth.of(2026, 11) to 58_000L, YearMonth.of(2026, 1) to 38_000L)
         }
         val vm = vm(src, MutableStateFlow("a"))
+        vm.setView(HomeView.Money)
         vm.startPolling()
         runCurrent()
         val monthCalls = src.paymentCalls.filter { it.limit == 1 }
@@ -382,6 +385,8 @@ class HomeViewModelTest {
             monthsFail = true
         }
         val vm = vm(src)
+        // Today on its 12-month range shows the months, the 30-day money and the network.
+        vm.setRange(RevenueRange.Months12)
         vm.startPolling()
         runCurrent()
         assertTrue("months is ${vm.state.value.months}", vm.state.value.months is Loadable.Failed)
@@ -405,6 +410,7 @@ class HomeViewModelTest {
             )
         }
         val vm = vm(src)
+        vm.setView(HomeView.Money)
         vm.startPolling()
         runCurrent()
         val w = (vm.state.value.newPerWeek as Loadable.Ready).value
@@ -412,6 +418,46 @@ class HomeViewModelTest {
         assertEquals(2, w.last())
         assertEquals(1, w[10])
         assertEquals(3, w.sum())
+        vm.stopPolling()
+    }
+
+    @Test fun historyIsReadOnlyForTheViewsThatShowItAndThenKept() = runTest(main.dispatcher) {
+        val src = FakeSource().apply { routerList = listOf(Site(id = "a", online = true)) }
+        val vm = vm(src)
+        vm.startPolling()
+        runCurrent()
+        // Today on 30 days: overview, network and the 30-day payments; no monthly totals.
+        assertTrue(src.paymentCalls.none { it.limit == 1 })
+        assertTrue(vm.state.value.months is Loadable.Loading)
+        assertTrue(vm.state.value.money is Loadable.Ready)
+
+        vm.setView(HomeView.Money)
+        runCurrent()
+        assertEquals(12, src.paymentCalls.count { it.limit == 1 })
+        assertTrue(vm.state.value.months is Loadable.Ready)
+
+        // Back and forth, and leaving Home and coming back, reads them no more.
+        vm.setView(HomeView.Network)
+        vm.setView(HomeView.Money)
+        vm.stopPolling()
+        vm.startPolling()
+        runCurrent()
+        assertEquals(12, src.paymentCalls.count { it.limit == 1 })
+        vm.stopPolling()
+    }
+
+    @Test fun moneyIsNotReadOnNetworkNorNetworkOnMoney() = runTest(main.dispatcher) {
+        val src = FakeSource().apply { routerList = listOf(Site(id = "a", online = true)) }
+        val vm = vm(src)
+        vm.setView(HomeView.Network)
+        vm.startPolling()
+        runCurrent()
+        assertTrue(src.paymentCalls.isEmpty())
+        assertEquals(listOf<String?>(null), src.seriesCalls)
+        vm.setView(HomeView.Money)
+        runCurrent()
+        assertTrue(vm.state.value.money is Loadable.Ready)
+        assertEquals("the network is not read again for Money", 1, src.seriesCalls.size)
         vm.stopPolling()
     }
 

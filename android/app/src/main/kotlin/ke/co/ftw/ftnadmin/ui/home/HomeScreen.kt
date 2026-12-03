@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -218,6 +219,8 @@ fun HomeContent(
         }
     }
     val next = (ui.overview as? Loadable.Ready)?.value?.next.orEmpty()
+    // A refresh that empties the list closes the sheet for good, so it cannot pop open by itself when items come back.
+    LaunchedEffect(next.isEmpty()) { if (next.isEmpty()) nextOpen = false }
     if (nextOpen && next.isNotEmpty()) {
         NextSheet(next, actions) { nextOpen = false }
     }

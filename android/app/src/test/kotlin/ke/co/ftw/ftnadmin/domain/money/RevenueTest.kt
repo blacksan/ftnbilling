@@ -83,20 +83,35 @@ class RevenueTest {
         assertEquals(LocalDate.of(2025, 12, 1), lastMonths(LocalDate.of(2026, 11, 15)).first().from)
     }
 
-    @Test fun newPerWeekCountsBackFromToday() {
+    @Test fun newPerWeekUsesMondayWeeksAsTheServerDoes() {
+        // today is Thursday 3 December 2026: this week began on Monday 30 November.
         val w = newPerWeek(
             listOf(
                 Instant.parse("2026-12-03T05:00:00Z"), // today
-                Instant.parse("2026-11-27T05:00:00Z"), // 6 days ago: this week
-                Instant.parse("2026-11-26T05:00:00Z"), // 7 days ago: the week before
-                Instant.parse("2026-09-01T05:00:00Z"), // more than 12 weeks ago
+                Instant.parse("2026-11-29T22:30:00Z"), // 01:30 on Monday 30 November in Nairobi: this week
+                Instant.parse("2026-11-29T20:30:00Z"), // 23:30 on Sunday 29 November: the week before
+                Instant.parse("2026-11-23T05:00:00Z"), // Monday 23 November: the week before
+                Instant.parse("2026-09-06T05:00:00Z"), // before the first of the 12 weeks (Monday 14 September)
                 null,
             ),
             today,
         )
         assertEquals(12, w.size)
         assertEquals(2, w[11])
-        assertEquals(1, w[10])
-        assertEquals(3, w.sum())
+        assertEquals(2, w[10])
+        assertEquals(4, w.sum())
+        assertEquals(1, newPerWeek(listOf(Instant.parse("2026-09-14T05:00:00Z")), today).first())
+    }
+
+    @Test fun paymentsDatedPastTheServerSlackAreLeftOut() {
+        // 21:00 in Nairobi; one payment 30 minutes ahead counts, one 2 hours ahead (still today) does not.
+        val now = Instant.parse("2026-12-03T18:00:00Z")
+        val d = digest(
+            listOf(pay("soon", 400, "2026-12-03T18:30:00Z"), pay("ahead", 900, "2026-12-03T20:00:00Z")),
+            today,
+            now = now,
+        )
+        assertEquals(400L, d.todayKes)
+        assertEquals(listOf("soon"), d.today.map { it.key })
     }
 }

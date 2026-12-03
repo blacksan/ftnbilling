@@ -599,7 +599,8 @@ private fun RevenuePerMonthCard(ui: HomeUiState, onRetry: () -> Unit, modifier: 
 private fun planLabel(key: String, names: Map<String, String>): String = when (key) {
     OTHER_KEY -> stringResource(R.string.home_other_plans)
     "" -> stringResource(R.string.home_no_plan)
-    else -> names[key] ?: stringResource(R.string.home_unknown_plan)
+    // Names that could not be read are not "removed": show the plan's id until they load.
+    else -> names[key] ?: if (names.isEmpty()) key else stringResource(R.string.home_unknown_plan)
 }
 
 @Composable

@@ -112,6 +112,9 @@ const val PAGE_LIMIT = 200
 /** At most this many payment pages are read for the 30-day cards (6,000 payments); more is left out of the bars. */
 const val MAX_PAYMENT_PAGES = 30
 
+/** The 12 months and new subscribers are read again at most this often while Home stays open (30 minutes). */
+const val HISTORY_MAX_AGE_MS = 30 * 60_000L
+
 /** At most this many account pages are read for the new-subscribers chart (6,000 accounts). */
 const val MAX_ACCOUNT_PAGES = 30
 
@@ -143,17 +146,20 @@ data class HomeUiState(
  * - Overview (`GET /overview`, scoped to the picked router): revenue today / yesterday / this month, houses, what's next.
  *   Polled every [pollMs].
  * - Network performance (`GET /network/series` for today, aggregated on the server, plus `GET /availability`): every
- *   [perfEveryPolls] polls. Each run first reloads the router list (up and visible counts, houses in scope). Against a
+ *   [perfEveryPolls] polls while Today or Network is shown. Each run first reloads the router list (up and visible counts, houses in scope). Against a
  *   server without the series API (404, see isMissingEndpoint) it falls back to each reachable router's QoE, at most
  *   [ROUTER_REQUEST_PARALLELISM] at once.
  * - Money (`GET /payments?from=&to=` for the last 30 days, every page): daily revenue, revenue by plan and by method, and
- *   today's payments; on the same cadence as the performance run.
- * - History (one `GET /payments?from=&to=&limit=1` per month for its server total, and `GET /accounts` for the
- *   new-subscribers chart): on the first poll, on refresh and retry, after a router pick, and on later performance
- *   cadences only until it has loaded.
+ *   today's payments; on the same cadence as the performance run, while Today or Money is shown.
+ * - History (one `GET /payments?from=&to=&limit=1` per month for its server total, the package names, and `GET /accounts`
+ *   for the new-subscribers chart): only once Money (or Today's 12-month range) is shown, then kept; again on refresh and
+ *   retry, after a router pick, and on later performance cadences only until it has loaded.
  *
- * Each kind of run has one job in flight (a new one cancels the old). Nothing is fetched while Home is not resumed
- * ([startPolling] / [stopPolling]). The picked view and range live here, so they survive rotation and tab switches.
+ * The overview is fetched first, so Today's figures paint before the heavier runs; each card fills in as its run ends and
+ * a failed run shows on its own cards only. A part a view does not show is not fetched; picking a view starts any part
+ * it shows that has not loaded yet. Each kind of run has one job in flight (a new one cancels the old). Nothing is fetched
+ * while Home is not resumed ([startPolling] / [stopPolling]). The picked view and range live here, so they survive
+ * rotation and tab switches.
  */
 class HomeViewModel(
     private val source: HomeSource,
@@ -169,6 +175,8 @@ class HomeViewModel(
     private var perfJob: Job? = null
     private var moneyJob: Job? = null
     private var historyJob: Job? = null
+    /** When the history last loaded; it is read again after [HISTORY_MAX_AGE_MS]. */
+    private var historyAt: Instant? = null
     private val permits = Semaphore(ROUTER_REQUEST_PARALLELISM)
 
     init {
@@ -176,15 +184,46 @@ class HomeViewModel(
             // The first value is the one the state was built with; later picks reset the numbers, not the view.
             selection.drop(1).collect { id ->
                 _state.update { HomeUiState(routerId = id, view = it.view, range = it.range, planNames = it.planNames) }
+                historyAt = null
                 // Only a resumed Home fetches; a pick made on another tab is fetched when Home comes back.
                 if (pollJob != null) restartPolling()
             }
         }
     }
 
-    fun setView(view: HomeView) = _state.update { it.copy(view = view) }
+    fun setView(view: HomeView) {
+        _state.update { it.copy(view = view) }
+        fetchMissing()
+    }
 
-    fun setRange(range: RevenueRange) = _state.update { it.copy(range = range) }
+    fun setRange(range: RevenueRange) {
+        _state.update { it.copy(range = range) }
+        fetchMissing()
+    }
+
+    private val HomeUiState.showsPerf get() = view != HomeView.Money
+    private val HomeUiState.showsMoney get() = view != HomeView.Network
+    private val HomeUiState.showsHistory get() = view == HomeView.Money || (view == HomeView.Today && range == RevenueRange.Months12)
+    private val HomeUiState.historyMissing get() = months !is Loadable.Ready || newPerWeek !is Loadable.Ready
+
+    /** While Home is resumed, starts the runs of the parts the picked view shows that have never loaded (not failed ones: they have Try again). */
+    private fun fetchMissing() {
+        if (pollJob?.isActive != true) return
+        val s = _state.value
+        if (s.showsPerf && s.perf is Loadable.Loading && perfJob?.isActive != true) launchPerf()
+        if (s.showsMoney && s.money is Loadable.Loading && moneyJob?.isActive != true) launchMoney()
+        if (s.showsHistory && (s.months is Loadable.Loading || s.newPerWeek is Loadable.Loading) && historyJob?.isActive != true) launchHistory()
+    }
+
+    /** The runs of the parts the picked view shows, each restarted. */
+    private fun launchShown(): List<Job> {
+        val s = _state.value
+        return listOfNotNull(
+            if (s.showsPerf) launchPerf() else null,
+            if (s.showsMoney) launchMoney() else null,
+            if (s.showsHistory) launchHistory() else null,
+        )
+    }
 
     fun retry() {
         _state.update {
@@ -198,9 +237,7 @@ class HomeViewModel(
             )
         }
         viewModelScope.launch { fetchOverview(_state.value.routerId) }
-        launchPerf()
-        launchMoney()
-        launchHistory()
+        launchShown()
     }
 
     /** Pull to refresh. */
@@ -208,7 +245,7 @@ class HomeViewModel(
         _state.update { it.copy(refreshing = true) }
         viewModelScope.launch {
             fetchOverview(_state.value.routerId)
-            listOf(launchPerf(), launchMoney(), launchHistory()).joinAll()
+            launchShown().joinAll()
             _state.update { it.copy(refreshing = false) }
         }
     }
@@ -223,9 +260,9 @@ class HomeViewModel(
                 fetchOverview(id)
                 if (n % perfEveryPolls == 0) {
                     val s = _state.value
-                    val missing = s.months !is Loadable.Ready || s.newPerWeek !is Loadable.Ready
-                    if (n == 0 || (missing && historyJob?.isActive != true)) launchHistory()
-                    listOf(launchPerf(), launchMoney()).joinAll()
+                    // History is kept once loaded (across tab switches too): read again only when a part is missing or it is old.
+                    if (s.showsHistory && (s.historyMissing || historyStale()) && historyJob?.isActive != true) launchHistory()
+                    listOfNotNull(if (s.showsPerf) launchPerf() else null, if (s.showsMoney) launchMoney() else null).joinAll()
                 }
                 n++
                 delay(pollMs)
@@ -246,6 +283,9 @@ class HomeViewModel(
         stopPolling()
         startPolling()
     }
+
+    private fun historyStale(): Boolean =
+        historyAt?.let { java.time.Duration.between(it, clock()).toMillis() >= HISTORY_MAX_AGE_MS } ?: true
 
     private fun todayInNairobi(): LocalDate = clock().atZone(EAT).toLocalDate()
 
@@ -342,7 +382,7 @@ class HomeViewModel(
                 cursor = page.nextCursor?.takeIf { it.isNotBlank() }
                 pages++
             } while (cursor != null && pages < MAX_PAYMENT_PAGES)
-            digest(all, today)
+            digest(all, today, now = clock())
         }
         val d = result.getOrElse { e ->
             failed(id, e, { this.money }) { copy(money = it) }
@@ -387,6 +427,7 @@ class HomeViewModel(
             { e -> failed(id, e, { this.newPerWeek }) { copy(newPerWeek = it) } },
         )
         names.await()?.let { n -> _state.update { it.copy(planNames = n) } }
+        if (months.isSuccess && _state.value.routerId == id) historyAt = clock()
     }
 }
 

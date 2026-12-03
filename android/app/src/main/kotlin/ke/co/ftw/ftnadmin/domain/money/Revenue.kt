@@ -2,6 +2,8 @@ package ke.co.ftw.ftnadmin.domain.money
 
 import ke.co.ftw.ftnadmin.core.util.parseInstant
 import ke.co.ftw.ftnadmin.domain.Payment
+import java.time.DayOfWeek
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -19,6 +21,12 @@ val EAT: ZoneId = ZoneId.of("Africa/Nairobi")
 
 /** The server's revenue rule (billing.CountsAsRevenue): matched money that is not a voucher or an admin grant. */
 fun Payment.countsAsRevenue(): Boolean = status == "matched" && method != "voucher" && method != "admin"
+
+/**
+ * How far past now a payment may be dated and still count (the server's billing.FutureSlack): a callback with a wrong
+ * clock or a mistyped manual payment is left out until its time comes, as the server's CountsAsRevenueAt does.
+ */
+val FUTURE_SLACK: Duration = Duration.ofHours(1)
 
 /** Every M-Pesa channel (mpesa-stk, mpesa-c2b, mpesa-manual) is one method, as the server's "mpesa" filter groups them. */
 fun methodGroup(method: String): String {
@@ -73,9 +81,18 @@ data class PaymentDigest(
 /**
  * Builds the [PaymentDigest] of the [days] days ending [today] (Nairobi days) from [payments]. Payments outside the window
  * or without a time are left out; a payment listed twice (pages that shifted while being read) counts once. Only
- * [countsAsRevenue] payments add to the money figures; today's list shows every payment.
+ * [countsAsRevenue] payments add to the money figures; today's list shows every payment. With [now], a payment dated more
+ * than [FUTURE_SLACK] after it is left out entirely, as the server leaves it out of revenue.
  */
-fun digest(payments: List<Payment>, today: LocalDate, days: Int = 30, zone: ZoneId = EAT, topPlans: Int = 3): PaymentDigest {
+fun digest(
+    payments: List<Payment>,
+    today: LocalDate,
+    days: Int = 30,
+    zone: ZoneId = EAT,
+    topPlans: Int = 3,
+    now: Instant? = null,
+): PaymentDigest {
+    val latest = now?.plus(FUTURE_SLACK)
     val first = today.minusDays((days - 1).toLong())
     val daily = LongArray(days)
     val plan = LinkedHashMap<String, Long>()
@@ -85,6 +102,7 @@ fun digest(payments: List<Payment>, today: LocalDate, days: Int = 30, zone: Zone
     for (p in payments) {
         if (p.key.isNotBlank() && !seen.add(p.key)) continue
         val at = parseInstant(p.paidAt) ?: continue
+        if (latest != null && at.isAfter(latest)) continue
         val d = at.atZone(zone).toLocalDate()
         if (d.isBefore(first) || d.isAfter(today)) continue
         if (d == today) todays += at to p
@@ -123,16 +141,18 @@ fun lastMonths(today: LocalDate, n: Int = 12): List<MonthSpan> {
 data class MonthRevenue(val month: YearMonth, val kes: Long)
 
 /**
- * New accounts per week for [weeks] weeks, oldest first; the last week is the seven days ending [today]. [created] are
- * the accounts' creation times; null (unknown) and times outside the window are left out.
+ * New accounts per week for [weeks] weeks, oldest first, as the server's MoneySeries counts them: weeks start on Monday
+ * (Nairobi days) and the last one is the week that holds [today] (so far). [created] are the accounts' creation times;
+ * null (unknown) and times outside the window are left out.
  */
 fun newPerWeek(created: List<Instant?>, today: LocalDate, weeks: Int = 12, zone: ZoneId = EAT): List<Int> {
     val out = IntArray(weeks)
+    val thisWeek = today.minusDays((today.dayOfWeek.value - DayOfWeek.MONDAY.value).toLong())
+    val first = thisWeek.minusWeeks((weeks - 1).toLong())
     for (t in created) {
         val d = t?.atZone(zone)?.toLocalDate() ?: continue
-        val ago = ChronoUnit.DAYS.between(d, today)
-        if (ago < 0 || ago >= weeks * 7L) continue
-        out[weeks - 1 - (ago / 7).toInt()]++
+        if (d.isBefore(first) || d.isAfter(today)) continue
+        out[(ChronoUnit.DAYS.between(first, d) / 7).toInt()]++
     }
     return out.toList()
 }
