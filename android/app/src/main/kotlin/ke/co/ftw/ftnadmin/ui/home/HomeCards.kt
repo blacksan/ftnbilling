@@ -95,7 +95,7 @@ private val DAY_MONTH = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
  * throughput card and one row for today's payments.
  */
 internal fun todayBlocks(ui: HomeUiState, actions: HomeActions, callbacks: HomeCallbacks, stack: Boolean, onNext: () -> Unit): List<Block> = listOf(
-    Block("revenue") { m -> RevenueHero(ui, { callbacks.onView(HomeView.Money) }, callbacks.onRetry, m) },
+    Block("revenue") { m -> RevenueHero(ui, { callbacks.onView(HomeView.Money) }, m) },
     Block("tiles") { m -> TileGrid(ui, actions, callbacks, stack, onNext, m) },
     Block("throughput") { m -> ThroughputCard(ui.perf, ui.routerId == null, callbacks.onRetry, m, onOpen = { callbacks.onView(HomeView.Network) }) },
     Block("payments") { m -> TodayPaymentsRow(ui.money, actions.onPayments, callbacks.onRetry, m) },
@@ -150,10 +150,13 @@ private fun Muted(text: String) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** The line under a figure: it wraps, so nothing is cut at a narrow width or a large font. */
+/**
+ * The line under a figure: it wraps, so nothing is cut at a narrow width or a large font. [maxLines] caps text that comes
+ * from the server and could be any length (What's next), so one long line cannot grow the whole tile row.
+ */
 @Composable
-private fun Foot(text: String) {
-    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Foot(text: String, maxLines: Int = Int.MAX_VALUE) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 }
 
 /** A card's big figure at the dense Home size. */
@@ -173,6 +176,7 @@ private fun Tile(
     unit: String?,
     foot: String?,
     onClick: (() -> Unit)? = null,
+    footMaxLines: Int = Int.MAX_VALUE,
 ) {
     HomeCard(modifier, onClick, gap = 4.dp) {
         CardHeader(title, icon, MaterialTheme.colorScheme.primary, compact = true)
@@ -180,7 +184,7 @@ private fun Tile(
             Waiting()
         } else {
             Figure(value, unit = unit)
-            if (!foot.isNullOrBlank()) Foot(foot)
+            if (!foot.isNullOrBlank()) Foot(foot, footMaxLines)
         }
     }
 }
@@ -220,7 +224,7 @@ private fun whole(v: Double): String = String.format(Locale.US, "%.0f", v)
  * opens the Money view ([onOpen]), where the 30-day bars and the 12 months are.
  */
 @Composable
-private fun RevenueHero(ui: HomeUiState, onOpen: () -> Unit, onRetry: () -> Unit, modifier: Modifier) {
+private fun RevenueHero(ui: HomeUiState, onOpen: () -> Unit, modifier: Modifier) {
     val revenue = (ui.overview as? Loadable.Ready)?.value?.revenue
     HomeCard(modifier, onClick = onOpen, gap = 4.dp) {
         CardHeader(stringResource(R.string.ui_revenue), OdinIcons.Payments, MaterialTheme.colorScheme.secondary, compact = true) {
@@ -237,7 +241,13 @@ private fun RevenueHero(ui: HomeUiState, onOpen: () -> Unit, onRetry: () -> Unit
             // The overview's own error and Try again are at the top of the screen.
             is Loadable.Failed -> Unit
         }
-        Body(ui.money, onRetry) { d -> RevenueSpark(d) }
+        // No "Try again" inside this card: the whole card is one button, and a button inside a button is not reachable with
+        // TalkBack (the clickable card merges its contents into one node). The 30 days have their own Try again on Money.
+        when (val d = ui.money) {
+            is Loadable.Ready -> RevenueSpark(d.value)
+            Loadable.Loading -> Waiting()
+            is Loadable.Failed -> Text(d.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
     }
 }
 
@@ -399,6 +409,8 @@ private fun NextTile(ui: HomeUiState, onOpen: () -> Unit, modifier: Modifier) {
         unit = stringResource(R.string.home_to_do),
         foot = next.firstOrNull()?.let { it.text.ifBlank { it.kind } } ?: stringResource(R.string.home_nothing_to_do),
         onClick = if (next.isNotEmpty()) onOpen else null,
+        // The server writes this line, so it can be any length: two lines here, the whole list in the sheet.
+        footMaxLines = 2,
     )
 }
 
