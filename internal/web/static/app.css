@@ -1298,3 +1298,5 @@ dl.kv>div:has(>dd.cbv)>dt{flex:none;min-width:8.5rem}
 .sheetf .f,.sheetf .f :is(label,legend,small,p){text-align:left}
 .sheetf .f :is(input:not([type=checkbox]):not([type=radio]),select,textarea){text-align:left;text-align-last:auto}
 .sheetf .f label.ck{justify-content:flex-start}
+/* the pin keeps the desktop rail open; in the phone drawer it has nothing to do */
+@media(max-width:900px){.acct .pin{display:none}}
