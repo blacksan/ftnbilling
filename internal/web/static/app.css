@@ -114,7 +114,10 @@ button:focus-visible,.btn:focus-visible,summary:focus-visible,a.tab:focus-visibl
   .top.is-scrolled .kbtn>:is(span,kbd){opacity:0}
 }
 .kbtn svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
-.kbtn kbd{margin-left:auto;font:500 var(--fs-12) var(--f-mono);padding:3px 8px;border-radius:var(--r-pill);background:var(--surface-2);color:var(--ink-2)}
+/* the box is 344px wide, but the header gives it less on a narrow desktop with a long page title: the label
+   gives way with an ellipsis so the shortcut hint at its end is never cut in half */
+.kbtn>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.kbtn kbd{flex:none;margin-left:auto;font:500 var(--fs-12) var(--f-mono);padding:3px 8px;border-radius:var(--r-pill);background:var(--surface-2);color:var(--ink-2)}
 .rsw{position:relative;display:inline-flex;align-items:center}
 .rsw>svg{display:none}
 .rsel{height:var(--ctl-h);max-width:220px;border-radius:var(--r-pill);border:0;background:var(--bg);color:var(--ink);padding:0 16px;font-weight:500}
@@ -959,7 +962,9 @@ button.danger-text{color:var(--bad)}
   :root[data-rail=folded] .side summary::after{display:none}
   :root[data-rail=folded] .side .acct{flex-direction:column;gap:4px;padding:6px 0;border-radius:var(--r-card)}
   :root[data-rail=folded] .side .acct .who{flex:none;min-width:0}
-  :root[data-rail=folded] .side .acct .who .lbl,:root[data-rail=folded] .side .acct .gear{display:none}
+  /* the settings button stays in the folded chip: a group the reader has collapsed hides its items, and folded a
+     group heading is a 9px divider, so without it Settings would hang on an invisible target */
+  :root[data-rail=folded] .side .acct .who .lbl{display:none}
   :root[data-rail=folded] .acct .pin svg{transform:scaleX(-1)}
 }
 @media(max-width:900px){
