@@ -1328,3 +1328,8 @@ dialog.sheet.wide{width:min(760px,100vw)}
 .sheetf .f label.ck{justify-content:flex-start}
 /* the rail toggle folds the desktop rail; in the phone drawer it has nothing to do */
 @media(max-width:900px){.acct .pin{display:none}}
+
+/* Prose keeps a readable line on a wide screen: the page is up to 1880px wide, cards and tables use all of it, but a
+   sentence does not run 200 characters. 76ch is the measure the page already uses for helper text (.u-measure76). */
+main#main :is(p,li):not(td *,th *,.bnext *,.bmix *),.ptl-s,.netlegend,.card>.muted,.panel>.muted{max-width:76ch}
+main#main:has(>.f,>.card>form.f:only-of-type,>.panel>form.f:only-of-type)>p{margin-inline:auto}

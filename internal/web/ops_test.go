@@ -156,12 +156,21 @@ func TestFleetPageAndLanding(t *testing.T) {
 	if resp := r.admin("GET", "/admin", nil); resp.StatusCode != 200 {
 		t.Fatalf("dashboard for one building: %d", resp.StatusCode)
 	}
-	// All + metrics goes to the fleet page.
+	// All + Usage: the tab stays on the Performance page (it names the router it shows, or says none is collecting), and
+	// the old address is a permanent redirect to the tab.
 	r.cookie = nil
 	resp = r.admin("GET", "/admin/performance?tab=usage", nil)
+	pg := body(t, resp)
+	if resp.StatusCode != 200 || !(strings.Contains(pg, "No usage to show yet.") || strings.Contains(pg, "Usage is per router. Showing ")) {
+		t.Fatalf("usage with All: %d", resp.StatusCode)
+	}
+	if tabs, sel, ok := tabStrip(pg, "Performance"); !ok || sel != "Usage" || labels(tabs) != "Live,Usage,Uptime" {
+		t.Fatalf("usage with All lost its tab strip: %v %q %v", tabs, sel, ok)
+	}
+	resp = r.admin("GET", "/admin/metrics", nil)
 	resp.Body.Close()
-	if resp.StatusCode != 303 || resp.Header.Get("Location") != "/admin/routers" {
-		t.Fatalf("metrics with All: %d %s", resp.StatusCode, resp.Header.Get("Location"))
+	if resp.StatusCode != 301 || resp.Header.Get("Location") != "/admin/performance?tab=usage" {
+		t.Fatalf("old metrics address: %d %s", resp.StatusCode, resp.Header.Get("Location"))
 	}
 	// Sidebar entries exist.
 	for _, want := range []string{`href="/admin/performance"`, `href="/admin/settings/alerts"`, `href="/admin/messages"`} {

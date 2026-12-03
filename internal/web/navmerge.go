@@ -129,7 +129,7 @@ func (s *Server) navMergeRoutes(get func(string, http.HandlerFunc)) {
 func (s *Server) adminPerformance(w http.ResponseWriter, r *http.Request) {
 	switch tabOf(r, "live", "live", "usage", "uptime") {
 	case "usage":
-		s.adminMetrics(w, r)
+		s.adminUsageTab(w, r)
 	case "uptime":
 		s.adminUptime(w, r)
 	default:

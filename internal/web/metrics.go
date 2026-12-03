@@ -74,11 +74,49 @@ func pagePeriod(r *http.Request) metrics.Period {
 	return p
 }
 
-func (s *Server) adminMetrics(w http.ResponseWriter, r *http.Request) {
-	col, _, ok := s.collectorFor(w, r, "")
-	if !ok {
+// adminUsageTab is the Usage tab of Performance. Usage is per router, but a tab must not throw the reader off the
+// page: with "All routers" selected it shows the router named by ?router=, else the first router in the user's scope
+// that is collecting, and says so; with no router to show it is the page with an empty state, never a redirect.
+func (s *Server) adminUsageTab(w http.ResponseWriter, r *http.Request) {
+	sc := s.scopeOf(r)
+	site, pick := "", false
+	if !sc.All {
+		site = sc.ID
+	} else {
+		pick = true
+		want := r.URL.Query().Get("router")
+		for _, st := range sc.Sites {
+			if s.mgr.Collector(st.ID) == nil {
+				continue
+			}
+			if st.ID == want {
+				site = st.ID
+				break
+			}
+			if site == "" {
+				site = st.ID
+			}
+		}
+	}
+	var col *metrics.Collector
+	if site != "" {
+		col = s.mgr.Collector(site)
+	}
+	if col == nil {
+		pg := s.page(r, "metrics")
+		pg.Data["UsageSite"] = ""
+		for _, st := range sc.Sites {
+			if st.ID == site {
+				pg.Data["UsageSite"] = st.Name
+			}
+		}
+		s.render(w, "admin_metrics_none", pg)
 		return
 	}
+	s.adminMetrics(w, r, col, site, pick)
+}
+
+func (s *Server) adminMetrics(w http.ResponseWriter, r *http.Request, col *metrics.Collector, site string, pick bool) {
 	pg := s.page(r, "metrics")
 	period := pagePeriod(r)
 	sortKey := r.URL.Query().Get("sort")
@@ -132,6 +170,19 @@ func (s *Server) adminMetrics(w http.ResponseWriter, r *http.Request) {
 		"C": map[string]any{"WANUtil": metrics.QoEWANUtilPct, "WANHours": metrics.QoEWANHours, "CapShare": metrics.QoECapSharePct,
 			"MinOnline": metrics.QoEMinOnlineMin, "Loss": metrics.QoELossPct, "FUPWarn": metrics.FUPWarnPct},
 		"Now": s.svc.Now(),
+	}
+	if pick { // "All routers" is selected: say which router this is, and let the reader change it
+		type opt struct{ ID, Name string }
+		var opts []opt
+		for _, st := range s.scopeOf(r).Sites {
+			if s.mgr.Collector(st.ID) != nil {
+				opts = append(opts, opt{st.ID, st.Name})
+				if st.ID == site {
+					pg.Data["UsageSite"] = st.Name
+				}
+			}
+		}
+		pg.Data["UsagePick"], pg.Data["UsageRouter"], pg.Data["UsageOpts"] = true, site, opts
 	}
 	s.render(w, "admin_metrics", pg)
 }
