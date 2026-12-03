@@ -168,8 +168,8 @@ func TestOLTAPIRolesStepUpAndSecrets(t *testing.T) {
 		t.Fatalf("plan: %d %s", pl.Status, pl.Raw)
 	}
 	hash := pl.JSON(t)["hash"].(string)
-	// The plan shows the TR-069 line (ACS address) with the login hidden.
-	if raw := string(pl.Raw); !strings.Contains(raw, "tr069_mng enable acs_server url http://10.99.0.1:7547/") || strings.Contains(raw, oltACSPass) || strings.Contains(raw, oltACSUser) {
+	// The plan never shows the ACS login (the per-ONU TR-069 lines appear only when an ONU is added).
+	if raw := string(pl.Raw); strings.Contains(raw, oltACSPass) || strings.Contains(raw, oltACSUser) || strings.Contains(raw, "profile pri") {
 		t.Fatalf("plan JSON: %s", raw)
 	}
 	if g := o.call(o.owner.Access, "POST", p+"/apply", map[string]any{"hash": "stale", "password": o.ownerW.Pass}, nil); g.Status != 409 {

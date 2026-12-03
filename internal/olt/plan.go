@@ -141,10 +141,7 @@ func (d *Dialect) BuildPlan(want Desired, run *Running) Plan {
 		}
 	}
 	if want.OnlyONUs {
-		// The automatic add binds new ONUs to the Pri profile only when the OLT has it complete.
-		bind := want.PriProfile != "" && run.HasBlock("profile pri name "+want.PriProfile) &&
-			missingProfileLines(run, d.PriProfileLines(want.PriProfile, want.InternetVLAN, want.TR069VLAN, want.ACS)) == 0
-		return d.buildONUs(want, run, p, bind)
+		return d.buildONUs(want, run, p)
 	}
 	// VLANs.
 	var vl []string
@@ -234,60 +231,16 @@ func (d *Dialect) BuildPlan(want Desired, run *Running) Plan {
 			p.Warnings = append(p.Warnings, fmt.Sprintf("Auto-learn is on: the OLT accepts any ONU by itself (PON %d). With provisioning on, the plan turns it off.", pon))
 		}
 	}
-	// The Pri profile last of the base steps (its lines are not in the bench grammar): when the OLT refuses one, only
-	// the steps after it that are not Independent (the new ONUs) are skipped.
-	// bindPri: new ONUs are bound to the Pri profile (it is made by this plan, or the OLT has it complete).
-	bindPri := false
-	if want.PriProfile != "" && !run.HasBlock("profile pri name "+want.PriProfile) {
-		bindPri = true
-		add("Pri profile "+want.PriProfile+" (WAN, TR-069)", d.PriProfileLines(want.PriProfile, want.InternetVLAN, want.TR069VLAN, want.ACS))
-		p.Steps[len(p.Steps)-1].Unverified = "Not verified on this OLT: the bench grammar has no capture of the Pri profile mode, so its wan_adv and tr069_mng lines and the closing commit are unchecked. If the OLT refuses a line here, the steps that need the profile (new ONUs) are skipped; the ONUs already on the OLT still get TR-069 per ONU."
-	} else if want.PriProfile != "" {
-		// A profile is never edited, so one that a stopped batch left half made (the bench: the header and exit, with no
-		// body) would stay so: say what it lacks, and do not bind ONUs to it.
-		if miss := missingProfileLines(run, d.PriProfileLines(want.PriProfile, want.InternetVLAN, want.TR069VLAN, want.ACS)); miss > 0 {
-			p.Warnings = append(p.Warnings, fmt.Sprintf("The Pri profile %s on the OLT is incomplete: it does not show %d of the lines the server makes it with (a change that stopped half way, or made by hand). The plan does not bind ONUs to it: new ONUs get the TR-069 WAN per ONU instead, and their internet WAN is not set by the plan. Check it with \"show profile pri name %s\"; to have the server make it again, remove it on the OLT console first.", want.PriProfile, miss, want.PriProfile))
-		} else {
-			bindPri = true
-		}
-	}
-	p = d.buildONUs(want, run, p, bindPri)
+	p = d.buildONUs(want, run, p)
 	switch {
 	case want.TR069VLAN > 0 && want.ACS != nil:
-		p.Notes = append(p.Notes, fmt.Sprintf("TR-069: new ONUs get the Pri profile %s (a TR-069 WAN on VLAN %d and the ACS address and login; the login is hidden here). ONUs already on the OLT get the same as per-ONU lines.", want.PriProfile, want.TR069VLAN))
+		p.Notes = append(p.Notes, fmt.Sprintf("TR-069: new ONUs get an internet WAN and a TR-069 WAN on VLAN %d with the ACS address and login, as per-ONU lines (the login is hidden here). ONUs already on the OLT get the TR-069 lines they lack.", want.TR069VLAN))
 	case want.TR069VLAN > 0:
 		p.Notes = append(p.Notes, "The ACS is not running or has no login yet, so the plan has no TR-069 lines.")
 	default:
 		p.Notes = append(p.Notes, "This router has no ONU management network (VLAN 99) yet: the ONUs get no TR-069 service until it is set up on the router's ONUs tab.")
 	}
 	return p
-}
-
-// missingProfileLines counts the lines of a profile (header ... commit, exit) its block in the running configuration
-// lacks. The TR-069 login line is compared without its values (the running configuration may hide them).
-func missingProfileLines(run *Running, lines []string) int {
-	if len(lines) == 0 {
-		return 0
-	}
-	have := run.Blocks[Norm(lines[0])]
-	n := 0
-	for _, l := range lines[1:] {
-		nl := Norm(l)
-		if nl == "commit" || nl == "exit" {
-			continue
-		}
-		found := false
-		for _, h := range have {
-			if h == nl || strings.HasPrefix(nl, "tr069_mng enable ") && strings.HasPrefix(h, "tr069_mng enable ") {
-				found = true
-				break
-			}
-		}
-		if !found {
-			n++
-		}
-	}
-	return n
 }
 
 // defaultRouteOf is the gateway of a default route in the running configuration ("" when there is none), in either
@@ -328,8 +281,8 @@ func missingBlock(run *Running, block []string) []string {
 
 // buildONUs adds the ONU steps to the plan, two per PON port: the ONUs already on the OLT (what they lack, TR-069 per ONU;
 // Independent: they need no profile, so they are tried even when a profile step failed) and the new ONUs (authorised and
-// bound to the profiles). bindPri: new ONUs are bound to the Pri profile; otherwise they get the TR-069 WAN per ONU.
-func (d *Dialect) buildONUs(want Desired, run *Running, p Plan, bindPri bool) Plan {
+// bound to the profiles). New ONUs get their WANs per ONU (the Pri profile is a no-op on V-SOL V1.0.5 and is never used).
+func (d *Dialect) buildONUs(want Desired, run *Running, p Plan) Plan {
 	// ONUs, grouped per PON port.
 	used := map[int][]int{}
 	for pon, l := range run.ONUs {
@@ -369,19 +322,16 @@ func (d *Dialect) buildONUs(want Desired, run *Running, p Plan, bindPri bool) Pl
 				used[pon] = append(used[pon], id)
 				lines = append(lines, d.ONUAddLine(id, want.ONUProfile, o.Serial))
 				p.Adds = append(p.Adds, PlanAdd{PON: pon, ID: id, Serial: o.Serial, EquipmentID: o.EquipmentID, Label: o.Label})
-				// New ONUs get everything from the profiles: the line profile (T-CONT, gemport, services), the service
-				// profile (VEIP) and the Pri profile (internet WAN, TR-069 WAN and ACS login).
+				// New ONUs get the line and service profiles, then their WANs per ONU: the Pri profile body does not
+				// stick on V-SOL V1.0.5, so it is never used. The WAN lines are the bench's known-good ONU.
 				if want.LineProfile != "" {
 					lines = append(lines, d.ONUBindLine(id, "line", want.LineProfile))
 				}
 				if want.SrvProfile != "" {
 					lines = append(lines, d.ONUBindLine(id, "srv", want.SrvProfile))
 				}
-				if want.PriProfile != "" && bindPri {
-					lines = append(lines, d.ONUBindLine(id, "pri", want.PriProfile))
-				} else if want.PriProfile != "" && want.ACS != nil && want.TR069VLAN > 0 {
-					// The Pri profile is incomplete: the TR-069 WAN per ONU, as for an ONU already on the OLT.
-					lines = append(lines, d.ONUWANLines(id, 1, want.TR069VLAN, *want.ACS)...)
+				if want.InternetVLAN > 0 {
+					lines = append(lines, d.ONUFullWANLines(id, want.InternetVLAN, want.TR069VLAN, want.ACS)...)
 				}
 				if descWord(o.Label) != "" {
 					lines = append(lines, d.ONUDescLine(id, o.Label))

@@ -144,6 +144,11 @@ func TestStartApplyRunsInTheBackgroundWithStages(t *testing.T) {
 	e := newEnv(t)
 	e.withACS()
 	e.f.SetRunning("")
+	// The login goes to the OLT per new ONU, so the plan needs a ready ONU (polled before provisioning is on).
+	e.f.AutoFind = [][2]string{{"1", "VSOL00000001"}}
+	if err := e.svc.Poll(context.Background(), oltID, true); err != nil {
+		t.Fatal(err)
+	}
 	e.enable(t)
 	e.slowSave(2500 * time.Millisecond)
 	p, h, err := e.svc.Plan(context.Background(), oltID)

@@ -449,6 +449,31 @@ func (d *Dialect) ONUWANLines(id, index, mgmtVLAN int, acs ACS) []string {
 	}
 }
 
+// ONUFullWANLines gives a new ONU both WANs per ONU, exactly as the bench's known-good ONU has them (the Pri profile body
+// does not stick on V-SOL V1.0.5): index 1 is the internet WAN (route, DHCP, NAT, the internet VLAN, all LAN ports, the
+// first SSID) and, when mgmtVLAN > 0 and acs is set, index 2 is the TR-069 WAN with the OMCI TR-069 login. There is no
+// `wan_adv commit`: the bench confirmed the lines persist without one.
+func (d *Dialect) ONUFullWANLines(id, inetVLAN, mgmtVLAN int, acs *ACS) []string {
+	p := fmt.Sprintf("onu %d pri ", id)
+	l := []string{
+		p + "wan_adv add route",
+		p + "wan_adv index 1 route mode internet mtu 1500",
+		p + "wan_adv index 1 route ipv4 dhcp nat enable",
+		fmt.Sprintf("%swan_adv index 1 vlan tag wan_vlan %d 0 qos enable", p, inetVLAN),
+		p + "wan_adv index 1 bind lan lan1 lan2 lan3 lan4",
+		p + "wan_adv index 1 bind ssid ssid1",
+	}
+	if mgmtVLAN > 0 && acs != nil {
+		l = append(l,
+			p+"wan_adv add route",
+			p+"wan_adv index 2 route mode tr069",
+			p+"wan_adv index 2 route ipv4 dhcp",
+			fmt.Sprintf("%swan_adv index 2 vlan tag wan_vlan %d 0", p, mgmtVLAN),
+			p+d.tr069MngLine(*acs))
+	}
+	return l
+}
+
 // AutoLearnOffLines stop a PON port from authorising any ONU that plugs in (bench: `onu auto-learn` and
 // `plug_and_play enable vlan 1` are on).
 func (d *Dialect) AutoLearnOffLines(pon int) []string {

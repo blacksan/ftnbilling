@@ -275,7 +275,7 @@ func TestDialectLinesInBenchGrammar(t *testing.T) {
 		checkLines(t, g, st.Title, st.Lines)
 	}
 	cmds := strings.Join(p.Commands(), "\n")
-	for _, s := range []string{"profile dba name", "profile line name", "profile srv name", "profile pri name", "interface vlan 98", "ip route 0.0.0.0/0", "no onu auto-learn", "onu add 1 profile"} {
+	for _, s := range []string{"profile dba name", "profile line name", "profile srv name", "onu 1 pri wan_adv index 1 route mode internet mtu 1500", "onu 1 pri wan_adv index 2 route mode tr069", "interface vlan 98", "ip route 0.0.0.0/0", "no onu auto-learn", "onu add 1 profile"} {
 		if !strings.Contains(cmds, s) {
 			t.Errorf("the factory plan lacks %q, so the check did not cover it", s)
 		}
