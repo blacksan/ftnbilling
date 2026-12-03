@@ -340,6 +340,28 @@ class ApartmentsTest {
         assertTrue(body, body.contains("\"apartment_id\":\"ap1\"") && body.contains("\"unit\":\"B4\""))
     }
 
+    @Test fun createOnADeviceNotInTheRegisterShowsTheServersWordsAndOffersTheRegister() = runTest(main.dispatcher) {
+        try {
+            routes["GET /api/v1/unregistered"] = ok("""{"items":[{"site_id":"r1","router_id":"r1","router_name":"Kilimani","mac":"AA:BB:CC:DD:EE:07","online":true}]}""")
+            routes["GET /api/v1/packages"] = ok("""{"items":[]}""")
+            routes["GET /api/v1/apartments"] = ok("""{"items":[$apt]}""")
+            val words = "This device is not an ONU in stock in the register. Add it to the register first, then give it to a house."
+            routes["POST /api/v1/unregistered/create"] = err(400, "validation_failed", """{"fields":{"equipment_id":"$words","mac":"$words"}}""", msg = words)
+            val vm = devicesVm()
+            await(vm.state) { it.devices is Loadable.Ready }
+            vm.open((vm.state.value.devices as Loadable.Ready<List<NewDevice>>).value.single())
+            await(vm.state) { it.sheet?.apartmentId == "ap1" }
+            vm.setFlat("B7")
+            vm.create()
+            await(vm.state) { it.sheet?.busy == false && it.sheet?.error != null }
+            val sh = vm.state.value.sheet!!
+            assertEquals("the server's words, without a field name in front", words, sh.error)
+            assertTrue("the sheet offers the ONU register", sh.notInRegister)
+        } finally {
+            main.cancelViewModels()
+        }
+    }
+
     // ---- GPS location ----
 
     @Test fun apartmentJsonReadsGpsAndTreatsMissingOrNullAsNoPoint() {

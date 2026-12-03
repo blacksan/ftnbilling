@@ -63,6 +63,9 @@ data class DeviceSheet(
     val confirmMove: Boolean = false,
     /** 409 confirm_required: the device never asked for an address; the operator must say yes before the account is made. */
     val confirmNoAddress: Boolean = false,
+    /** The server refused the device because it is not an ONU in stock in the register: [error] has its words, and the sheet
+     *  offers the ONU register, where it is added first. */
+    val notInRegister: Boolean = false,
 )
 
 data class NewDevicesUiState(
@@ -325,7 +328,7 @@ class NewDevicesViewModel(
     }
 
     private fun run(sh: DeviceSheet, done: String, block: suspend () -> Account) {
-        _state.update { it.copy(sheet = sh.copy(busy = true, error = null, macOwner = null, macOther = null, confirmNoAddress = false)) }
+        _state.update { it.copy(sheet = sh.copy(busy = true, error = null, macOwner = null, macOther = null, confirmNoAddress = false, notInRegister = false)) }
         viewModelScope.launch {
             val r = apiResult(block)
             r.fold(
@@ -335,10 +338,13 @@ class NewDevicesViewModel(
                 },
                 { e ->
                     val api = e as? ApiError
+                    // The register rule in the server's words ("This device is not an ONU in stock in the register...").
+                    val registerMsg = if (api?.code == ErrorCode.VALIDATION_FAILED) api.fieldErrors["equipment_id"] else null
                     _state.update {
                         it.copy(
                             sheet = sh.copy(
                                 busy = false,
+                                notInRegister = registerMsg != null,
                                 confirmNoAddress = api?.code == ErrorCode.CONFIRM_REQUIRED,
                                 macOwner = if (api?.code == ErrorCode.MAC_IN_USE) api.macOwner else null,
                                 macOther = if (api?.code == ErrorCode.MAC_OTHER_BUILDING) api.macOtherBuilding else null,
@@ -346,6 +352,7 @@ class NewDevicesViewModel(
                                     api?.code == ErrorCode.CONFIRM_REQUIRED -> null
                                     api?.code == ErrorCode.MAC_IN_USE && api.macOwner != null -> null
                                     api?.code == ErrorCode.MAC_OTHER_BUILDING && api.macOtherBuilding != null -> null
+                                    registerMsg != null -> registerMsg
                                     api?.code == ErrorCode.UNIT_IN_USE -> "House number ${sh.flat.trim()} is already used in this apartment. Use Attach instead."
                                     api?.code == ErrorCode.FLAT_IN_USE -> "House number ${sh.flat.trim()} already exists on this router. Use Attach instead."
                                     else -> e.userMessage()

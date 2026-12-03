@@ -100,7 +100,7 @@ import ke.co.ftw.ftnadmin.ui.customers.MacConflictNotice
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun NewDevicesScreen(siteId: String?, user: UserInfo, onBack: () -> Unit, onOpenAccount: (String) -> Unit) {
+fun NewDevicesScreen(siteId: String?, user: UserInfo, onBack: () -> Unit, onOpenAccount: (String) -> Unit, onOpenRegister: () -> Unit = {}) {
     val container = LocalContainer.current
     val vm: NewDevicesViewModel = viewModel(
         key = "newdevices-${siteId.orEmpty()}",
@@ -179,7 +179,7 @@ fun NewDevicesScreen(siteId: String?, user: UserInfo, onBack: () -> Unit, onOpen
         }
     }
 
-    ui.sheet?.let { sheet -> DeviceSheetContent(sheet, ui.packages, vm, onOpenAccount) }
+    ui.sheet?.let { sheet -> DeviceSheetContent(sheet, ui.packages, vm, onOpenAccount, onOpenRegister) }
     ui.approving?.let { r -> ApproveDialog(r, ui.approveMac, ui.decideBusy, vm) }
     ui.rejectingAll?.let { t ->
         AlertDialog(
@@ -343,6 +343,7 @@ private fun DeviceSheetContent(
     packages: List<ke.co.ftw.ftnadmin.domain.ServicePackage>,
     vm: NewDevicesViewModel,
     onOpenAccount: (String) -> Unit,
+    onOpenRegister: () -> Unit,
 ) {
     val d = sheet.device
     OdinSheet(onDismiss = vm::closeSheet) {
@@ -429,6 +430,12 @@ private fun DeviceSheetContent(
             }
             sheet.macOwner?.let { MacConflictNotice(it, onOpen = { id -> vm.closeSheet(); onOpenAccount(id) }) }
             sheet.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+            if (sheet.notInRegister) {
+                // All equipment is entered in the register first: open it, add the ONU, then come back.
+                FilledTonalButton(onClick = { vm.closeSheet(); onOpenRegister() }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.add_onu_to_register))
+                }
+            }
             DangerButton(onClick = vm::askDismiss, enabled = !sheet.busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.dismiss_device)) }
         }
     }

@@ -230,6 +230,7 @@ internal fun Destinations(nav: NavHostController, user: UserInfo) {
                 user = user,
                 onBack = { nav.popBackStack() },
                 onOpenAccount = openAccount,
+                onOpenRegister = { nav.navigate(OnuRegisterRoute) },
             )
         }
         composable<ApartmentsRoute> {

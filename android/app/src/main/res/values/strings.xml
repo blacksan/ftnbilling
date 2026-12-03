@@ -817,4 +817,5 @@
     <string name="old_onu_retired">Retired</string>
     <string name="onu_replaced">ONU replaced</string>
     <string name="refresh_onus">Read the register again</string>
+    <string name="add_onu_to_register">Add it to the ONU register</string>
 </resources>
