@@ -240,7 +240,7 @@ func TestNetworkCSPRelaxedOnlyOnNetworkPage(t *testing.T) {
 		t.Errorf("Referrer-Policy %q", rp)
 	}
 	// everything else keeps the strict policy and referrer policy
-	for _, p := range []string{"/admin", "/admin/network/map.json", "/admin/equipment", "/admin/apartments", "/admin/live", "/admin/map", "/admin/settings", "/admin/network/", "/admin/networks"} {
+	for _, p := range []string{"/admin", "/admin/network/map.json", "/admin/equipment", "/admin/apartments", "/admin/performance?tab=live", "/admin/map", "/admin/settings", "/admin/network/", "/admin/networks"} {
 		got, hh := csp(p)
 		if strings.Contains(got, "openfreemap") || strings.Contains(got, "worker-src") {
 			t.Errorf("%s: CSP carries the map policy: %s", p, got)
@@ -435,12 +435,12 @@ func TestNetworkNavSeparateFromEquipmentAndOldPagesReachable(t *testing.T) {
 		t.Error("Equipment must stay its own, un-highlighted item")
 	}
 	h := a.adminGet(t, "/admin/network")
-	for _, want := range []string{`href="/admin/network?view=list"`, `href="/admin/map"`, `href="/admin/live"`} {
+	for _, want := range []string{`href="/admin/network?view=list"`, `href="/admin/map"`, `href="/admin/performance?tab=live"`} {
 		if !strings.Contains(h, want) {
 			t.Errorf("tab or link %s missing", want)
 		}
 	}
-	for _, p := range []string{"/admin/live", "/admin/map"} {
+	for _, p := range []string{"/admin/performance?tab=live", "/admin/map"} {
 		a.adminGet(t, p)
 	}
 	if !strings.Contains(a.adminGet(t, "/admin/equipment"), "Equipment") {

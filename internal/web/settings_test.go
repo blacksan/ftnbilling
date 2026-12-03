@@ -242,7 +242,7 @@ func TestSettingsPagesRender(t *testing.T) {
 		b := r.get(t, p)
 		// every settings area links back to the Settings index (the index itself is the cards)
 		back := p == "/admin/tools" || (p == "/admin/settings" && strings.Contains(b, `class="panel rc scard"`)) || strings.Contains(b, `<a href="/admin/settings">Settings</a>`)
-		if !strings.Contains(b, "Router tools") || !back {
+		if !strings.Contains(b, `href="/admin/tools"`) || !back {
 			t.Errorf("%s: sidebar or the way back to Settings missing", p)
 		}
 	}

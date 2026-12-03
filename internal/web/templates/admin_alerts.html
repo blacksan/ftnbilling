@@ -1,4 +1,5 @@
-{{define "admin_alerts"}}{{template "ahead" .}}
+{{define "admin_alerts"}}{{template "ahead" .}}{{template "set_banners" .}}
+<div class="ptl">{{template "rf_title" (dict "T" "Alerts" "Pill" .Data.Pill "Tone" .Data.Tone "Crumb" "Alerts" "Sub" "What the monitor found, who is told and when a router is muted")}}</div>
 {{range .Data.Channels}}{{if .Paused}}<div class="banner"><b>{{.Label}} is paused.</b> The provider refused the credentials: <code>{{.Paused}}</code>. Fix the setting on the server, then press the test button.</div>{{end}}{{end}}
 <h2 class="ttl-h">Open alerts</h2>
 {{if .Data.Active}}<div class="tw"><table class="rs"><thead><tr><th>Router</th><th>Alert</th><th>State</th><th>For</th><th>Detail</th><th>Message</th></tr></thead><tbody>

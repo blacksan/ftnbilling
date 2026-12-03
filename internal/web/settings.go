@@ -104,6 +104,7 @@ func (s *Server) settingsTabs(active string) []settingsTab {
 		{"mpesa", "M-Pesa", "/admin/settings/mpesa"},
 		{"kcbbuni", "KCB Buni", "/admin/settings/kcbbuni"},
 		{"email", "Email", "/admin/settings/email"},
+		{"alerts", "Alerts", "/admin/settings/alerts"},
 		{"support", "Support contacts", "/admin/settings/support"},
 		{"equipment", "Equipment", "/admin/settings/equipment"},
 		{"onu", "ONU management", "/admin/settings/onu"},

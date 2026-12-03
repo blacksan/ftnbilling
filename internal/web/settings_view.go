@@ -3,6 +3,7 @@ package web
 import (
 	"strings"
 
+	"ispbill/internal/alerts"
 	"ispbill/internal/settings"
 	"ispbill/internal/store"
 )
@@ -420,6 +421,38 @@ func (s *Server) settingsCards(p adminPage) []setCard {
 		em.Rows = append(em.Rows, [2]string{"Alerts to", itoa(len(live.AlertEmailTo)) + " addresses"})
 	}
 	cards = append(cards, em)
+
+	// Alerts (only with the fleet monitor, as the page was)
+	if s.ops.Alerts != nil {
+		set := s.ops.Alerts.Settings()
+		al := setCard{Title: "Alerts", Href: "/admin/settings/alerts", Icon: "alerts"}
+		open := 0
+		for _, a := range s.ops.Alerts.Active() {
+			if scp, ok := p.Data["Scope"].(scope); !ok || scp.Has(a.SiteID) {
+				open++
+			}
+		}
+		al.Pill, al.Tone = s.alertsPill(open, set)
+		var by []string
+		if set.Email {
+			by = append(by, "email")
+		}
+		if set.WhatsApp {
+			by = append(by, "WhatsApp")
+		}
+		sent := "nowhere"
+		if len(by) > 0 {
+			sent = strings.Join(by, " and ")
+		}
+		on := 0
+		for _, k := range alerts.RuleOrder {
+			if set.Rules[k].Enabled {
+				on++
+			}
+		}
+		al.Rows = append(al.Rows, [2]string{"Sent by", sent}, [2]string{"Rules on", itoa(on) + " of " + itoa(len(alerts.RuleOrder))}, [2]string{"Muted routers", itoa(len(s.ops.Alerts.Mutes()))})
+		cards = append(cards, al)
+	}
 
 	// Support contacts
 	sp := setCard{Title: "Support contacts", Href: "/admin/settings/support", Icon: "customers"}

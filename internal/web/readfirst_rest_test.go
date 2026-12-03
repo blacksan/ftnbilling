@@ -219,10 +219,11 @@ func newRFRig(t *testing.T) *rfRig {
 		{"equipment switch", "/admin/equipment/view?id={sw}"},
 		{"customer", "/admin/customers/view?id={cust}"},
 		{"plans", "/admin/packages"},
-		{"vouchers", "/admin/vouchers"},
+		{"vouchers", "/admin/payments?tab=vouchers"},
 		{"record payment", "/admin/payments/record"},
-		{"unmatched", "/admin/unmatched"},
+		{"unmatched", "/admin/payments?tab=unmatched"},
 		{"security", "/admin/security"},
+		{"security users", "/admin/security?tab=users"},
 		{"subscriber", "/admin/accounts/view?code={code}"},
 	}
 	return r
@@ -281,7 +282,7 @@ func TestReadFirstRestFormsUnchanged(t *testing.T) {
 	}
 	oa, oroles, _ := alertsRig(t)
 	for role, br := range oroles {
-		code, page := getAs(t, oa, br, "/admin/alerts")
+		code, page := getAs(t, oa, br, "/admin/settings/alerts")
 		lines := []string{"status " + itoa(code)}
 		if code == 200 {
 			lines = append(lines, pageForms(page)...)
@@ -401,7 +402,7 @@ func TestReadFirstRestEntryFieldsOnLoad(t *testing.T) {
 		}
 	}
 	oa, roles, _ := alertsRig(t)
-	if _, page := getAs(t, oa, roles["owner"], "/admin/alerts"); entryFields(page) != 0 {
+	if _, page := getAs(t, oa, roles["owner"], "/admin/settings/alerts"); entryFields(page) != 0 {
 		t.Errorf("alerts: %d entry fields on load", entryFields(page))
 	}
 }
@@ -486,7 +487,7 @@ func TestReadFirstRestDialogsSaveAsTheyOpen(t *testing.T) {
 	}
 	// alert settings, as they open, change nothing
 	oa, roles, settings := alertsRig(t)
-	_, ap := getAs(t, oa, roles["owner"], "/admin/alerts")
+	_, ap := getAs(t, oa, roles["owner"], "/admin/settings/alerts")
 	act, av := dialogForm(t, ap, "d-al-settings")
 	sb, _ := json.Marshal(settings())
 	oa.adminPost(t, act, av)

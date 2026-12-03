@@ -27,7 +27,7 @@
 
 {{/* ---- settings: banners, cards, dialogs, side panel and first-time setup ------------------------------------- */}}
 {{define "set_banners"}}{{if .Data.Problems}}<div class="flash bad"><b>A saved setting could not be read.</b> {{range .Data.Problems}}<div>{{.}}</div>{{end}}</div>{{end}}
-{{if .Data.NoManager}}{{$t := .Data.ActiveTab}}{{if and (ne $t "equipment") (ne $t "tools") (ne $t "general") (ne $t "onu")}}<div class="flag nodata" role="status">Settings editing is off in this build: values come from the environment file only.</div>{{end}}{{end}}{{end}}
+{{if .Data.NoManager}}{{$t := .Data.ActiveTab}}{{if and (ne $t "equipment") (ne $t "alerts") (ne $t "tools") (ne $t "general") (ne $t "onu")}}<div class="flag nodata" role="status">Settings editing is off in this build: values come from the environment file only.</div>{{end}}{{end}}{{end}}
 
 {{/* set_ch: a card header. I icon, T title, E the dialog its edit button opens ("" for none) */}}
 {{define "set_ch"}}<header class="ch">{{template "chic" .I}}<h2 id="{{.ID}}-h">{{.T}}</h2>{{if .E}}<a class="ibtn sm" href="#{{.E}}" data-open="{{.E}}" aria-haspopup="dialog" aria-label="Edit {{.T}}" title="Edit">{{template "si" "pencil"}}</a>{{end}}</header>{{end}}

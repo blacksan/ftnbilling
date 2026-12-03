@@ -156,15 +156,24 @@ func TestFleetPageAndLanding(t *testing.T) {
 	if resp := r.admin("GET", "/admin", nil); resp.StatusCode != 200 {
 		t.Fatalf("dashboard for one building: %d", resp.StatusCode)
 	}
-	// All + metrics goes to the fleet page.
+	// All + Usage: the tab stays on the Performance page (it names the router it shows, or says none is collecting), and
+	// the old address is a permanent redirect to the tab.
 	r.cookie = nil
+	resp = r.admin("GET", "/admin/performance?tab=usage", nil)
+	pg := body(t, resp)
+	if resp.StatusCode != 200 || !(strings.Contains(pg, "No usage to show yet.") || strings.Contains(pg, "Usage is per router. Showing ")) {
+		t.Fatalf("usage with All: %d", resp.StatusCode)
+	}
+	if tabs, sel, ok := tabStrip(pg, "Performance"); !ok || sel != "Usage" || labels(tabs) != "Live,Usage,Uptime" {
+		t.Fatalf("usage with All lost its tab strip: %v %q %v", tabs, sel, ok)
+	}
 	resp = r.admin("GET", "/admin/metrics", nil)
 	resp.Body.Close()
-	if resp.StatusCode != 303 || resp.Header.Get("Location") != "/admin/routers" {
-		t.Fatalf("metrics with All: %d %s", resp.StatusCode, resp.Header.Get("Location"))
+	if resp.StatusCode != 301 || resp.Header.Get("Location") != "/admin/performance?tab=usage" {
+		t.Fatalf("old metrics address: %d %s", resp.StatusCode, resp.Header.Get("Location"))
 	}
 	// Sidebar entries exist.
-	for _, want := range []string{`href="/admin/uptime"`, `href="/admin/alerts"`, `href="/admin/messages"`} {
+	for _, want := range []string{`href="/admin/performance"`, `href="/admin/settings/alerts"`, `href="/admin/messages"`} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("sidebar lacks %s", want)
 		}
@@ -180,13 +189,13 @@ func TestUptimePage(t *testing.T) {
 	r.dial["10.99.0.2:8081"] = false
 	r.mu.Unlock()
 	r.probe(3)
-	page := r.adminGet(t, "/admin/uptime?site="+a.ID+"&days=30")
+	page := r.adminGet(t, "/admin/performance?tab=uptime&site="+a.ID+"&days=30")
 	for _, want := range []string{"Availability, last 30 days", `class="ustrip"`, ">Ongoing<", "Alpha Court", "All routers", "Beta Heights", "Tunnel round-trip time"} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("uptime page lacks %q", want)
 		}
 	}
-	if !strings.Contains(r.adminGet(t, "/admin/uptime?site="+a.ID+"&days=90"), "last 90 days") {
+	if !strings.Contains(r.adminGet(t, "/admin/performance?tab=uptime&site="+a.ID+"&days=90"), "last 90 days") {
 		t.Fatal("90 day selector")
 	}
 }
@@ -194,7 +203,7 @@ func TestUptimePage(t *testing.T) {
 func TestAlertsSettingsTestAndMute(t *testing.T) {
 	r := newOpsRig(t)
 	a := r.joined(t, "Alpha Court", "10.99.0.2", true)
-	page := r.adminGet(t, "/admin/alerts")
+	page := r.adminGet(t, "/admin/settings/alerts")
 	for _, want := range []string{"Open alerts", "Router offline", "WAN saturated", "Packet loss", "High latency", "OLT port down", "Send test", "Mute a router"} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("alerts page lacks %q", want)
@@ -238,7 +247,7 @@ func TestAlertsSettingsTestAndMute(t *testing.T) {
 	// mute and unmute
 	resp = r.admin("POST", "/admin/alerts/mute", url.Values{"site": {a.ID}, "hours": {"4"}})
 	resp.Body.Close()
-	if len(r.ops.Alerts.Mutes()) != 1 || !strings.Contains(r.adminGet(t, "/admin/alerts"), "muted until") {
+	if len(r.ops.Alerts.Mutes()) != 1 || !strings.Contains(r.adminGet(t, "/admin/settings/alerts"), "muted until") {
 		t.Fatal("mute")
 	}
 	resp = r.admin("POST", "/admin/alerts/unmute", url.Values{"site": {a.ID}})

@@ -25,7 +25,7 @@
 {{template "stat" (dict "K" "Routers" "V" .Data.All "S" "linked to the server" "Icon" "sites" "Feature" true)}}
 {{template "stat" (dict "K" "Routers online" "V" .Data.Online "S" "answering now" "Icon" "check" "Tone" "ok")}}
 {{template "stat" (dict "K" "Offline" "V" .Data.Offline "S" "not answering" "Icon" "offline" "Tone" (cond (gt .Data.Offline 0) "bad" ""))}}
-{{template "stat" (dict "K" "Houses online" "V" .Data.FlatsOn "S" "across all routers" "Icon" "online" "Href" "/admin/live")}}
+{{template "stat" (dict "K" "Houses online" "V" .Data.FlatsOn "S" "across all routers" "Icon" "online" "Href" "/admin/performance?tab=live")}}
 {{template "stat" (dict "K" "Need a look" "V" .Data.Attn "S" "down or out of sync" "Icon" "warn" "Tone" (cond (gt .Data.Attn 0) "warn" "info"))}}
 </div>
 <nav class="tabs" aria-label="Filter routers">{{range $t := (seq "all|All" "online|Online" "offline|Offline" "setting|Setting up")}}{{$k := index (split $t "|") 0}}{{$l := index (split $t "|") 1}}<a class="tab" href="/admin/equipment?tab=routers&amp;state={{$k}}"{{if eq $k $d.Data.Tab}} aria-current="page"{{end}}>{{$l}} <span class="n">{{index $c $k}}</span></a>{{end}}</nav>

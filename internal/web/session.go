@@ -270,6 +270,11 @@ func (s *Server) minRole(method, path string) string {
 		return store.RoleOwner
 	case strings.HasPrefix(path, "/admin/security"):
 		return store.RoleViewer // everybody manages their own password, sessions and phones
+	case path == "/admin/settings/alerts":
+		if read {
+			return store.RoleViewer // the Alerts page was readable by everybody; its forms post to /admin/alerts/… (operators)
+		}
+		return store.RoleOperator
 	case strings.HasPrefix(path, "/admin/settings/equipment"):
 		if read {
 			return store.RoleViewer

@@ -32,10 +32,10 @@ func TestEveryAdminPageRenders(t *testing.T) {
 	m, site, code := uiRig(t)
 	paths := []string{"/admin", "/admin/accounts", "/admin/accounts?tab=active", "/admin/accounts?tab=expired", "/admin/accounts?tab=new", "/admin/accounts?q=Flat",
 		"/admin/accounts/view?code=" + code, "/admin/accounts/view?code=" + code + "&tab=payments", "/admin/accounts/view?code=" + code + "&tab=usage", "/admin/accounts/view?code=" + code + "&tab=events",
-		"/admin/devices", "/admin/devices?online=1", "/admin/payments", "/admin/payments?method=mpesa", "/admin/payments/record", "/admin/unmatched", "/admin/orders",
-		"/admin/packages", "/admin/packages?tab=quick", "/admin/packages?tab=monthly", "/admin/vouchers",
-		"/admin/routers", "/admin/routers?tab=online", "/admin/routers?add=1", "/admin/live", "/admin/map", "/admin/audit",
-		"/admin/equipment", "/admin/equipment?tab=olt", "/admin/equipment?tab=onu", "/admin/equipment?tab=other", "/admin/equipment?tab=tree", "/admin/security", "/admin/tools", "/admin/uptime", "/admin/alerts", "/admin/messages",
+		"/admin/devices", "/admin/devices?online=1", "/admin/payments", "/admin/payments?method=mpesa", "/admin/payments/record", "/admin/payments?tab=unmatched", "/admin/payments?tab=orders",
+		"/admin/packages", "/admin/packages?tab=quick", "/admin/packages?tab=monthly", "/admin/payments?tab=vouchers",
+		"/admin/routers", "/admin/routers?tab=online", "/admin/routers?add=1", "/admin/performance?tab=live", "/admin/map", "/admin/security?tab=audit", "/admin/security?tab=users",
+		"/admin/equipment", "/admin/equipment?tab=olt", "/admin/equipment?tab=onu", "/admin/equipment?tab=other", "/admin/equipment?tab=tree", "/admin/security", "/admin/tools", "/admin/performance?tab=uptime", "/admin/settings/alerts", "/admin/messages",
 		"/admin/settings", "/admin/settings/whatsapp", "/admin/settings/mpesa", "/admin/settings/email", "/admin/settings/equipment", "/admin/search?q=Flat"}
 	for _, tab := range []string{"overview", "setup", "clients", "interfaces", "plans", "profile", "danger"} {
 		paths = append(paths, "/admin/routers/view?id="+site+"&tab="+tab)
@@ -58,7 +58,7 @@ func TestEveryAdminPageRenders(t *testing.T) {
 	}
 	// Usage and quality is per router: with All selected it sends you to the list.
 	m.selectSite(t, site)
-	if h := m.adminGet(t, "/admin/metrics"); !strings.Contains(h, "theme.js") || strings.Contains(h, "onclick=") {
+	if h := m.adminGet(t, "/admin/performance?tab=usage"); !strings.Contains(h, "theme.js") || strings.Contains(h, "onclick=") {
 		t.Error("metrics page")
 	}
 	// The print sheet is its own page.
@@ -75,7 +75,7 @@ func TestAdminPagesSayRouterAndLinkToRouters(t *testing.T) {
 	if !strings.Contains(list, "/admin/routers/view?id="+site) || strings.Contains(list, "/admin/sites") {
 		t.Error("the list should link to /admin/routers/view only")
 	}
-	for _, p := range []string{"/admin/routers", "/admin/accounts", "/admin/devices", "/admin/payments", "/admin/vouchers", "/admin/settings"} {
+	for _, p := range []string{"/admin/routers", "/admin/accounts", "/admin/devices", "/admin/payments", "/admin/payments?tab=vouchers", "/admin/settings"} {
 		h := m.adminGet(t, p)
 		// The brand name of the test install is "Building WiFi"; take it out first.
 		h = strings.ReplaceAll(h, "Building WiFi", "")

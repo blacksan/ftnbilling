@@ -48,7 +48,7 @@ func TestOverviewChartGroupsAndAvailabilityPanels(t *testing.T) {
 			t.Errorf("router page lacks %q", want)
 		}
 	}
-	up := body(t, r.admin("GET", "/admin/uptime?site="+a.ID, nil))
+	up := body(t, r.admin("GET", "/admin/performance?tab=uptime&site="+a.ID, nil))
 	if !strings.Contains(up, `id="avail"`) || !strings.Contains(up, `aria-current="page">7 days<`) {
 		t.Error("uptime page lacks the availability chart")
 	}

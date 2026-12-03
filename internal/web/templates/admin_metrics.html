@@ -1,5 +1,10 @@
-{{define "admin_metrics"}}{{template "ahead" .}}{{$R := .Data.R}}{{$P := .Data.Period}}
-<p><span class="seg">{{range .Data.Periods}}<a href="/admin/metrics?period={{.}}&sort={{$.Data.Sort}}"{{if eq (printf "%s" .) $P}} class="on"{{end}}>{{.Label}}</a>{{end}}</span>
+{{define "admin_metrics_none"}}{{template "ahead" .}}{{template "m_tabs" .}}
+{{template "empty" (dict "Title" "No usage to show yet." "Text" (cond (ne .Data.UsageSite "") (printf "%s is not collecting: it is paused or not joined." .Data.UsageSite) "Usage is per router, and no router is collecting yet. Add a router, or wait for one to join."))}}
+{{template "afoot" .}}{{end}}
+
+{{define "admin_metrics"}}{{template "ahead" .}}{{template "m_tabs" .}}{{$R := .Data.R}}{{$P := .Data.Period}}
+{{if .Data.UsagePick}}<p class="muted u-measure">Usage is per router. Showing {{.Data.UsageSite}}. {{if gt (len .Data.UsageOpts) 1}}<select data-goto aria-label="Router">{{range .Data.UsageOpts}}<option value="/admin/performance?tab=usage&amp;router={{.ID}}&amp;period={{$P}}"{{if eq .ID $.Data.UsageRouter}} selected{{end}}>{{.Name}}</option>{{end}}</select>{{end}}</p>{{end}}
+<p><span class="seg">{{range .Data.Periods}}<a href="/admin/performance?tab=usage&amp;period={{.}}&amp;sort={{$.Data.Sort}}{{if $.Data.UsagePick}}&amp;router={{$.Data.UsageRouter}}{{end}}"{{if eq (printf "%s" .) $P}} class="on"{{end}}>{{.Label}}</a>{{end}}</span>
 <span class="muted">&nbsp; {{eat $R.From}} to now &middot; {{if eq $R.Tier 0}}5-minute{{else if eq $R.Tier 1}}hourly{{else}}daily{{end}} buckets</span></p>
 {{if $R.RouterErr}}<div class="flash bad">The router did not answer the last collection: {{$R.RouterErr}}. Numbers below are what was collected before.</div>{{end}}
 {{if .Data.Mock}}<form method="post" action="/admin/metrics/demo" class="f card"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="period" value="{{$P}}">
@@ -57,7 +62,7 @@
 
 {{define "admin_metrics_flat"}}{{template "ahead" .}}{{$R := .Data.Row}}{{$P := .Data.Period}}
 <h2 class="ttl-h">{{$R.Flat}} <small class="muted">Account {{$R.Code}}</small></h2>
-<p><a class="back" href="/admin/metrics?period={{$P}}">All houses</a> &middot; <a href="/admin/accounts/view?code={{$R.Code}}">account</a></p>
+<p><a class="back" href="/admin/performance?tab=usage&amp;period={{$P}}">All houses</a> &middot; <a href="/admin/accounts/view?code={{$R.Code}}">account</a></p>
 <p><span class="seg">{{range .Data.Periods}}<a href="/admin/metrics/flat?code={{$R.Code}}&period={{.}}"{{if eq (printf "%s" .) $P}} class="on"{{end}}>{{.Label}}</a>{{end}}</span></p>
 <div class="tiles"><div class="tile">Download<b>{{f1 $R.DownGB}} GB</b><small>{{f1 $R.SharePct}}% of all houses</small></div>
 <div class="tile">Upload<b>{{f1 $R.UpGB}} GB</b></div>

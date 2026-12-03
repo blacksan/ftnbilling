@@ -73,10 +73,10 @@ func (s *Server) channels() []chanInfo {
 
 func (s *Server) adminAlerts(w http.ResponseWriter, r *http.Request) {
 	if s.ops.Alerts == nil {
-		s.notReady(w, r, "alerts", "Alerts")
+		s.notReady(w, r, "set-alerts", "Alerts")
 		return
 	}
-	p := s.page(r, "alerts")
+	p := s.sectionPage(r, "set-alerts", "")
 	sc := s.scopeOf(r)
 	names := map[string]string{"": alerts.ServerName}
 	for _, st := range sc.Sites {
@@ -113,7 +113,20 @@ func (s *Server) adminAlerts(w http.ResponseWriter, r *http.Request) {
 	p.Data["Active"], p.Data["History"], p.Data["Rules"], p.Data["Set"] = act, hist, rules, set
 	p.Data["Channels"], p.Data["Mutes"], p.Data["Sites"] = s.channels(), mrows, sc.Sites
 	p.Data["Tenant"] = s.cfg.WhatsAppConfigured()
+	p.Data["Pill"], p.Data["Tone"] = s.alertsPill(len(act), set)
 	s.render(w, "admin_alerts", p)
+}
+
+// alertsPill is the status of the Alerts area, on its card and its page: how many alerts are open, else whether
+// any message channel is on.
+func (s *Server) alertsPill(open int, set alerts.Settings) (string, string) {
+	switch {
+	case open > 0:
+		return itoa(open) + " open", "failed"
+	case !set.Email && !set.WhatsApp:
+		return "No channel on", "paused"
+	}
+	return "All clear", "active"
 }
 
 func (s *Server) adminAlertSettings(w http.ResponseWriter, r *http.Request) {
@@ -140,7 +153,7 @@ func (s *Server) adminAlertSettings(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		err = s.ops.Alerts.Save()
 	}
-	s.back(w, r, "/admin/alerts", msgOr(err, "Alert settings saved"))
+	s.back(w, r, "/admin/settings/alerts", msgOr(err, "Alert settings saved"))
 }
 
 func (s *Server) adminAlertTest(w http.ResponseWriter, r *http.Request) {
@@ -151,16 +164,16 @@ func (s *Server) adminAlertTest(w http.ResponseWriter, r *http.Request) {
 	ch := r.PostFormValue("channel")
 	m, ok := s.ops.Alerts.TestMessage(ch)
 	if !ok {
-		s.back(w, r, "/admin/alerts", "Error: "+ch+" has no recipient: add one in Settings")
+		s.back(w, r, "/admin/settings/alerts", "Error: "+ch+" has no recipient: add one in Settings")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
 	defer cancel()
 	if err := s.ops.Box.Direct(ctx, m); err != nil {
-		s.back(w, r, "/admin/alerts", "Error: the test "+ch+" message failed: "+err.Error())
+		s.back(w, r, "/admin/settings/alerts", "Error: the test "+ch+" message failed: "+err.Error())
 		return
 	}
-	s.back(w, r, "/admin/alerts", "Test message sent on "+ch+" to "+m.To)
+	s.back(w, r, "/admin/settings/alerts", "Test message sent on "+ch+" to "+m.To)
 }
 
 func (s *Server) adminAlertMute(w http.ResponseWriter, r *http.Request) {
@@ -171,12 +184,12 @@ func (s *Server) adminAlertMute(w http.ResponseWriter, r *http.Request) {
 	id := r.PostFormValue("site")
 	hours, _ := strconv.Atoi(r.PostFormValue("hours"))
 	if id == "" || hours < 1 || hours > 24*30 {
-		s.back(w, r, "/admin/alerts", "Error: choose a router and a time")
+		s.back(w, r, "/admin/settings/alerts", "Error: choose a router and a time")
 		return
 	}
 	s.ops.Alerts.Mute(id, s.svc.Now().Add(time.Duration(hours)*time.Hour))
 	_ = s.ops.Alerts.Save()
-	s.back(w, r, "/admin/alerts", fmt.Sprintf("Messages for this router are muted for %d hours", hours))
+	s.back(w, r, "/admin/settings/alerts", fmt.Sprintf("Messages for this router are muted for %d hours", hours))
 }
 
 func (s *Server) adminAlertUnmute(w http.ResponseWriter, r *http.Request) {
@@ -186,7 +199,7 @@ func (s *Server) adminAlertUnmute(w http.ResponseWriter, r *http.Request) {
 	}
 	s.ops.Alerts.Unmute(r.PostFormValue("site"))
 	_ = s.ops.Alerts.Save()
-	s.back(w, r, "/admin/alerts", "Mute lifted")
+	s.back(w, r, "/admin/settings/alerts", "Mute lifted")
 }
 
 // adminOutageNotice tells a building's tenants about the outage (WhatsApp).

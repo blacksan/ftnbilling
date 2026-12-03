@@ -82,23 +82,49 @@ func (s *Server) securityData(r *http.Request, p *adminPage, reveal *revealBox) 
 	}
 }
 
+// securityPage is the signed-in user's own page (the You tab) and, for owners, the Users and Audit tabs.
 func (s *Server) securityPage(w http.ResponseWriter, r *http.Request) {
-	p := s.page(r, "security")
-	s.securityData(r, &p, nil)
-	s.render(w, "admin_security", p)
+	switch tabOf(r, "you", "you", "users", "audit") {
+	case "users":
+		if s.ownerTab(w, r) {
+			s.securityShowTab(w, r, "users", "", nil)
+		}
+	case "audit":
+		if s.ownerTab(w, r) {
+			s.adminAudit(w, r)
+		}
+	default:
+		s.securityShowTab(w, r, "you", "", nil)
+	}
 }
 
 // securityShow answers a POST that has something to show once (recovery codes,
 // a setup code): the page itself, never a redirect that would put it in a URL.
 func (s *Server) securityShow(w http.ResponseWriter, r *http.Request, flash string, reveal *revealBox) {
+	s.securityShowTab(w, r, "you", flash, reveal)
+}
+
+func (s *Server) securityShowTab(w http.ResponseWriter, r *http.Request, tab, flash string, reveal *revealBox) {
 	p := s.page(r, "security")
-	p.Flash, p.FlashBad = flash, strings.HasPrefix(flash, "Error")
+	if flash != "" {
+		p.Flash, p.FlashBad = flash, strings.HasPrefix(flash, "Error")
+	}
 	s.securityData(r, &p, reveal)
+	if tab == "users" {
+		p.Data["MTab"] = "users"
+		s.render(w, "admin_security_users", p)
+		return
+	}
 	s.render(w, "admin_security", p)
 }
 
 func (s *Server) securityBack(w http.ResponseWriter, r *http.Request, msg string) {
 	s.back(w, r, "/admin/security", msg)
+}
+
+// securityBackUsers returns to the Users tab, where the user forms live.
+func (s *Server) securityBackUsers(w http.ResponseWriter, r *http.Request, msg string) {
+	s.back(w, r, "/admin/security?tab=users", msg)
 }
 
 func (s *Server) securityPassword(w http.ResponseWriter, r *http.Request) {
@@ -190,17 +216,17 @@ func (s *Server) userByID(id string) (store.AdminUser, bool) { return s.authn.Us
 func (s *Server) securityUserCreate(w http.ResponseWriter, r *http.Request) {
 	me, _ := userOf(r)
 	if msg := s.confirm(r, true); msg != "" {
-		s.securityBack(w, r, "Error: "+msg)
+		s.securityBackUsers(w, r, "Error: "+msg)
 		return
 	}
 	name, role, pw := strings.TrimSpace(r.PostFormValue("username")), r.PostFormValue("role"), r.PostFormValue("password")
 	if err := settings.CheckNewPassword(pw, name); err != nil {
-		s.securityBack(w, r, "Error: "+err.Error())
+		s.securityBackUsers(w, r, "Error: "+err.Error())
 		return
 	}
 	h, err := settings.HashPassword(pw)
 	if err != nil {
-		s.securityBack(w, r, "Error: "+err.Error())
+		s.securityBackUsers(w, r, "Error: "+err.Error())
 		return
 	}
 	nu, err := s.authn.CreateUser(name, role, h, me.Username, realIP(r))
@@ -209,15 +235,15 @@ func (s *Server) securityUserCreate(w http.ResponseWriter, r *http.Request) {
 		if errors.Is(err, authn.ErrUsernameTaken) {
 			msg = "that user name is already taken"
 		}
-		s.securityBack(w, r, "Error: "+msg)
+		s.securityBackUsers(w, r, "Error: "+msg)
 		return
 	}
 	code, err := s.authn.IssueSetupCode(nu.ID, me.Username, realIP(r))
 	if err != nil {
-		s.securityBack(w, r, "Error: "+err.Error())
+		s.securityBackUsers(w, r, "Error: "+err.Error())
 		return
 	}
-	s.securityShow(w, r, "User "+nu.Username+" created as "+nu.Role+".", &revealBox{
+	s.securityShowTab(w, r, "users", "User "+nu.Username+" created as "+nu.Role+".", &revealBox{
 		Title: "Setup code for " + nu.Username, Lines: []string{code},
 		Note: "Give this code and the password to " + nu.Username + ". It is needed once, at the first sign-in, to set up the authenticator. It expires in 14 days and is not shown again."})
 }
@@ -232,67 +258,67 @@ func (s *Server) securityUserEnable(w http.ResponseWriter, r *http.Request) {
 func (s *Server) setDisabled(w http.ResponseWriter, r *http.Request, disabled bool) {
 	me, _ := userOf(r)
 	if msg := s.confirm(r, true); msg != "" {
-		s.securityBack(w, r, "Error: "+msg)
+		s.securityBackUsers(w, r, "Error: "+msg)
 		return
 	}
 	t, ok := s.userByID(r.PostFormValue("id"))
 	if !ok {
-		s.securityBack(w, r, "Error: no such user")
+		s.securityBackUsers(w, r, "Error: no such user")
 		return
 	}
 	if err := s.authn.SetDisabled(t.ID, disabled, me.Username, realIP(r)); err != nil {
-		s.securityBack(w, r, "Error: "+userMsg(err))
+		s.securityBackUsers(w, r, "Error: "+userMsg(err))
 		return
 	}
-	s.securityBack(w, r, "Done.")
+	s.securityBackUsers(w, r, "Done.")
 }
 
 func (s *Server) securityUserRole(w http.ResponseWriter, r *http.Request) {
 	me, _ := userOf(r)
 	if msg := s.confirm(r, true); msg != "" {
-		s.securityBack(w, r, "Error: "+msg)
+		s.securityBackUsers(w, r, "Error: "+msg)
 		return
 	}
 	t, ok := s.userByID(r.PostFormValue("id"))
 	if !ok {
-		s.securityBack(w, r, "Error: no such user")
+		s.securityBackUsers(w, r, "Error: no such user")
 		return
 	}
 	if err := s.authn.SetRole(t.ID, r.PostFormValue("role"), me.Username, realIP(r)); err != nil {
-		s.securityBack(w, r, "Error: "+userMsg(err))
+		s.securityBackUsers(w, r, "Error: "+userMsg(err))
 		return
 	}
-	s.securityBack(w, r, "Role changed. That user was signed out everywhere.")
+	s.securityBackUsers(w, r, "Role changed. That user was signed out everywhere.")
 }
 
 func (s *Server) securityUserReset2FA(w http.ResponseWriter, r *http.Request) {
 	me, _ := userOf(r)
 	sess, _ := sessOf(r)
 	if msg := s.confirm(r, true); msg != "" {
-		s.securityBack(w, r, "Error: "+msg)
+		s.securityBackUsers(w, r, "Error: "+msg)
 		return
 	}
 	t, ok := s.userByID(r.PostFormValue("id"))
 	if !ok {
-		s.securityBack(w, r, "Error: no such user")
+		s.securityBackUsers(w, r, "Error: no such user")
 		return
 	}
 	keep := ""
 	if t.ID == me.ID {
-		s.securityBack(w, r, "Error: reset your own two-factor sign-in on the server with ispbill admin-reset-password -reset-totp")
+		s.securityBackUsers(w, r, "Error: reset your own two-factor sign-in on the server with ispbill admin-reset-password -reset-totp")
 		return
 	}
 	if err := s.authn.ResetTOTP(t.ID, me.Username, realIP(r), keep); err != nil {
-		s.securityBack(w, r, "Error: "+userMsg(err))
+		s.securityBackUsers(w, r, "Error: "+userMsg(err))
 		return
 	}
 	_ = sess
 	code, err := s.authn.IssueSetupCode(t.ID, me.Username, realIP(r))
 	if err != nil {
-		s.securityBack(w, r, "Error: "+err.Error())
+		s.securityBackUsers(w, r, "Error: "+err.Error())
 		return
 	}
-	s.securityShow(w, r, "Two-factor sign-in of "+t.Username+" was reset and they were signed out.", &revealBox{
+	s.securityShowTab(w, r, "users", "Two-factor sign-in of "+t.Username+" was reset and they were signed out.", &revealBox{
 		Title: "New setup code for " + t.Username, Lines: []string{code},
 		Note: t.Username + " signs in with the password and this code, then sets up the authenticator again. It expires in 14 days and is not shown again."})
 }

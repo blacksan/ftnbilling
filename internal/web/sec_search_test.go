@@ -201,8 +201,8 @@ func TestAuditAndVoucherRoutesByRole(t *testing.T) {
 		path                string
 		viewer, oper, owner int
 	}{
-		{"/admin/audit", 403, 403, 200},
-		{"/admin/vouchers", 200, 200, 200},
+		{"/admin/security?tab=audit", 403, 403, 200},
+		{"/admin/payments?tab=vouchers", 200, 200, 200},
 		{"/admin/vouchers/print?batch=" + batch, 403, 200, 200},
 	} {
 		for name, x := range map[string]struct {
@@ -214,11 +214,11 @@ func TestAuditAndVoucherRoutesByRole(t *testing.T) {
 			}
 		}
 	}
-	_, vpage := r.webGet(t, vb, "/admin/vouchers")
+	_, vpage := r.webGet(t, vb, "/admin/payments?tab=vouchers")
 	if strings.Contains(vpage, code) || !strings.Contains(vpage, code[:4]+strings.Repeat("*", len(code)-4)) {
 		t.Errorf("a viewer must see masked voucher codes (code %s)", code)
 	}
-	if _, opage := r.webGet(t, ob, "/admin/vouchers"); !strings.Contains(opage, code) {
+	if _, opage := r.webGet(t, ob, "/admin/payments?tab=vouchers"); !strings.Contains(opage, code) {
 		t.Error("operators see the full code")
 	}
 	if !strings.Contains(r.auditText(), "voucher sheet printed: batch "+batch) {

@@ -1,8 +1,8 @@
-{{define "admin_uptime"}}{{template "ahead" .}}
+{{define "admin_uptime"}}{{template "ahead" .}}{{template "m_tabs" .}}
 {{if .Data.None}}<div class="card">No routers yet. <a href="/admin/sites/new">Add the first one.</a></div>{{else}}
 {{$c := .Data.Cur}}{{$days := .Data.Days}}
-<p><span class="seg"><a href="/admin/uptime?{{.Data.QS}}&amp;days=30"{{if eq $days 30}} class="on"{{end}}>30 days</a><a href="/admin/uptime?{{.Data.QS}}&amp;days=90"{{if eq $days 90}} class="on"{{end}}>90 days</a></span>
-&nbsp;<select data-goto aria-label="Router">{{range .Data.Sites}}<option value="/admin/uptime?days={{$days}}&amp;site={{.ID}}"{{if eq .ID $c.ID}} selected{{end}}>{{.Name}}</option>{{end}}</select></p>
+<p><span class="seg"><a href="/admin/performance?tab=uptime&amp;{{.Data.QS}}&amp;days=30"{{if eq $days 30}} class="on"{{end}}>30 days</a><a href="/admin/performance?tab=uptime&amp;{{.Data.QS}}&amp;days=90"{{if eq $days 90}} class="on"{{end}}>90 days</a></span>
+&nbsp;<select data-goto aria-label="Router">{{range .Data.Sites}}<option value="/admin/performance?tab=uptime&amp;days={{$days}}&amp;site={{.ID}}"{{if eq .ID $c.ID}} selected{{end}}>{{.Name}}</option>{{end}}</select></p>
 <div class="tiles">
 <div class="tile">Availability, last {{$days}} days<b>{{.Data.Pct}}</b><small>share of checks the router answered</small></div>
 <div class="tile">Outages<b>{{len .Data.Outages}}</b><small>{{.Data.DownTotal}} down in total</small></div>
@@ -19,7 +19,7 @@
 {{else}}{{template "empty" (dict "Title" (printf "No outages in the last %d days." $days) "Text" "The router answered every check.")}}{{end}}
 {{if gt (len .Data.All) 1}}<h3>All routers</h3>
 <div class="tw"><table><tr><th>Router</th><th class="n">Availability</th><th class="n">Outages</th><th class="n">Time down</th><th></th></tr>
-{{range .Data.All}}<tr><td><b>{{.S.Name}}</b></td><td class="n">{{.Pct}}</td><td class="n">{{.Outages}}</td><td class="n">{{.Down}}</td><td><a href="/admin/uptime?site={{.S.ID}}&amp;days={{$days}}">details</a></td></tr>{{end}}</table></div>{{end}}
+{{range .Data.All}}<tr><td><b>{{.S.Name}}</b></td><td class="n">{{.Pct}}</td><td class="n">{{.Outages}}</td><td class="n">{{.Down}}</td><td><a href="/admin/performance?tab=uptime&amp;site={{.S.ID}}&amp;days={{$days}}">details</a></td></tr>{{end}}</table></div>{{end}}
 {{end}}
 {{template "afoot" .}}{{end}}
 
