@@ -118,4 +118,23 @@ class UptimeHistoryTest {
         runCurrent()
         assertTrue(vm.state.value.history is Loadable.Failed)
     }
+
+    @Test fun hourStripMarksAnHourDownWhenAnyBucketMissedAProbe() {
+        val zone = ZoneId.of("Africa/Nairobi")
+        // 00:00 and 00:05 EAT up; 01:00 EAT one bucket at 50 %; 02:00 EAT not probed; 03:00 EAT up.
+        val h = UptimeHistory(
+            period = "today", bucketS = 300,
+            times = listOf("2026-12-01T21:00:00Z", "2026-12-01T21:05:00Z", "2026-12-01T22:00:00Z", "2026-12-01T22:05:00Z", "2026-12-02T00:00:00Z")
+                .map(Instant::parse),
+            pct = listOf(100.0, 100.0, 100.0, 50.0, 100.0),
+            overallPct = 90.0, upNow = 1, total = 2,
+        )
+        val strip = h.hourStrip(zone)
+        assertEquals(24, strip.size)
+        assertEquals(HourState.Up, strip[0])
+        assertEquals(HourState.Down, strip[1])
+        assertEquals(HourState.NoData, strip[2])
+        assertEquals(HourState.Up, strip[3])
+        assertTrue(strip.drop(4).all { it == HourState.NoData })
+    }
 }

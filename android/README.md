@@ -129,7 +129,8 @@ while the Map view is open.
 
 - [ ] Sign in, then force-stop and reopen: still signed in. Sign out: the phone shows as revoked.
 - [ ] App lock: biometric or PIN prompt after the lock timeout.
-- [ ] Home shows the fleet and, per router, live numbers; pull to refresh works.
+- [ ] Home greets by the time of day; Today / Money / Network switch the cards (the choice stays after rotating and
+      after another tab); "See all N payments today" opens Payments; What's next opens its list; pull to refresh works.
 - [ ] Network > Map: the base map loads (positron grey, attribution button bottom right); pins in teal, slate and red; zoom out and close pins merge into a count bubble, tap it to zoom in; tap a pin for the sheet; its rows open the router, OLT, customer and Equipment screens; Open in Google Maps works; apartments without GPS are under "No location yet". List and Live chips still work.
 - [ ] Router page shows the tunnel address and the remote WinBox line (or the "No report" line).
 - [ ] Router page (owner): "Open WebFig" opens the browser at the admin's step-up page (only when the server has WEBFIG_DOMAIN; operators and viewers do not see it).

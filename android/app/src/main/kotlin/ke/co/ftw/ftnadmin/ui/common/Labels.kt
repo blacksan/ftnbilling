@@ -9,14 +9,14 @@ import androidx.annotation.StringRes
  * They are pure functions: the unit tests call them without a Context.
  */
 
-/** "mpesa" -> "M-Pesa". Unknown methods get their first letter capitalised ("card" -> "Card"). */
+/** "mpesa" (and its channels such as "mpesa-stk") -> "M-Pesa". Unknown methods get their first letter capitalised ("card" -> "Card"). */
 fun paymentMethodLabel(raw: String): String = when (raw.trim().lowercase()) {
     "" -> ""
     "mpesa", "m-pesa", "m_pesa" -> "M-Pesa"
     "cash" -> "Cash"
     "bank", "bank_transfer" -> "Bank transfer"
     "manual" -> "Manual"
-    else -> words(raw)
+    else -> if (raw.trim().lowercase().startsWith("mpesa-")) "M-Pesa" else words(raw)
 }
 
 /** "owner" -> "Owner", "read_only" -> "Read only". */

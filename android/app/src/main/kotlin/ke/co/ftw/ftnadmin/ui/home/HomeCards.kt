@@ -1,0 +1,717 @@
+package ke.co.ftw.ftnadmin.ui.home
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import ke.co.ftw.ftnadmin.R
+import ke.co.ftw.ftnadmin.core.result.Loadable
+import ke.co.ftw.ftnadmin.core.util.bpsToMbps
+import ke.co.ftw.ftnadmin.core.util.formatMbps
+import ke.co.ftw.ftnadmin.core.util.parseInstant
+import ke.co.ftw.ftnadmin.data.routers.NextItem
+import ke.co.ftw.ftnadmin.data.routers.OverviewRevenue
+import ke.co.ftw.ftnadmin.domain.Payment
+import ke.co.ftw.ftnadmin.domain.money.EAT
+import ke.co.ftw.ftnadmin.domain.money.MonthRevenue
+import ke.co.ftw.ftnadmin.domain.money.OTHER_KEY
+import ke.co.ftw.ftnadmin.domain.money.PaymentDigest
+import ke.co.ftw.ftnadmin.domain.money.Share
+import ke.co.ftw.ftnadmin.domain.network.BUCKET_S
+import ke.co.ftw.ftnadmin.domain.network.HourState
+import ke.co.ftw.ftnadmin.domain.network.Inclusion
+import ke.co.ftw.ftnadmin.domain.network.NetworkPerf
+import ke.co.ftw.ftnadmin.domain.network.hourStrip
+import ke.co.ftw.ftnadmin.ui.common.formatKes
+import ke.co.ftw.ftnadmin.ui.common.paymentMethodLabel
+import ke.co.ftw.ftnadmin.ui.designsystem.chart.BarChart
+import ke.co.ftw.ftnadmin.ui.designsystem.chart.HourStrip
+import ke.co.ftw.ftnadmin.ui.designsystem.chart.LatencyChart
+import ke.co.ftw.ftnadmin.ui.designsystem.chart.SERVER_ZONE
+import ke.co.ftw.ftnadmin.ui.designsystem.chart.ThroughputChart
+import ke.co.ftw.ftnadmin.ui.designsystem.component.BigFigure
+import ke.co.ftw.ftnadmin.ui.designsystem.component.CardHeader
+import ke.co.ftw.ftnadmin.ui.designsystem.component.CardPadding
+import ke.co.ftw.ftnadmin.ui.designsystem.component.InsetPanel
+import ke.co.ftw.ftnadmin.ui.designsystem.component.LoadingSpinner
+import ke.co.ftw.ftnadmin.ui.designsystem.component.MeterBar
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinCard
+import ke.co.ftw.ftnadmin.ui.designsystem.component.OdinSheet
+import ke.co.ftw.ftnadmin.ui.designsystem.component.SegmentedPills
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ShareBar
+import ke.co.ftw.ftnadmin.ui.designsystem.component.ShareSwatch
+import ke.co.ftw.ftnadmin.ui.designsystem.component.StatusChip
+import ke.co.ftw.ftnadmin.ui.designsystem.component.Tone
+import ke.co.ftw.ftnadmin.ui.designsystem.component.color
+import ke.co.ftw.ftnadmin.ui.designsystem.icon.OdinIcons
+import ke.co.ftw.ftnadmin.ui.designsystem.theme.AppTheme
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle as DateTextStyle
+import java.util.Locale
+
+/** "3 Nov": the first day under the 30-day bars. */
+private val DAY_MONTH = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
+
+/** "20:14", 24-hour, Nairobi time: when a payment was made. */
+private val CLOCK = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH).withZone(EAT)
+
+/** Today's payments listed on the card before "See all". */
+private const val TODAY_ROWS = 3
+
+// ---- the three views ----
+
+internal fun todayBlocks(ui: HomeUiState, actions: HomeActions, callbacks: HomeCallbacks, onNext: () -> Unit): List<Block> = listOf(
+    Block("revenue", half = false) { m -> RevenueCard(ui, callbacks, m) },
+    Block("houses", half = true) { m -> HousesTile(ui, m) },
+    Block("routers", half = true) { m -> RoutersTile(ui, m) },
+    Block("throughput", half = false) { m -> ThroughputCard(ui.perf, ui.routerId == null, callbacks.onRetry, m) },
+    Block("latency", half = true) { m -> LatencyTile(ui, m) },
+    Block("next", half = true) { m -> NextTile(ui, onNext, m) },
+    Block("payments", half = false) { m -> TodayPaymentsCard(ui.money, actions.onPayments, callbacks.onRetry, m) },
+)
+
+internal fun moneyBlocks(ui: HomeUiState, callbacks: HomeCallbacks): List<Block> = listOf(
+    Block("per-month", half = false) { m -> RevenuePerMonthCard(ui, callbacks.onRetry, m) },
+    Block("by-plan", half = false) { m -> ByPlanCard(ui.money, ui.planNames, callbacks.onRetry, m) },
+    Block("by-method", half = false) { m -> ByMethodCard(ui.money, callbacks.onRetry, m) },
+    Block("new-subs", half = false) { m -> NewSubscribersCard(ui.newPerWeek, callbacks.onRetry, m) },
+)
+
+internal fun networkBlocks(ui: HomeUiState, callbacks: HomeCallbacks): List<Block> = listOf(
+    Block("throughput", half = false) { m -> ThroughputCard(ui.perf, ui.routerId == null, callbacks.onRetry, m) },
+    Block("uptime", half = false) { m -> UptimeCard(ui.perf, callbacks.onRetry, m) },
+    Block("latency", half = false) { m -> LatencyCard(ui.perf, ui.routerId == null, callbacks.onRetry, m) },
+    Block("online", half = false) { m -> HousesOnlineCard(ui, callbacks.onRetry, m) },
+)
+
+// ---- shared pieces ----
+
+/** A Home card: [OdinCard] (the app's edges in both themes) with the card padding and a 10 dp rhythm. */
+@Composable
+private fun HomeCard(modifier: Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    val body: @Composable ColumnScope.() -> Unit = {
+        Column(Modifier.fillMaxWidth().padding(CardPadding), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+    }
+    if (onClick != null) OdinCard(onClick = onClick, modifier = modifier, content = body) else OdinCard(modifier = modifier, content = body)
+}
+
+/** What a card shows while its data is [Loadable.Loading] (the app's loading indicator) or [Loadable.Failed] (the message and Try again). */
+@Composable
+private fun <T> Body(state: Loadable<T>, onRetry: () -> Unit, content: @Composable (T) -> Unit) {
+    when (state) {
+        is Loadable.Ready -> content(state.value)
+        Loadable.Loading -> Waiting()
+        is Loadable.Failed -> Column {
+            Text(state.message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            TextButton(onClick = onRetry) { Text(stringResource(R.string.action_try_again)) }
+        }
+    }
+}
+
+@Composable
+private fun Waiting() {
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.Center) { LoadingSpinner() }
+}
+
+@Composable
+private fun Muted(text: String) {
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun Foot(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+}
+
+/** A half-width tile: header, a big figure with its unit, and one line under it. */
+@Composable
+private fun Tile(
+    title: String,
+    icon: ImageVector,
+    modifier: Modifier,
+    loading: Boolean,
+    value: String,
+    unit: String?,
+    foot: String?,
+    onClick: (() -> Unit)? = null,
+) {
+    HomeCard(modifier, onClick) {
+        CardHeader(title, icon, MaterialTheme.colorScheme.primary)
+        if (loading) {
+            Waiting()
+        } else {
+            BigFigure(value, unit = unit, style = MaterialTheme.typography.headlineLarge)
+            if (!foot.isNullOrBlank()) Foot(foot)
+        }
+    }
+}
+
+/** "3/4 routers in aggregate" with a small gold hazard triangle; TalkBack reads "Warning: 3 of 4 routers included". */
+@Composable
+private fun InclusionNote(inclusion: Inclusion) {
+    val text = inclusion.note ?: return
+    Row(
+        Modifier.clearAndSetSemantics { contentDescription = inclusion.description },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(OdinIcons.Warning, contentDescription = null, tint = AppTheme.extended.warning, modifier = Modifier.size(14.dp))
+        Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Colour of a change: success up, error down, muted when flat. */
+@Composable
+private fun deltaColor(now: Long, before: Long): Color = when {
+    now > before -> AppTheme.extended.success
+    now < before -> MaterialTheme.colorScheme.error
+    else -> MaterialTheme.colorScheme.onSurfaceVariant
+}
+
+private fun pct(v: Double): String = String.format(Locale.US, "%.0f%%", v)
+
+private fun oneDecimal(v: Double): String = String.format(Locale.US, "%.1f", v)
+
+private fun whole(v: Double): String = String.format(Locale.US, "%.0f", v)
+
+// ---- Today ----
+
+@Composable
+private fun RevenueCard(ui: HomeUiState, callbacks: HomeCallbacks, modifier: Modifier) {
+    HomeCard(modifier) {
+        CardHeader(stringResource(R.string.ui_revenue), OdinIcons.Payments, MaterialTheme.colorScheme.secondary) {
+            SegmentedPills(
+                options = listOf(stringResource(R.string.home_range_30_days), stringResource(R.string.home_range_12_months)),
+                selected = ui.range.ordinal,
+                onSelect = { callbacks.onRange(RevenueRange.entries[it]) },
+                track = true,
+                compact = true,
+            )
+        }
+        when (val o = ui.overview) {
+            is Loadable.Ready -> RevenueFigures(o.value.revenue)
+            Loadable.Loading -> Waiting()
+            // The overview's own error and Try again are at the top of the screen.
+            is Loadable.Failed -> Unit
+        }
+        when (ui.range) {
+            RevenueRange.Days30 -> Body(ui.money, callbacks.onRetry) { d -> InsetPanel { DailyBars(d) } }
+            RevenueRange.Months12 -> Body(ui.months, callbacks.onRetry) { m -> InsetPanel { MonthBars(m, axis = false) } }
+        }
+    }
+}
+
+/** "KES 4,500 today ▼ 1,500" and "month KES 61,500"; the month moves under the day at large font sizes. */
+@Composable
+private fun RevenueFigures(r: OverviewRevenue) {
+    val kes = stringResource(R.string.ui_kes)
+    val amount = formatKes(r.todayKes).removePrefix("KES ")
+    val desc = stringResource(R.string.home_revenue_desc, formatKes(r.todayKes), formatKes(r.yesterdayKes), formatKes(r.monthKes))
+    val today: @Composable () -> Unit = {
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            BigFigure(amount, prefix = kes, color = MaterialTheme.colorScheme.secondary)
+            Column(Modifier.padding(bottom = 4.dp)) {
+                Text(stringResource(R.string.home_today_lower), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(deltaText(r.todayKes, r.yesterdayKes), style = MaterialTheme.typography.bodySmall, color = deltaColor(r.todayKes, r.yesterdayKes))
+            }
+        }
+    }
+    val month: @Composable (Alignment.Horizontal) -> Unit = { align ->
+        Column(horizontalAlignment = align) {
+            Text(stringResource(R.string.home_month_lower), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(formatKes(r.monthKes), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
+        }
+    }
+    val m = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = desc }
+    if (LocalDensity.current.fontScale >= LARGE_FONT_SCALE) {
+        Column(m, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            today()
+            month(Alignment.Start)
+        }
+    } else {
+        Row(m, verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
+            today()
+            Box(Modifier.padding(bottom = 4.dp)) { month(Alignment.End) }
+        }
+    }
+}
+
+/** 30 gold bars, today solid, with the 7-day average line. */
+@Composable
+private fun DailyBars(d: PaymentDigest) {
+    val best = d.dailyKes.maxOrNull() ?: 0L
+    BarChart(
+        values = d.dailyKes.map { it.toDouble() },
+        color = MaterialTheme.colorScheme.secondary,
+        summary = stringResource(R.string.home_daily_bars_desc, formatKes(d.dailyKes.last()), formatKes(best), formatKes(d.totalKes)),
+        average = d.average7,
+        plotHeight = 120.dp,
+        startLabel = DAY_MONTH.format(d.days.first()),
+        endLabel = stringResource(R.string.period_today),
+        averageLabel = stringResource(R.string.home_seven_day_average),
+    )
+}
+
+/** 12 monthly bars (this month solid), month initials under them; with [axis], a Y axis in thousands of KES. */
+@Composable
+private fun MonthBars(months: List<MonthRevenue>, axis: Boolean) {
+    val last = months.lastOrNull() ?: return
+    BarChart(
+        values = months.map { if (axis) it.kes / 1000.0 else it.kes.toDouble() },
+        color = MaterialTheme.colorScheme.secondary,
+        summary = stringResource(R.string.home_month_bars_desc, formatKes(last.kes), formatKes(months.maxOf { it.kes })),
+        plotHeight = 130.dp,
+        axis = axis,
+        unit = if (axis) stringResource(R.string.home_thousands_kes) else null,
+        xLabels = months.map { it.month.month.getDisplayName(DateTextStyle.NARROW, Locale.ENGLISH) },
+    )
+}
+
+@Composable
+private fun HousesTile(ui: HomeUiState, modifier: Modifier) {
+    val o = (ui.overview as? Loadable.Ready)?.value
+    val total = ui.housesTotal
+    Tile(
+        title = stringResource(R.string.home_houses),
+        icon = OdinIcons.Home,
+        modifier = modifier,
+        loading = o == null && ui.overview is Loadable.Loading,
+        value = o?.active?.toString() ?: "-",
+        unit = total?.takeIf { it > 0 }?.let { stringResource(R.string.home_of_n, it) } ?: stringResource(R.string.home_active),
+        foot = o?.let { pluralStringResource(R.plurals.home_plans_end, it.health.expiring7d, it.health.expiring7d) },
+    )
+}
+
+@Composable
+private fun RoutersTile(ui: HomeUiState, modifier: Modifier) {
+    val p = (ui.perf as? Loadable.Ready)?.value
+    val h = p?.uptime
+    // Today's share up from the availability history; without it, the share up now.
+    val share = h?.overallPct ?: p?.takeIf { it.visible > 0 }?.upPercent
+    val up = h?.upNow ?: p?.up
+    val total = h?.total ?: p?.visible
+    Tile(
+        title = stringResource(R.string.home_routers),
+        icon = OdinIcons.Router,
+        modifier = modifier,
+        loading = p == null && ui.perf is Loadable.Loading,
+        value = share?.let(::oneDecimal) ?: "-",
+        unit = stringResource(R.string.home_pct_up),
+        foot = if (up != null && total != null && total > 0) stringResource(R.string.home_n_of_m_up, up, total) else stringResource(R.string.home_no_routers),
+    )
+}
+
+@Composable
+private fun LatencyTile(ui: HomeUiState, modifier: Modifier) {
+    val p = (ui.perf as? Loadable.Ready)?.value
+    val avg = p?.aggregate?.averageLatencyMs
+    Tile(
+        title = stringResource(R.string.home_latency),
+        icon = OdinIcons.Gauge,
+        modifier = modifier,
+        loading = p == null && ui.perf is Loadable.Loading,
+        value = p?.nowLatencyMs?.let(::whole) ?: "-",
+        unit = stringResource(R.string.home_ms),
+        foot = avg?.let { stringResource(R.string.home_ms_average_today, whole(it)) },
+    )
+}
+
+@Composable
+private fun NextTile(ui: HomeUiState, onOpen: () -> Unit, modifier: Modifier) {
+    val o = (ui.overview as? Loadable.Ready)?.value
+    val next = o?.next.orEmpty()
+    Tile(
+        title = stringResource(R.string.home_whats_next),
+        icon = OdinIcons.Bell,
+        modifier = modifier,
+        loading = o == null && ui.overview is Loadable.Loading,
+        value = next.size.toString(),
+        unit = stringResource(R.string.home_to_do),
+        foot = next.firstOrNull()?.let { it.text.ifBlank { it.kind } } ?: stringResource(R.string.home_nothing_to_do),
+        onClick = if (next.isNotEmpty()) onOpen else null,
+    )
+}
+
+@Composable
+private fun TodayPaymentsCard(money: Loadable<PaymentDigest>, onPayments: () -> Unit, onRetry: () -> Unit, modifier: Modifier) {
+    val d = (money as? Loadable.Ready)?.value
+    HomeCard(modifier) {
+        CardHeader(stringResource(R.string.period_today), OdinIcons.Payments, MaterialTheme.colorScheme.secondary) {
+            if (d != null) {
+                val count = pluralStringResource(R.plurals.home_payments_count, d.today.size, d.today.size)
+                val gold = MaterialTheme.colorScheme.secondary
+                val total = formatKes(d.todayKes)
+                Text(
+                    buildAnnotatedString {
+                        append(count)
+                        append(" · ")
+                        withStyle(SpanStyle(color = gold)) { append(total) }
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Body(money, onRetry) { v ->
+            if (v.today.isEmpty()) {
+                Muted(stringResource(R.string.home_no_payments_today))
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    v.today.take(TODAY_ROWS).forEach { PaymentRow(it) }
+                }
+                SeeAll(pluralStringResource(R.plurals.home_see_all_payments, v.today.size, v.today.size), onPayments)
+            }
+        }
+    }
+}
+
+/** One payment: house and name, method and time; the amount and its status pill (stacked at large font sizes). */
+@Composable
+private fun PaymentRow(p: Payment) {
+    val title = listOf(p.flat, p.name).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { p.phone.ifBlank { p.key } }
+    val time = parseInstant(p.paidAt)?.let(CLOCK::format)
+    val sub = listOfNotNull(paymentMethodLabel(p.method).takeIf { it.isNotBlank() }, time).joinToString(" · ")
+    val (label, tone) = when (p.status) {
+        "matched" -> stringResource(R.string.home_status_matched) to Tone.Good
+        "unmatched" -> stringResource(R.string.home_status_unmatched) to Tone.Bad
+        else -> paymentMethodLabel(p.status) to Tone.Neutral
+    }
+    val large = LocalDensity.current.fontScale >= LARGE_FONT_SCALE
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (large) {
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(formatKes(p.amountKes), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                StatusChip(label, tone)
+            }
+        } else {
+            Text(formatKes(p.amountKes), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
+            StatusChip(label, tone)
+        }
+    }
+}
+
+/** The full-width "See all" pill at the foot of a list card. */
+@Composable
+private fun SeeAll(text: String, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = CircleShape, color = AppTheme.extended.inset, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+// ---- Network (the Throughput card is on Today too) ----
+
+@Composable
+private fun ThroughputCard(perf: Loadable<NetworkPerf>, all: Boolean, onRetry: () -> Unit, modifier: Modifier) {
+    HomeCard(modifier) {
+        CardHeader(stringResource(if (all) R.string.home_throughput_all else R.string.home_throughput), OdinIcons.Pulse, MaterialTheme.colorScheme.primary)
+        Body(perf, onRetry) { p ->
+            InclusionNote(p.inclusion)
+            when {
+                p.visible == 0 -> Muted(stringResource(R.string.home_no_routers))
+                p.inclusion.none -> Muted(stringResource(R.string.home_no_routers_reachable))
+                else -> {
+                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        BigFigure(p.nowDownBps?.let { formatMbps(bpsToMbps(it)) } ?: "-", unit = stringResource(R.string.home_mbps_down_unit))
+                        p.nowUpBps?.let {
+                            Text(
+                                stringResource(R.string.home_mbps_up, formatMbps(bpsToMbps(it))),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(bottom = 6.dp),
+                            )
+                        }
+                    }
+                    val t = p.aggregate.throughput
+                    if (t.size > 1) {
+                        InsetPanel {
+                            ThroughputChart(
+                                downBps = t.map { it.downBps },
+                                upBps = t.map { it.upBps },
+                                times = p.aggregate.times,
+                                plotHeight = 130.dp,
+                                gapS = BUCKET_S,
+                                zone = SERVER_ZONE,
+                            )
+                        }
+                    } else {
+                        Muted(stringResource(R.string.home_no_samples_today))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UptimeCard(perf: Loadable<NetworkPerf>, onRetry: () -> Unit, modifier: Modifier) {
+    val p = (perf as? Loadable.Ready)?.value
+    val h = p?.uptime
+    val up = h?.upNow ?: p?.up ?: 0
+    val total = h?.total ?: p?.visible ?: 0
+    HomeCard(modifier) {
+        CardHeader(stringResource(R.string.home_uptime_today), OdinIcons.Router, MaterialTheme.colorScheme.primary) {
+            if (total > 0) StatusChip(stringResource(R.string.home_n_of_m_up, up, total), if (up >= total) Tone.Good else Tone.Bad)
+        }
+        Body(perf, onRetry) { v ->
+            when {
+                v.visible == 0 -> Muted(stringResource(R.string.home_no_routers))
+                h == null -> {
+                    // No history from the server (older server or the monitor off): the share up now only.
+                    BigFigure(whole(v.upPercent), unit = stringResource(R.string.home_pct_up_now))
+                    Foot(stringResource(R.string.ui_history_not_available_yet))
+                }
+                else -> {
+                    BigFigure(h.overallPct?.let(::oneDecimal) ?: "-", unit = stringResource(R.string.home_pct_up))
+                    val hours = h.hourStrip(SERVER_ZONE)
+                    val down = hours.count { it == HourState.Down }
+                    InsetPanel {
+                        HourStrip(
+                            hours = hours.map { s -> if (s == HourState.NoData) null else s == HourState.Up },
+                            summary = pluralStringResource(R.plurals.home_hours_down_desc, down, down),
+                            middleLabel = stringResource(R.string.home_by_hour),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LatencyCard(perf: Loadable<NetworkPerf>, all: Boolean, onRetry: () -> Unit, modifier: Modifier) {
+    HomeCard(modifier) {
+        CardHeader(stringResource(if (all) R.string.home_latency_average else R.string.home_latency), OdinIcons.Gauge, MaterialTheme.colorScheme.primary)
+        Body(perf, onRetry) { p ->
+            InclusionNote(p.inclusion)
+            when {
+                p.visible == 0 -> Muted(stringResource(R.string.home_no_routers))
+                p.inclusion.none -> Muted(stringResource(R.string.home_no_routers_reachable))
+                else -> {
+                    val avg = p.aggregate.averageLatencyMs
+                    if (avg != null) {
+                        BigFigure(whole(avg), unit = stringResource(R.string.home_ms_average))
+                    } else {
+                        BigFigure(p.nowLatencyMs?.let(::whole) ?: "-", unit = stringResource(R.string.home_ms))
+                    }
+                    if (p.aggregate.latency.size > 1) {
+                        InsetPanel {
+                            LatencyChart(p.aggregate.latencyTimes, p.aggregate.latency.map { it.ms }, plotHeight = 100.dp, gapS = BUCKET_S)
+                        }
+                    } else {
+                        Muted(stringResource(R.string.home_no_ping_today))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Houses online now of the houses in scope; the server keeps no history of it, so the card says so instead of a chart. */
+@Composable
+private fun HousesOnlineCard(ui: HomeUiState, onRetry: () -> Unit, modifier: Modifier) {
+    HomeCard(modifier) {
+        CardHeader(stringResource(R.string.home_houses_online), OdinIcons.Home, MaterialTheme.colorScheme.primary)
+        Body(ui.overview, onRetry) { o ->
+            val total = ui.housesTotal
+            BigFigure(o.onlineNow.toString(), unit = total?.takeIf { it > 0 }?.let { stringResource(R.string.home_of_n, it) } ?: stringResource(R.string.home_online_now))
+            Foot(stringResource(R.string.ui_history_not_available_yet))
+        }
+    }
+}
+
+// ---- Money ----
+
+@Composable
+private fun RevenuePerMonthCard(ui: HomeUiState, onRetry: () -> Unit, modifier: Modifier) {
+    HomeCard(modifier) {
+        CardHeader(stringResource(R.string.home_revenue_per_month), OdinIcons.Payments, MaterialTheme.colorScheme.secondary)
+        val o = (ui.overview as? Loadable.Ready)?.value
+        if (o != null) BigFigure(formatKes(o.revenue.monthKes).removePrefix("KES "), prefix = stringResource(R.string.ui_kes), color = MaterialTheme.colorScheme.secondary)
+        Body(ui.months, onRetry) { months ->
+            val now = months.lastOrNull()
+            val before = months.getOrNull(months.size - 2)
+            if (now != null && before != null) {
+                val month = before.month.month.getDisplayName(DateTextStyle.FULL, Locale.ENGLISH)
+                val delta = deltaText(now.kes, before.kes)
+                val tint = deltaColor(now.kes, before.kes)
+                val tail = stringResource(R.string.home_on_month, month)
+                Text(
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(color = tint)) { append(delta) }
+                        append(" ")
+                        append(tail)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            InsetPanel { MonthBars(months, axis = true) }
+        }
+    }
+}
+
+@Composable
+private fun planLabel(key: String, names: Map<String, String>): String = when (key) {
+    OTHER_KEY -> stringResource(R.string.home_other_plans)
+    "" -> stringResource(R.string.home_no_plan)
+    // Names that could not be read are not "removed": show the plan's id until they load.
+    else -> names[key] ?: if (names.isEmpty()) key else stringResource(R.string.home_unknown_plan)
+}
+
+@Composable
+private fun ByPlanCard(money: Loadable<PaymentDigest>, names: Map<String, String>, onRetry: () -> Unit, modifier: Modifier) {
+    HomeCard(modifier) {
+        CardHeader(stringResource(R.string.home_revenue_by_plan), OdinIcons.Gauge, MaterialTheme.colorScheme.primary)
+        Body(money, onRetry) { d ->
+            if (d.byPlan.isEmpty()) {
+                Muted(stringResource(R.string.home_no_revenue_30_days))
+            } else {
+                val teal = MaterialTheme.colorScheme.primary
+                ShareBar(d.byPlan.map { it.kes.toFloat() }, teal)
+                d.byPlan.forEachIndexed { i, s -> ShareRow(i, planLabel(s.key, names), s, teal) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShareRow(index: Int, label: String, s: Share, color: Color) {
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ShareSwatch(index, color)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(pct(s.pct), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(formatKes(s.kes), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
+    }
+}
+
+@Composable
+private fun ByMethodCard(money: Loadable<PaymentDigest>, onRetry: () -> Unit, modifier: Modifier) {
+    HomeCard(modifier) {
+        CardHeader(stringResource(R.string.home_revenue_by_method), OdinIcons.Ticket, MaterialTheme.colorScheme.primary)
+        Body(money, onRetry) { d ->
+            if (d.byMethod.isEmpty()) {
+                Muted(stringResource(R.string.home_no_revenue_30_days))
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    d.byMethod.forEach { s ->
+                        Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(paymentMethodLabel(s.key), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                                Text(
+                                    "${pct(s.pct)} · ${formatKes(s.kes)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.End,
+                                )
+                            }
+                            MeterBar((s.pct / 100.0).toFloat(), MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NewSubscribersCard(weekly: Loadable<List<Int>>, onRetry: () -> Unit, modifier: Modifier) {
+    HomeCard(modifier) {
+        CardHeader(stringResource(R.string.home_new_subscribers), OdinIcons.Customers, MaterialTheme.colorScheme.primary)
+        Body(weekly, onRetry) { w ->
+            val now = w.lastOrNull() ?: 0
+            BigFigure(now.toString(), unit = stringResource(R.string.home_this_week))
+            InsetPanel {
+                BarChart(
+                    values = w.map { it.toDouble() },
+                    color = MaterialTheme.colorScheme.primary,
+                    summary = stringResource(R.string.home_new_subscribers_desc, now, w.sum()),
+                    plotHeight = 100.dp,
+                    axis = true,
+                    xLabels = w.indices.map { if (it == w.lastIndex) stringResource(R.string.home_now) else "" },
+                )
+            }
+        }
+    }
+}
+
+// ---- What's next sheet ----
+
+/** The "what's next" items, each opening its screen. */
+@Composable
+internal fun NextSheet(next: List<NextItem>, actions: HomeActions, onDismiss: () -> Unit) {
+    OdinSheet(onDismiss = onDismiss, title = stringResource(R.string.home_whats_next)) {
+        next.forEachIndexed { i, n ->
+            val action: (() -> Unit)? = when {
+                n.kind.contains("device") -> actions.onNewDevices
+                n.kind.contains("unmatched") || n.kind.contains("payment") -> actions.onUnmatched
+                n.kind.contains("alert") -> actions.onAlerts
+                else -> null
+            }
+            if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            NextRow(n.text.ifBlank { n.kind }, n.count, if (n.count > 0) Tone.Warn else Tone.Neutral, action?.let { a -> { onDismiss(); a() } })
+        }
+    }
+}
+
+/** One "what's next" line: a tone dot, the sentence, its count and a chevron when it opens something. */
+@Composable
+private fun NextRow(text: String, count: Int, tone: Tone, onClick: (() -> Unit)?) {
+    val click = if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).then(click).semantics(mergeDescendants = true) {}.padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(8.dp).background(tone.color(), CircleShape))
+        Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(count.toString(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+        if (onClick != null) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}

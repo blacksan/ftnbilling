@@ -298,6 +298,24 @@ object OdinIcons {
         )
     }
 
+    /** Throughput: a pulse line over a soft disc (mock-up `pulse`). */
+    val Pulse: ImageVector by lazy {
+        duotone(
+            "Odin.Pulse",
+            Layer("M2.4 12a9.6 9.6 0 1 0 19.2 0a9.6 9.6 0 1 0 -19.2 0z", secondary = true),
+            Layer("M4.6 12.4h3l2 -4.8 3.2 9 2.2 -4.2h4.4", stroke = 2.2f),
+        )
+    }
+
+    /** Latency and plans: a gauge with its needle (mock-up `gauge`). */
+    val Gauge: ImageVector by lazy {
+        duotone(
+            "Odin.Gauge",
+            Layer("M2.6 16.2a9.4 9.4 0 0 1 18.8 0v1.4a1.8 1.8 0 0 1 -1.8 1.8H4.4a1.8 1.8 0 0 1 -1.8 -1.8z", secondary = true),
+            Layer("M12 18.2a2.2 2.2 0 0 1 -1.7 -3.6l5 -6a.7 .7 0 0 1 1.2 .7l-2.5 7.4a2.2 2.2 0 0 1 -2 1.5z"),
+        )
+    }
+
     val Inbox: ImageVector by lazy {
         duotone(
             "Odin.Inbox",

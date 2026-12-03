@@ -152,6 +152,9 @@ class ThemeAndRouterContextTest {
                 assertContrast("$name chip outline on surface $i", s.outline, bg, min = 3.0)
             }
             assertContrast("$name primary on page", s.primary, s.background)
+            // Home's inset wells (chart panels, the range switch track, "See all"): their text and chart labels.
+            assertContrast("$name onSurface on inset", s.onSurface, x.inset)
+            assertContrast("$name onSurfaceVariant on inset", s.onSurfaceVariant, x.inset)
             // Status pills (StatusChip): the tone's text on a faint tint of the tone, over the page and over cards.
             val tint = if (name == "dark") 0.14f else 0.10f
             listOf(s.background, s.surfaceContainerLow).forEachIndexed { i, page ->
