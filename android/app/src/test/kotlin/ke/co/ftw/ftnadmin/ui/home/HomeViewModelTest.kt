@@ -429,8 +429,10 @@ class HomeViewModelTest {
         runCurrent()
         val w = (vm.state.value.newPerWeek as Loadable.Ready).value
         assertEquals(12, w.size)
+        // Monday weeks in Nairobi (2 December is a Wednesday): 30 November and 1 December are this week; Friday 20
+        // November is in the week of Monday 16 November, two weeks back.
         assertEquals(2, w.last())
-        assertEquals(1, w[10])
+        assertEquals(1, w[9])
         assertEquals(3, w.sum())
         vm.stopPolling()
     }

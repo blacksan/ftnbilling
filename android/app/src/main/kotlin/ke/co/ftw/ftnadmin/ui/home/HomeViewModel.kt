@@ -45,7 +45,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.joinAll
@@ -181,8 +180,10 @@ class HomeViewModel(
 
     init {
         viewModelScope.launch {
-            // The first value is the one the state was built with; later picks reset the numbers, not the view.
-            selection.drop(1).collect { id ->
+            // A pick that differs from the router on screen resets the numbers, not the view. (Compared with the state rather
+            // than dropping the first value, so a pick made before this collector starts is not lost.)
+            selection.collect { id ->
+                if (id == _state.value.routerId) return@collect
                 _state.update { HomeUiState(routerId = id, view = it.view, range = it.range, planNames = it.planNames) }
                 historyAt = null
                 // Only a resumed Home fetches; a pick made on another tab is fetched when Home comes back.
