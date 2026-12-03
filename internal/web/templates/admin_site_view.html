@@ -90,42 +90,91 @@
 </section>
 
 {{else if eq $tab "plans"}}
-<section class="panel"><h2>Plans at this router</h2><p class="muted u-sub12">Hide a plan or set a different price here. Prices must stay unique within the router.</p>
-<form method="post" action="/admin/routers/packages" class="f f-wide"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}">
+{{/* read first: the prices at this router as a table; the form that changes them is the side panel */}}
+<section class="panel rc" aria-labelledby="rt-plans-h"><header class="ch">{{template "chic" "packages"}}<h2 id="rt-plans-h">Plans at this router</h2><a class="ibtn sm" href="#d-rt-plans" data-open="d-rt-plans" aria-haspopup="dialog" aria-label="Edit the plans at this router" title="Edit">{{template "si" "pencil"}}</a></header>
+<p class="muted rc-note u-sub12">Hide a plan or set a different price here. Prices must stay unique within the router.</p>
+<div class="tw u-flat"><table class="rs"><thead><tr><th>Plan</th><th class="n">Shared price</th><th>Here</th><th class="n">Price here</th></tr></thead><tbody>
+{{range .Data.Pkgs}}{{$o := index $s.PkgOverrides .ID}}<tr><td class="who"><b>{{.Name}}</b></td><td class="n money" data-label="Shared price">{{num .PriceKES}}</td><td data-label="Here">{{if $o.Hidden}}<span class="pill paused">Hidden</span>{{else}}<span class="pill active">Shown</span>{{end}}</td><td class="n" data-label="Price here">{{if $o.PriceKES}}<span class="money">{{num $o.PriceKES}}</span>{{else}}<span class="muted">shared</span>{{end}}</td></tr>{{end}}</tbody></table></div></section>
+<dialog class="sheet dlg wide" id="d-rt-plans" aria-labelledby="d-rt-plans-t"><div class="mcard">
+<header class="dh sh-h"><div><h2 id="d-rt-plans-t">Plans at this router</h2><p>Tick to hide a plan here. A price here of 0 uses the shared price. Prices must stay unique within the router.</p></div><a class="btn ghost sm" href="#main" data-close>Close</a></header>
+<form method="post" action="/admin/routers/packages" class="f f-wide sheetf"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}">
 <div class="tw u-m0"><table><thead><tr><th>Plan</th><th class="n">Shared price</th><th>Hidden here</th><th>Price here (KES, 0 = shared)</th></tr></thead><tbody>
 {{range .Data.Pkgs}}{{$o := index $s.PkgOverrides .ID}}<tr><td>{{.Name}}</td><td class="n">{{num .PriceKES}}</td><td><input type="checkbox" name="hidden_{{.ID}}" value="1"{{if $o.Hidden}} checked{{end}} aria-label="Hide {{.Name}}"></td><td><input name="price_{{.ID}}" type="number" min="0" value="{{if $o.PriceKES}}{{$o.PriceKES}}{{else}}0{{end}}" class="num" aria-label="Price for {{.Name}}"></td></tr>{{end}}</tbody></table></div>
-<button>Save plans</button></form></section>
+<div class="dfoot sheet-foot"><a class="btn ghost" href="#main" data-close>Cancel</a><button>Save plans</button></div></form></div></dialog>
 
 {{else if eq $tab "profile"}}
-<div class="deck">
-<section class="panel"><h2>Details</h2>
-<form method="post" action="/admin/routers/update" class="f mt-3"{{if $s.WGPublicKey}} data-plumb{{if .Data.Pause.Paused}} data-paused{{end}} data-olt-default="sfp-sfpplus1" data-olt="{{.Data.Eff.OLTInterface}}" data-vlan="{{.Data.Eff.VLANID}}" data-lanports="{{.Data.Eff.LANPorts}}" data-name="{{$s.Name}}"{{end}}><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}"><input type="hidden" name="confirm" value=""><input type="hidden" name="confirmname" value=""><input type="hidden" name="orig_lanports" value="{{.Data.Eff.LANPorts}}"><input type="hidden" name="orig_customerports" value="{{.Data.Eff.CustomerPorts}}"><input type="hidden" name="orig_olt" value="{{.Data.Eff.OLTInterface}}"><input type="hidden" name="orig_vlan" value="{{.Data.Eff.VLANID}}">
-{{template "sitefields" $s}}
+{{/* read first: the router's settings as cards. The router form saves every field at once, so all four cards open
+     the same side panel, which holds that form unchanged. */}}{{$e := .Data.Eff}}
 {{with .Data.CustPort}}{{if .Text}}<p class="cport {{.State}}" data-cport="{{.State}}" role="status">{{.Text}}</p>{{end}}{{if .OLTMessage}}<p class="cport error" role="status">OLT uplink: {{.OLTMessage}}</p>{{end}}{{end}}
-{{if .Data.Ports}}<datalist id="router-ports">{{range .Data.Ports}}<option value="{{.}}">{{end}}</datalist>{{end}}
-<details><summary>Router layout</summary><div class="f mt-3">{{template "sitelayout" .Data.Eff}}<p class="muted">Admin LAN, OLT uplink and customer ports are applied on save and kept in place; use the Ports tab to enable, disable or move a port. The internet uplink is never changed. Other changes apply to the next line and to metrics.</p></div></details>
-<button>Save</button></form></section>
-{{with .Data.Rep}}<section class="panel"><h2>Location</h2>
-<h2>Went live</h2><p class="muted">Location, equipment and apartments are kept on the apartment and the <a href="/admin/routers/view?id={{$s.ID}}&amp;tab=equipment">Equipment tab</a>.</p>
-<form method="post" action="/admin/routers/profile" class="f mt-3"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}"><input type="hidden" name="address" value="{{$s.Address}}"><input type="hidden" name="lat" value="{{if $s.Lat}}{{$s.Lat}}{{end}}"><input type="hidden" name="lng" value="{{if $s.Lng}}{{$s.Lng}}{{end}}">
-<label class="field">Date the router went live<input type="date" name="go_live" value="{{day $s.GoLive}}"></label><button class="ghost">Save the date</button></form></section>{{end}}
+<div class="deck">
+<section class="panel rc" aria-labelledby="rt-id-h">{{template "set_ch" (dict "ID" "rt-id" "I" "sites" "T" "Router" "E" "d-rt-edit")}}
+<dl class="kv"><div><dt>Name</dt><dd>{{$s.Name}}</dd></div>
+<div><dt>Support phone</dt><dd>{{if $s.SupportPhone}}{{phone $s.SupportPhone}}{{else}}<span class="muted">from Settings</span>{{end}}</dd></div>
+<div><dt>Notes</dt><dd>{{if $s.Notes}}{{$s.Notes}}{{else}}<span class="muted">none</span>{{end}}</dd></div></dl></section>
+<section class="panel rc" aria-labelledby="rt-wan-h">{{template "set_ch" (dict "ID" "rt-wan" "I" "metrics" "T" "Internet uplink" "E" "d-rt-edit")}}
+<dl class="kv"><div><dt>WAN mode</dt><dd>{{if eq $e.WANMode "pppoe"}}PPPoE{{else if eq $e.WANMode "static"}}static address{{else}}DHCP{{end}}</dd></div>
+<div><dt>WAN port</dt><dd class="mono">{{$e.WANInterface}}</dd></div>
+<div><dt>VLAN</dt><dd>{{if $e.VLANID}}{{$e.VLANID}}{{else}}<span class="muted">none</span>{{end}}</dd></div>
+{{if eq $e.WANMode "static"}}<div><dt>Static address</dt><dd>{{if $e.WANAddress}}<span class="mono">{{$e.WANAddress}}</span>{{else}}<span class="unset">not set</span>{{end}}</dd></div>
+<div><dt>Gateway</dt><dd>{{if $e.WANGateway}}<span class="mono">{{$e.WANGateway}}</span>{{else}}<span class="unset">not set</span>{{end}}</dd></div>
+<div><dt>DNS</dt><dd>{{if $e.WANDNS}}<span class="mono">{{$e.WANDNS}}</span>{{else}}<span class="muted">not set</span>{{end}}</dd></div>{{end}}
+{{if eq $e.WANMode "pppoe"}}<div><dt>PPPoE user</dt><dd>{{if $e.PPPoEUser}}{{$e.PPPoEUser}}{{else}}<span class="unset">not set</span>{{end}}</dd></div>
+<div><dt>PPPoE password</dt><dd>{{if $e.PPPoEPassEnc}}<span class="dots" aria-hidden="true">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</span> set{{else}}<span class="unset">not set</span>{{end}}</dd></div>{{end}}</dl></section>
+<section class="panel rc" aria-labelledby="rt-lay-h">{{template "set_ch" (dict "ID" "rt-lay" "I" "network" "T" "Ports and subnets" "E" "d-rt-edit")}}
+<dl class="kv"><div><dt>Admin LAN ports</dt><dd>{{if $e.LANPorts}}<span class="mono">{{$e.LANPorts}}</span>{{else}}ether2{{end}}</dd></div>
+<div><dt>Admin LAN subnet</dt><dd>{{if $e.LANSubnet}}<span class="mono">{{$e.LANSubnet}}</span>{{else}}<span class="muted">not set</span>{{end}}</dd></div>
+<div><dt>OLT uplink port</dt><dd>{{if $e.OLTInterface}}<span class="mono">{{$e.OLTInterface}}</span>{{else}}sfp-sfpplus1{{end}}</dd></div>
+<div><dt>Customer subnet</dt><dd>{{if $e.CustomerSubnet}}<span class="mono">{{$e.CustomerSubnet}}</span>{{else}}<span class="muted">not set</span>{{end}}</dd></div>
+<div><dt>Customer ports</dt><dd>{{if $e.CustomerPorts}}<span class="mono">{{$e.CustomerPorts}}</span>{{else}}<span class="muted">none</span>{{end}}</dd></div></dl>
+<p class="muted rc-note">Admin LAN, OLT uplink and customer ports are applied on save and kept in place; the Ports tab enables, disables or moves a port.</p></section>
+<section class="panel rc" aria-labelledby="rt-cap-h">{{template "set_ch" (dict "ID" "rt-cap" "I" "pulse" "T" "Capacity" "E" "d-rt-edit")}}
+<dl class="kv"><div><dt>WAN capacity</dt><dd>{{f0 $e.WANCapMbps}} Mbps</dd></div>
+<div><dt>OLT capacity</dt><dd>{{f0 $e.OLTCapMbps}} Mbps</dd></div>
+<div><dt>Fair use</dt><dd>{{f0 $e.FUPTB}} TB a month</dd></div></dl></section>
+{{with .Data.Rep}}<section class="panel rc" aria-labelledby="rt-live-h">{{template "set_ch" (dict "ID" "rt-live" "I" "clock" "T" "Went live" "E" "d-rt-golive")}}
+<dl class="kv"><div><dt>Date</dt><dd>{{if $s.GoLive.IsZero}}<span class="muted">not recorded</span>{{else}}{{eatd $s.GoLive}}{{end}}</dd></div></dl>
+<p class="muted rc-note">Location, equipment and apartments are kept on the apartment and the <a href="/admin/routers/view?id={{$s.ID}}&amp;tab=equipment">Equipment tab</a>.</p></section>{{end}}
 </div>
+<dialog class="sheet dlg" id="d-rt-edit" aria-labelledby="d-rt-edit-t"><div class="mcard">
+<header class="dh sh-h"><div><h2 id="d-rt-edit-t">Router settings</h2><p>Saved together. The internet uplink is never changed on the router; other layout changes apply to the next line and to metrics.</p></div><a class="btn ghost sm" href="#main" data-close>Close</a></header>
+<form method="post" action="/admin/routers/update" class="setf sheetf"{{if $s.WGPublicKey}} data-plumb{{if .Data.Pause.Paused}} data-paused{{end}} data-olt-default="sfp-sfpplus1" data-olt="{{.Data.Eff.OLTInterface}}" data-vlan="{{.Data.Eff.VLANID}}" data-lanports="{{.Data.Eff.LANPorts}}" data-name="{{$s.Name}}"{{end}}><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}"><input type="hidden" name="confirm" value=""><input type="hidden" name="confirmname" value=""><input type="hidden" name="orig_lanports" value="{{.Data.Eff.LANPorts}}"><input type="hidden" name="orig_customerports" value="{{.Data.Eff.CustomerPorts}}"><input type="hidden" name="orig_olt" value="{{.Data.Eff.OLTInterface}}"><input type="hidden" name="orig_vlan" value="{{.Data.Eff.VLANID}}">
+<div class="shsec"><h3>Router</h3></div>
+<div class="f">{{template "sitefields" $s}}</div>
+{{if .Data.Ports}}<datalist id="router-ports">{{range .Data.Ports}}<option value="{{.}}">{{end}}</datalist>{{end}}
+<div class="shsec"><h3>Router layout</h3><p class="muted">Admin LAN, OLT uplink and customer ports are applied on save and kept in place; use the Ports tab to enable, disable or move a port.</p></div>
+<div class="f">{{template "sitelayout" .Data.Eff}}</div>
+<div class="dfoot sheet-foot"><a class="btn ghost" href="#main" data-close>Cancel</a><button>Save</button></div></form></div></dialog>
+{{with .Data.Rep}}<dialog class="modal dlg" id="d-rt-golive" aria-labelledby="d-rt-golive-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-rt-golive" "T" "Date the router went live" "S" "Used for the router's reports.")}}
+<form method="post" action="/admin/routers/profile" class="f"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}"><input type="hidden" name="address" value="{{$s.Address}}"><input type="hidden" name="lat" value="{{if $s.Lat}}{{$s.Lat}}{{end}}"><input type="hidden" name="lng" value="{{if $s.Lng}}{{$s.Lng}}{{end}}">
+<label class="field">Date the router went live<input type="date" name="go_live" value="{{day $s.GoLive}}"></label>{{template "dlg_foot" (dict "B" "Save the date")}}</form></div></dialog>{{end}}
 
 {{else}}
+{{/* read first: each action is a card with one button; the ones that ask for the router's name open a dialog */}}
 <div class="deck">
-<section class="panel"><h2>Router actions</h2>
-<form method="post" action="/admin/routers/sync" class="mt-3 f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}"><button class="ghost">Reconcile now</button></form>
-<form method="post" action="/admin/routers/disable" class="mt-3 f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}"><input type="hidden" name="disable" value="{{if $s.Disabled}}0{{else}}1{{end}}"><button class="ghost">{{if $s.Disabled}}Resume this router{{else}}Pause this router{{end}}</button><p class="muted">Paused: no collection or router changes; tenants cannot buy.</p></form>
-<form method="post" action="/admin/routers/reboot" class="mt-3 f" data-reboot><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}">
-<input name="confirm_name" placeholder="{{$s.Name}}" required autocomplete="off" aria-label="Type the router name to reboot it" ><button class="ghost">Reboot router</button></form>
-<p class="mt-2 muted">Type the router name. Customers lose connection for a minute or two. Not during setup; once per 10 minutes.</p></section>
-{{if eq .Role "owner"}}<section class="panel danger"><div class="panel-h"><h2 class="bad">Reset router</h2></div>
-<p class="muted">Forgets the tunnel key, API password and join state, and re-queues every house for the next setup. Accounts are kept; the router is untouched (a new line erases and rebuilds it). Type the router name to confirm.</p>
-<form method="post" action="/admin/routers/setup/reset" class="f" data-reset-router><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}">
-<input name="confirm_name" placeholder="{{$s.Name}}" required autocomplete="off" aria-label="Type the router name to reset it" ><button class="ghost">Reset router</button></form></section>{{end}}
-<section class="panel danger"><h2 class="bad">Remove router</h2>{{if .Data.Accounts}}<p class="muted u-sub">{{.Data.Accounts}} house{{if ne .Data.Accounts 1}}s are{{else}} is{{end}} on this router. Move or close {{if eq .Data.Accounts 1}}it{{else}}them{{end}} first.</p>{{else}}<p class="muted u-sub">Its payments stay in the ledger. Type the router name to confirm.</p>{{end}}
-<form method="post" action="/admin/routers/remove" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}"><input name="confirm" placeholder="{{$s.Name}}" required autocomplete="off" aria-label="Router name" {{if .Data.Accounts}} disabled{{end}}><button{{if .Data.Accounts}} disabled title="Not possible while houses are on this router"{{end}}>Remove</button></form></section>
+<section class="panel rc" aria-labelledby="rt-sync-h"><header class="ch">{{template "chic" "check"}}<h2 id="rt-sync-h">Reconcile</h2></header>
+<p class="muted rc-note">Brings the router in line with the accounts on the server now.</p>
+<div class="rc-acts"><form method="post" action="/admin/routers/sync"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}"><button class="ghost">Reconcile now</button></form></div></section>
+<section class="panel rc" aria-labelledby="rt-pause-h"><header class="ch">{{template "chic" "disabled"}}<h2 id="rt-pause-h">{{if $s.Disabled}}Paused{{else}}Pause{{end}}</h2></header>
+<p class="muted rc-note">Paused: no collection or router changes; tenants cannot buy.</p>
+<div class="rc-acts"><form method="post" action="/admin/routers/disable"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}"><input type="hidden" name="disable" value="{{if $s.Disabled}}0{{else}}1{{end}}"><button class="ghost">{{if $s.Disabled}}Resume this router{{else}}Pause this router{{end}}</button></form></div></section>
+<section class="panel rc" aria-labelledby="rt-reboot-h"><header class="ch">{{template "chic" "clock"}}<h2 id="rt-reboot-h">Reboot</h2></header>
+<p class="muted rc-note">Customers lose connection for a minute or two. Not during setup; once per 10 minutes.</p>
+<div class="rc-acts"><a class="btn ghost" href="#d-rt-reboot" data-open="d-rt-reboot" aria-haspopup="dialog">Reboot router</a></div></section>
+{{if eq .Role "owner"}}<section class="panel rc" aria-labelledby="rt-reset-h"><header class="ch">{{template "chic" "risk"}}<h2 id="rt-reset-h" class="bad">Reset router</h2></header>
+<p class="muted rc-note">Forgets the tunnel key, API password and join state, and re-queues every house for the next setup. Accounts are kept; the router is untouched.</p>
+<div class="rc-acts"><a class="btn ghost danger-text" href="#d-rt-reset" data-open="d-rt-reset" aria-haspopup="dialog">Reset router</a></div></section>{{end}}
+<section class="panel rc" aria-labelledby="rt-rm-h"><header class="ch">{{template "chic" "risk"}}<h2 id="rt-rm-h" class="bad">Remove router</h2></header>
+{{if .Data.Accounts}}<p class="muted rc-note">{{.Data.Accounts}} house{{if ne .Data.Accounts 1}}s are{{else}} is{{end}} on this router. Move or close {{if eq .Data.Accounts 1}}it{{else}}them{{end}} first.</p>{{else}}<p class="muted rc-note">Its payments stay in the ledger.</p>{{end}}
+<div class="rc-acts"><a class="btn ghost danger-text" href="#d-rt-remove" data-open="d-rt-remove" aria-haspopup="dialog">Remove router</a></div></section>
 </div>
+<dialog class="modal dlg" id="d-rt-reboot" aria-labelledby="d-rt-reboot-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-rt-reboot" "T" "Reboot the router?" "S" "Customers lose connection for a minute or two. Not during setup; once per 10 minutes. Type the router name.")}}
+<form method="post" action="/admin/routers/reboot" class="f" data-reboot><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}">
+<input name="confirm_name" placeholder="{{$s.Name}}" required autocomplete="off" aria-label="Type the router name to reboot it" >{{template "dlg_foot" (dict "B" "Reboot router")}}</form></div></dialog>
+{{if eq .Role "owner"}}<dialog class="modal dlg" id="d-rt-reset" aria-labelledby="d-rt-reset-t"><div class="mcard danger">{{template "dlg_head" (dict "ID" "d-rt-reset" "T" "Reset the router?" "S" "Forgets the tunnel key, API password and join state, and re-queues every house for the next setup. Accounts are kept; the router is untouched (a new line erases and rebuilds it). Type the router name to confirm.")}}
+<form method="post" action="/admin/routers/setup/reset" class="f" data-reset-router><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}">
+<input name="confirm_name" placeholder="{{$s.Name}}" required autocomplete="off" aria-label="Type the router name to reset it" >{{template "dlg_foot" (dict "B" "Reset router" "Danger" true)}}</form></div></dialog>{{end}}
+<dialog class="modal dlg" id="d-rt-remove" aria-labelledby="d-rt-remove-t"><div class="mcard danger">{{template "dlg_head" (dict "ID" "d-rt-remove" "T" "Remove the router?" "S" (cond (gt .Data.Accounts 0) "Not possible while houses are on this router. Move or close them first." "Its payments stay in the ledger. Type the router name to confirm."))}}
+<form method="post" action="/admin/routers/remove" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}"><input name="confirm" placeholder="{{$s.Name}}" required autocomplete="off" aria-label="Router name" {{if .Data.Accounts}} disabled{{end}}>{{template "dlg_foot" (dict "B" "Remove" "Danger" true "Disabled" (gt .Data.Accounts 0))}}</form></div></dialog>
 {{end}}
 {{template "afoot" .}}{{end}}
 

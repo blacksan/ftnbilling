@@ -210,6 +210,10 @@
     }
     var c = e.target.closest("[data-close]");
     if (c) { e.preventDefault(); var d = c.closest("dialog"); if (d) d.close(); return; }
+    /* a plain link to a read-first dialog on this page (a header action such as #add or #new) opens it too */
+    var hl = e.target.closest('a[href^="#"]');
+    var hd = hl && hl.getAttribute("href").length > 1 ? doc.getElementById(hl.getAttribute("href").slice(1)) : null;
+    if (hd && hd.tagName === "DIALOG" && hd.classList.contains("dlg")) { e.preventDefault(); openDlg(hd, hl); return; }
     if (e.target.tagName === "DIALOG" && e.target.open) e.target.close();
   });
 
@@ -234,13 +238,17 @@
     doc.addEventListener("submit", function (e) {
       var d = e.target.closest && e.target.closest("dialog.dlg");
       if (!d || e.defaultPrevented || !d.id) return;
-      try { sessionStorage.setItem(KEY, JSON.stringify({ p: location.pathname + location.search, id: d.id, t: Date.now() })); } catch (err) {}
+      var act = "";
+      try { act = new URL(e.target.getAttribute("action") || "", location.href).pathname; } catch (err) {}
+      try { sessionStorage.setItem(KEY, JSON.stringify({ p: location.pathname + location.search, a: act, id: d.id, t: Date.now() })); } catch (err) {}
     });
     var memo = null;
     try { memo = JSON.parse(sessionStorage.getItem(KEY) || "null"); sessionStorage.removeItem(KEY); } catch (err) {}
     var fl = $("[data-flash]");
-    /* the flash's ?msg= was already taken off the address above, so path and query compare as they were sent */
-    if (memo && fl && fl.classList.contains("bad") && memo.p === location.pathname + location.search && Date.now() - (memo.t || 0) < 60000) {
+    /* the flash's ?msg= was already taken off the address above, so path and query compare as they were sent; a
+       refused form that the server shows again at its own address (an OLT save) counts as the same page */
+    var here = memo && (memo.p === location.pathname + location.search || (memo.a && memo.a === location.pathname));
+    if (memo && fl && fl.classList.contains("bad") && here && Date.now() - (memo.t || 0) < 60000) {
       var dl = $("#" + memo.id);
       if (dl && dl.tagName === "DIALOG") {
         var box = $(".mcard", dl) || dl, note = el("div", "flash bad", fl.textContent);

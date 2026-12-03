@@ -1,5 +1,17 @@
-{{define "admin_olt_manage"}}{{template "ahead" .}}{{$E := .Data.E}}{{$S := .Data.Set}}{{$st := .Data.S}}
-<p><a class="back" href="/admin/olts/view?id={{$E.ID}}">OLT details</a> &middot; <a href="/admin/olts/adopt?id={{$E.ID}}">Manual setup (console snippet)</a> &middot; <a href="/admin/equipment?tab=olt">all OLTs</a></p>
+{{define "admin_olt_manage"}}{{template "ahead" .}}{{$E := .Data.E}}{{$S := .Data.Set}}{{$st := .Data.S}}{{$d := .}}
+{{/* read first: the OLT's state and settings as cards. Each change (port, login, provisioning, connection) is a
+     dialog opened from its card; the rare and destructive ones are under More. */}}
+<div class="ptl"><div class="ptl-t"><div class="ptl-h"><p class="ptl-n" aria-hidden="true">{{oltLabel $E}}</p>{{if not .Data.Configured}}<span class="pill unknown">Not set up</span>{{else if $st.Status.At.IsZero}}<span class="pill unknown">Not read yet</span>{{else if $st.Status.OK}}<span class="pill live">Connected</span>{{else}}<span class="pill suspended">Not reachable</span>{{end}}</div>
+<p class="ptl-s"><span><a href="/admin/olts/view?id={{$E.ID}}">OLT details</a> &middot; <a href="/admin/olts/adopt?id={{$E.ID}}">Manual setup (console snippet)</a> &middot; <a href="/admin/equipment?tab=olt">all OLTs</a></span></p></div>
+<div class="abar">{{if .CanWrite}}{{if .Data.Configured}}<form method="post" action="/admin/olts/manage/test"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><button>Test connection</button></form>
+<form method="post" action="/admin/olts/manage/poll"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><button class="ghost">Read now</button></form>{{end}}{{end}}
+{{if or (and .CanWrite .Data.Configured) .IsOwner}}{{template "rf_more" "m-oltm"}}<div class="rmenu" id="m-oltm" popover role="menu" aria-label="More OLT actions">
+{{if .CanWrite}}{{if .Data.Configured}}<form method="post" action="/admin/olts/manage/backup"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><button role="menuitem">Back up now</button></form>{{end}}{{end}}
+{{if .IsOwner}}{{with .Data.Adopt}}{{if .HasLogin}}<a role="menuitem" href="#d-om-reveal" data-open="d-om-reveal" aria-haspopup="dialog">Reveal the OLT password</a>{{end}}{{end}}
+<form method="post" action="/admin/olts/manage/manual"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><input type="hidden" name="on" value="{{if .Data.Adopt.Manual}}0{{else}}1{{end}}"><button role="menuitem">{{if .Data.Adopt.Manual}}Use the management port again{{else}}Set up by hand (console snippet){{end}}</button></form>
+{{if or .Data.MgmtPort $st.Status.ONUs}}<hr>{{end}}
+{{if .Data.MgmtPort}}<form method="post" action="/admin/olts/manage/mgmt-port"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><input type="hidden" name="action" value="clear"><button role="menuitem" class="danger">Remove role and router rules</button></form>{{end}}
+{{if $st.Status.ONUs}}<a role="menuitem" class="danger" href="#d-om-rmonu" data-open="d-om-rmonu" aria-haspopup="dialog">Remove an ONU from the OLT</a>{{end}}{{end}}</div>{{end}}</div></div>
 <div class="deck">
 {{with .Data.Job}}{{if or .Running .UnfinishedSecure .UnfinishedApply}}<section class="panel mt-3" role="status"{{if .Running}} {{if $.IsOwner}}data-job-poll="/admin/olts/manage/job-status?id={{$E.ID}}" data-running="1"{{else}}data-reload="5"{{end}}{{end}}>
 {{if .Running}}<p><b>{{.Label}}&hellip;</b> started {{.Started}}. <span data-job-stage>{{.Stage}}</span></p><p class="muted">Takes a few minutes. Nothing else can start on this OLT meanwhile.</p>{{end}}
@@ -30,28 +42,6 @@
 {{if $.CanWrite}}<div class="btns mt-2"><form method="post" action="/admin/olts/manage/adopt-check"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><button>Check now</button></form></div>{{end}}
 </section>{{end}}
 
-{{if .IsOwner}}<section class="panel mt-3"><h2>OLT management port and login</h2>
-<p class="muted">Cable the OLT management port (GE0/2, factory address 192.168.8.200) to a spare router port. Adopted only when its MAC is on that port and its serial matches the inventory.</p>
-<form method="post" action="/admin/olts/manage/mgmt-port" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><input type="hidden" name="action" value="set">
-<label class="field half">Router port<select name="port">{{range .Data.FreePorts}}<option value="{{.}}"{{if eq . $.Data.MgmtPort}} selected{{end}}>{{.}}{{if eq . $.Data.MgmtPort}} (now){{end}}</option>{{else}}<option value="">no spare port found</option>{{end}}</select></label>
-<label class="field half">Router address<input name="net" value="{{.Data.MgmtNet}}" class="mono"></label><button>Use this port</button></form>
-{{if .Data.MgmtPort}}<p class="mt-2">Now: <b class="mono">{{.Data.MgmtPort}}</b>, router address <span class="mono">{{.Data.MgmtNet}}</span>.</p>
-<form method="post" action="/admin/olts/manage/mgmt-port" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><input type="hidden" name="action" value="clear"><button class="ghost">Remove role and router rules</button></form>{{end}}
-{{with .Data.Adopt}}{{if .CanSecure}}<h3 class="mt-3">Secure this OLT</h3>
-<p class="muted">Sets generated login and enable passwords (tested before saving), removes default SNMP communities, limits SSH to the router.</p>
-<form method="post" action="/admin/olts/manage/secure" class="f"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}">
-<label class="field">Your password<input name="current_password" type="password" autocomplete="current-password" required></label><button>Secure this OLT</button></form>{{end}}
-<h3 class="mt-3">The OLT's login{{if .NeedLogin}} <span class="pill suspended">Needed</span>{{end}}</h3>
-<p class="muted">{{if .NeedLogin}}Login failed. Enter the OLT's current login. {{end}}An owner can reveal it.</p>
-<form method="post" action="/admin/olts/manage/credentials" class="f"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}">
-<div class="two3"><label class="field">Login name<input name="user" value="admin" autocomplete="off" class="mono" required></label>
-<label class="field">Password<input name="pass" type="password" autocomplete="new-password" required></label>
-<label class="field">Enable password<input name="enable" type="password" autocomplete="new-password" placeholder="none"></label></div>
-<div class="row"><label class="field">Your password<input name="current_password" type="password" autocomplete="current-password" required></label><button class="ghost">Save and check</button></div></form>
-{{if .HasLogin}}<form method="post" action="/admin/olts/manage/reveal" class="f mt-2"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}">
-<label class="field">Your password<input name="current_password" type="password" autocomplete="current-password" required></label><button class="ghost">Reveal the OLT password</button></form>{{end}}{{end}}
-<form method="post" action="/admin/olts/manage/manual" class="f mt-2"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><input type="hidden" name="on" value="{{if .Data.Adopt.Manual}}0{{else}}1{{end}}"><button class="ghost">{{if .Data.Adopt.Manual}}Use the management port again{{else}}Set up by hand (console snippet){{end}}</button></form>
-</section>{{end}}
 
 <section class="panel mt-3"><div class="panel-h"><h2>Status</h2>
 <span class="muted">read {{.Data.PolledAt}}</span></div>
@@ -62,11 +52,15 @@
 {{range $st.Status.Findings}}<p><span class="eqwarn" role="note">{{.}}</span></p>{{end}}
 <p><b>{{.Data.Online}}</b> of {{.Data.Total}} ONU{{if ne .Data.Total 1}}s{{end}} online</p>
 {{else}}<p><span class="pill suspended">Not reachable</span> <span class="muted">{{$st.Status.Error}}</span></p>{{end}}
-{{if .CanWrite}}{{if .Data.Configured}}<div class="btns mt-2">
-<form method="post" action="/admin/olts/manage/test"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><button class="ghost">Test connection</button></form>
-<form method="post" action="/admin/olts/manage/poll"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><button class="ghost">Read now</button></form>
-<form method="post" action="/admin/olts/manage/backup"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><button class="ghost">Back up now</button></form></div>{{end}}{{end}}</section>
-
+</section>
+{{if .IsOwner}}<section class="panel rc" aria-labelledby="om-port-h">{{template "set_ch" (dict "ID" "om-port" "I" "sites" "T" "Management port" "E" "d-om-port")}}
+<dl class="kv"><div><dt>Router port</dt><dd>{{if .Data.MgmtPort}}<span class="mono">{{.Data.MgmtPort}}</span>{{else}}<span class="unset">not set</span>{{end}}</dd></div>
+<div><dt>Router address</dt><dd>{{if .Data.MgmtNet}}<span class="mono">{{.Data.MgmtNet}}</span>{{else}}<span class="muted">not set</span>{{end}}</dd></div></dl>
+<p class="muted rc-note">Cable the OLT management port (GE0/2, factory address 192.168.8.200) to a spare router port. Adopted only when its MAC is on that port and its serial matches the inventory.</p></section>
+{{with .Data.Adopt}}<section class="panel rc" aria-labelledby="om-login-h">{{template "set_ch" (dict "ID" "om-login" "I" "security" "T" "The OLT's login" "E" "d-om-login")}}
+<dl class="kv"><div><dt>Login</dt><dd>{{if .NeedLogin}}<span class="pill suspended">Needed</span> login failed{{else if .HasLogin}}<span class="dots" aria-hidden="true">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</span> stored{{else}}<span class="unset">not stored</span>{{end}}</dd></div></dl>
+<p class="muted rc-note">{{if .NeedLogin}}Enter the OLT's current login. {{end}}An owner can reveal it from More.</p>
+{{if .CanSecure}}<div class="rc-acts"><a class="btn" href="#d-om-secure" data-open="d-om-secure" aria-haspopup="dialog">Secure this OLT</a></div>{{end}}</section>{{end}}{{end}}
 {{if $st.Status.ONUs}}<section class="panel mt-3"><h2>ONUs on the OLT</h2><div class="tw"><table class="rs"><thead><tr><th>PON</th><th class="n">ID</th><th>Serial</th><th>State</th><th class="n">Rx dBm</th><th class="n">Tx dBm</th><th class="n">Distance m</th><th>Last down</th></tr></thead><tbody>
 {{range $st.Status.ONUs}}<tr><td data-label="PON">{{.PON}}</td><td class="n" data-label="ID">{{.ID}}</td><td class="mono" data-label="Serial">{{.Serial}}</td><td data-label="State"><span class="pill {{if .Online}}online{{else}}offline{{end}}">{{label .State}}</span></td><td class="n" data-label="Rx">{{.RxPower}}</td><td class="n" data-label="Tx">{{.TxPower}}</td><td class="n" data-label="Distance">{{.Distance}}</td><td data-label="Last down">{{.LastDown}}</td></tr>{{end}}</tbody></table></div></section>{{end}}
 {{if $st.Status.Raw}}<section class="panel mt-3"><h2>Not understood</h2><p class="muted">The server could not read this OLT output.</p><pre class="mono">{{$st.Status.Raw}}</pre>{{if and $.IsOwner $st.Status.RawDebug}}<details><summary>Raw terminal text, control characters made visible</summary><pre class="mono">{{$st.Status.RawDebug}}</pre></details>{{end}}</section>{{end}}
@@ -80,38 +74,67 @@
 {{if and (not .Data.Unknown) (not .Data.Rows)}}<p class="muted">Nothing is waiting on the PON ports.</p>{{end}}</section>
 
 {{if .IsOwner}}
-<section class="panel mt-3"><h2>Let the server configure this OLT</h2>
-<p>Provisioning is <b>{{if $S.Provisioning}}ON{{else}}OFF{{end}}</b>{{if $S.ProvisioningBy}} <span class="muted">(set by {{$S.ProvisioningBy}} {{eats $S.ProvisioningAt}})</span>{{end}}. Command syntax checked: <b>{{if $S.DialectChecked}}yes{{else}}no{{end}}</b>{{if $S.CheckedBy}} <span class="muted">({{$S.CheckedBy}} {{eats $S.CheckedAt}})</span>{{end}}.</p>
-<p class="muted">Off by default. When on, the server backs up the configuration, then authorises inventory ONUs given to a house on the right PON. It never removes anything or adds a serial outside the inventory. {{.Data.Note}}</p>
-<form method="post" action="/admin/olts/manage/plan" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><button>Preview the plan</button></form>
-<form method="post" action="/admin/olts/manage/dialect" class="f mt-2"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><input type="hidden" name="on" value="{{if $S.DialectChecked}}0{{else}}1{{end}}">
-<label class="field">Your password<input name="current_password" type="password" autocomplete="current-password" required></label><button class="ghost">{{if $S.DialectChecked}}Mark syntax unchecked{{else}}Mark syntax checked{{end}}</button></form>
-<form method="post" action="/admin/olts/manage/provisioning" class="f mt-2"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><input type="hidden" name="on" value="{{if $S.Provisioning}}0{{else}}1{{end}}">
-<label class="field">Your password<input name="current_password" type="password" autocomplete="current-password" required></label><button{{if $S.Provisioning}} class="ghost"{{end}}>{{if $S.Provisioning}}Stop provisioning{{else}}Start provisioning{{end}}</button></form>
+<section class="panel rc" aria-labelledby="om-prov-h"><header class="ch">{{template "chic" "check"}}<h2 id="om-prov-h">Let the server configure this OLT</h2></header>
+<dl class="kv"><div><dt>Provisioning</dt><dd>{{if $S.Provisioning}}<span class="pill live">On</span>{{else}}<span class="pill unknown">Off</span>{{end}}{{if $S.ProvisioningBy}} <span class="muted">{{$S.ProvisioningBy}}, {{eats $S.ProvisioningAt}}</span>{{end}}</dd></div>
+<div><dt>Command syntax checked</dt><dd>{{if $S.DialectChecked}}yes{{else}}no{{end}}{{if $S.CheckedBy}} <span class="muted">{{$S.CheckedBy}}, {{eats $S.CheckedAt}}</span>{{end}}</dd></div></dl>
+<p class="muted rc-note">Off by default. When on, the server backs up the configuration, then authorises inventory ONUs given to a house on the right PON. It never removes anything or adds a serial outside the inventory. {{.Data.Note}}</p>
+<div class="rc-acts"><form method="post" action="/admin/olts/manage/plan"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><button>Preview the plan</button></form>
+<a class="btn ghost" href="#d-om-dialect" data-open="d-om-dialect" aria-haspopup="dialog">{{if $S.DialectChecked}}Mark syntax unchecked{{else}}Mark syntax checked{{end}}</a>
+<a class="btn ghost" href="#d-om-prov" data-open="d-om-prov" aria-haspopup="dialog">{{if $S.Provisioning}}Stop provisioning{{else}}Start provisioning{{end}}</a></div>
 {{if .Data.Held}}<h3>Held</h3><p class="muted">These ONUs are in the inventory but were not added. The owners were told.</p>{{end}}
 </section>
-
-<section class="panel mt-3"><h2>Connection</h2>
-<form method="post" action="/admin/olts/manage/settings" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}">
-<div class="two3"><label class="field half">Protocol<select name="proto"><option value="ssh"{{if eq .Data.Proto "ssh"}} selected{{end}}>SSH</option><option value="telnet"{{if eq .Data.Proto "telnet"}} selected{{end}}>Telnet</option></select></label>
-<label class="field half">OLT port<input name="port" type="number" min="1" max="65535" value="{{.Data.Port}}"></label>
-<label class="field">Enable password<input name="enable_pass" type="password" autocomplete="new-password" placeholder="{{if .Data.HasEnable}}stored, leave empty to keep{{else}}none{{end}}"></label></div>
-<div class="two3"><label class="field half">Management VLAN<input name="mgmt_vlan" type="number" min="2" max="4094" value="{{.Data.MgmtVLAN}}"></label>
-<label class="field half">Uplink port<input name="uplink" value="{{.Data.Uplink}}" placeholder="0/1" class="mono"></label>
-<label class="field half">Internet VLAN<input name="internet_vlan" type="number" min="0" max="4094" value="{{$S.InternetVLAN}}" placeholder="from the router">{{with .Data.InetVLANNote}}<span class="muted">{{.}}</span>{{end}}</label></div>
-<p class="muted">Login is on the <a href="/admin/olts/view?id={{$E.ID}}">OLT details</a> page. {{if $S.HostKey}}SSH host key: <span class="mono">{{$S.HostKey}}</span> <label class="ck muted"><input type="checkbox" name="clear_hostkey" value="1"> forget it (after replacing the OLT)</label>{{else}}The SSH host key is pinned on first connect.{{end}}
-{{if .Data.HasEnable}} <label class="ck muted"><input type="checkbox" name="clear_enable" value="1"> remove the enable password</label>{{end}}</p>
-<div class="row"><label class="field">Your password<input name="current_password" type="password" autocomplete="current-password" required></label><button>Save</button></div></form></section>
-
-<section class="panel mt-3"><h2>Saved configurations</h2>
-<p class="muted">Last {{len .Data.Backups}} copies (max 20), one before each server change. Secrets are hidden.</p>
-{{if .Data.Backups}}<div class="tw"><table class="rs"><thead><tr><th>When</th><th>Why</th><th>By</th><th class="n">Size</th><th></th></tr></thead><tbody>
-{{range .Data.Backups}}<tr><td data-label="When">{{.At}}</td><td data-label="Why">{{.Why}}</td><td data-label="By">{{.By}}</td><td class="n" data-label="Size">{{.Size}}</td><td><a class="btn ghost sm" href="/admin/olts/backup?id={{$E.ID}}&amp;b={{.ID}}">View</a> <a class="btn ghost sm" href="/admin/olts/backup?id={{$E.ID}}&amp;b={{.ID}}&amp;dl=1">Download</a></td></tr>{{end}}</tbody></table></div>{{else}}<p class="muted">None yet.</p>{{end}}</section>
-
-{{if $st.Status.ONUs}}<section class="panel mt-3"><h2>Remove an ONU from the OLT</h2><p class="muted">Manual only. You see the command first and confirm with your password.</p>
-<form method="post" action="/admin/olts/manage/remove-plan" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><label class="field">Serial<select name="serial">{{range $st.Status.ONUs}}{{if .Serial}}<option value="{{.Serial}}">{{.Serial}} (PON {{.PON}}, ID {{.ID}})</option>{{end}}{{end}}</select></label><button class="ghost">Show removal plan</button></form></section>{{end}}
+<section class="panel rc" aria-labelledby="om-conn-h">{{template "set_ch" (dict "ID" "om-conn" "I" "network" "T" "Connection" "E" "d-om-conn")}}
+<dl class="kv"><div><dt>Protocol</dt><dd>{{if eq .Data.Proto "telnet"}}Telnet{{else}}SSH{{end}}</dd></div>
+<div><dt>OLT port</dt><dd>{{.Data.Port}}</dd></div>
+<div><dt>Enable password</dt><dd>{{if .Data.HasEnable}}<span class="dots" aria-hidden="true">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</span> stored{{else}}<span class="muted">none</span>{{end}}</dd></div>
+<div><dt>Management VLAN</dt><dd>{{.Data.MgmtVLAN}}</dd></div>
+<div><dt>Uplink port</dt><dd>{{if .Data.Uplink}}<span class="mono">{{.Data.Uplink}}</span>{{else}}<span class="muted">not set</span>{{end}}</dd></div>
+<div><dt>Internet VLAN</dt><dd>{{if $S.InternetVLAN}}{{$S.InternetVLAN}}{{else}}<span class="muted">from the router</span>{{end}}</dd></div>
+<div><dt>SSH host key</dt><dd>{{if $S.HostKey}}<span class="mono">{{$S.HostKey}}</span>{{else}}<span class="muted">pinned on first connect</span>{{end}}</dd></div></dl>
+<p class="muted rc-note">Login is on the <a href="/admin/olts/view?id={{$E.ID}}">OLT details</a> page.</p></section>
+<section class="panel rc wide" aria-labelledby="om-bk-h"><header class="ch">{{template "chic" "record"}}<h2 id="om-bk-h">Saved configurations</h2></header>
+<p class="muted rc-note">Last {{len .Data.Backups}} copies (max 20), one before each server change. Secrets are hidden.</p>
+{{if .Data.Backups}}<div class="tw u-flat"><table class="rs"><thead><tr><th>When</th><th>Why</th><th>By</th><th class="n">Size</th><th></th></tr></thead><tbody>
+{{range .Data.Backups}}<tr><td data-label="When">{{.At}}</td><td data-label="Why">{{.Why}}</td><td data-label="By">{{.By}}</td><td class="n" data-label="Size">{{.Size}}</td><td><a class="btn ghost sm" href="/admin/olts/backup?id={{$E.ID}}&amp;b={{.ID}}">View</a> <a class="btn ghost sm" href="/admin/olts/backup?id={{$E.ID}}&amp;b={{.ID}}&amp;dl=1">Download</a></td></tr>{{end}}</tbody></table></div>{{else}}<p class="muted rc-note">None yet.</p>{{end}}</section>
 {{end}}
 </div>
+{{if .IsOwner}}
+<dialog class="modal dlg" id="d-om-port" aria-labelledby="d-om-port-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-om-port" "T" "Management port" "S" "The router port the OLT management port is cabled to.")}}
+<form method="post" action="/admin/olts/manage/mgmt-port" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><input type="hidden" name="action" value="set">
+<label class="field half">Router port<select name="port">{{range .Data.FreePorts}}<option value="{{.}}"{{if eq . $.Data.MgmtPort}} selected{{end}}>{{.}}{{if eq . $.Data.MgmtPort}} (now){{end}}</option>{{else}}<option value="">no spare port found</option>{{end}}</select></label>
+<label class="field half">Router address<input name="net" value="{{.Data.MgmtNet}}" class="mono"></label>{{template "dlg_foot" (dict "B" "Use this port")}}</form></div></dialog>
+{{with .Data.Adopt}}{{if .CanSecure}}<dialog class="modal dlg" id="d-om-secure" aria-labelledby="d-om-secure-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-om-secure" "T" "Secure this OLT" "S" "Sets generated login and enable passwords (tested before saving), removes default SNMP communities, limits SSH to the router.")}}
+<form method="post" action="/admin/olts/manage/secure" class="f"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}">
+<label class="field">Your password<input name="current_password" type="password" autocomplete="current-password" required></label>{{template "dlg_foot" (dict "B" "Secure this OLT")}}</form></div></dialog>{{end}}
+<dialog class="modal dlg" id="d-om-login" aria-labelledby="d-om-login-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-om-login" "T" "The OLT's login" "S" (cond .NeedLogin "Login failed. Enter the OLT's current login." "Saved encrypted and checked on the OLT."))}}
+<form method="post" action="/admin/olts/manage/credentials" class="f"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}">
+<label class="field">Login name<input name="user" value="admin" autocomplete="off" class="mono" required></label>
+<label class="field half">Password<input name="pass" type="password" autocomplete="new-password" required></label>
+<label class="field half">Enable password<input name="enable" type="password" autocomplete="new-password" placeholder="none"></label>
+<label class="field">Your password<input name="current_password" type="password" autocomplete="current-password" required></label>{{template "dlg_foot" (dict "B" "Save and check")}}</form></div></dialog>
+{{if .HasLogin}}<dialog class="modal dlg" id="d-om-reveal" aria-labelledby="d-om-reveal-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-om-reveal" "T" "Reveal the OLT password" "S" "Shown once. The reveal is in the audit log.")}}
+<form method="post" action="/admin/olts/manage/reveal" class="f"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}">
+<label class="field">Your password<input name="current_password" type="password" autocomplete="current-password" required></label>{{template "dlg_foot" (dict "B" "Reveal the OLT password")}}</form></div></dialog>{{end}}{{end}}
+<dialog class="modal dlg" id="d-om-dialect" aria-labelledby="d-om-dialect-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-om-dialect" "T" (cond $S.DialectChecked "Mark the command syntax unchecked" "Mark the command syntax checked") "S" "Only after reading a plan: the server sends those lines to this OLT.")}}
+<form method="post" action="/admin/olts/manage/dialect" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><input type="hidden" name="on" value="{{if $S.DialectChecked}}0{{else}}1{{end}}">
+<label class="field">Your password<input name="current_password" type="password" autocomplete="current-password" required></label>{{template "dlg_foot" (dict "B" (cond $S.DialectChecked "Mark syntax unchecked" "Mark syntax checked"))}}</form></div></dialog>
+<dialog class="modal dlg" id="d-om-prov" aria-labelledby="d-om-prov-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-om-prov" "T" (cond $S.Provisioning "Stop provisioning" "Start provisioning") "S" (cond $S.Provisioning "The server stops changing this OLT." "The server backs up the configuration, then authorises inventory ONUs given to a house on the right PON."))}}
+<form method="post" action="/admin/olts/manage/provisioning" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><input type="hidden" name="on" value="{{if $S.Provisioning}}0{{else}}1{{end}}">
+<label class="field">Your password<input name="current_password" type="password" autocomplete="current-password" required></label><div class="dfoot"><a class="btn ghost" href="#main" data-close>Cancel</a><button{{if $S.Provisioning}} class="ghost"{{end}}>{{if $S.Provisioning}}Stop provisioning{{else}}Start provisioning{{end}}</button></div></form></div></dialog>
+<dialog class="modal dlg" id="d-om-conn" aria-labelledby="d-om-conn-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-om-conn" "T" "Connection" "S" "How the server reaches the OLT's console.")}}
+<form method="post" action="/admin/olts/manage/settings" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}">
+<label class="field half">Protocol<select name="proto"><option value="ssh"{{if eq .Data.Proto "ssh"}} selected{{end}}>SSH</option><option value="telnet"{{if eq .Data.Proto "telnet"}} selected{{end}}>Telnet</option></select></label>
+<label class="field half">OLT port<input name="port" type="number" min="1" max="65535" value="{{.Data.Port}}"></label>
+<label class="field">Enable password<input name="enable_pass" type="password" autocomplete="new-password" placeholder="{{if .Data.HasEnable}}stored, leave empty to keep{{else}}none{{end}}"></label>
+<label class="field half">Management VLAN<input name="mgmt_vlan" type="number" min="2" max="4094" value="{{.Data.MgmtVLAN}}"></label>
+<label class="field half">Uplink port<input name="uplink" value="{{.Data.Uplink}}" placeholder="0/1" class="mono"></label>
+<label class="field">Internet VLAN<input name="internet_vlan" type="number" min="0" max="4094" value="{{$S.InternetVLAN}}" placeholder="from the router">{{with .Data.InetVLANNote}}<span class="muted">{{.}}</span>{{end}}</label>
+{{if $S.HostKey}}<label class="ck muted"><input type="checkbox" name="clear_hostkey" value="1"> forget the SSH host key (after replacing the OLT)</label>{{end}}
+{{if .Data.HasEnable}}<label class="ck muted"><input type="checkbox" name="clear_enable" value="1"> remove the enable password</label>{{end}}
+<label class="field">Your password<input name="current_password" type="password" autocomplete="current-password" required></label>{{template "dlg_foot" (dict "B" "Save")}}</form></div></dialog>
+{{if $st.Status.ONUs}}<dialog class="modal dlg" id="d-om-rmonu" aria-labelledby="d-om-rmonu-t"><div class="mcard danger">{{template "dlg_head" (dict "ID" "d-om-rmonu" "T" "Remove an ONU from the OLT" "S" "Manual only. You see the command first and confirm with your password.")}}
+<form method="post" action="/admin/olts/manage/remove-plan" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><label class="field">Serial<select name="serial">{{range $st.Status.ONUs}}{{if .Serial}}<option value="{{.Serial}}">{{.Serial}} (PON {{.PON}}, ID {{.ID}})</option>{{end}}{{end}}</select></label>{{template "dlg_foot" (dict "B" "Show removal plan")}}</form></div></dialog>{{end}}
+{{end}}
 {{template "afoot" .}}{{end}}
 
 {{define "admin_olt_plan"}}{{template "ahead" .}}{{$E := .Data.E}}{{$P := .Data.Plan}}

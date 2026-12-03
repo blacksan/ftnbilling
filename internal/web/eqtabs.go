@@ -223,7 +223,7 @@ func (s *Server) eqONUs(w http.ResponseWriter, r *http.Request) {
 	p := s.eqPage(r, "equipment", eqTabONU)
 	p.H1a, p.H1b, p.Lead = "Your", "ONUs.", "The ONU register: serial, WAN MAC, where each one hangs, which house has it and when it last checked in over TR-069."
 	if p.CanWrite {
-		p.Acts = []heroAct{{Label: "Add ONU", Href: "#add"}, {Label: "TR-069 check-ins", Href: "/admin/onus", Ghost: true}}
+		p.Acts = []heroAct{{Label: "Add ONU", Href: "#add"}, {Label: "Import a list", Href: "#import", Ghost: true}, {Label: "TR-069 check-ins", Href: "/admin/onus", Ghost: true}}
 	} else {
 		p.Acts = []heroAct{{Label: "TR-069 check-ins", Href: "/admin/onus", Ghost: true}}
 	}
@@ -318,7 +318,7 @@ func (s *Server) eqOther(w http.ResponseWriter, r *http.Request) {
 	p := s.eqPage(r, "equipment", eqTabOther)
 	p.H1a, p.H1b, p.Lead = "Other", "equipment.", "Switches, access points, splitters, UPS and every other item of the register that is not an OLT or an ONU."
 	if p.CanWrite {
-		p.Acts = []heroAct{{Label: "Add item", Href: "#add"}}
+		p.Acts = []heroAct{{Label: "Add item", Href: "#add"}, {Label: "Import a list", Href: "/admin/equipment?tab=onu#import", Ghost: true}}
 	}
 	sc := s.scopeOf(r)
 	qv := r.URL.Query()

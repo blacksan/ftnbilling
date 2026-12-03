@@ -69,7 +69,7 @@ func (s *Server) adminApartment(w http.ResponseWriter, r *http.Request) {
 	p := s.page(r, "apartments")
 	p.Detail = det.Name
 	p.H1a, p.H1b = det.Name, ""
-	p.Lead = det.Address
+	p.Lead = "" // the title row shows the address
 	p.Data["A"] = det
 	p.Data["Issue"] = map[string]string{}
 	issues := map[string]string{}
@@ -80,10 +80,7 @@ func (s *Server) adminApartment(w http.ResponseWriter, r *http.Request) {
 	}
 	p.Data["Issue"] = issues
 	s.apartmentEquipmentData(p.Data, det.ID)
-	p.Acts = nil
-	if p.CanWrite {
-		p.Acts = []heroAct{{Label: "Edit", Href: "/admin/apartments/edit?id=" + url.QueryEscape(det.ID)}, {Label: "Add customer", Modal: "addcustomer", Ghost: true}}
-	}
+	p.Acts = nil // the page's title row carries its actions (admin_apartment_view)
 	s.render(w, "admin_apartment_view", p)
 }
 

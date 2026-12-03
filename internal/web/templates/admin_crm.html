@@ -11,42 +11,62 @@
 {{template "afoot" .}}{{end}}
 
 {{define "admin_customer"}}{{template "ahead" .}}{{$P := .Data.P}}{{$C := $P.Customer}}{{$d := .}}
-<h2 class="ttl-h">{{$C.Name}} {{if .Data.Anon}}<span class="pill ignored">Anonymised</span>{{end}}</h2>
-<p><a class="back" href="/admin/accounts">Subscribers</a>{{if $C.Phone}} &middot; {{phone $C.Phone}}{{end}}</p>
-<div class="tiles"><div class="tile">Paid in total<b>{{kes $P.Total}}</b><small>{{len $P.Payments}} payments on record</small></div>
-<div class="tile">Houses now<b>{{range $P.Tenancies}}{{if .MoveOut.IsZero}}{{acctWhere (acctOf $P.Accounts .AccountID)}} {{end}}{{end}}</b><small>{{len $P.Tenancies}} tenancies in all</small></div>
-<div class="tile">Equipment<b>{{len $P.Equipment}}</b><small>items installed at their houses</small></div></div>
+{{/* read first: the customer's values as cards; every form is a dialog opened from the title row or its card */}}
+<div class="ptl"><div class="ptl-t"><div class="ptl-h"><p class="ptl-n" aria-hidden="true">{{$C.Name}}</p>{{if .Data.Anon}}<span class="pill ignored">Anonymised</span>{{end}}</div>
+<p class="ptl-s"><span><a href="/admin/accounts">Subscribers</a></span>{{if $C.Phone}}<span>&middot; {{phone $C.Phone}}</span>{{end}}</p></div>
+{{if not .Data.Anon}}<div class="abar">{{if .Data.Free}}<a class="btn" href="#d-cu-link" data-open="d-cu-link" aria-haspopup="dialog">Move into a house</a>{{end}}
+{{template "rf_more" "m-cu"}}<div class="rmenu" id="m-cu" popover role="menu" aria-label="More actions for this customer">
+<a role="menuitem" href="#d-cu-details" data-open="d-cu-details" aria-haspopup="dialog">Edit details</a>
+<hr><a role="menuitem" class="danger" href="#d-cu-anon" data-open="d-cu-anon" aria-haspopup="dialog">Anonymise (privacy request)</a></div></div>{{end}}</div>
+<div class="stats">
+{{template "stat" (dict "K" "Paid in total" "V" (kes $P.Total) "S" (printf "%d payments on record" (len $P.Payments)) "Icon" "payments" "Feature" true)}}
+{{$cur := 0}}{{range $P.Tenancies}}{{if .MoveOut.IsZero}}{{$cur = inc $cur}}{{end}}{{end}}{{template "stat" (dict "K" "Houses now" "V" $cur "S" (printf "%d tenancies in all" (len $P.Tenancies)) "Icon" "apartments")}}
+{{template "stat" (dict "K" "Equipment" "V" (len $P.Equipment) "S" "items installed at their houses" "Icon" "equipment")}}
+</div>
 {{if not .Data.Anon}}<div class="deck">
-<div class="card"><b>Details</b><form class="f mt-2" method="post" action="/admin/customers/save"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$C.ID}}">
+<section class="panel rc" aria-labelledby="cu-d-h">{{template "set_ch" (dict "ID" "cu-d" "I" "customers" "T" "Details" "E" "d-cu-details")}}
+<dl class="kv"><div><dt>Name</dt><dd>{{$C.Name}}</dd></div>
+<div><dt>Phone</dt><dd>{{if $C.Phone}}{{phone $C.Phone}}{{else}}<span class="muted">not set</span>{{end}}</dd></div>
+{{if $C.Phone2}}<div><dt>Second phone</dt><dd>{{phone $C.Phone2}}</dd></div>{{end}}
+<div><dt>WhatsApp</dt><dd>{{if $C.WASamePhone}}same as phone{{else if $C.WhatsApp}}{{phone $C.WhatsApp}}{{else}}<span class="muted">none</span>{{end}}{{if $C.WAOptOut}} &middot; <span class="unset">opted out</span>{{end}}</dd></div>
+<div><dt>Email</dt><dd>{{if $C.Email}}{{$C.Email}}{{else}}<span class="muted">none</span>{{end}}</dd></div>
+{{if $C.Notes}}<div><dt>Account note</dt><dd class="pre">{{$C.Notes}}</dd></div>{{end}}</dl></section>
+<section class="panel rc" aria-labelledby="cu-id-h">{{template "set_ch" (dict "ID" "cu-id" "I" "security" "T" "National ID" "E" (cond .Data.NatID "d-cu-natid" ""))}}
+{{if not .Data.NatID}}<p class="muted rc-note">Not enabled. Set DATA_KEY on the server (openssl rand -base64 32) to store IDs encrypted.</p>
+{{else}}<dl class="kv"><div><dt>On file</dt><dd>{{if $C.NationalIDLast4}}{{if .Data.SeeID4}}ending <b>{{$C.NationalIDLast4}}</b>{{else}}<span class="dots" aria-hidden="true">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</span> yes{{end}}{{else}}<span class="muted">none</span>{{end}}</dd></div></dl>
+<p class="muted rc-note">Stored encrypted. Reveals are logged.</p>
+{{if .Data.Revealed}}<div class="note warn">National ID: <b class="u-fs18">{{.Data.Revealed}}</b> <span class="muted">shown once; this reveal was logged</span></div>{{end}}
+{{if $C.NationalIDLast4}}<div class="rc-acts"><form method="post" action="/admin/customers/natid/reveal"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$C.ID}}"><button class="ghost">Reveal the ID (logged)</button></form></div>{{end}}{{end}}</section>
+</div>{{end}}
+<section class="panel rc" aria-labelledby="cu-h-h"><header class="ch">{{template "chic" "apartments"}}<h2 id="cu-h-h">Houses</h2></header>
+<div class="tw u-flat"><table class="rs"><thead><tr><th>House number</th><th>Router</th><th>From</th><th>To</th><th></th></tr></thead><tbody>
+{{range $P.Tenancies}}{{$a := acctOf $P.Accounts .AccountID}}<tr><td class="who"><a href="/admin/accounts/view?code={{$a.Code}}"><b>{{acctWhere $a}}</b></a></td><td data-label="Router">{{index $d.Data.SiteOf $a.SiteID}}</td><td data-label="From">{{eatd .MoveIn}}</td><td data-label="To">{{if .MoveOut.IsZero}}<span class="pill active">Current</span>{{else}}{{eatd .MoveOut}}{{end}}</td>
+<td>{{if .MoveOut.IsZero}}<a class="btn ghost sm" href="#d-cu-out-{{.AccountID}}" data-open="d-cu-out-{{.AccountID}}" aria-haspopup="dialog">Move out</a>{{end}}</td></tr>
+{{else}}<tr><td colspan="5" class="muted">Not linked to any house.</td></tr>{{end}}</tbody></table></div></section>
+{{if $P.Equipment}}<section class="panel rc" aria-labelledby="cu-e-h"><header class="ch">{{template "chic" "equipment"}}<h2 id="cu-e-h">Equipment at their houses</h2></header>
+<div class="tw u-flat"><table class="rs"><thead><tr><th>Kind</th><th>Serial</th><th>MAC</th><th>House number</th><th>Status</th></tr></thead><tbody>{{range $P.Equipment}}<tr><td data-label="Kind">{{kindName .Kind}}</td><td data-label="Serial"><a href="/admin/equipment/view?id={{.ID}}">{{if .Serial}}{{.Serial}}{{else}}(no serial){{end}}</a></td><td class="mono" data-label="MAC">{{.MAC}}</td><td data-label="House">{{acctWhere (acctOf $P.Accounts .AccountID)}}</td><td data-label="Status"><span class="pill {{.Status}}">{{label .Status}}</span></td></tr>{{end}}</tbody></table></div></section>{{end}}
+<section class="panel rc" aria-labelledby="cu-p-h"><header class="ch">{{template "chic" "payments"}}<h2 id="cu-p-h">Payments</h2></header>
+<div class="tw u-flat"><table class="rs"><thead><tr><th>Paid at</th><th>Code</th><th>Method</th><th class="n">KES</th><th>House number</th><th>Status</th></tr></thead><tbody>
+{{range $P.Payments}}<tr><td data-label="Paid at">{{eats .PaidAt}}</td><td class="mono" data-label="Code">{{.Key}}</td><td data-label="Method">{{method .Method}}</td><td class="n money" data-label="KES">{{num .AmountKES}}</td><td data-label="House">{{acctWhere (acctOf $P.Accounts .AccountID)}}</td><td data-label="Status"><span class="pill {{.Status}}">{{label .Status}}</span></td></tr>
+{{else}}<tr><td colspan="6" class="muted">No payments yet.</td></tr>{{end}}</tbody></table></div></section>
+<section class="panel rc" aria-labelledby="cu-t-h"><header class="ch">{{template "chic" "clock"}}<h2 id="cu-t-h">History</h2></header>
+<div class="tw u-flat"><table class="rs"><tbody>{{range $P.Timeline}}<tr><td data-label="When">{{eat .Time}}</td><td data-label="Kind"><span class="pill {{if eq .Kind "payment"}}applied{{else if eq .Kind "audit"}}suspended{{else if eq .Kind "note"}}new{{else}}ignored{{end}}">{{label .Kind}}</span></td><td class="u-wrap" data-label="What">{{.Text}}</td></tr>
+{{else}}<tr><td class="muted">Nothing recorded yet.</td></tr>{{end}}</tbody></table></div>
+{{if not .Data.Anon}}<form method="post" action="/admin/customers/note" class="addnote"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$C.ID}}"><label class="sr" for="cu-note">Add a note</label><input id="cu-note" name="text" maxlength="1000" required placeholder="Add a note, e.g. prefers calls after 6 pm"><button class="ghost">Add note</button></form>{{end}}</section>
+{{if not .Data.Anon}}<dialog class="modal dlg" id="d-cu-details" aria-labelledby="d-cu-details-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-cu-details" "T" "Customer details" "S" "")}}
+<form class="f" method="post" action="/admin/customers/save"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$C.ID}}">
 <div class="two"><label class="field">Name<input name="name" value="{{$C.Name}}" required></label><label class="field half">Phone<input name="phone" value="{{$C.Phone}}"></label><label class="field half">Second phone<input name="phone2" value="{{$C.Phone2}}"></label><label class="field half">WhatsApp<input name="whatsapp" value="{{$C.WhatsApp}}"></label><label class="field half">Email<input name="email" value="{{$C.Email}}"></label></div>
 <div class="two"><label class="ck half muted"><input type="checkbox" name="wa_same" value="1"{{if $C.WASamePhone}} checked{{end}}> WhatsApp same as phone</label><label class="ck half muted"><input type="checkbox" name="wa_optout" value="1"{{if $C.WAOptOut}} checked{{end}}> Opted out of WhatsApp</label></div>
-<label class="field">Account note<textarea name="notes" rows="2">{{$C.Notes}}</textarea></label><button>Save details</button></form></div>
-<div class="card"><b>National ID</b>
-{{if not .Data.NatID}}<p class="muted">Not enabled. Set DATA_KEY on the server (openssl rand -base64 32) to store IDs encrypted.</p>
-{{else}}<p class="muted u-my1">Stored encrypted. {{if $C.NationalIDLast4}}On file{{if .Data.SeeID4}}, ending <b>{{$C.NationalIDLast4}}</b>{{end}}.{{else}}None on file.{{end}} Reveals are logged.</p>
-{{if .Data.Revealed}}<div class="note warn">National ID: <b class="u-fs18">{{.Data.Revealed}}</b> <span class="muted">shown once; this reveal was logged</span></div>{{end}}
-<form method="post" action="/admin/customers/natid" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$C.ID}}"><label>{{if $C.NationalIDLast4}}Replace (blank removes){{else}}ID number{{end}}<input name="national_id" autocomplete="off"></label><button>Save</button></form>
-{{if $C.NationalIDLast4}}<form class="f mt-2" method="post" action="/admin/customers/natid/reveal"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$C.ID}}"><button>Reveal the ID (logged)</button></form>{{end}}{{end}}</div>
-{{if and (not .Data.Anon) .Data.Free}}<div class="card"><b>Move into a house</b><form method="post" action="/admin/customers/link" class="mt-2 f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$C.ID}}">
-<label>House<select name="account">{{range .Data.Free}}<option value="{{.ID}}">{{acctWhere .}} ({{.Code}}){{if .CustomerID}} - occupied{{end}}</option>{{end}}</select></label><label class="half">Move-in date<input type="date" name="move_in"></label><button>Link</button></form>
-<p class="muted u-mt2">If the house has a tenant, their tenancy ends on the move-in date.</p></div>{{end}}
-</div>{{end}}
-<h3>Houses</h3>
-<div class="tw"><table><tr><th>House number</th><th>Router</th><th>From</th><th>To</th><th></th></tr>
-{{range $P.Tenancies}}{{$a := acctOf $P.Accounts .AccountID}}<tr><td><a href="/admin/accounts/view?code={{$a.Code}}"><b>{{acctWhere $a}}</b></a></td><td>{{index $d.Data.SiteOf $a.SiteID}}</td><td>{{day .MoveIn}}</td><td>{{if .MoveOut.IsZero}}<span class="pill active">Current</span>{{else}}{{day .MoveOut}}{{end}}</td>
-<td class="ufm">{{if .MoveOut.IsZero}}<form method="post" action="/admin/customers/moveout" class="f"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="account" value="{{.AccountID}}"><input type="hidden" name="next" value="/admin/customers/view?id={{$C.ID}}"><input type="date" name="move_out" aria-label="move-out date"><button>Move out</button></form>{{end}}</td></tr>
-{{else}}<tr><td colspan="5">Not linked to any house.</td></tr>{{end}}</table></div>
-{{if $P.Equipment}}<h3>Equipment at their houses</h3><div class="tw"><table><tr><th>Kind</th><th>Serial</th><th>MAC</th><th>House number</th><th>Status</th></tr>{{range $P.Equipment}}<tr><td>{{kindName .Kind}}</td><td><a href="/admin/equipment/view?id={{.ID}}">{{if .Serial}}{{.Serial}}{{else}}(no serial){{end}}</a></td><td>{{.MAC}}</td><td>{{acctWhere (acctOf $P.Accounts .AccountID)}}</td><td><span class="pill {{.Status}}">{{label .Status}}</span></td></tr>{{end}}</table></div>{{end}}
-<h3>Payments</h3>
-<div class="tw"><table><tr><th>Paid (EAT)</th><th>Code</th><th>Method</th><th class="n">KES</th><th>House number</th><th>Status</th></tr>
-{{range $P.Payments}}<tr><td>{{eats .PaidAt}}</td><td>{{.Key}}</td><td>{{method .Method}}</td><td class="n money">{{num .AmountKES}}</td><td>{{acctWhere (acctOf $P.Accounts .AccountID)}}</td><td><span class="pill {{.Status}}">{{label .Status}}</span></td></tr>
-{{else}}<tr><td colspan="6">No payments yet.</td></tr>{{end}}</table></div>
-<h3>History</h3>
-{{if not .Data.Anon}}<form method="post" action="/admin/customers/note" class="mb-2 f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$C.ID}}"><label>Add a note<input name="text" maxlength="1000" required></label><button>Add note</button></form>{{end}}
-<div class="tw"><table>{{range $P.Timeline}}<tr><td>{{eat .Time}}</td><td><span class="pill {{if eq .Kind "payment"}}applied{{else if eq .Kind "audit"}}suspended{{else if eq .Kind "note"}}new{{else}}ignored{{end}}">{{label .Kind}}</span></td><td class="u-wrap">{{.Text}}</td></tr>
-{{else}}<tr><td>Nothing recorded yet.</td></tr>{{end}}</table></div>
-{{if not .Data.Anon}}<div class="card danger"><b class="bad">Anonymise (privacy request)</b><p class="muted u-my1">Removes name, contacts, ID and notes, and vacates their houses. Payments stay in the ledger. Type the customer's name to confirm.</p>
-<form method="post" action="/admin/customers/anonymize" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$C.ID}}"><input name="confirm" placeholder="{{$C.Name}}" required autocomplete="off"><button>Anonymise</button></form></div>{{end}}
+<label class="field">Account note<textarea name="notes" rows="2">{{$C.Notes}}</textarea></label>{{template "dlg_foot" (dict "B" "Save details")}}</form></div></dialog>
+{{if .Data.NatID}}<dialog class="modal dlg" id="d-cu-natid" aria-labelledby="d-cu-natid-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-cu-natid" "T" "National ID" "S" "Stored encrypted; only the last four digits show.")}}
+<form method="post" action="/admin/customers/natid" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$C.ID}}"><label>{{if $C.NationalIDLast4}}Replace (blank removes){{else}}ID number{{end}}<input name="national_id" autocomplete="off"></label>{{template "dlg_foot" (dict "B" "Save")}}</form></div></dialog>{{end}}
+{{if .Data.Free}}<dialog class="modal dlg" id="d-cu-link" aria-labelledby="d-cu-link-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-cu-link" "T" "Move into a house" "S" "")}}
+<form method="post" action="/admin/customers/link" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$C.ID}}">
+<label>House<select name="account">{{range .Data.Free}}<option value="{{.ID}}">{{acctWhere .}} ({{.Code}}){{if .CustomerID}} - occupied{{end}}</option>{{end}}</select></label><label class="half">Move-in date<input type="date" name="move_in"></label><p class="muted">If the house has a tenant, their tenancy ends on the move-in date.</p>{{template "dlg_foot" (dict "B" "Link")}}</form></div></dialog>{{end}}
+<dialog class="modal dlg" id="d-cu-anon" aria-labelledby="d-cu-anon-t"><div class="mcard danger">{{template "dlg_head" (dict "ID" "d-cu-anon" "T" "Anonymise (privacy request)" "S" "Removes name, contacts, ID and notes, and vacates their houses. Payments stay in the ledger. Type the customer's name to confirm.")}}
+<form method="post" action="/admin/customers/anonymize" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$C.ID}}"><input name="confirm" placeholder="{{$C.Name}}" required autocomplete="off">{{template "dlg_foot" (dict "B" "Anonymise" "Danger" true)}}</form></div></dialog>{{end}}
+{{range $P.Tenancies}}{{if .MoveOut.IsZero}}<dialog class="modal dlg" id="d-cu-out-{{.AccountID}}" aria-labelledby="d-cu-out-{{.AccountID}}-t"><div class="mcard">{{template "dlg_head" (dict "ID" (printf "d-cu-out-%s" .AccountID) "T" (printf "Move out of %s" (acctWhere (acctOf $P.Accounts .AccountID))) "S" "Ends the tenancy on the move-out date.")}}
+<form method="post" action="/admin/customers/moveout" class="f"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="account" value="{{.AccountID}}"><input type="hidden" name="next" value="/admin/customers/view?id={{$C.ID}}"><label class="field">Move-out date<input type="date" name="move_out" aria-label="move-out date"></label>{{template "dlg_foot" (dict "B" "Move out")}}</form></div></dialog>{{end}}{{end}}
 {{template "afoot" .}}{{end}}
 
 {{define "eq_filters"}}<form method="get" action="/admin/equipment" class="filter"><input type="hidden" name="tab" value="{{.Tab}}"><label>Find<input type="search" name="q" value="{{.D.Data.Q}}" placeholder="{{.Hint}}"></label>
@@ -83,12 +103,14 @@
 <td data-label="Status"><span class="pill {{.E.Status}}">{{label (eqStat .E.Status)}}</span></td>
 <td data-label="TR-069">{{if .TR069}}{{if .CheckIn.IsZero}}never{{else}}{{eat .CheckIn}}{{end}}{{if .Held}} <span class="pill suspended">Held back</span>{{end}}{{else}}<span class="muted">not reporting</span>{{end}}</td></tr>{{end}}</tbody></table></div>
 {{else}}{{template "empty" (dict "Title" "No ONU matches." "Text" "Add an ONU or import a list. New ONUs start in stock.")}}{{end}}
-{{if .CanWrite}}<div class="deck" id="add">
-<div class="card"><b>Add an ONU</b><form method="post" action="/admin/equipment/save" class="mt-2 f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="next" value="/admin/equipment?tab=onu"><input type="hidden" name="kind" value="ont">{{template "sitepick" .}}
-<label class="half">Serial<input name="serial" value="{{.Data.AddSerial}}"></label><label class="half">GPON serial<input name="gpon_serial" placeholder="if different"></label><label class="half">WAN MAC<input name="mac" placeholder="AA:BB:CC:DD:EE:FF"></label><label class="half">Model<input name="model" value="{{.Data.AddModel}}"></label><button>Add ONU</button></form>
-<p class="muted u-mt2">Starts in stock. Use the WAN MAC the router sees; the label MAC is often the LAN MAC. Open the ONU to set its OLT and PON port.</p></div>
-<div class="card"><b>Import a list (CSV)</b><p class="muted u-my1">One item per line: <code>kind,serial,mac,model[,gpon serial]</code>, with kind onu, switch, ap, splitter, ups ... A serial already in the register is skipped.</p>
-<form method="post" action="/admin/equipment/import" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="next" value="/admin/equipment?tab=onu"><textarea name="lines" rows="4" placeholder="e.g. onu,ZTEG12345678,AA:BB:CC:DD:EE:01,F601"></textarea><button>Import</button></form></div></div>{{end}}
+{{if .CanWrite}}{{/* adding and importing are dialogs, opened from the header's Add ONU and Import a list (#add, #import) */}}
+<dialog class="modal dlg" id="add" aria-labelledby="add-t"><div class="mcard">{{template "dlg_head" (dict "ID" "add" "T" "Add an ONU" "S" "Starts in stock. Use the WAN MAC the router sees; the label MAC is often the LAN MAC. Open the ONU to set its OLT and PON port.")}}
+<form method="post" action="/admin/equipment/save" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="next" value="/admin/equipment?tab=onu"><input type="hidden" name="kind" value="ont">{{template "sitepick" .}}
+<label class="half">Serial<input name="serial" value="{{.Data.AddSerial}}"></label><label class="half">GPON serial<input name="gpon_serial" placeholder="if different"></label><label class="half">WAN MAC<input name="mac" placeholder="AA:BB:CC:DD:EE:FF"></label><label class="half">Model<input name="model" value="{{.Data.AddModel}}"></label>{{template "dlg_foot" (dict "B" "Add ONU")}}</form></div></dialog>
+<dialog class="modal dlg" id="import" aria-labelledby="import-t"><div class="mcard">{{template "dlg_head" (dict "ID" "import" "T" "Import a list (CSV)" "S" "")}}
+<p class="muted u-my1">One item per line: <code>kind,serial,mac,model[,gpon serial]</code>, with kind onu, switch, ap, splitter, ups ... A serial already in the register is skipped.</p>
+<form method="post" action="/admin/equipment/import" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="next" value="/admin/equipment?tab=onu"><textarea name="lines" rows="4" placeholder="e.g. onu,ZTEG12345678,AA:BB:CC:DD:EE:01,F601"></textarea>{{template "dlg_foot" (dict "B" "Import")}}</form></div></dialog>
+{{if .Data.AddSerial}}<span hidden data-autoopen="add"></span>{{end}}{{end}}
 {{template "afoot" .}}{{end}}
 
 {{define "admin_equipment_other"}}{{template "ahead" .}}{{template "eq_tabs" .}}{{$d := .}}
@@ -97,39 +119,64 @@
 {{range .Data.Rows}}<tr>{{if $d.Data.ShowSite}}<td data-label="Router">{{.Site}}</td>{{end}}<td data-label="Kind">{{kindName .E.Kind}}</td><td class="who"><a href="/admin/equipment/view?id={{.E.ID}}"><b>{{if .E.Serial}}{{.E.Serial}}{{else}}(no serial){{end}}</b></a></td><td class="mono" data-label="MAC">{{.E.MAC}}</td><td data-label="Model">{{.E.Model}}</td><td data-label="Status"><span class="pill {{.E.Status}}">{{label (eqStat .E.Status)}}</span></td>
 <td data-label="Installed at" class="wrap">{{if .A.Code}}<a href="/admin/accounts/view?code={{.A.Code}}">{{acctWhere .A}}</a>{{else if .Site}}{{.Site}}{{end}}</td></tr>{{end}}</tbody></table></div>
 {{else}}{{template "empty" (dict "Title" "No other equipment matches." "Text" "Switches, access points, splitters, UPS units and anything else that is not an OLT or an ONU are kept here.")}}{{end}}
-{{if .CanWrite}}<div class="deck" id="add">
-<div class="card"><b>Add an item</b><form method="post" action="/admin/equipment/save" class="mt-2 f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="next" value="/admin/equipment?tab=other">{{template "sitepick" .}}
-<label class="half">Kind<select name="kind">{{range .Data.Kinds}}<option>{{.}}</option>{{end}}</select></label><label class="half">Serial<input name="serial"></label><label class="half">MAC<input name="mac" placeholder="AA:BB:CC:DD:EE:FF"></label><label class="half">Model<input name="model"></label><button>Add item</button></form>
-<p class="muted u-mt2">A router, switch or splitter added to a router is installed there. OLTs and ONUs have their own tabs.</p></div>
-<div class="card"><b>Import a list</b><p class="muted u-my1">Lists of any equipment are imported in one place: the <a href="/admin/equipment?tab=onu#add">ONU tab</a>.</p></div></div>{{end}}
+{{if .CanWrite}}{{/* adding is a dialog, opened from the header's Add item (#add); lists are imported on the ONU tab */}}
+<dialog class="modal dlg" id="add" aria-labelledby="add-t"><div class="mcard">{{template "dlg_head" (dict "ID" "add" "T" "Add an item" "S" "A router, switch or splitter added to a router is installed there. OLTs and ONUs have their own tabs.")}}
+<form method="post" action="/admin/equipment/save" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="next" value="/admin/equipment?tab=other">{{template "sitepick" .}}
+<label class="half">Kind<select name="kind">{{range .Data.Kinds}}<option>{{.}}</option>{{end}}</select></label><label class="half">Serial<input name="serial"></label><label class="half">MAC<input name="mac" placeholder="AA:BB:CC:DD:EE:FF"></label><label class="half">Model<input name="model"></label>{{template "dlg_foot" (dict "B" "Add item")}}</form></div></dialog>{{end}}
 {{template "afoot" .}}{{end}}
 
 {{define "admin_equipment_view"}}{{template "ahead" .}}{{$E := .Data.E}}{{$d := .}}
-<h2 class="ttl-h">{{kindName $E.Kind}} {{if $E.Serial}}{{$E.Serial}}{{else}}<span class="muted">(no serial)</span>{{end}} <span class="pill {{$E.Status}}">{{label $E.Status}}</span></h2>
-<p><a class="back" href="/admin/equipment?tab={{.Data.BackTab}}">Back to the list</a></p>
-<div class="tiles"><div class="tile">Installed at<b class="u-big">{{if .Data.Acct.Code}}<a href="/admin/accounts/view?code={{.Data.Acct.Code}}">{{acctWhere .Data.Acct}}</a>{{else if .Data.SiteName}}{{.Data.SiteName}}{{else}}not installed{{end}}</b>{{if .Data.Cust.Name}}<small><a href="/admin/customers/view?id={{.Data.Cust.ID}}">{{.Data.Cust.Name}}</a></small>{{end}}</div>
-<div class="tile">Installed since<b class="u-big">{{if $E.InstalledAt.IsZero}}-{{else}}{{day $E.InstalledAt}}{{end}}</b></div></div>
+{{/* read first: the item's values as cards. Its details form saves every field at once, so the cards that show
+     those fields open the same side panel. Installing, removing and the status change are dialogs. */}}
+<div class="ptl"><div class="ptl-t"><div class="ptl-h"><p class="ptl-n" aria-hidden="true">{{kindName $E.Kind}} {{if $E.Serial}}{{$E.Serial}}{{else}}(no serial){{end}}</p><span class="pill {{$E.Status}}">{{label $E.Status}}</span></div>
+<p class="ptl-s"><span><a href="/admin/equipment?tab={{.Data.BackTab}}">Back to the list</a></span>{{if $E.Model}}<span>&middot; {{$E.Model}}</span>{{end}}</p></div>
+<div class="abar">{{if $E.AccountID}}<a class="btn ghost danger-text" href="#d-eq-remove" data-open="d-eq-remove" aria-haspopup="dialog">Remove from the house</a>{{else}}<a class="btn" href="#d-eq-install" data-open="d-eq-install" aria-haspopup="dialog">Install at a house</a><a class="btn ghost" href="#d-eq-status" data-open="d-eq-status" aria-haspopup="dialog">Update status</a>{{end}}</div></div>
 <div class="deck">
-<div class="card"><b>Details</b><form class="f mt-2" method="post" action="/admin/equipment/save"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}">
+<section class="panel rc" aria-labelledby="eq-at-h"><header class="ch">{{template "chic" "apartments"}}<h2 id="eq-at-h">Installed</h2></header>
+<dl class="kv"><div><dt>At</dt><dd>{{if .Data.Acct.Code}}<a href="/admin/accounts/view?code={{.Data.Acct.Code}}">{{acctWhere .Data.Acct}}</a>{{else if .Data.SiteName}}{{.Data.SiteName}}{{else}}<span class="muted">not installed</span>{{end}}</dd></div>
+{{if .Data.Cust.Name}}<div><dt>Customer</dt><dd><a href="/admin/customers/view?id={{.Data.Cust.ID}}">{{.Data.Cust.Name}}</a></dd></div>{{end}}
+<div><dt>Since</dt><dd>{{if $E.InstalledAt.IsZero}}<span class="muted">-</span>{{else}}{{eatd $E.InstalledAt}}{{end}}</dd></div></dl></section>
+<section class="panel rc" aria-labelledby="eq-d-h">{{template "set_ch" (dict "ID" "eq-d" "I" "equipment" "T" "Details" "E" "d-eq-edit")}}
+<dl class="kv"><div><dt>Kind</dt><dd>{{kindName $E.Kind}}</dd></div>
+<div><dt>Serial</dt><dd>{{if $E.Serial}}<span class="mono">{{$E.Serial}}</span>{{else}}<span class="muted">none</span>{{end}}</dd></div>
+{{if eq $E.Kind "ont"}}<div><dt>GPON serial</dt><dd>{{if $E.GPONSerial}}<span class="mono">{{$E.GPONSerial}}</span>{{else}}<span class="muted">same as the serial</span>{{end}}</dd></div>
+{{if $E.TR069Serial}}<div><dt>TR-069 serial</dt><dd class="mono">{{$E.TR069Serial}}</dd></div>{{end}}{{end}}
+<div><dt>MAC</dt><dd>{{if $E.MAC}}<span class="mono">{{$E.MAC}}</span>{{else}}<span class="muted">none</span>{{end}}</dd></div>
+<div><dt>Model</dt><dd>{{if $E.Model}}{{$E.Model}}{{else}}<span class="muted">not recorded</span>{{end}}</dd></div>
+<div><dt>Firmware</dt><dd>{{if $E.Firmware}}{{$E.Firmware}}{{else}}<span class="muted">not recorded</span>{{end}}</dd></div>
+{{if and (not $E.AccountID) (not $E.OLTID)}}<div><dt>Router</dt><dd>{{if .Data.SiteName}}{{.Data.SiteName}}{{else}}<span class="muted">none</span>{{end}}</dd></div>{{end}}</dl></section>
+{{if eq $E.Kind "ont"}}<section class="panel rc" aria-labelledby="eq-pl-h">{{template "set_ch" (dict "ID" "eq-pl" "I" "network" "T" "OLT and PON port" "E" "d-eq-edit")}}
+<dl class="kv"><div><dt>OLT</dt><dd>{{if $E.OLTID}}{{$on := ""}}{{range .Data.OLTs}}{{if eq .ID $E.OLTID}}{{$on = .Name}}{{end}}{{end}}<a href="/admin/olts/view?id={{$E.OLTID}}">{{if $on}}{{$on}}{{else}}OLT{{end}}</a>{{else}}<span class="muted">not set</span>{{end}}</dd></div>
+<div><dt>PON port</dt><dd>{{if $E.PONPort}}{{$E.PONPort}}{{else}}<span class="muted">not set</span>{{end}}</dd></div></dl>
+{{with .Data.Place}}{{range .Warnings}}<p class="eqwarn note warn rc-note" role="note">{{.}}</p>{{end}}{{end}}</section>{{end}}
+<section class="panel rc" aria-labelledby="eq-n-h">{{template "set_ch" (dict "ID" "eq-n" "I" "messages" "T" "Notes" "E" "d-eq-edit")}}
+{{if $E.Notes}}<p class="rc-note pre">{{$E.Notes}}</p>{{else}}<p class="muted rc-note">No notes.</p>{{end}}</section>
+<section class="panel rc wide" aria-labelledby="eq-h-h"><header class="ch">{{template "chic" "clock"}}<h2 id="eq-h-h">History</h2></header>
+<div class="tw u-flat"><table class="rs"><thead><tr><th>When</th><th>What</th><th>Status</th><th>House</th><th>Note</th></tr></thead><tbody>
+{{range .Data.Hist}}<tr><td data-label="When">{{eat .Ev.Time}}</td><td data-label="What">{{.Ev.Kind}}</td><td data-label="Status">{{if and .Ev.FromStatus (ne .Ev.FromStatus .Ev.ToStatus)}}{{eqStat .Ev.FromStatus}} to {{end}}{{eqStat .Ev.ToStatus}}</td><td class="wrap" data-label="House">{{if .A.Code}}<a href="/admin/accounts/view?code={{.A.Code}}">{{acctWhere .A}}</a>{{end}}</td><td class="u-wrap" data-label="Note">{{.Ev.Note}}</td></tr>
+{{else}}<tr><td colspan="5" class="muted">No history yet.</td></tr>{{end}}</tbody></table></div>
+<form method="post" action="/admin/equipment/note" class="addnote"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><label class="sr" for="eq-note">Add a note</label><input id="eq-note" name="text" maxlength="300" required placeholder="Add a note, e.g. reset and tested"><button class="ghost">Add note</button></form></section>
+</div>
+<dialog class="sheet dlg" id="d-eq-edit" aria-labelledby="d-eq-edit-t"><div class="mcard">
+<header class="dh sh-h"><div><h2 id="d-eq-edit-t">Edit the {{kindName $E.Kind}}</h2><p>Saved together: kind, serials, MAC, model, firmware{{if eq $E.Kind "ont"}}, OLT and PON port{{end}} and notes.</p></div><a class="btn ghost sm" href="#main" data-close>Close</a></header>
+<form class="setf sheetf" method="post" action="/admin/equipment/save"><div class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}">
 <div class="row"><label class="half">Kind<select name="kind">{{range .Data.Kinds}}<option value="{{.}}"{{if eq . $E.Kind}} selected{{end}}>{{kindName .}}</option>{{end}}</select></label><label class="half">Serial<input name="serial" value="{{$E.Serial}}"></label>{{if eq $E.Kind "ont"}}<label>GPON serial<input name="gpon_serial" value="{{$E.GPONSerial}}"></label>{{if .IsOwner}}<label title="The serial the box reports over TR-069 when it is neither of the two above (V-SOL V2804N-Z: 12345 + label MAC)">TR-069 serial<input name="tr069_serial" value="{{$E.TR069Serial}}" placeholder="only if the ONU reports another"></label><label>Your password (to change it)<input name="current_password" type="password" autocomplete="current-password"></label>{{else if $E.TR069Serial}}<label>TR-069 serial<input value="{{$E.TR069Serial}}" disabled></label>{{end}}{{end}}<label>MAC<input name="mac" value="{{$E.MAC}}"></label></div>
 <div class="row"><label class="half">Model<input name="model" value="{{$E.Model}}"></label><label class="half">Firmware<input name="firmware" value="{{$E.Firmware}}"></label>
 {{if and (not $E.AccountID) (not $E.OLTID)}}<label>Router<select name="site"><option value="">none</option>{{range .Data.Sites}}<option value="{{.ID}}"{{if eq .ID $E.SiteID}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>{{end}}</div>
 {{if eq $E.Kind "ont"}}<input type="hidden" name="placement" value="1"><div class="row"><label class="half">OLT<select name="olt"><option value="">not set</option>{{range .Data.OLTs}}<option value="{{.ID}}"{{if eq .ID $E.OLTID}} selected{{end}}>{{.Name}}{{if .Model}} ({{.Model}}){{end}}</option>{{end}}</select></label><label class="half">PON port<input name="pon_port" type="number" min="0" max="{{.Data.PONMax}}" value="{{if $E.PONPort}}{{$E.PONPort}}{{end}}"></label></div>
 {{with .Data.Place}}{{range .Warnings}}<span class="eqwarn note warn u-mt2" role="note">{{.}}</span>{{end}}{{end}}{{end}}
-<label>Notes<textarea name="notes" rows="2">{{$E.Notes}}</textarea></label><button>Save</button></form></div>
-<div class="card"><b>Install / return</b>
-{{if $E.AccountID}}<form method="post" action="/admin/equipment/return" class="mt-2 f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}">
-<label>Take out of service as<select name="status"><option value="returned">returned by the customer</option><option value="in_stock">back in stock</option><option value="faulty">faulty</option><option value="retired">retired</option></select></label><label>Note<input name="note"></label><button class="danger">Remove from the house</button></form>
-{{else}}<form method="post" action="/admin/equipment/assign" class="mt-2 f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}">
+<label>Notes<textarea name="notes" rows="2">{{$E.Notes}}</textarea></label></div>
+<div class="dfoot sheet-foot"><a class="btn ghost" href="#main" data-close>Cancel</a><button>Save</button></div></form></div></dialog>
+{{if $E.AccountID}}<dialog class="modal dlg" id="d-eq-remove" aria-labelledby="d-eq-remove-t"><div class="mcard danger">{{template "dlg_head" (dict "ID" "d-eq-remove" "T" "Remove from the house" "S" "Takes it out of service at the house.")}}
+<form method="post" action="/admin/equipment/return" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}">
+<label>Take out of service as<select name="status"><option value="returned">returned by the customer</option><option value="in_stock">back in stock</option><option value="faulty">faulty</option><option value="retired">retired</option></select></label><label>Note<input name="note"></label>{{template "dlg_foot" (dict "B" "Remove from the house" "Danger" true)}}</form></div></dialog>
+{{else}}<dialog class="modal dlg" id="d-eq-install" aria-labelledby="d-eq-install-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-eq-install" "T" "Install at a house" "S" "")}}
+<form method="post" action="/admin/equipment/assign" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}">
 <label>Install at house<select name="account" required><option value="">choose a house</option>{{range .Data.AcctGroups}}<optgroup label="{{.Apt}}">{{range .Accts}}<option value="{{.ID}}">{{house .Unit}} ({{.Code}}){{if .Tenant}} &middot; {{.Tenant}}{{end}}</option>{{end}}</optgroup>{{end}}</select><span class="hint">{{if .Data.AcctFiltered}}Only houses in the apartments this ONU's PON port serves.{{else if eq $E.Kind "ont"}}This ONU is not on a PON yet, so every house is listed.{{end}}</span></label>
-{{if and (eq $E.Kind "ont") $E.MAC}}<label class="ck muted"><input type="checkbox" name="use_mac" value="1"> use its MAC as the house's ONU MAC</label>{{end}}<button>Install</button></form>
-<form method="post" action="/admin/equipment/return" class="mt-3 f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}">
-<label>Mark as<select name="status" required><option value="" selected disabled>choose a status</option><option value="returned">returned</option><option value="faulty">faulty</option><option value="in_stock">in stock (only after it was reset)</option><option value="retired">retired</option></select></label><label>Note<input name="note"></label><button>Update status</button></form>{{end}}</div></div>
-<h3>History</h3>
-<form method="post" action="/admin/equipment/note" class="mb-2 f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><label>Add a note<input name="text" maxlength="300" required></label><button>Add note</button></form>
-<div class="tw"><table><tr><th>When (EAT)</th><th>What</th><th>Status</th><th>House</th><th>Note</th></tr>
-{{range .Data.Hist}}<tr><td>{{eat .Ev.Time}}</td><td>{{.Ev.Kind}}</td><td>{{if and .Ev.FromStatus (ne .Ev.FromStatus .Ev.ToStatus)}}{{eqStat .Ev.FromStatus}} to {{end}}{{eqStat .Ev.ToStatus}}</td><td class="wrap">{{if .A.Code}}<a href="/admin/accounts/view?code={{.A.Code}}">{{acctWhere .A}}</a>{{end}}</td><td class="u-wrap">{{.Ev.Note}}</td></tr>
-{{else}}<tr><td colspan="5">No history yet.</td></tr>{{end}}</table></div>
+{{if and (eq $E.Kind "ont") $E.MAC}}<label class="ck muted"><input type="checkbox" name="use_mac" value="1"> use its MAC as the house's ONU MAC</label>{{end}}{{template "dlg_foot" (dict "B" "Install")}}</form></div></dialog>
+<dialog class="modal dlg" id="d-eq-status" aria-labelledby="d-eq-status-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-eq-status" "T" "Update the status" "S" "In stock only after it was reset.")}}
+<form method="post" action="/admin/equipment/return" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}">
+<label>Mark as<select name="status" required><option value="" selected disabled>choose a status</option><option value="returned">returned</option><option value="faulty">faulty</option><option value="in_stock">in stock (only after it was reset)</option><option value="retired">retired</option></select></label><label>Note<input name="note"></label>{{template "dlg_foot" (dict "B" "Update status")}}</form></div></dialog>{{end}}
 {{template "afoot" .}}{{end}}
 
 {{/* acct_dialogs: every form of the subscriber page, each in a dialog opened from the title row, the More menu or a
