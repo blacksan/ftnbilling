@@ -26,14 +26,12 @@ type ovStep struct {
 	Done                    bool
 }
 
-type ovFeed struct{ Time, Kind, Text, Href, Amt, Rest string }
-
-// feedAmount splits "KES 1,500 from A2" into the amount (drawn in gold) and the rest.
+// feedAmount splits "KES 1,500 from A2" into the amount (drawn in gold) and the rest (overview_bento.go).
 var feedAmount = regexp.MustCompile(`^(KES [0-9,]+)(.*)$`)
 
 type ovNext struct {
-	Text, Href string
-	Count      int
+	Text, Href, Icon string
+	Count            int
 }
 
 type ovRenewal struct{ Code, Flat, Tenant, Router, Expires, Left, Package string }
@@ -49,11 +47,9 @@ type overview struct {
 	Done, Total, Pct                int
 	Steps                           []ovStep
 	Today, Yesterday, Month         int
-	Spark                           template.HTML
 	Active, TotalAccts, Online      int
 	RoutersTotal, RoutersOnline     int
 	Unmatched                       int
-	Feed                            []ovFeed
 	Next                            []ovNext
 	Renewals                        []ovRenewal
 	Busiest                         []ovBusy
@@ -65,6 +61,8 @@ type overview struct {
 	RouterNames                     map[string]string
 	AnyRouter, AnyRunnable, Pending bool
 	Money, Network                  []ovChart // overview_charts.go
+	B                               bento     // overview_bento.go: the Today cards
+	Views                           []ovView
 }
 
 // adminDashboard draws billing.Overview (the same answer as GET /api/v1/overview)
@@ -83,45 +81,18 @@ func (s *Server) adminDashboard(w http.ResponseWriter, r *http.Request) {
 		Active: ov.Active, Online: ov.OnlineNow, RoutersTotal: ov.Routers.Total, RoutersOnline: ov.Routers.Online,
 		AtRisk: ov.Health.AtRisk, Churned: ov.Health.Churned, Expiring7: ov.Health.Expiring7d,
 		Done: ov.Setup.Done, Total: ov.Setup.Total, Pct: ov.Setup.Pct}
-	spark := make([]float64, len(ov.Revenue.Spark7d))
-	paid := false
-	for i, v := range ov.Revenue.Spark7d {
-		spark[i] = float64(v)
-		paid = paid || v != 0
-	}
-	// A week with no money draws nothing: a flat line on the card reads as a stray rule.
-	if paid {
-		o.Spark = chart.Spark(spark, 120, 32, "Revenue, last 7 days")
-	}
 	modal := map[string]string{"router_joined": "addrouter", "first_customer": "addcustomer"}
 	for _, st := range ov.Setup.Steps {
 		o.Steps = append(o.Steps, ovStep{Key: st.Key, Title: st.Title, Href: st.Href, Modal: modal[st.Key], Done: st.Done})
 	}
 	for _, n := range ov.Next {
-		o.Next = append(o.Next, ovNext{Text: n.Text, Href: n.Href, Count: n.Count})
+		ic := ovNextIcon[n.Kind]
+		if ic == "" {
+			ic = "warn"
+		}
+		o.Next = append(o.Next, ovNext{Text: n.Text, Href: n.Href, Icon: ic, Count: n.Count})
 		if n.Kind == "unmatched_payments" {
 			o.Unmatched = n.Count
-		}
-	}
-	for _, f := range ov.Today {
-		item := ovFeed{Kind: f.Kind, Text: f.Text}
-		if m := feedAmount.FindStringSubmatch(f.Text); m != nil {
-			item.Amt, item.Rest = m[1], m[2]
-		}
-		if t, err := time.Parse(time.RFC3339, f.Time); err == nil {
-			item.Time = t.In(billing.EAT).Format("15:04")
-		}
-		switch {
-		case f.Kind == "unmatched":
-			item.Href = "/admin/unmatched"
-		case f.Kind == "payment":
-			item.Href = "/admin/payments"
-		case f.AccountID != "":
-			item.Href = s.accountURL(f.AccountID)
-		}
-		o.Feed = append(o.Feed, item)
-		if len(o.Feed) >= 8 {
-			break
 		}
 	}
 	for i, rn := range ov.Renewals48h {
@@ -169,7 +140,10 @@ func (s *Server) adminDashboard(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	})
-	o.Money, o.Network = s.moneyCharts(sc, now), s.networkCharts(sc, now)
+	md := s.moneyData(sc, now)
+	o.Money, o.Network = s.moneyCharts(md), s.networkCharts(sc, now)
+	o.B = s.buildBento(sc, now, ov, md, &o)
+	o.B.View, o.Views = ovViewOf(r.URL.Query().Get("view")), ovViews
 	p.Data["O"] = &o
 	s.render(w, "admin_dashboard", p)
 }

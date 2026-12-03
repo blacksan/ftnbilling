@@ -26,8 +26,16 @@ type ovChart struct {
 
 func kesText(n int) string { return "KES " + chart.Grouped(float64(n)) }
 
-// moneyCharts draws the Money group.
-func (s *Server) moneyCharts(sc scope, now time.Time) []ovChart {
+// ovMoney is what the Money group and the Today cards read from the payments and accounts in scope.
+type ovMoney struct {
+	M        billing.Money
+	PkgName  map[string]string
+	Pays     []store.Payment // in scope, every status
+	TodayPay int             // payments counted as revenue today (EAT)
+}
+
+// moneyData reads the payments and accounts in scope once and adds them up with billing.MoneySeries.
+func (s *Server) moneyData(sc scope, now time.Time) ovMoney {
 	var pays []store.Payment
 	var accts []store.Account
 	pkgName := map[string]string{}
@@ -51,7 +59,28 @@ func (s *Server) moneyCharts(sc scope, now time.Time) []ovChart {
 			pkgName[id] = p.Name
 		}
 	})
-	m := billing.MoneySeries(pays, accts, now)
+	day := now.In(billing.EAT)
+	dayStart := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, billing.EAT)
+	n := 0
+	for _, p := range pays {
+		if billing.CountsAsRevenueAt(p, now) && !p.PaidAt.Before(dayStart) && p.PaidAt.Before(dayStart.AddDate(0, 0, 1)) {
+			n++
+		}
+	}
+	return ovMoney{M: billing.MoneySeries(pays, accts, now), PkgName: pkgName, Pays: pays, TodayPay: n}
+}
+
+// planName names a plan id for the money charts ("No plan" for a payment without one).
+func (o ovMoney) planName(k string) string {
+	if n := o.PkgName[k]; n != "" {
+		return n
+	}
+	return "No plan"
+}
+
+// moneyCharts draws the Money group.
+func (s *Server) moneyCharts(md ovMoney) []ovChart {
+	m := md.M
 	var out []ovChart
 	if m.AnyRevenue {
 		var days []chart.VBar
@@ -68,12 +97,7 @@ func (s *Server) moneyCharts(sc scope, now time.Time) []ovChart {
 		out = append(out, ovChart{Title: "Revenue per month", Sub: "last 12 months", Chart: chart.BarsVUnit(months, 560, 190, "Revenue per month over the last 12 months, KES", "KES")})
 	}
 	if len(m.ByPlan) > 0 {
-		out = append(out, ovChart{Title: "Revenue by plan", Sub: "last 30 days", Chart: chart.BarsH(mixRows(m.ByPlan, func(k string) string {
-			if n := pkgName[k]; n != "" {
-				return n
-			}
-			return "No plan"
-		}), chart.ColGold, "")})
+		out = append(out, ovChart{Title: "Revenue by plan", Sub: "last 30 days", Chart: chart.BarsH(mixRows(m.ByPlan, md.planName), chart.ColGold, "")})
 	}
 	if len(m.ByMethod) > 0 {
 		out = append(out, ovChart{Title: "Revenue by payment method", Sub: "last 30 days", Chart: chart.BarsH(mixRows(m.ByMethod, payMethodName), chart.ColGold, "")})

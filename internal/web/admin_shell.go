@@ -103,6 +103,7 @@ type adminPage struct {
 	CanWrite           bool            // owner or operator: the add and edit buttons show
 	Pkgs               []store.Package // enabled plans, for the Add customer form
 	Initial            string          // avatar letter
+	UserName           string          // the account chip: the user as a name ("Brian")
 	Version            string
 }
 
@@ -137,6 +138,9 @@ func (s *Server) page(r *http.Request, active string) adminPage {
 	p.IsOwner = p.Role == store.RoleOwner
 	p.CanWrite = p.Role == store.RoleOwner || p.Role == store.RoleOperator
 	p.Initial = initialOf(p.User)
+	if p.UserName = titleName(p.User); p.UserName == "" {
+		p.UserName = p.User
+	}
 	if p.CanWrite {
 		rd := sites.ApplyDefaults(s.cfg, store.Site{Mode: store.SiteModeWG})
 		p.Data["RouterDefaults"] = rd

@@ -16,8 +16,8 @@ func TestOverviewChartGroupsAndAvailabilityPanels(t *testing.T) {
 	a := r.joined(t, "Alpha Court", "10.99.0.2", true)
 	r.joined(t, "Beta Heights", "10.99.0.3", false)
 	page := body(t, r.admin("GET", "/admin", nil))
-	if strings.Contains(page, `data-ov="money"`) {
-		t.Error("Money group without any payment")
+	if strings.Contains(page, "<h2>Revenue per day</h2>") {
+		t.Error("Money charts without any payment")
 	}
 	r.probe(3)
 	acct, err := r.svc.CreateAccount(billing.AccountInput{SiteID: a.ID, Flat: "B4", MAC: "AA:BB:CC:00:00:44"})
@@ -32,7 +32,7 @@ func TestOverviewChartGroupsAndAvailabilityPanels(t *testing.T) {
 		t.Fatal(err)
 	}
 	page = body(t, r.admin("GET", "/admin", nil))
-	for _, want := range []string{`<details class="ovgroup" open data-ov="money">`, "Revenue per day", "Revenue per month", "Revenue by plan", "Revenue by payment method", "New subscribers per week",
+	for _, want := range []string{`id="ov-money" data-ov="money"`, "Revenue per day", "Revenue per month", "Revenue by plan", "Revenue by payment method", "New subscribers per week",
 		"12,500", `data-ov="network"`, "Routers up", ">% up<"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("overview lacks %q", want)

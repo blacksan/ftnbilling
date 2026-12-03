@@ -31,11 +31,14 @@ func mainOf(h string) string {
 
 func navOf(h string) string {
 	i := strings.Index(h, `aria-label="Main"`)
-	j := strings.Index(h, "</aside>")
-	if i < 0 || j < i {
+	if i < 0 {
 		return ""
 	}
-	return h[i:j]
+	j := strings.Index(h[i:], "</nav>") // the side rail is the Main nav landmark
+	if j < 0 {
+		return ""
+	}
+	return h[i : i+j]
 }
 
 func TestNavShowsEquipmentNotRouters(t *testing.T) {

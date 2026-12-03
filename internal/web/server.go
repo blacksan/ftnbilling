@@ -174,10 +174,11 @@ func New(cfg config.Config, st *store.Store, au *authn.Service, svc *billing.Ser
 			}
 			return m
 		},
-		"bps":   fmtBps,
-		"f64":   func(v int64) float64 { return float64(v) },
-		"bytes": fmtBytes,
-		"sub":   func(a, b int) int { return a - b },
+		"bps":    fmtBps,
+		"f64":    func(v int64) float64 { return float64(v) },
+		"bytes":  fmtBytes,
+		"sub":    func(a, b int) int { return a - b },
+		"plural": plural, // "" for one, "s" otherwise
 		"cond": func(c bool, a, b any) any {
 			if c {
 				return a

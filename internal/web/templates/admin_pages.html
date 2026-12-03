@@ -1,45 +1,69 @@
 {{define "sitepick"}}{{if .Site}}<input type="hidden" name="site" value="{{.Site}}">{{else}}<label class="field">Router<select name="site" required><option value="">Choose a router</option>{{range .Sites}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>{{end}}{{end}}
 
-{{define "admin_dashboard"}}{{template "ahead" .}}{{$o := .Data.O}}
+{{define "admin_dashboard"}}{{template "ahead" .}}{{$o := .Data.O}}{{$b := $o.B}}{{$d := .}}
 {{if $o.TestMode}}<div class="banner" role="alert"><b>TEST_MODE is on.</b> Test payments grant free access.</div>{{end}}
-<div class="stats">
-{{template "stat" (dict "K" "Money in today" "V" (kes $o.Today) "S" (printf "Yesterday %s" (kes $o.Yesterday)) "Icon" "cash" "Feature" true "Spark" $o.Spark "Href" "/admin/payments")}}
-{{template "stat" (dict "K" "Active houses" "V" $o.Active "Of" (printf "of %d" $o.TotalAccts) "S" (printf "%d end within 7 days" $o.Expiring7) "Icon" "accounts" "Tone" "ok" "Href" "/admin/accounts?tab=active")}}
-{{template "stat" (dict "K" "Online now" "V" $o.Online "S" "houses pulling traffic" "Icon" "online" "Href" "/admin/live")}}
-{{template "stat" (dict "K" "Routers online" "V" $o.RoutersOnline "Of" (printf "of %d" $o.RoutersTotal) "S" (printf "%d need a look" (sub $o.RoutersTotal $o.RoutersOnline)) "Icon" "sites" "Tone" "info" "Href" "/admin/routers")}}
-{{template "stat" (dict "K" "Unmatched" "V" $o.Unmatched "S" "payments to assign" "Icon" "unmatched" "Tone" (cond (gt $o.Unmatched 0) "warn" "") "Href" "/admin/unmatched")}}
-</div>
-<div class="deck">
-<section class="panel" aria-labelledby="h-today"><div class="panel-h"><h2 id="h-today">Today</h2><a href="/admin/payments">All payments</a></div>
-{{if $o.Feed}}<ul class="feed">{{range $o.Feed}}<li><time>{{.Time}}</time><span>{{if .Href}}<a href="{{.Href}}">{{template "feedtext" .}}</a>{{else}}{{template "feedtext" .}}{{end}}</span></li>{{end}}</ul>
-{{else}}<p class="muted">Quiet so far. Payments and plan changes show here as they happen.</p>{{end}}</section>
-<section class="panel" aria-labelledby="h-next"><div class="panel-h"><h2 id="h-next">What's next</h2></div>
-{{if $o.Next}}<div class="next">{{range $o.Next}}<a href="{{.Href}}"><span>{{.Text}}</span><b>{{.Count}}</b></a>{{end}}</div>{{else}}<p class="muted">All clear. Nothing needs you right now.</p>{{end}}</section>
-<section class="panel" aria-labelledby="h-busy"><div class="panel-h"><h2 id="h-busy">Busiest routers</h2><a href="/admin/routers">All routers</a></div>
-{{if $o.Busiest}}<ul class="rank">{{range $o.Busiest}}<li><a href="/admin/routers/view?id={{.ID}}">{{.Name}}</a><span class="num"><b>{{.Rate}}</b> <span class="muted">{{.Online}} online</span></span><div class="meter" role="img" aria-label="{{f0 .Pct}} percent of WAN capacity"><i style="width:{{f0 .Pct}}%"></i></div></li>{{end}}</ul>
-{{else}}<p class="muted nil">No router has reported traffic yet.</p>{{end}}</section>
-<section class="panel" aria-labelledby="h-health"><div class="panel-h"><h2 id="h-health">Subscriber health</h2></div>
-<dl class="kv"><dt>Active, not seen for 7 days</dt><dd>{{$o.AtRisk}}</dd><dt>Plans ending in 7 days</dt><dd>{{$o.Expiring7}}</dd><dt>Gone for over 30 days</dt><dd>{{$o.Churned}}</dd></dl></section>
-<section class="panel nospan" aria-labelledby="h-exp"><div class="panel-h"><h2 id="h-exp">Plans ending, next 14 days</h2></div>{{$o.Expiries}}</section>
-<section class="panel" aria-labelledby="h-renew"><div class="panel-h"><h2 id="h-renew">Renewals in 48 hours</h2><a href="/admin/accounts?tab=active">Subscribers</a></div>
+{{/* Three views of the Overview, switched by the segmented control in the hero (links with ?view=, which app.js turns
+     into an in-page switch). The Today view is a 12-column bento grid; Money and Network hold the chart groups. */}}
+<section class="ovview bento" id="ov-today" data-ov="today" aria-label="Today"{{if ne $b.View "today"}} hidden{{end}}>
+<section class="bc c-rev" aria-labelledby="b-rev"><div class="bh"><span class="bi gold"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">{{template "picon" "payments"}}</svg></span><h2 id="b-rev">Revenue</h2>
+<div class="sseg" role="group" aria-label="Revenue period"><button type="button" aria-pressed="true" data-pane="rev-d" aria-controls="rev-d">30 days</button><button type="button" aria-pressed="false" data-pane="rev-m" aria-controls="rev-m">12 months</button></div></div>
+<div class="bnum"><a class="big money" href="/admin/payments?from={{$b.Day}}&amp;to={{$b.Day}}"><small>KES</small>{{$b.TodayNum}}</a><span class="bsub">today<br>{{if $b.Delta}}<span class="{{if $b.DeltaDown}}dn{{else}}upd{{end}}"><span aria-hidden="true">{{if $b.DeltaDown}}&#9660;{{else}}&#9650;{{end}}</span> <span class="sr">{{if $b.DeltaDown}}down{{else}}up{{end}} </span>{{kes $b.Delta}}</span> vs yesterday{{else}}same as yesterday{{end}}</span>
+<span class="bsub bmonth">this month<br><b class="money">{{kes $o.Month}}</b></span></div>
+<div class="well" id="rev-d" data-pane-of="rev">{{if $b.RevDays}}{{$b.RevDays}}{{end}}<div class="wx"><span>{{$b.DaysFrom}}</span><span class="lg"><i class="avgsw" aria-hidden="true"></i>7-day average</span><span>Today</span></div></div>
+<div class="well" id="rev-m" data-pane-of="rev" hidden>{{if $b.RevMonths}}{{$b.RevMonths}}{{end}}<div class="wx"><span>{{$b.MonthsFrom}}</span><span>This month</span></div></div>
+</section>
+<section class="bc c-thr" aria-labelledby="b-thr"><div class="bh"><span class="bi"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">{{template "picon" "pulse"}}</svg></span><h2 id="b-thr">Throughput, {{if .AllSites}}all routers{{else}}this router{{end}}</h2>
+<ul class="blg" aria-hidden="true"><li><i class="sw dn"></i>Download</li><li><i class="sw up"></i>Upload</li></ul></div>
+<div class="bnum">{{if $b.HasNow}}<span class="big">{{$b.DownNow}}<small>Mbps down</small></span><span class="bsub bup">{{$b.UpNow}} Mbps up</span>{{else}}<span class="bsub">No live reading right now</span>{{end}}</div>
+<div class="well">{{if $b.Thr}}{{$b.Thr}}{{else}}<p class="muted nil">No traffic reading today yet.</p>{{end}}</div>
+</section>
+<section class="bc c-houses half" aria-labelledby="b-houses"><div class="bh"><span class="bi"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">{{template "picon" "dashboard"}}</svg></span><h2 id="b-houses"><a href="/admin/accounts?tab=active">Houses</a></h2></div>
+<div class="bring">{{$b.Ring}}<div><span class="big">{{$o.Active}}<small>of {{$o.TotalAccts}} active</small></span><span class="bsub full">{{$o.Online}} online now<br>{{sub $o.TotalAccts $o.Active}} not active</span></div></div>
+<dl class="bkv full"><div><dt>Plans ending in 7 days</dt><dd>{{$o.Expiring7}}</dd></div><div><dt>Not seen for 7 days</dt><dd>{{$o.AtRisk}}</dd></div><div><dt>Gone over 30 days</dt><dd>{{$o.Churned}}</dd></div></dl>
+<p class="bsub mini">{{$o.Expiring7}} plan{{plural $o.Expiring7}} end in 7 days</p>
+</section>
+<section class="bc c-rt half" aria-labelledby="b-rt"><div class="bh"><span class="bi"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">{{template "picon" "sites"}}</svg></span><h2 id="b-rt"><a href="/admin/routers">Routers</a></h2><span class="pill full {{if eq $o.RoutersOnline $o.RoutersTotal}}up{{else}}offline{{end}}">{{$o.RoutersOnline}} of {{$o.RoutersTotal}} up</span></div>
+{{if $b.HasUptime}}<span class="big">{{$b.UptimePct}}<small>% up today</small></span><div class="full">{{$b.Strip}}<div class="wx"><span>00:00</span><span>Uptime today, by hour</span><span>23:00</span></div></div>
+{{else}}<span class="big">{{$o.RoutersOnline}}<small>of {{$o.RoutersTotal}} up</small></span>{{end}}
+<p class="bsub mini">{{$o.RoutersOnline}} of {{$o.RoutersTotal}} up now</p>
+{{if $o.Busiest}}<ul class="busy full">{{range $o.Busiest}}<li><span class="bn"><a href="/admin/routers/view?id={{.ID}}">{{.Name}}</a> <span class="muted">&middot; {{.Online}} online</span></span><span class="muted num">{{.Rate}}</span><meter min="0" max="100" value="{{f0 .Pct}}" aria-label="{{.Name}}: {{f0 .Pct}} percent of WAN capacity"></meter></li>{{end}}</ul>
+{{else}}<p class="muted nil full">No router has reported traffic yet.</p>{{end}}
+</section>
+<section class="bc c-today" aria-labelledby="b-today"><div class="bh"><span class="bi gold"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">{{template "picon" "cash"}}</svg></span><h2 id="b-today">Today</h2><span class="bmeta">{{$b.PayCount}} payment{{plural $b.PayCount}} &middot; <span class="money">{{kes $o.Today}}</span></span></div>
+{{if $b.Rows}}<ul class="brows">{{range $b.Rows}}<li>{{if .Href}}<a href="{{.Href}}">{{else}}<div>{{end}}<span class="t"><b>{{.Title}}</b><small>{{.Sub}}</small></span>{{if .Amt}}<span class="money amt">{{.Amt}}</span>{{end}}{{if .Pill}}<span class="pill {{.Pill}}">{{label .Pill}}</span>{{end}}{{if .Href}}</a>{{else}}</div>{{end}}</li>{{end}}</ul>
+{{else}}<p class="muted nil">Quiet so far. Payments and plan changes show here as they happen.</p>{{end}}
+<a class="ball" href="/admin/payments?from={{$b.Day}}&amp;to={{$b.Day}}">See all {{$b.PayCount}} payment{{plural $b.PayCount}} today<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+</section>
+<section class="bc c-lat half" aria-labelledby="b-lat"><div class="bh"><span class="bi"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">{{template "picon" "packages"}}</svg></span><h2 id="b-lat">Latency</h2></div>
+{{if $b.HasLatency}}<span class="big">{{$b.LatAvg}}<small>ms average</small></span><div class="lspark full">{{$b.LatSpark}}</div><p class="bsub mini">today, from the routers</p>
+{{else}}<p class="muted nil">No ping replies today yet.</p>{{end}}
+</section>
+<section class="bc c-next half" aria-labelledby="b-next"><div class="bh"><span class="bi"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">{{template "picon" "alerts"}}</svg></span><h2 id="b-next">What's next</h2>{{if $o.Next}}<span class="bcount full">{{len $o.Next}}</span>{{end}}</div>
+{{if $o.Next}}<ul class="bnext full">{{range $o.Next}}<li><a href="{{.Href}}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">{{template "picon" .Icon}}</svg><span>{{.Text}}</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>{{end}}</ul>
+<span class="big mini">{{len $o.Next}}<small>to do</small></span><p class="bsub mini">{{(index $o.Next 0).Text}}</p>
+{{else}}<p class="muted nil">All clear. Nothing needs you right now.</p>{{end}}
+</section>
+<section class="bc c-mix" aria-labelledby="b-mix"><div class="bh"><span class="bi"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">{{template "picon" "packages"}}</svg></span><h2 id="b-mix">Revenue by plan, 30 days</h2></div>
+{{if $b.Mix}}<div class="bmixw">{{$b.MixBar}}<ul class="bmix">{{range $b.Mix}}<li><i class="sw s{{.Tone}}" aria-hidden="true"></i><span class="n">{{.Name}}</span><span class="muted num">{{.Pct}}%</span><span class="money">{{.KES}}</span></li>{{end}}</ul></div>
+{{else}}<p class="muted nil">No payments in the last 30 days.</p>{{end}}
+</section>
+</section>
+<section class="ovview bento" id="ov-money" data-ov="money" aria-label="Money"{{if ne $b.View "money"}} hidden{{end}}>
+{{range $o.Money}}<section class="bc c-chart"><div class="bh"><h2>{{.Title}}</h2><span class="bmeta">{{.Sub}}</span></div>{{.Chart}}</section>{{else}}<section class="bc c-chart"><div class="bh"><h2>Money</h2></div><p class="muted nil">No payments yet. Revenue charts show here once money comes in.</p></section>{{end}}
+<section class="bc c-chart" aria-labelledby="h-exp"><div class="bh"><h2 id="h-exp">Plans ending, next 14 days</h2></div>{{$o.Expiries}}</section>
+<section class="bc c-chart" aria-labelledby="h-renew"><div class="bh"><h2 id="h-renew">Renewals in 48 hours</h2><a class="bmeta" href="/admin/accounts?tab=active">Subscribers</a></div>
 {{if $o.Renewals}}<div class="tw u-flat"><table class="rs"><thead><tr><th>House number</th><th>Plan</th><th>Router</th><th>Ends</th><th class="n">Left</th></tr></thead><tbody>
 {{range $o.Renewals}}<tr><td class="who" data-label="House number"><b><a href="/admin/accounts/view?code={{.Code}}">{{.Flat}}</a></b><span>{{.Tenant}}</span></td><td data-label="Plan" class="wrap">{{.Package}}</td><td data-label="Router">{{.Router}}</td><td data-label="Ends">{{.Expires}}</td><td class="n" data-label="Left">{{.Left}}</td></tr>{{end}}</tbody></table></div>
 {{else}}<p class="muted nil">Nobody's plan ends in the next two days.</p>{{end}}</section>
-</div>
-{{template "ovgroup" (dict "Key" "money" "Title" "Money" "Charts" $o.Money)}}
-{{template "ovgroup" (dict "Key" "network" "Title" "Network" "Charts" $o.Network)}}
-{{if $o.Tasks}}<section class="panel" aria-labelledby="h-tasks"><div class="panel-h"><h2 id="h-tasks">Pending router actions</h2></div>
+</section>
+<section class="ovview bento" id="ov-network" data-ov="network" aria-label="Network"{{if ne $b.View "network"}} hidden{{end}}>
+{{range $o.Network}}<section class="bc c-chart"><div class="bh"><h2>{{.Title}}</h2><span class="bmeta">{{.Sub}}</span></div>{{.Chart}}</section>{{else}}<section class="bc c-chart"><div class="bh"><h2>Network</h2></div><p class="muted nil">No router has reported yet. Throughput, uptime and latency charts show here once one does.</p></section>{{end}}
+</section>
+{{if $o.Tasks}}<section class="panel ovtasks" aria-labelledby="h-tasks"><div class="panel-h"><h2 id="h-tasks">Pending router actions</h2></div>
 <div class="tw u-flat"><table class="rs"><thead><tr>{{if .Data.ShowSite}}<th>Router</th>{{end}}<th>Account code</th><th>What</th><th class="n">Tries</th><th>Next try</th><th>Last error</th></tr></thead><tbody>
-{{$d := .}}{{range $o.Tasks}}<tr>{{if $d.Data.ShowSite}}<td data-label="Router">{{index $d.Data.SiteNames .SiteID}}</td>{{end}}<td data-label="Account code"><code>{{.Code}}</code></td><td data-label="What">{{.Reason}}</td><td class="n" data-label="Tries">{{.Attempts}}</td><td data-label="Next try">{{eat .NextTry}}</td><td class="bad" data-label="Error">{{.LastErr}}</td></tr>{{end}}</tbody></table></div>
+{{range $o.Tasks}}<tr>{{if $d.Data.ShowSite}}<td data-label="Router">{{index $d.Data.SiteNames .SiteID}}</td>{{end}}<td data-label="Account code"><code>{{.Code}}</code></td><td data-label="What">{{.Reason}}</td><td class="n" data-label="Tries">{{.Attempts}}</td><td data-label="Next try">{{eat .NextTry}}</td><td class="bad" data-label="Error">{{.LastErr}}</td></tr>{{end}}</tbody></table></div>
 <p class="muted u-mt3">Retried automatically.</p></section>{{end}}
 {{template "afoot" .}}{{end}}
-
-{{/* ovgroup: one collapsible group of Overview charts; works without script (details/summary). */}}
-{{/* feedtext: an Overview feed line with its amount in gold */}}
-{{define "feedtext"}}{{if .Amt}}<span class="money">{{.Amt}}</span>{{.Rest}}{{else}}{{.Text}}{{end}}{{end}}
-
-{{define "ovgroup"}}{{if .Charts}}<details class="ovgroup" open data-ov="{{.Key}}"><summary><h2>{{.Title}}</h2></summary>
-<div class="ovcharts">{{range .Charts}}<section class="panel"><div class="panel-h"><h2>{{.Title}}</h2><span class="muted">{{.Sub}}</span></div>{{.Chart}}</section>{{end}}</div></details>{{end}}{{end}}
 
 {{define "admin_accounts"}}{{template "ahead" .}}{{$d := .}}{{$c := .Data.Cnt}}
 <div class="stats">
