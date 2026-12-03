@@ -20,9 +20,9 @@
 <section class="bc c-houses half" aria-labelledby="b-houses"><div class="bh"><span class="bi"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">{{template "picon" "dashboard"}}</svg></span><h2 id="b-houses"><a href="/admin/accounts?tab=active">Houses</a></h2></div>
 <div class="bring">{{$b.Ring}}<div><span class="big">{{$o.Active}}<small>of {{$o.TotalAccts}} active</small></span><span class="bsub full">{{$o.Online}} online now<br>{{sub $o.TotalAccts $o.Active}} not active</span></div></div>
 <dl class="bkv full"><div><dt>Plans ending in 7 days</dt><dd>{{$o.Expiring7}}</dd></div><div><dt>Not seen for 7 days</dt><dd>{{$o.AtRisk}}</dd></div><div><dt>Gone over 30 days</dt><dd>{{$o.Churned}}</dd></div></dl>
-<p class="bsub mini">{{$o.Expiring7}} plan{{plural $o.Expiring7}} end in 7 days</p>
+<p class="bsub mini">{{$o.Expiring7}} plan{{plural $o.Expiring7}} {{if eq $o.Expiring7 1}}ends{{else}}end{{end}} in 7 days</p>
 </section>
-<section class="bc c-rt half" aria-labelledby="b-rt"><div class="bh"><span class="bi"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">{{template "picon" "sites"}}</svg></span><h2 id="b-rt"><a href="/admin/routers">Routers</a></h2><span class="pill full {{if eq $o.RoutersOnline $o.RoutersTotal}}up{{else}}offline{{end}}">{{$o.RoutersOnline}} of {{$o.RoutersTotal}} up</span></div>
+<section class="bc c-rt half" aria-labelledby="b-rt"><div class="bh"><span class="bi"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">{{template "picon" "sites"}}</svg></span><h2 id="b-rt"><a href="/admin/routers">Routers</a></h2><span class="pill full {{if eq $o.RoutersOnline $o.RoutersTotal}}up{{else}}offline{{end}}">{{$o.RoutersOnline}} of {{$o.RoutersTotal}} up now</span></div>
 {{if $b.HasUptime}}<span class="big">{{$b.UptimePct}}<small>% up today</small></span><div class="full">{{$b.Strip}}<div class="wx"><span>00:00</span><span>Uptime today, by hour</span><span>23:00</span></div></div>
 {{else}}<span class="big">{{$o.RoutersOnline}}<small>of {{$o.RoutersTotal}} up</small></span>{{end}}
 <p class="bsub mini">{{$o.RoutersOnline}} of {{$o.RoutersTotal}} up now</p>

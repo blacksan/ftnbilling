@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"ispbill/internal/billing"
 	"ispbill/internal/chart"
@@ -243,7 +245,7 @@ func (s *Server) buildBento(sc scope, now time.Time, ov billing.Overview, md ovM
 			}
 			r.Sub = how + " · " + hm
 		default:
-			r.Title, r.Sub = statusLabel(f.Text), statusLabel(f.Kind)+" · "+hm
+			r.Title, r.Sub = upperFirst(f.Text), statusLabel(f.Kind)+" · "+hm // the message as written: statusLabel would turn "A-2" and "->" into spaces
 			if f.AccountID != "" {
 				r.Href = s.accountURL(f.AccountID)
 			}
@@ -251,6 +253,15 @@ func (s *Server) buildBento(sc scope, now time.Time, ov billing.Overview, md ovM
 		b.Rows = append(b.Rows, r)
 	}
 	return b
+}
+
+// upperFirst capitalises the first letter of a sentence and leaves the rest alone.
+func upperFirst(s string) string {
+	r, n := utf8.DecodeRuneInString(s)
+	if n == 0 {
+		return s
+	}
+	return string(unicode.ToUpper(r)) + s[n:]
 }
 
 // mbpsText writes a rate in Mbps with one decimal ("84.2"), or a whole number from 100 up.

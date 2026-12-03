@@ -353,13 +353,6 @@ p.nil{padding:var(--sp-5) var(--sp-4);margin:0;text-align:center;border:0;border
 .feed li{display:grid;grid-template-columns:54px 1fr;gap:var(--sp-3);align-items:center;min-height:52px;padding:var(--sp-2) 0;border-bottom:1px solid var(--line);font-size:15px}
 .feed li:last-child{border-bottom:0}
 .feed time{font:500 var(--fs-12) var(--f-mono);color:var(--muted)}
-.next{display:flex;flex-direction:column;gap:var(--sp-2)}
-.next a{display:flex;align-items:center;gap:var(--sp-3);min-height:52px;padding:var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-5);border-radius:var(--r-pill);background:var(--surface-2);border:0;color:var(--ink);text-decoration:none;font-weight:500}
-.next a:hover{background:var(--surface-3)}
-.next a b{margin-left:auto;font:600 var(--fs-13) var(--f-sans);font-variant-numeric:tabular-nums;min-width:32px;text-align:center;padding:4px 10px;border-radius:var(--r-pill);background:var(--gold-soft);color:var(--gold)}
-.rank{list-style:none;margin:0;padding:0;display:grid;gap:var(--sp-3)}
-.rank li{display:grid;grid-template-columns:1fr auto;gap:var(--sp-1) var(--sp-3);font-size:var(--fs-14)}
-.rank .meter{grid-column:1/-1;margin:0;height:8px}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:var(--sp-2) var(--sp-5);margin:0}
 .kv dt{color:var(--muted);font-size:var(--fs-13)}.kv dd{margin:0;font-weight:500;text-align:right;overflow-wrap:anywhere}.kv dd.l{text-align:left}
 table.kvt td:first-child{width:34%;min-width:150px;vertical-align:top;color:var(--muted);padding-right:var(--sp-4)}
@@ -933,7 +926,7 @@ button.danger-text{color:var(--bad)}
 .acct .pin[aria-pressed=true]{color:var(--brand)}
 .acct :is(.who,.pin,.gear):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 /* the account menu: a popover on the top layer, so the rail never clips it; it sits above the chip */
-.acct-pop{position:fixed;inset:auto auto 92px 16px;margin:0;width:248px;padding:8px;border:0;border-radius:var(--r2);background:var(--bar);color:var(--ink);box-shadow:var(--lift)}
+.acct-pop{position:fixed;z-index:80;inset:auto auto 92px 16px;margin:0;width:248px;padding:8px;border:0;border-radius:var(--r2);background:var(--bar);color:var(--ink);box-shadow:var(--lift)}
 .acct-pop p{padding:8px 12px;margin:0;font-size:var(--fs-13);color:var(--muted)}
 .acct-pop a,.acct-pop button{display:flex;width:100%;align-items:center;justify-content:flex-start;min-height:40px;padding:0 12px;border:0;border-radius:var(--r-pill);background:none;color:var(--ink);font:500 var(--fs-14) var(--f-sans);text-align:left;text-decoration:none;white-space:normal;cursor:pointer}
 .acct-pop a:hover,.acct-pop button:hover{background:var(--surface-2);filter:none}
@@ -958,7 +951,7 @@ button.danger-text{color:var(--bad)}
   /* a count is a small dot on the icon when folded */
   .side a.nav .cnt{transition:opacity .18s}
   .rail:not(:hover):not(:focus-within) a.nav .cnt{position:absolute;top:5px;left:31px;min-width:9px;width:9px;height:9px;padding:0;font-size:0;line-height:0;background:var(--brand);box-shadow:0 0 0 2px var(--side)}
-  :root[data-rail=pinned] .rail a.nav .cnt,:root:has(#acct-menu:popover-open) .rail a.nav .cnt{position:static;width:auto;min-width:24px;height:auto;padding:0 8px;font-size:var(--fs-12);line-height:22px;background:color-mix(in srgb,var(--on-side) 12%,transparent);box-shadow:none}
+  :is(:root[data-rail=pinned],:root:has(#acct-menu:popover-open)) .rail a.nav .cnt{position:static;width:auto;min-width:24px;height:auto;padding:0 8px;font-size:var(--fs-12);line-height:22px;background:color-mix(in srgb,var(--on-side) 12%,transparent);box-shadow:none}
   :root[data-rail=pinned] .rail a.nav[aria-current=page] .cnt{background:var(--on-brand)}
   /* group headings: a divider when folded, the heading when open */
   .side details{margin:0}
@@ -1154,6 +1147,8 @@ svg.split .s4,.bmix .s4{fill:var(--surface-3);background:var(--surface-3)}
   .c-rev{order:1;min-height:330px}.c-houses{order:2}.c-rt{order:3}.c-thr{order:4;min-height:320px}.c-lat{order:5}.c-next{order:6}.c-today{order:7}.c-mix{order:8;min-height:176px}
   .bc .full,.bc.half svg.ring,.c-thr .blg{display:none}
   .bc .mini{display:block}.bc .big.mini{display:inline-flex}
+  /* what's next keeps its links on a phone: the whole list, full width (latency beside it goes full width too) */
+  .bento>.bc.c-next,.bento>.bc.c-lat{grid-column:1/-1}.bc.c-next .bnext.full{display:flex}.bc.c-next .bcount.full{display:grid}.bc.c-next .mini,.bc.c-next .big.mini{display:none}
   .bc.half .big{margin-top:10px;font-size:28px}
   .bc.half .bring{margin:0}.bc.half p.bsub{margin:6px 0 0;font-size:var(--fs-12);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .bc.half .bh{gap:8px}

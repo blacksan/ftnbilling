@@ -32,7 +32,7 @@ func TestOverviewChartGroupsAndAvailabilityPanels(t *testing.T) {
 		t.Fatal(err)
 	}
 	page = body(t, r.admin("GET", "/admin", nil))
-	for _, want := range []string{`id="ov-money" data-ov="money"`, "Revenue per day", "Revenue per month", "Revenue by plan", "Revenue by payment method", "New subscribers per week",
+	for _, want := range []string{`id="ov-money" data-ov="money"`, "<h2>Revenue per day</h2>", "<h2>Revenue per month</h2>", "<h2>Revenue by plan</h2>", "Revenue by payment method", "New subscribers per week",
 		"12,500", `data-ov="network"`, "Routers up", ">% up<"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("overview lacks %q", want)

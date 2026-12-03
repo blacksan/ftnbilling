@@ -120,6 +120,14 @@
   if (am && who) {
     who.setAttribute("aria-expanded", "false");
     am.addEventListener("toggle", function (e) { who.setAttribute("aria-expanded", e.newState === "open" ? "true" : "false"); });
+    /* a browser without popover (Safari before 17, Firefox before 125) would show the menu open for good: toggle it here */
+    if (!HTMLElement.prototype.hasOwnProperty("popover")) {
+      var amSet = function (open) { am.hidden = !open; who.setAttribute("aria-expanded", open ? "true" : "false"); };
+      amSet(false);
+      who.addEventListener("click", function () { amSet(am.hidden); });
+      doc.addEventListener("click", function (e) { if (!am.hidden && !am.contains(e.target) && !who.contains(e.target)) amSet(false); });
+      doc.addEventListener("keydown", function (e) { if (e.key === "Escape" && !am.hidden) { amSet(false); who.focus(); } });
+    }
   }
   var rs = $("#router-switch");
   if (rs) rs.addEventListener("change", function () { location.href = "/admin/site/select?site=" + enc(rs.value) + "&next=" + enc(rs.getAttribute("data-next") || "/admin"); });
