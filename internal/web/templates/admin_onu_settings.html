@@ -1,6 +1,7 @@
 {{define "admin_onu_settings"}}{{template "ahead" .}}{{template "set_tabs" .}}
 {{if not .Data.On}}<div class="flash">ONU management is off on this server.</div>{{else}}
-<section class="panel"><h2>What the ONUs connect to</h2>
+<div class="deck">
+<section class="panel nospan"><h2>What the ONUs connect to</h2>
 <table><tr><td>ACS URL</td><td><code>{{.Data.URL}}</code></td></tr>
 <tr><td>Username</td><td><code>{{.Data.User}}</code></td></tr>
 <tr><td>Password</td><td>{{if .Data.Pass}}<code>{{.Data.Pass}}</code>{{else}}<span class="muted">hidden</span>{{end}}</td></tr>
@@ -19,5 +20,6 @@
 <li>Apply the profile (or re-register the ONUs). They appear under ONUs within minutes.</li></ol>
 <h3>ZTE</h3><p>On the ONU template set a TR069 WAN on the management VLAN with DHCP, plus the ACS URL, username and password. Newer boxes also have a TR-069 page under Management.</p>
 <h3>Huawei</h3><p>In the line or service profile add a TR069 WAN on the management VLAN with DHCP, and set the ACS URL, username and password (OMCI or the ONT web page). Some models take the URL only from DHCP option 43, which the router already sends.</p>
-</section>{{end}}
+</section>
+</div>{{end}}
 {{template "afoot" .}}{{end}}

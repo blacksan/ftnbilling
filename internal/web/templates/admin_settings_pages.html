@@ -1,9 +1,9 @@
 {{define "admin_settings_wa"}}{{template "ahead" .}}{{template "set_tabs" .}}
 <p class="muted">WhatsApp Business Cloud API. Secrets show the last four characters.</p>
 {{if .Data.Paused}}<div class="flash bad">WhatsApp sending is paused: {{.Data.Paused}}. Fix the token, then send a test below to resume.</div>{{end}}
+<div class="deck pair">
 {{template "set_form" (dict "P" . "Fields" .Data.Fields "Action" "/admin/settings/whatsapp")}}
-<div class="grid2">
-<div class="card"><b>Webhook (replies and delivery status)</b>
+<div class="card nospan"><b>Webhook (replies and delivery status)</b>
 <table><tr><td>Callback URL</td><td><code>{{.Data.WebhookURL}}</code></td></tr>
 <tr><td>Verify token</td><td>set the value above, then paste the same text into Meta</td></tr>
 <tr><td>Status</td><td>{{if .Data.WebhookOn}}app secret and verify token set{{else}}<span class="bad">needs the app secret and the verify token</span>{{end}}</td></tr>
@@ -25,8 +25,8 @@
 {{define "admin_settings_mpesa"}}{{template "ahead" .}}{{template "set_tabs" .}}
 <p class="muted">Safaricom Daraja. Applies at once. {{if not .Data.Enabled}}<b>M-Pesa is off until the consumer key, secret, shortcode and passkey are all set.</b>{{end}}</p>
 {{if and .Data.Enabled (not .Data.HTTPS)}}<div class="flash bad">Daraja only calls https:// addresses. Set the public URL below to your https address.</div>{{end}}
+<div class="deck pair">
 {{template "set_form" (dict "P" . "Fields" .Data.Fields "Action" "/admin/settings/mpesa")}}
-<div class="grid2">
 <div class="card"><b>Callback URLs</b>
 <div class="cbu"><small class="muted">STK result</small><code>{{.Data.URLStk}}</code><small class="muted">C2B validation</small><code>{{.Data.URLVal}}</code><small class="muted">C2B confirmation</small><code>{{.Data.URLConf}}</code></div>
 {{if not .Data.Revealed}}<form method="post" action="/admin/settings/mpesa/urls" class="mt-2 f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><label>Admin password<input type="password" name="current_password" autocomplete="current-password"></label><button>Show with token</button></form>{{end}}
@@ -48,8 +48,8 @@
 {{define "admin_settings_kcbbuni"}}{{template "ahead" .}}{{template "set_tabs" .}}
 <p class="muted">KCB Buni — collect M-Pesa through KCB's paybill instead of your own Safaricom Paybill. {{if .Data.Collecting}}<b>On: the M-Pesa prompt is sent through KCB Buni.</b>{{else}}Off until the toggle is on and the consumer key, secret and short code are set.{{end}} A restart finishes switching the collection provider.</p>
 {{if not .Data.HasPublicURL}}<div class="flash bad">Set the public URL on the M-Pesa tab first — KCB needs a public https address to post the payment result to.</div>{{end}}
+<div class="deck pair">
 {{template "set_form" (dict "P" . "Fields" .Data.Fields "Action" "/admin/settings/kcbbuni")}}
-<div class="grid2">
 <div class="card"><b>Test the credentials</b>
 <form method="post" action="/admin/settings/kcbbuni/oauth-test" class="f mt-2"><input type="hidden" name="_csrf" value="{{.CSRF}}"><button>Test key and secret</button></form>
 <p class="muted mt-2">Asks KCB Buni for an access token with the key and secret above. Save first.</p></div>
@@ -59,10 +59,12 @@
 
 {{define "admin_settings_email"}}{{template "ahead" .}}{{template "set_tabs" .}}
 <p class="muted">Alert email, in addition to WhatsApp. Applies at once.</p>
+<div class="deck pair">
 {{template "set_form" (dict "P" . "Fields" .Data.Fields "Action" "/admin/settings/email")}}
 <div class="card"><b>Send a test email</b>
 {{if .Data.Configured}}<form method="post" action="/admin/settings/email/test" class="mt-2 f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><label>To<input name="to" value="{{range $i, $r := .Data.Recipients}}{{if eq $i 0}}{{$r}}{{end}}{{end}}" autocomplete="off"></label><button>Send test</button></form>
 {{else}}<p class="muted">Save the mail server and the From address first.</p>{{end}}</div>
+</div>
 {{template "afoot" .}}{{end}}
 
 {{define "admin_settings_equipment"}}{{template "ahead" .}}{{template "set_tabs" .}}
@@ -76,12 +78,11 @@
 {{define "admin_tools"}}{{template "ahead" .}}{{template "set_tabs" .}}
 {{if not .Data.Sites}}<div class="card muted">No connected router yet. Tools run on a router's router.</div>{{else}}
 <p class="muted">Run from the selected router or from this server. Target: IP address or host name.</p>
-<div class="grid2">
+<div class="deck">
 <div class="card"><b>Ping</b><form method="post" action="/admin/tools/ping" class="mt-2 f"><input type="hidden" name="_csrf" value="{{.CSRF}}">
 <label>Router<select name="site">{{range .Data.Sites}}<option value="{{.ID}}"{{if eq .ID $.Data.SiteID}} selected{{end}}>{{.Name}}</option>{{end}}</select></label><label class="half">From<select name="from"><option value="router"{{if ne $.Data.From "server"}} selected{{end}}>router</option><option value="server"{{if eq $.Data.From "server"}} selected{{end}}>this server</option></select></label><label class="half">Target<input name="target" value="8.8.8.8" autocomplete="off"></label><button>Ping</button></form></div>
 <div class="card"><b>Traceroute</b><form method="post" action="/admin/tools/traceroute" class="mt-2 f"><input type="hidden" name="_csrf" value="{{.CSRF}}">
 <label>Router<select name="site">{{range .Data.Sites}}<option value="{{.ID}}"{{if eq .ID $.Data.SiteID}} selected{{end}}>{{.Name}}</option>{{end}}</select></label><label class="half">From<select name="from"><option value="router"{{if ne $.Data.From "server"}} selected{{end}}>router</option><option value="server"{{if eq $.Data.From "server"}} selected{{end}}>this server</option></select></label><label class="half">Target<input name="target" value="8.8.8.8" autocomplete="off"></label><button>Trace</button></form></div>
-</div>
 {{with .Data.Result}}<div class="card"><b>{{.Tool}}</b> {{.Target}} <span class="muted">on {{.Site}}, {{eat .Ran}}</span>
 {{if .Err}}<p class="note bad">{{.Err}}</p>{{end}}
 {{if .Hops}}<div class="mt-2 tw"><table class="rs"><tr><th class="n">Hop</th><th>Address</th><th class="n">Loss</th><th class="n">Sent</th><th class="n">Last</th><th class="n">Avg</th><th class="n">Best</th><th class="n">Worst</th></tr>{{range .Hops}}<tr><td class="n" data-label="Hop">{{.N}}</td><td data-label="Address">{{.Address}}</td><td class="n" data-label="Loss">{{.Loss}}</td><td class="n" data-label="Sent">{{.Sent}}</td><td class="n" data-label="Last">{{.Last}}</td><td class="n" data-label="Avg">{{.Avg}}</td><td class="n" data-label="Best">{{.Best}}</td><td class="n" data-label="Worst">{{.Worst}}</td></tr>{{end}}</table></div>{{end}}
@@ -96,14 +97,17 @@
 <label>Commands (one per line)<textarea name="cmd" rows="6" class="mono" placeholder="show dhcp-snooping configuration" autocomplete="off">{{.Data.OLTCmd}}</textarea></label>
 <div class="row"><button>Run</button><button name="preset" value="option82">Load Option 82 template</button></div></form>
 {{with .Data.OLTResult}}<div class="mt-2">{{range .}}<div class="mono"><b>{{.Cmd}}</b>{{if .Err}} <span class="bad">{{.Err}}</span>{{end}}</div>{{if .Out}}<pre class="out">{{.Out}}</pre>{{end}}{{end}}</div>{{end}}</div>{{end}}
+</div>
 {{end}}
 {{template "afoot" .}}{{end}}
 
 {{define "admin_settings_support"}}{{template "ahead" .}}{{template "set_tabs" .}}
 <p class="muted">Contacts shown on the payment, waiting, receipt and registration pages. Applies at once.{{if not .Data.NoManager}} Empty hides a contact.{{end}}</p>
+<div class="deck pair">
 {{template "set_form" (dict "P" . "Fields" .Data.Fields "Action" "/admin/settings/support")}}
-<div class="card"><b>What visitors see</b>
+<div class="card nospan"><b>What visitors see</b>
 <table><tr><td>Call</td><td>{{if .Data.Phone}}{{.Data.Phone}}{{else}}<span class="muted">hidden</span>{{end}}</td></tr>
 <tr><td>Email</td><td>{{if .Data.Email}}{{.Data.Email}}{{else}}<span class="muted">hidden</span>{{end}}</td></tr>
 <tr><td>WhatsApp us</td><td>{{if .Data.WhatsApp}}wa.me/{{.Data.WhatsApp}}{{else}}<span class="muted">hidden</span>{{end}}</td></tr></table></div>
+</div>
 {{template "afoot" .}}{{end}}

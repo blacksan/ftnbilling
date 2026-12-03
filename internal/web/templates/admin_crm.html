@@ -16,7 +16,7 @@
 <div class="tiles"><div class="tile">Paid in total<b>{{kes $P.Total}}</b><small>{{len $P.Payments}} payments on record</small></div>
 <div class="tile">Houses now<b>{{range $P.Tenancies}}{{if .MoveOut.IsZero}}{{acctWhere (acctOf $P.Accounts .AccountID)}} {{end}}{{end}}</b><small>{{len $P.Tenancies}} tenancies in all</small></div>
 <div class="tile">Equipment<b>{{len $P.Equipment}}</b><small>items installed at their houses</small></div></div>
-{{if not .Data.Anon}}<div class="grid2">
+{{if not .Data.Anon}}<div class="deck">
 <div class="card"><b>Details</b><form class="f mt-2" method="post" action="/admin/customers/save"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$C.ID}}">
 <div class="two"><label class="field">Name<input name="name" value="{{$C.Name}}" required></label><label class="field half">Phone<input name="phone" value="{{$C.Phone}}"></label><label class="field half">Second phone<input name="phone2" value="{{$C.Phone2}}"></label><label class="field half">WhatsApp<input name="whatsapp" value="{{$C.WhatsApp}}"></label><label class="field half">Email<input name="email" value="{{$C.Email}}"></label></div>
 <div class="two"><label class="ck half muted"><input type="checkbox" name="wa_same" value="1"{{if $C.WASamePhone}} checked{{end}}> WhatsApp same as phone</label><label class="ck half muted"><input type="checkbox" name="wa_optout" value="1"{{if $C.WAOptOut}} checked{{end}}> Opted out of WhatsApp</label></div>
@@ -26,15 +26,16 @@
 {{else}}<p class="muted u-my1">Stored encrypted. {{if $C.NationalIDLast4}}On file{{if .Data.SeeID4}}, ending <b>{{$C.NationalIDLast4}}</b>{{end}}.{{else}}None on file.{{end}} Reveals are logged.</p>
 {{if .Data.Revealed}}<div class="note warn">National ID: <b class="u-fs18">{{.Data.Revealed}}</b> <span class="muted">shown once; this reveal was logged</span></div>{{end}}
 <form method="post" action="/admin/customers/natid" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$C.ID}}"><label>{{if $C.NationalIDLast4}}Replace (blank removes){{else}}ID number{{end}}<input name="national_id" autocomplete="off"></label><button>Save</button></form>
-{{if $C.NationalIDLast4}}<form class="f mt-2" method="post" action="/admin/customers/natid/reveal"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$C.ID}}"><button>Reveal the ID (logged)</button></form>{{end}}{{end}}</div></div>{{end}}
+{{if $C.NationalIDLast4}}<form class="f mt-2" method="post" action="/admin/customers/natid/reveal"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$C.ID}}"><button>Reveal the ID (logged)</button></form>{{end}}{{end}}</div>
+{{if and (not .Data.Anon) .Data.Free}}<div class="card"><b>Move into a house</b><form method="post" action="/admin/customers/link" class="mt-2 f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$C.ID}}">
+<label>House<select name="account">{{range .Data.Free}}<option value="{{.ID}}">{{acctWhere .}} ({{.Code}}){{if .CustomerID}} - occupied{{end}}</option>{{end}}</select></label><label class="half">Move-in date<input type="date" name="move_in"></label><button>Link</button></form>
+<p class="muted u-mt2">If the house has a tenant, their tenancy ends on the move-in date.</p></div>{{end}}
+</div>{{end}}
 <h3>Houses</h3>
 <div class="tw"><table><tr><th>House number</th><th>Router</th><th>From</th><th>To</th><th></th></tr>
 {{range $P.Tenancies}}{{$a := acctOf $P.Accounts .AccountID}}<tr><td><a href="/admin/accounts/view?code={{$a.Code}}"><b>{{acctWhere $a}}</b></a></td><td>{{index $d.Data.SiteOf $a.SiteID}}</td><td>{{day .MoveIn}}</td><td>{{if .MoveOut.IsZero}}<span class="pill active">Current</span>{{else}}{{day .MoveOut}}{{end}}</td>
 <td class="ufm">{{if .MoveOut.IsZero}}<form method="post" action="/admin/customers/moveout" class="f"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="account" value="{{.AccountID}}"><input type="hidden" name="next" value="/admin/customers/view?id={{$C.ID}}"><input type="date" name="move_out" aria-label="move-out date"><button>Move out</button></form>{{end}}</td></tr>
 {{else}}<tr><td colspan="5">Not linked to any house.</td></tr>{{end}}</table></div>
-{{if and (not .Data.Anon) .Data.Free}}<div class="card"><b>Move into a house</b><form method="post" action="/admin/customers/link" class="mt-2 f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$C.ID}}">
-<label>House<select name="account">{{range .Data.Free}}<option value="{{.ID}}">{{acctWhere .}} ({{.Code}}){{if .CustomerID}} - occupied{{end}}</option>{{end}}</select></label><label class="half">Move-in date<input type="date" name="move_in"></label><button>Link</button></form>
-<p class="muted u-mt2">If the house has a tenant, their tenancy ends on the move-in date.</p></div>{{end}}
 {{if $P.Equipment}}<h3>Equipment at their houses</h3><div class="tw"><table><tr><th>Kind</th><th>Serial</th><th>MAC</th><th>House number</th><th>Status</th></tr>{{range $P.Equipment}}<tr><td>{{kindName .Kind}}</td><td><a href="/admin/equipment/view?id={{.ID}}">{{if .Serial}}{{.Serial}}{{else}}(no serial){{end}}</a></td><td>{{.MAC}}</td><td>{{acctWhere (acctOf $P.Accounts .AccountID)}}</td><td><span class="pill {{.Status}}">{{label .Status}}</span></td></tr>{{end}}</table></div>{{end}}
 <h3>Payments</h3>
 <div class="tw"><table><tr><th>Paid (EAT)</th><th>Code</th><th>Method</th><th class="n">KES</th><th>House number</th><th>Status</th></tr>
@@ -82,7 +83,7 @@
 <td data-label="Status"><span class="pill {{.E.Status}}">{{label (eqStat .E.Status)}}</span></td>
 <td data-label="TR-069">{{if .TR069}}{{if .CheckIn.IsZero}}never{{else}}{{eat .CheckIn}}{{end}}{{if .Held}} <span class="pill suspended">Held back</span>{{end}}{{else}}<span class="muted">not reporting</span>{{end}}</td></tr>{{end}}</tbody></table></div>
 {{else}}{{template "empty" (dict "Title" "No ONU matches." "Text" "Add an ONU or import a list. New ONUs start in stock.")}}{{end}}
-{{if .CanWrite}}<div class="grid2" id="add">
+{{if .CanWrite}}<div class="deck" id="add">
 <div class="card"><b>Add an ONU</b><form method="post" action="/admin/equipment/save" class="mt-2 f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="next" value="/admin/equipment?tab=onu"><input type="hidden" name="kind" value="ont">{{template "sitepick" .}}
 <label class="half">Serial<input name="serial" value="{{.Data.AddSerial}}"></label><label class="half">GPON serial<input name="gpon_serial" placeholder="if different"></label><label class="half">WAN MAC<input name="mac" placeholder="AA:BB:CC:DD:EE:FF"></label><label class="half">Model<input name="model" value="{{.Data.AddModel}}"></label><button>Add ONU</button></form>
 <p class="muted u-mt2">Starts in stock. Use the WAN MAC the router sees; the label MAC is often the LAN MAC. Open the ONU to set its OLT and PON port.</p></div>
@@ -96,7 +97,7 @@
 {{range .Data.Rows}}<tr>{{if $d.Data.ShowSite}}<td data-label="Router">{{.Site}}</td>{{end}}<td data-label="Kind">{{kindName .E.Kind}}</td><td class="who"><a href="/admin/equipment/view?id={{.E.ID}}"><b>{{if .E.Serial}}{{.E.Serial}}{{else}}(no serial){{end}}</b></a></td><td class="mono" data-label="MAC">{{.E.MAC}}</td><td data-label="Model">{{.E.Model}}</td><td data-label="Status"><span class="pill {{.E.Status}}">{{label (eqStat .E.Status)}}</span></td>
 <td data-label="Installed at" class="wrap">{{if .A.Code}}<a href="/admin/accounts/view?code={{.A.Code}}">{{acctWhere .A}}</a>{{else if .Site}}{{.Site}}{{end}}</td></tr>{{end}}</tbody></table></div>
 {{else}}{{template "empty" (dict "Title" "No other equipment matches." "Text" "Switches, access points, splitters, UPS units and anything else that is not an OLT or an ONU are kept here.")}}{{end}}
-{{if .CanWrite}}<div class="grid2" id="add">
+{{if .CanWrite}}<div class="deck" id="add">
 <div class="card"><b>Add an item</b><form method="post" action="/admin/equipment/save" class="mt-2 f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="next" value="/admin/equipment?tab=other">{{template "sitepick" .}}
 <label class="half">Kind<select name="kind">{{range .Data.Kinds}}<option>{{.}}</option>{{end}}</select></label><label class="half">Serial<input name="serial"></label><label class="half">MAC<input name="mac" placeholder="AA:BB:CC:DD:EE:FF"></label><label class="half">Model<input name="model"></label><button>Add item</button></form>
 <p class="muted u-mt2">A router, switch or splitter added to a router is installed there. OLTs and ONUs have their own tabs.</p></div>
@@ -108,7 +109,7 @@
 <p><a class="back" href="/admin/equipment?tab={{.Data.BackTab}}">Back to the list</a></p>
 <div class="tiles"><div class="tile">Installed at<b class="u-big">{{if .Data.Acct.Code}}<a href="/admin/accounts/view?code={{.Data.Acct.Code}}">{{acctWhere .Data.Acct}}</a>{{else if .Data.SiteName}}{{.Data.SiteName}}{{else}}not installed{{end}}</b>{{if .Data.Cust.Name}}<small><a href="/admin/customers/view?id={{.Data.Cust.ID}}">{{.Data.Cust.Name}}</a></small>{{end}}</div>
 <div class="tile">Installed since<b class="u-big">{{if $E.InstalledAt.IsZero}}-{{else}}{{day $E.InstalledAt}}{{end}}</b></div></div>
-<div class="grid2">
+<div class="deck">
 <div class="card"><b>Details</b><form class="f mt-2" method="post" action="/admin/equipment/save"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}">
 <div class="row"><label class="half">Kind<select name="kind">{{range .Data.Kinds}}<option value="{{.}}"{{if eq . $E.Kind}} selected{{end}}>{{kindName .}}</option>{{end}}</select></label><label class="half">Serial<input name="serial" value="{{$E.Serial}}"></label>{{if eq $E.Kind "ont"}}<label>GPON serial<input name="gpon_serial" value="{{$E.GPONSerial}}"></label>{{if .IsOwner}}<label title="The serial the box reports over TR-069 when it is neither of the two above (V-SOL V2804N-Z: 12345 + label MAC)">TR-069 serial<input name="tr069_serial" value="{{$E.TR069Serial}}" placeholder="only if the ONU reports another"></label><label>Your password (to change it)<input name="current_password" type="password" autocomplete="current-password"></label>{{else if $E.TR069Serial}}<label>TR-069 serial<input value="{{$E.TR069Serial}}" disabled></label>{{end}}{{end}}<label>MAC<input name="mac" value="{{$E.MAC}}"></label></div>
 <div class="row"><label class="half">Model<input name="model" value="{{$E.Model}}"></label><label class="half">Firmware<input name="firmware" value="{{$E.Firmware}}"></label>
@@ -159,6 +160,8 @@
 {{if .Data.Stock}}<form method="post" action="/admin/equipment/assign" class="mt-2 f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="account" value="{{$A.ID}}"><input type="hidden" name="next" value="{{.Next}}">
 <label>Install other equipment from stock<select name="id">{{range .Data.Stock}}<option value="{{.ID}}">{{kindName .Kind}} {{.Serial}}{{if .MAC}} {{.MAC}}{{end}}</option>{{end}}</select></label><button>Install</button></form>{{end}}
 </div>
+{{end}}
+{{define "acct_notes"}}{{$A := .Data.A}}
 <div class="card"><b>Notes</b><form method="post" action="/admin/accounts/note" class="f u-my2"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$A.ID}}"><label><input name="text" maxlength="1000" placeholder="e.g. cable run through the stairwell" required></label><button>Add note</button></form>
 {{range .Data.Notes}}<div class="muted">{{eat .Time}}: <span class="u-ink">{{.Text}}</span></div>{{end}}</div>
 {{end}}

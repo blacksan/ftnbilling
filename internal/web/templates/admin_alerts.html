@@ -7,8 +7,8 @@
 {{end}}</tbody></table></div>
 {{else}}{{template "empty" (dict "Title" "Nothing is wrong right now." "Text" "Open alerts show here when a router, a payment or a message needs you.")}}{{end}}
 
-<div class="grid2">
-<div class="card"><b>Where alerts go</b>
+<div class="deck">
+<div class="card nospan"><b>Where alerts go</b>
 <p class="muted u-sub2">Switch a channel on or off, and test it.</p>
 <table>{{range .Data.Channels}}<tr><td><b>{{.Label}}</b></td><td class="nw">{{if .Configured}}{{.To}}{{else}}<span class="muted">not set up: {{.To}}</span>{{end}}</td>
 <td><form method="post" action="/admin/alerts/test" class="i"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="channel" value="{{.Name}}"><button{{if not .Configured}} class="u-off" disabled{{end}}>Send test</button></form></td></tr>{{end}}</table>

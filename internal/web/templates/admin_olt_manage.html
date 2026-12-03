@@ -1,6 +1,6 @@
 {{define "admin_olt_manage"}}{{template "ahead" .}}{{$E := .Data.E}}{{$S := .Data.Set}}{{$st := .Data.S}}
 <p><a class="back" href="/admin/olts/view?id={{$E.ID}}">OLT details</a> &middot; <a href="/admin/olts/adopt?id={{$E.ID}}">Manual setup (console snippet)</a> &middot; <a href="/admin/equipment?tab=olt">all OLTs</a></p>
-
+<div class="deck">
 {{with .Data.Job}}{{if or .Running .UnfinishedSecure .UnfinishedApply}}<section class="panel mt-3" role="status"{{if .Running}} {{if $.IsOwner}}data-job-poll="/admin/olts/manage/job-status?id={{$E.ID}}" data-running="1"{{else}}data-reload="5"{{end}}{{end}}>
 {{if .Running}}<p><b>{{.Label}}&hellip;</b> started {{.Started}}. <span data-job-stage>{{.Stage}}</span></p><p class="muted">Takes a few minutes. Nothing else can start on this OLT meanwhile.</p>{{end}}
 {{if .UnfinishedSecure}}<p><span class="pill suspended">Unfinished</span> Secure did not finish (server stopped or failed part way). The new login is kept encrypted and tried at the next check.</p>{{end}}
@@ -111,6 +111,7 @@
 {{if $st.Status.ONUs}}<section class="panel mt-3"><h2>Remove an ONU from the OLT</h2><p class="muted">Manual only. You see the command first and confirm with your password.</p>
 <form method="post" action="/admin/olts/manage/remove-plan" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><label class="field">Serial<select name="serial">{{range $st.Status.ONUs}}{{if .Serial}}<option value="{{.Serial}}">{{.Serial}} (PON {{.PON}}, ID {{.ID}})</option>{{end}}{{end}}</select></label><button class="ghost">Show removal plan</button></form></section>{{end}}
 {{end}}
+</div>
 {{template "afoot" .}}{{end}}
 
 {{define "admin_olt_plan"}}{{template "ahead" .}}{{$E := .Data.E}}{{$P := .Data.Plan}}

@@ -188,10 +188,6 @@ a.stat:hover{background:var(--surface-2)}
 .panel .sub{color:var(--muted);font-size:var(--fs-13);margin:-4px 0 var(--sp-3)}
 .card.danger,.panel.danger{background:var(--bad-soft)}
 .panel.hl{box-shadow:inset 0 0 0 2px var(--warn-fill)}
-.grid{display:grid;gap:14px;margin:0 0 14px;align-items:start}
-.grid.c2{grid-template-columns:repeat(2,minmax(0,1fr))}
-.grid.c21{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
-.grid>.panel{margin:0}
 .grid2{display:grid;align-items:start;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:var(--sp-4);margin:var(--sp-3) 0}.grid2 .card{margin:0}
 .fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:var(--sp-4);margin:var(--sp-3) 0}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:var(--sp-4);margin:var(--sp-3) 0}
@@ -468,7 +464,7 @@ body.auth p.back a{display:inline-flex;align-items:center;min-height:44px}
 body.auth .nb{white-space:nowrap}
 
 /* ---- responsive --------------------------------------------------------------------------------- */
-@media(max-width:1100px){.grid.c21{grid-template-columns:1fr}.kbtn{min-width:0}.kbtn span{display:none}.kbtn kbd{margin-left:0}}
+@media(max-width:1100px){.kbtn{min-width:0}.kbtn span{display:none}.kbtn kbd{margin-left:0}}
 @media(max-width:900px){
   :root{--ctl-h:44px}
   .shell{grid-template-columns:minmax(0,1fr);padding:12px;gap:0}
@@ -484,7 +480,6 @@ body.auth .nb{white-space:nowrap}
   .avatar>summary{width:44px;height:44px}
   .avatar .pop a,.avatar .pop button{min-height:44px}
   .tabs a.tab,.tabs button.tab{min-height:44px}
-  .grid.c2{grid-template-columns:1fr}
 }
 @media(max-width:640px){
   .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -548,17 +543,6 @@ pre.code{background:var(--surface-2);border:0;border-radius:var(--r1);padding:va
 
 /* ---- additions used by the page templates ------------------------------------------------ */
 .stack-col{display:grid;gap:16px;align-content:start;min-width:0}
-/* account view (overview tab): the management cards flow to fill both columns so a short card
-   (Details) no longer leaves a big empty gap beside a tall one (Wi-Fi/ONU stack). A balanced
-   two-column multicol, each card kept whole. Single column below the sidebar breakpoint. The
-   full-width Devices section and the Delete card sit outside this wrapper and are untouched. */
-.acct-mason{margin:0 0 var(--sp-4)}
-.acct-mason>*{margin:0 0 var(--sp-4)}
-.acct-mason>:last-child{margin-bottom:0}
-@media(min-width:901px){
-  .acct-mason{columns:2;column-gap:var(--sp-4);orphans:1;widows:1}
-  .acct-mason>*{display:block;break-inside:avoid;-webkit-column-break-inside:avoid;page-break-inside:avoid}
-}
 .cmdbox{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-3);margin:var(--sp-3) 0}
 .cmdbox>button,.cmdbox>.btn{justify-self:stretch;width:100%;min-width:0}
 .cmdbox textarea{width:100%;font:400 var(--fs-13)/1.5 var(--f-mono);background:var(--surface-2);color:var(--ink);border:1px solid var(--field);border-radius:var(--r1);padding:12px;resize:vertical;min-height:84px}
@@ -911,3 +895,38 @@ button.danger-text{color:var(--bad)}
   table.kvt td{height:auto;padding:0;border:0;white-space:normal;overflow-wrap:break-word}
   table.kvt td:first-child{width:auto;min-width:0;font-size:var(--fs-12);color:var(--muted);padding:0 0 2px}
 }
+
+/* ---- card deck: one auto-packing layout for every page that shows several cards -----------------
+   A CSS multi-column container. Columns come from the deck's own width, not the viewport: a column is
+   at least 24rem, so the content column holds 1 below 784px, 2 up to 1183px and 3 from 1184px (the
+   1320px cap of main#main gives 3 columns of about 430px on a wide monitor, 2 on a 1440px laptop,
+   1 on a phone or in the drawer layout). Each card sits straight under the one above it in its
+   column, whatever the heights; cards are never split across columns and never stretched to equal
+   heights, so the only gap left is at the foot of the shorter columns. Columns fill top to bottom,
+   then left to right: the first cards in the source are the top-left ones, so pages put the cards
+   that matter most first, and pages where order is a sequence (set-up steps) do not use a deck.
+   Anything that needs the width spans every column (column-span:all): a child that is not a card
+   (a heading, a notice, a stat row, a filter), a card holding a table, chart, map, code block or
+   stat row, and any child marked .wide. A spanning child splits the deck into balanced runs above
+   and below it. .nospan keeps a card in its column even though it holds a small table or chart.
+   A deck of two cards uses at most two columns, so two cards never leave an empty third column. */
+.deck{columns:24rem 3;column-gap:var(--sp-4);column-fill:balance;orphans:1;widows:1;margin:0 0 var(--sp-4)}
+.deck:not(:has(>:nth-child(3))){column-count:2}
+/* .pair: at most two columns, for a tall form beside its short helper cards (settings pages); three columns
+   there would leave the helpers stacked in the second column and the third one empty */
+.deck.pair{column-count:2}
+/* every child stays whole in one column (the three spellings cover Chromium, Firefox and Safari),
+   and only carries space below it, so no card starts a column with a gap above it */
+.deck>*{break-inside:avoid;-webkit-column-break-inside:avoid;page-break-inside:avoid;margin:0 0 var(--sp-4);min-width:0}
+.deck>:last-child{margin-bottom:0}
+/* a lone card is not left at one column's width beside empty columns */
+.deck:not(:has(>:nth-child(2)))>*{column-span:all;-webkit-column-span:all}
+.deck>:is(.wide,:not(.card,.panel),:has(.tw,table:not(.kvt),.chartbox,svg.chart,svg.bars,svg.topo,.netmap,.netwrap,pre,.cmdbox,.stats,.tiles,.tabs,.eqtree)):not(.nospan){column-span:all;-webkit-column-span:all}
+/* a form card fills its column like its neighbours (the form inside stays centred on the card) */
+.deck>.f:is(.card,.panel){max-width:none}
+/* a bar chart drawn 560 units wide keeps readable axis labels at column width */
+.deck svg.bars text{font-size:18px}
+/* print reads down one column */
+@media print{:root .deck.deck{columns:auto;column-count:1}}
+/* The header pill follows the same cap as the content column, so their edges line up on a wide monitor. */
+.shell>.col>.top{width:100%;max-width:var(--page-w);margin-inline:auto}
