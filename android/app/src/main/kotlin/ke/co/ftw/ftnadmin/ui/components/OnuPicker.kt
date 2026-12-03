@@ -106,7 +106,7 @@ fun OnuPickerSheet(
             value = query,
             onValueChange = { query = it },
             singleLine = true,
-            placeholder = { Text(stringResource(R.string.search_onus_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            placeholder = { Text(stringResource(R.string.onu_picker_search_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { shown.singleOrNull()?.let(onSelect) }),
@@ -114,7 +114,7 @@ fun OnuPickerSheet(
         )
         when {
             onus.isEmpty() -> Text(stringResource(R.string.no_onu_in_stock), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            shown.isEmpty() -> Text(stringResource(R.string.no_onu_matches), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            shown.isEmpty() -> Text(stringResource(R.string.onu_picker_no_matches), color = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> LazyColumn(Modifier.heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(shown, key = { it.id }) { o -> OnuRow(o, selected = o.id == selectedId, onClick = { onSelect(o) }) }
             }

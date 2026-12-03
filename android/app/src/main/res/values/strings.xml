@@ -802,9 +802,9 @@
     <string name="choose_the_onu">Choose the ONU</string>
     <string name="onu_field_desc">ONU from the register: %1$s</string>
     <string name="onu_choose_hint">Search by serial or MAC. Its WAN MAC becomes the house MAC.</string>
-    <string name="search_onus_hint">Serial or MAC, e.g. V2605 or 7C:87</string>
+    <string name="onu_picker_search_hint">Serial or MAC, e.g. V2605 or 7C:87</string>
     <string name="no_onu_in_stock">No ONU in stock. Add it to the register first (Equipment, ONU).</string>
-    <string name="no_onu_matches">No ONU in stock matches. Add it to the register first.</string>
+    <string name="onu_picker_no_matches">No ONU in stock matches. Add it to the register first.</string>
     <string name="model_not_recorded">Model not recorded</string>
     <string name="onu_step_title">ONU</string>
     <string name="replace_the_onu">Replace the ONU</string>
