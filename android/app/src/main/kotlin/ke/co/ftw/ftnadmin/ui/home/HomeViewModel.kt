@@ -99,11 +99,8 @@ interface HomeSource {
     }
 }
 
-/** The three views of Home, picked with the switch under the greeting. */
+/** The three views of Home, picked with the switch at the top. */
 enum class HomeView { Today, Money, Network }
-
-/** The Revenue card's range. */
-enum class RevenueRange { Days30, Months12 }
 
 /** Largest page the server serves (`limit` is capped at 200). */
 const val PAGE_LIMIT = 200
@@ -121,7 +118,6 @@ data class HomeUiState(
     /** Router picked in the top-bar switcher, or null for "All routers". */
     val routerId: String? = null,
     val view: HomeView = HomeView.Today,
-    val range: RevenueRange = RevenueRange.Days30,
     val overview: Loadable<Overview> = Loadable.Loading,
     val perf: Loadable<NetworkPerf> = Loadable.Loading,
     /** Houses on the routers in scope (their accounts); null until the router list has loaded. */
@@ -151,13 +147,13 @@ data class HomeUiState(
  * - Money (`GET /payments?from=&to=` for the last 30 days, every page): daily revenue, revenue by plan and by method, and
  *   today's payments; on the same cadence as the performance run, while Today or Money is shown.
  * - History (one `GET /payments?from=&to=&limit=1` per month for its server total, the package names, and `GET /accounts`
- *   for the new-subscribers chart): only once Money (or Today's 12-month range) is shown, then kept; again on refresh and
+ *   for the new-subscribers chart): only once Money is shown, then kept; again on refresh and
  *   retry, after a router pick, and on later performance cadences only until it has loaded.
  *
  * The overview is fetched first, so Today's figures paint before the heavier runs; each card fills in as its run ends and
  * a failed run shows on its own cards only. A part a view does not show is not fetched; picking a view starts any part
  * it shows that has not loaded yet. Each kind of run has one job in flight (a new one cancels the old). Nothing is fetched
- * while Home is not resumed ([startPolling] / [stopPolling]). The picked view and range live here, so they survive
+ * while Home is not resumed ([startPolling] / [stopPolling]). The picked view lives here, so they survive
  * rotation and tab switches.
  */
 class HomeViewModel(
@@ -184,7 +180,7 @@ class HomeViewModel(
             // than dropping the first value, so a pick made before this collector starts is not lost.)
             selection.collect { id ->
                 if (id == _state.value.routerId) return@collect
-                _state.update { HomeUiState(routerId = id, view = it.view, range = it.range, planNames = it.planNames) }
+                _state.update { HomeUiState(routerId = id, view = it.view, planNames = it.planNames) }
                 historyAt = null
                 // Only a resumed Home fetches; a pick made on another tab is fetched when Home comes back.
                 if (pollJob != null) restartPolling()
@@ -197,14 +193,9 @@ class HomeViewModel(
         fetchMissing()
     }
 
-    fun setRange(range: RevenueRange) {
-        _state.update { it.copy(range = range) }
-        fetchMissing()
-    }
-
     private val HomeUiState.showsPerf get() = view != HomeView.Money
     private val HomeUiState.showsMoney get() = view != HomeView.Network
-    private val HomeUiState.showsHistory get() = view == HomeView.Money || (view == HomeView.Today && range == RevenueRange.Months12)
+    private val HomeUiState.showsHistory get() = view == HomeView.Money
     private val HomeUiState.historyMissing get() = months !is Loadable.Ready || newPerWeek !is Loadable.Ready
 
     /** While Home is resumed, starts the runs of the parts the picked view shows that have never loaded (not failed ones: they have Try again). */

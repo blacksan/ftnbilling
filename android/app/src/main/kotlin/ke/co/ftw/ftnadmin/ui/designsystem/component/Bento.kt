@@ -38,7 +38,8 @@ import ke.co.ftw.ftnadmin.ui.designsystem.theme.AppTheme
 /**
  * Header of a dashboard card: a small tinted duotone [icon], the overline [title] (a heading for TalkBack; it wraps to a
  * second line instead of being cut), and an optional [trailing] piece (a status pill, a range switch, a total) that moves
- * under the title when the row is too narrow (360 dp at a large font size).
+ * under the title when the row is too narrow (360 dp at a large font size). [compact] is the dense header of the Home cards:
+ * a 24 dp icon, a 12 sp title and a 24 dp minimum row.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -47,19 +48,21 @@ fun CardHeader(
     icon: ImageVector,
     tint: Color,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    val row = if (compact) 24.dp else 40.dp
     FlowRow(
         modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            TintedIcon(icon, tint, size = 32.dp, iconSize = 18.dp)
-            OverlineLabel(title, Modifier.semantics { heading() }, maxLines = 2)
+        Row(Modifier.heightIn(min = row), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 10.dp)) {
+            if (compact) TintedIcon(icon, tint, size = 24.dp, iconSize = 14.dp) else TintedIcon(icon, tint, size = 32.dp, iconSize = 18.dp)
+            OverlineLabel(title, Modifier.semantics { heading() }, maxLines = 2, compact = compact)
         }
         if (trailing != null) {
-            Box(Modifier.heightIn(min = 40.dp), contentAlignment = Alignment.CenterStart) { trailing() }
+            Box(Modifier.heightIn(min = row), contentAlignment = Alignment.CenterStart) { trailing() }
         }
     }
 }
@@ -86,15 +89,15 @@ fun BigFigure(
     }
 }
 
-/** A recessed well inside a card for a chart or a strip: the theme's inset tone with the field corner radius. */
+/** A recessed well inside a card for a chart or a strip: the theme's inset tone with the field corner radius ([compact]: tighter padding). */
 @Composable
-fun InsetPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun InsetPanel(modifier: Modifier = Modifier, compact: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.extraSmall)
             .background(AppTheme.extended.inset)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = if (compact) 8.dp else 12.dp, vertical = if (compact) 6.dp else 10.dp),
         content = content,
     )
 }

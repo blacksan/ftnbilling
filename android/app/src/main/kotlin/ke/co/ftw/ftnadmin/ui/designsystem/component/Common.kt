@@ -79,6 +79,10 @@ fun ErrorState(message: String, onRetry: (() -> Unit)?, modifier: Modifier = Mod
 /** Padding inside every card (A4 of the UI audit): one value app-wide. */
 val CardPadding = 16.dp
 
+/** Padding inside the dense Home cards, and the gap between them (the Home screen is cut to fit one phone screen). */
+val CompactCardPadding = 12.dp
+val CompactGap = 8.dp
+
 /** Gap between cards and rows in every list. */
 val ListGap = 12.dp
 
@@ -209,16 +213,16 @@ fun StatusChip(text: String, tone: Tone, modifier: Modifier = Modifier) {
     }
 }
 
-/** Small overline label: 11 sp, upper case, letter-spaced, muted (stat tiles, card headings). */
+/** Small overline label: 11 sp (12 sp when [compact]), upper case, letter-spaced, muted (stat tiles, card headings). */
 @Composable
-fun OverlineLabel(text: String, modifier: Modifier = Modifier, maxLines: Int = 1) {
+fun OverlineLabel(text: String, modifier: Modifier = Modifier, maxLines: Int = 1, compact: Boolean = false) {
     // Upper-cased in the app's current locale, read from the configuration so a locale change recomposes.
     val locale = LocalConfiguration.current.locales[0]
     Text(
         text.uppercase(locale),
         // TalkBack reads the original case, so it does not spell out the capitals letter by letter.
         modifier = modifier.semantics { contentDescription = text },
-        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp),
+        style = (if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelSmall).copy(letterSpacing = 1.sp),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,

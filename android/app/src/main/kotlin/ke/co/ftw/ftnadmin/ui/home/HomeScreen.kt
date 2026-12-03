@@ -13,14 +13,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -36,11 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -48,10 +43,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ke.co.ftw.ftnadmin.R
-import ke.co.ftw.ftnadmin.core.network.UserInfo
 import ke.co.ftw.ftnadmin.core.result.Loadable
-import ke.co.ftw.ftnadmin.core.util.bpsToMbps
-import ke.co.ftw.ftnadmin.core.util.formatMbps
 import ke.co.ftw.ftnadmin.data.routers.NextItem
 import ke.co.ftw.ftnadmin.data.routers.Overview
 import ke.co.ftw.ftnadmin.data.routers.OverviewHealth
@@ -68,15 +60,13 @@ import ke.co.ftw.ftnadmin.domain.network.UptimeHistory
 import ke.co.ftw.ftnadmin.domain.network.networkPerf
 import ke.co.ftw.ftnadmin.ui.app.LocalContainer
 import ke.co.ftw.ftnadmin.ui.app.vmFactory
-import ke.co.ftw.ftnadmin.ui.common.formatKes
 import ke.co.ftw.ftnadmin.ui.components.TabScaffold
-import ke.co.ftw.ftnadmin.ui.designsystem.component.ListGap
+import ke.co.ftw.ftnadmin.ui.designsystem.component.CompactGap
 import ke.co.ftw.ftnadmin.ui.designsystem.component.SegmentedPills
 import ke.co.ftw.ftnadmin.ui.designsystem.theme.AppTheme
 import ke.co.ftw.ftnadmin.ui.update.UpdateCard
 import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalTime
 
 /** Font scale from which the half-width tiles stack one under the other on a phone. */
 internal const val LARGE_FONT_SCALE = 1.3f
@@ -90,28 +80,34 @@ data class HomeActions(
     val onUnmatched: () -> Unit = {},
     val onAlerts: () -> Unit = {},
     val onPayments: () -> Unit = {},
+    /** The Customers tab (the Houses tile). */
+    val onHouses: () -> Unit = {},
+    /** The Network tab (the Routers tile). */
+    val onRouters: () -> Unit = {},
 )
 
 /** What the Home body calls back. */
 data class HomeCallbacks(
     val onView: (HomeView) -> Unit = {},
-    val onRange: (RevenueRange) -> Unit = {},
     val onRetry: () -> Unit = {},
 )
 
 /**
- * Home (third redesign, android/design V3 "bento"): the greeting, a Today / Money / Network switch, and the cards of the
- * picked view. Today: revenue, houses, routers, throughput, latency, what's next and today's payments. Money: revenue per
- * month, by plan, by method, and new subscribers per week. Network: throughput, uptime by hour, latency, houses online.
+ * Home (android/design V3 "bento", cut to one screen): a Today / Money / Network switch and the cards of the picked view.
+ * Today fits a phone without scrolling: a revenue hero (opens Money), four tiles (houses, routers, latency, what's next),
+ * throughput (opens Network) and one row for today's payments (opens Payments). Money: revenue for 30 days and per month, by
+ * plan, by method, and new subscribers per week. Network: throughput, uptime by hour, latency, houses online. Money and
+ * Network are lists of charts and scroll; so does Today where a phone is too small, in landscape or at a large font size.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
-    user: UserInfo,
     onAlerts: () -> Unit,
     onNewDevices: () -> Unit,
     onUnmatchedPayments: () -> Unit,
     onPayments: () -> Unit,
+    onHouses: () -> Unit,
+    onRouters: () -> Unit,
 ) {
     val container = LocalContainer.current
     val vm: HomeViewModel = viewModel(
@@ -136,9 +132,15 @@ fun HomeScreen(
         ) {
             HomeContent(
                 ui = ui,
-                name = firstName(user.username),
-                actions = HomeActions(onNewDevices = onNewDevices, onUnmatched = onUnmatchedPayments, onAlerts = onAlerts, onPayments = onPayments),
-                callbacks = HomeCallbacks(onView = vm::setView, onRange = vm::setRange, onRetry = vm::retry),
+                actions = HomeActions(
+                    onNewDevices = onNewDevices,
+                    onUnmatched = onUnmatchedPayments,
+                    onAlerts = onAlerts,
+                    onPayments = onPayments,
+                    onHouses = onHouses,
+                    onRouters = onRouters,
+                ),
+                callbacks = HomeCallbacks(onView = vm::setView, onRetry = vm::retry),
                 top = if (update.available != null) {
                     { UpdateCard(update, container.updates) }
                 } else {
@@ -149,72 +151,60 @@ fun HomeScreen(
     }
 }
 
-/** Stateless Home body (also drawn by the previews). [hour] is the phone's local hour, for the greeting. */
+/** Stateless Home body (also drawn by the previews). */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HomeContent(
     ui: HomeUiState,
-    name: String,
     actions: HomeActions,
     callbacks: HomeCallbacks,
     top: (@Composable () -> Unit)? = null,
-    hour: Int = LocalTime.now().hour,
 ) {
     var nextOpen by rememberSaveable { mutableStateOf(false) }
     val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(ListGap),
+    // One scrolling column: Today normally fits the screen so it does not move; where it does not fit (a small phone, landscape,
+    // a large font size, split screen) it scrolls instead of being cut.
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(CompactGap),
     ) {
-        if (top != null) item(key = "update") { top() }
+        top?.invoke()
         ui.staleError?.let { e ->
-            item(key = "stale") { Text(stringResource(R.string.home_could_not_refresh, e), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            Text(stringResource(R.string.home_could_not_refresh, e), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
         (ui.overview as? Loadable.Failed)?.let { f ->
-            item(key = "failed") {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(f.message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-                    Button(onClick = callbacks.onRetry) { Text(stringResource(R.string.action_try_again)) }
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(f.message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                Button(onClick = callbacks.onRetry) { Text(stringResource(R.string.action_try_again)) }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            SegmentedPills(
+                options = listOf(stringResource(R.string.home_view_today), stringResource(R.string.home_view_money), stringResource(R.string.home_view_network)),
+                selected = ui.view.ordinal,
+                onSelect = { callbacks.onView(HomeView.entries[it]) },
+            )
+        }
+        AnimatedContent(
+            ui.view,
+            transitionSpec = {
+                // Slides a little in the direction of travel along the switch, with a fade.
+                val dir = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                (slideInHorizontally(spatial) { it / 8 * dir } + fadeIn(effects)) togetherWith
+                    (slideOutHorizontally(spatial) { -it / 8 * dir } + fadeOut(effects)) using SizeTransform(clip = false)
+            },
+            label = "view",
+        ) { v ->
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val wide = maxWidth >= TWO_COLUMNS
+                val stack = stackTiles(wide, LocalDensity.current.fontScale)
+                val blocks = when (v) {
+                    HomeView.Today -> todayBlocks(ui, actions, callbacks, stack) { nextOpen = true }
+                    HomeView.Money -> moneyBlocks(ui, callbacks)
+                    HomeView.Network -> networkBlocks(ui, callbacks)
                 }
-            }
-        }
-        item(key = "greeting") {
-            AnimatedContent(ui.view, transitionSpec = { fadeIn(effects) togetherWith fadeOut(effects) }, label = "greeting") { v ->
-                Greeting(ui, v, name, hour)
-            }
-        }
-        item(key = "views") {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                SegmentedPills(
-                    options = listOf(stringResource(R.string.home_view_today), stringResource(R.string.home_view_money), stringResource(R.string.home_view_network)),
-                    selected = ui.view.ordinal,
-                    onSelect = { callbacks.onView(HomeView.entries[it]) },
-                )
-            }
-        }
-        item(key = "view") {
-            AnimatedContent(
-                ui.view,
-                transitionSpec = {
-                    // Slides a little in the direction of travel along the switch, with a fade.
-                    val dir = if (targetState.ordinal > initialState.ordinal) 1 else -1
-                    (slideInHorizontally(spatial) { it / 8 * dir } + fadeIn(effects)) togetherWith
-                        (slideOutHorizontally(spatial) { -it / 8 * dir } + fadeOut(effects)) using SizeTransform(clip = false)
-                },
-                label = "view",
-            ) { v ->
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val wide = maxWidth >= TWO_COLUMNS
-                    val stack = !wide && LocalDensity.current.fontScale >= LARGE_FONT_SCALE
-                    val blocks = when (v) {
-                        HomeView.Today -> todayBlocks(ui, actions, callbacks) { nextOpen = true }
-                        HomeView.Money -> moneyBlocks(ui, callbacks)
-                        HomeView.Network -> networkBlocks(ui, callbacks)
-                    }
-                    BlockGrid(blocks, wide, stack)
-                }
+                BlockGrid(blocks, wide)
             }
         }
     }
@@ -226,110 +216,24 @@ fun HomeContent(
     }
 }
 
-/** The line over the switch: a greeting on Today, the month so far on Money, the routers and download now on Network. */
-@Composable
-private fun Greeting(ui: HomeUiState, view: HomeView, name: String, hour: Int) {
-    val accent = MaterialTheme.colorScheme.primary
-    val overview = (ui.overview as? Loadable.Ready)?.value
-    val perf = (ui.perf as? Loadable.Ready)?.value
-    val (lead, figure) = when (view) {
-        HomeView.Today -> {
-            val part = dayPart(hour)
-            val line = if (name.isBlank()) {
-                stringResource(
-                    when (part) {
-                        DayPart.Morning -> R.string.home_greeting_morning
-                        DayPart.Afternoon -> R.string.home_greeting_afternoon
-                        DayPart.Evening -> R.string.home_greeting_evening
-                    },
-                )
-            } else {
-                stringResource(
-                    when (part) {
-                        DayPart.Morning -> R.string.home_greeting_morning_name
-                        DayPart.Afternoon -> R.string.home_greeting_afternoon_name
-                        DayPart.Evening -> R.string.home_greeting_evening_name
-                    },
-                    name,
-                )
-            }
-            line to null
-        }
-        HomeView.Money -> stringResource(R.string.home_month_so_far) to overview?.let { formatKes(it.revenue.monthKes) + "." }
-        HomeView.Network -> {
-            val line = when {
-                perf == null -> stringResource(R.string.home_view_network)
-                perf.visible == 0 -> stringResource(R.string.home_no_routers)
-                perf.up >= perf.visible -> stringResource(R.string.home_all_routers_up)
-                else -> stringResource(R.string.home_some_routers_up, perf.up, perf.visible)
-            }
-            line to perf?.nowDownBps?.let { stringResource(R.string.home_mbps_down, formatMbps(bpsToMbps(it))) }
-        }
-    }
-    val text = buildAnnotatedString {
-        append(lead)
-        if (figure != null) {
-            append(" ")
-            withStyle(SpanStyle(color = accent)) { append(figure) }
-        }
-    }
-    Text(
-        text,
-        style = MaterialTheme.typography.headlineSmall,
-        color = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp).semantics { heading() },
-    )
-}
-
-/** One card of a view: full width, or half (two halves share a row and its height). */
-internal class Block(val key: String, val half: Boolean, val content: @Composable (Modifier) -> Unit)
+/** One card of a view (the Today tiles are one block). */
+internal class Block(val key: String, val content: @Composable (Modifier) -> Unit)
 
 /**
- * Lays the [blocks] out: on a phone, a full block per row and two consecutive halves side by side with the same height
- * ([stack] puts them one under the other, for large font sizes); [wide] puts two units (a full block or a pair of halves)
- * per row, again at one height.
+ * Lays the [blocks] out: on a phone one block per row; [wide] puts two blocks per row at one height.
  */
 @Composable
-private fun BlockGrid(blocks: List<Block>, wide: Boolean, stack: Boolean) {
-    val units = ArrayList<List<Block>>()
-    var i = 0
-    while (i < blocks.size) {
-        val b = blocks[i]
-        if (b.half && i + 1 < blocks.size && blocks[i + 1].half) {
-            units += listOf(b, blocks[i + 1])
-            i += 2
-        } else {
-            units += listOf(b)
-            i++
-        }
-    }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(ListGap)) {
+private fun BlockGrid(blocks: List<Block>, wide: Boolean) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(CompactGap)) {
         if (wide) {
-            units.chunked(2).forEach { row ->
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(ListGap)) {
-                    row.forEach { u -> BlockUnit(u, Modifier.weight(1f).fillMaxHeight(), stack = false) }
+            blocks.chunked(2).forEach { row ->
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(CompactGap)) {
+                    row.forEach { b -> b.content(Modifier.weight(1f).fillMaxHeight()) }
                     if (row.size == 1) Box(Modifier.weight(1f))
                 }
             }
         } else {
-            units.forEach { u -> BlockUnit(u, Modifier.fillMaxWidth(), stack) }
-        }
-    }
-}
-
-@Composable
-private fun BlockUnit(unit: List<Block>, modifier: Modifier, stack: Boolean) {
-    if (unit.size == 1) {
-        unit[0].content(modifier)
-        return
-    }
-    if (stack) {
-        Column(modifier, verticalArrangement = Arrangement.spacedBy(ListGap)) {
-            unit.forEach { it.content(Modifier.fillMaxWidth()) }
-        }
-    } else {
-        Row(modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(ListGap)) {
-            unit.forEach { it.content(Modifier.weight(1f).fillMaxHeight()) }
+            blocks.forEach { b -> b.content(Modifier.fillMaxWidth()) }
         }
     }
 }
@@ -390,31 +294,36 @@ private fun previewState(view: HomeView): HomeUiState {
 private fun HomePreview(dark: Boolean, view: HomeView) {
     AppTheme(darkTheme = dark) {
         Box(Modifier.background(MaterialTheme.colorScheme.background)) {
-            HomeContent(previewState(view), "Brian", HomeActions(), HomeCallbacks(), hour = 19)
+            HomeContent(previewState(view), HomeActions(), HomeCallbacks())
         }
     }
 }
 
-@Preview(name = "Home Today, 360 dp, dark", widthDp = 360, heightDp = 1500)
+// The phone previews are the room between the floating header pill and the floating bottom bar (about 690 dp of an 844 dp screen).
+@Preview(name = "Home Today, 390x844, dark", widthDp = 390, heightDp = 690)
 @Composable
-private fun HomeTodayDarkPreview() = HomePreview(dark = true, view = HomeView.Today)
+private fun HomeToday390DarkPreview() = HomePreview(dark = true, view = HomeView.Today)
 
-@Preview(name = "Home Today, 360 dp, light", widthDp = 360, heightDp = 1500)
+@Preview(name = "Home Today, 390x844, light", widthDp = 390, heightDp = 690)
 @Composable
-private fun HomeTodayLightPreview() = HomePreview(dark = false, view = HomeView.Today)
+private fun HomeToday390LightPreview() = HomePreview(dark = false, view = HomeView.Today)
 
-@Preview(name = "Home Today, 360 dp, font 1.3", widthDp = 360, heightDp = 1900, fontScale = 1.3f)
+@Preview(name = "Home Today, 360 dp, dark", widthDp = 360, heightDp = 690)
+@Composable
+private fun HomeToday360Preview() = HomePreview(dark = true, view = HomeView.Today)
+
+@Preview(name = "Home Today, 360 dp, font 1.3", widthDp = 360, heightDp = 1100, fontScale = 1.3f)
 @Composable
 private fun HomeTodayLargeFontPreview() = HomePreview(dark = true, view = HomeView.Today)
+
+@Preview(name = "Home Today, tablet 840 dp, light", widthDp = 840, heightDp = 600)
+@Composable
+private fun HomeTodayTabletPreview() = HomePreview(dark = false, view = HomeView.Today)
 
 @Preview(name = "Home Money, 360 dp, dark", widthDp = 360, heightDp = 1300)
 @Composable
 private fun HomeMoneyDarkPreview() = HomePreview(dark = true, view = HomeView.Money)
 
-@Preview(name = "Home Network, 360 dp, dark", widthDp = 360, heightDp = 1400)
+@Preview(name = "Home Network, 360 dp, dark", widthDp = 360, heightDp = 1200)
 @Composable
 private fun HomeNetworkDarkPreview() = HomePreview(dark = true, view = HomeView.Network)
-
-@Preview(name = "Home Today, tablet, light", widthDp = 840, heightDp = 1200)
-@Composable
-private fun HomeTabletPreview() = HomePreview(dark = false, view = HomeView.Today)

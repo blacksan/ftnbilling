@@ -1,26 +1,17 @@
 package ke.co.ftw.ftnadmin.ui.home
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HomeTextTest {
-    @Test fun dayPartsFollowTheLocalClock() {
-        assertEquals(DayPart.Morning, dayPart(0))
-        assertEquals(DayPart.Morning, dayPart(11))
-        assertEquals(DayPart.Afternoon, dayPart(12))
-        assertEquals(DayPart.Afternoon, dayPart(16))
-        assertEquals(DayPart.Evening, dayPart(17))
-        assertEquals(DayPart.Evening, dayPart(23))
-    }
-
-    @Test fun theFirstNameIsTheFirstWordOfTheSignInName() {
-        assertEquals("Brian", firstName("brian"))
-        assertEquals("Brian", firstName("brian.kariuki"))
-        assertEquals("Mary", firstName(" Mary Wanjiru "))
-        assertEquals("McKenzie", firstName("McKenzie_ops"))
-        assertEquals("Ops", firstName("ops@odin.co.ke"))
-        assertEquals("", firstName("  "))
-        assertEquals("", firstName("1234"))
+    @Test fun tilesStackOnlyOnAPhoneAtALargeFont() {
+        assertFalse(stackTiles(wide = false, fontScale = 1.0f))
+        assertFalse(stackTiles(wide = false, fontScale = 1.15f))
+        assertTrue(stackTiles(wide = false, fontScale = LARGE_FONT_SCALE))
+        assertTrue(stackTiles(wide = false, fontScale = 2.0f))
+        assertFalse(stackTiles(wide = true, fontScale = 2.0f))
     }
 
     @Test fun deltasSayWhichWay() {
