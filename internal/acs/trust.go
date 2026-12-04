@@ -17,6 +17,12 @@ import (
 // DHCP lease of the router, which names the MAC that holds the address the Inform came from. That MAC is hardware
 // and survives a factory reset.
 //
+// With ACS_REGISTERED_ONLY on, the primary evidence that a box is the registered one is its exact TR-069 identity:
+// store.ONTByIdentity(OUI, product class, serial) finds an ONT of the register. An exact identity needs no MAC to be
+// trusted (the lease MAC is only recorded and used by the place checks below). A serial that the register has under
+// another OUI or product class is not that identity: it is listed as an unknown ONU (first contact) or held for the
+// owner (a known row), and "Trust this ONU" does not release it.
+//
 //   - A serial seen for the first time is accepted (the first claim wins; the OLT only lets registered serials
 //     online) and bound to its router, address and leased MAC.
 //   - A known serial, linked to a house, is trusted when it logs in with its own login from where it was, or
@@ -38,7 +44,7 @@ const (
 	stBadAuth      = "badauth"
 	stCapped       = "capped"
 	stUnregistered = "unregistered" // ACS_REGISTERED_ONLY: the serial is not in the ONU inventory
-	stMACWait      = "macwait"      // registered, but its management MAC is not near the registered WAN MAC yet
+	stMACWait      = "macwait"      // held: a second record of a registered ONU, or a serial whose OUI/class conflicts with the register
 )
 
 // trustLevel is what the session program may do.
@@ -124,8 +130,8 @@ func (s *Service) decide(d *store.Data, in Inform, site store.Site, ip netip.Add
 	isNew := !found
 	linked := found && cur.AccountID != ""
 	if isNew && s.cfg.ACSRegisteredOnly {
-		if _, ok := d.ONTBySerial(in.Serial); !ok {
-			// Not in the ONU inventory: answered, and nothing else. It is listed for the owner, and no device record is made.
+		if _, ok := d.ONTByIdentity(in.OUI, in.ProductClass, in.Serial); !ok {
+			// Not in the ONU inventory (or its serial is there under another OUI/product class): answered, and nothing else. It is listed for the owner, and no device record is made.
 			var wrote bool
 			v.alert, wrote = s.noteUnknown(d, in, site, ipS, lease, now)
 			v.state, v.trust, v.noWrite = stUnregistered, trustNone, !wrote
@@ -145,7 +151,7 @@ func (s *Service) decide(d *store.Data, in Inform, site store.Site, ip netip.Add
 		}
 		cur = store.ONU{ID: newONUID(), Serial: in.Serial, OUI: in.OUI, FirstSeen: now}
 		v.state, v.trust = stNew, trustNew
-		g := s.macGate(d, in.Serial, cur.Sec, lease)
+		g := s.macGate(d, in.OUI, in.ProductClass, in.Serial)
 		if s.cfg.ACSRegisteredOnly {
 			if other, ok := siblingONU(d, in.Serial, cur.ID); ok {
 				// The registered ONU already has a device record under another spelling of its serial or another OUI:
@@ -239,10 +245,10 @@ func (s *Service) decide(d *store.Data, in Inform, site store.Site, ip netip.Add
 			return cur, v
 		}
 		var gate macGate
-		if cur.Sec.MACCheck == store.MACWaiting || (ai.kind == authShared && cur.Sec.ACSCred == store.CredDevice) {
-			// First contact still waiting, or a return on the shared login (a factory reset): the management MAC has to be
-			// near the registered WAN MAC before anything secret goes out.
-			gate = s.macGate(d, cur.Serial, cur.Sec, lease)
+		if cur.Sec.MACCheck == store.MACWaiting || (ai.kind == authShared && cur.Sec.ACSCred == store.CredDevice) || (s.cfg.ACSRegisteredOnly && identityConflict(d, in.OUI, in.ProductClass, cur.Serial)) {
+			// A hold still waiting, a return on the shared login (a factory reset), or a serial whose OUI/class conflicts
+			// with the register: an exact serial identity passes without a MAC, a conflicting one is held.
+			gate = s.macGate(d, in.OUI, in.ProductClass, cur.Serial)
 			trusted := lease.ok && lease.mac != "" && cur.Sec.MACTrusted == lease.mac
 			if s.cfg.ACSRegisteredOnly && cur.Sec.MACCheck == store.MACWaiting && !trusted {
 				if other, ok := siblingONU(d, cur.Serial, cur.ID); ok {

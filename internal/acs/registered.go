@@ -16,10 +16,10 @@ import (
 //  1. A serial that is not in the ONU inventory (equipment kind "ont", not retired; the TR-069 serial or the GPON
 //     serial) gets an answer to its Inform and nothing else: no task, no secret, no device record. It is listed as an
 //     "unknown ONU tried to check in" (one entry per serial, kept for a week) so the owner can add it to the inventory.
-//  2. A registered ONU's first contact, and a return on the shared login after a factory reset, is held until the
-//     management-VLAN lease MAC of its address is near the inventory WAN MAC (same OUI, last 24 bits within macNearBy).
-//     Until then the session gets no secret, and the owner may override it for that one lease MAC ("Trust this ONU").
-//     An inventory item with no WAN MAC always needs the override.
+//  2. "Registered" means the exact TR-069 identity: store.ONTByIdentity(OUI, product class, serial). A serial the
+//     inventory has under another OUI or product class is not registered: at first contact it is listed as unknown, and
+//     a known row is held (no secret) until the owner corrects the register. The management-VLAN lease MAC is no longer
+//     needed to trust an exact identity; "Trust this ONU" only releases a second record of a registered ONU.
 
 const (
 	keyUnknown     = "acs.unknown" // setting: JSON list of UnknownONU
@@ -33,8 +33,9 @@ const (
 
 // Errors of the override.
 var (
-	ErrNotWaiting = errors.New("that ONU is not waiting for its management MAC to match")
-	ErrNoLeaseMAC = errors.New("the router has not said which MAC holds this ONU's address yet: wait for its next check-in")
+	ErrNotWaiting       = errors.New("that ONU is not waiting for its management MAC to match")
+	ErrIdentityConflict = fmt.Errorf("%w: its serial is in the register under another OUI or product class, so correct the ONT's device OUI/class in the register instead", ErrNotWaiting)
+	ErrNoLeaseMAC       = errors.New("the router has not said which MAC holds this ONU's address yet: wait for its next check-in")
 	// ErrLeaseMoved: the ONU checked in from another MAC since the page was shown; the owner has to look again.
 	ErrLeaseMoved = errors.New("the ONU checked in from another management MAC since this was shown: look at it again before trusting it")
 )
@@ -78,8 +79,8 @@ func liveUnknown(d *store.Data, l []UnknownONU, now time.Time) []UnknownONU {
 		if now.Sub(u.LastSeen) > unknownTTL {
 			continue
 		}
-		if _, ok := d.ONTBySerial(u.Serial); ok {
-			continue
+		if _, ok := d.ONTByIdentity(u.OUI, u.Model, u.Serial); ok {
+			continue // the register has it under that identity now; a serial it has under another OUI/class stays listed
 		}
 		out = append(out, u)
 	}
@@ -200,38 +201,42 @@ func macNear(a, b string) bool {
 
 type macGate struct {
 	hold bool
-	// quiet: nothing wrong was seen (the router has not answered yet), so nobody is alerted
+	// quiet: nothing wrong was seen, so nobody is alerted
 	quiet bool
-	note  string
-	wan   string // the registered WAN MAC
+	// conflict: the serial is the register's but its OUI or product class is not: only the owner can fix that, "Trust
+	// this ONU" does not release it
+	conflict bool
+	note     string
+	wan      string // the registered WAN MAC (corroboration only)
 }
 
-// macGate decides whether the lease MAC of the address matches the registered ONU of this serial. With the setting off,
-// or for a serial the inventory does not know (a record from before), it lets everything through.
-func (s *Service) macGate(d *store.Data, serial string, sec store.ONUSec, lease leaseResult) macGate {
+// identityConflict: the register has this serial, but not under the OUI / product class the box reports. It is not the
+// box's identity (store.ONTByIdentity does not match), so it is never fully trusted.
+func identityConflict(d *store.Data, oui, class, serial string) bool {
+	if _, ok := d.ONTByIdentity(oui, class, serial); ok {
+		return false
+	}
+	_, hit := d.ONTBySerial(serial)
+	return hit
+}
+
+// macGate decides whether a box may go on. The exact serial identity (store.ONTByIdentity) is the evidence: it passes
+// with no MAC needed (the registered WAN MAC is only carried along for the owner to see). A serial the register has under
+// another OUI/product class is held, whatever its MAC. With the setting off, or for a serial the register does not know
+// (a record from before), it lets everything through.
+func (s *Service) macGate(d *store.Data, oui, class, serial string) macGate {
 	if !s.cfg.ACSRegisteredOnly {
 		return macGate{}
+	}
+	if inv, ok := d.ONTByIdentity(oui, class, serial); ok {
+		return macGate{wan: inv.MAC}
 	}
 	inv, ok := d.ONTBySerial(serial)
 	if !ok {
 		return macGate{}
 	}
-	g := macGate{hold: true, wan: inv.MAC}
-	switch {
-	case !lease.ok:
-		g.quiet, g.note = true, "the router could not say which MAC holds the ONU's address yet"
-	case lease.mac == "":
-		g.quiet, g.note = true, "the router has no lease for the ONU's address yet"
-	case sec.MACTrusted != "" && sec.MACTrusted == lease.mac:
-		return macGate{wan: inv.MAC}
-	case inv.MAC == "":
-		g.note = "the registered ONU has no WAN MAC, so the owner has to trust this one"
-	case macNear(lease.mac, inv.MAC):
-		return macGate{wan: inv.MAC}
-	default:
-		g.note = "the management MAC is not near the registered WAN MAC"
-	}
-	return g
+	return macGate{hold: true, conflict: true, wan: inv.MAC,
+		note: fmt.Sprintf("the serial is the register's (%s) but the OUI/product class it reports (%s/%s) does not match the one recorded", nonEmpty(inv.Serial, inv.GPONSerial), nonEmpty(oui, "?"), nonEmpty(class, "?"))}
 }
 
 // siblingONU finds another device record of the same registered ONU (the serial spelled otherwise, or another OUI): a
@@ -273,6 +278,9 @@ func (s *Service) TrustONU(by, ip, onuID, seen string) error {
 		if o.Sec.MACCheck != store.MACWaiting {
 			return ErrNotWaiting
 		}
+		if identityConflict(d, o.OUI, o.ProductClass, o.Serial) {
+			return ErrIdentityConflict
+		}
 		if o.Sec.MACWaitLease == "" {
 			return ErrNoLeaseMAC
 		}
@@ -306,11 +314,17 @@ type MACWaitView struct {
 	CanTrust bool   `json:"can_trust"`
 }
 
-const macWaitText = "Waiting: management MAC doesn't match the registered ONU yet"
+const (
+	macWaitText     = "Waiting: management MAC doesn't match the registered ONU yet"
+	conflictWaitTxt = "Waiting: serial is registered, but its OUI/product class does not match"
+)
 
 func (s *Service) macWaitView(d *store.Data, o store.ONU) *MACWaitView {
 	if o.Sec.MACCheck != store.MACWaiting {
 		return nil
+	}
+	if identityConflict(d, o.OUI, o.ProductClass, o.Serial) {
+		return &MACWaitView{Text: conflictWaitTxt, LeaseMAC: o.Sec.MACWaitLease, WANMAC: s.regMAC(d, o.Serial), Reason: o.Sec.MACWaitNote}
 	}
 	return &MACWaitView{Text: macWaitText, LeaseMAC: o.Sec.MACWaitLease, WANMAC: s.regMAC(d, o.Serial), Reason: o.Sec.MACWaitNote, CanTrust: o.Sec.MACWaitLease != ""}
 }
@@ -323,6 +337,9 @@ func (s *Service) holdMAC(o *store.ONU, g macGate, lease leaseResult, serial, si
 		return ""
 	}
 	o.Sec.MACAlerted = now
+	if g.conflict {
+		return fmt.Sprintf("ONU %s on router %s reports a serial that is in the register, but %s. Nothing is sent to it. If it is the right box, correct the ONT's device OUI/class in the register.", serial, siteName, g.note)
+	}
 	return fmt.Sprintf("ONU %s on router %s is registered, but its management MAC %s is not near the registered WAN MAC %s (%s). Nothing is sent to it. If it is the right box, press Trust this ONU in the ONU list.",
 		serial, siteName, macText(lease.mac), macText(g.wan), g.note)
 }
