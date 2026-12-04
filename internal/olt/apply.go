@@ -324,8 +324,17 @@ func (s *Service) afterApply(o *opened, p Plan) {
 	_ = s.upd(o.e.ID, func(d *store.Data, e store.Equipment, st *store.OLTState) {
 		for _, a := range p.Adds {
 			if eq, ok := d.Equipment[a.EquipmentID]; ok && eq.Kind == store.KindONT {
+				// The placement is kept with the box: the onu-id the plan picked, when it was authorised.
 				eq.OLTID, eq.PONPort, eq.UpdatedAt = e.ID, a.PON, s.now()
+				eq.OnuID, eq.OnuIDAt = a.ID, s.now()
 				d.Equipment[eq.ID] = eq
+				// The ONU record bound to this register item has now been authorised (never moved back from a later state).
+				for oid, u := range d.ONUs {
+					if u.EquipmentID == eq.ID && (u.IdentState == "" || u.IdentState == store.IdentDiscovered) {
+						u.IdentState = store.IdentAuthorised
+						d.ONUs[oid] = u
+					}
+				}
 			}
 			for i := range st.Found {
 				if st.Found[i].PON == a.PON && st.Found[i].Serial == a.Serial {

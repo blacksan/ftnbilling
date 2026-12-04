@@ -507,9 +507,25 @@ func (s *Service) record(id string, r pollResult) {
 			if o.Serial == "" {
 				continue
 			}
-			if _, ok := d.ONTBySerial(o.Serial); !ok {
+			eq, ok := d.ONTBySerial(o.Serial)
+			if !ok {
 				st.Status.Findings = append(st.Status.Findings, fmt.Sprintf("ONU %s (PON %d, ID %d) is on the OLT but not in the inventory. The server never removes it.", o.Serial, o.PON, o.ID))
+				continue
 			}
+			// The OLT is the truth about where a serial sits: when the register says otherwise, follow the OLT.
+			if o.PON <= 0 || o.ID <= 0 || (eq.OLTID == e.ID && eq.PONPort == o.PON && eq.OnuID == o.ID) {
+				continue
+			}
+			// Another item must not keep the same slot (ids are unique per OLT and PON port).
+			for id, other := range d.Equipment {
+				if id != eq.ID && other.Kind == store.KindONT && other.OLTID == e.ID && other.PONPort == o.PON && other.OnuID == o.ID {
+					other.OnuID, other.OnuIDAt = 0, time.Time{}
+					d.Equipment[id] = other
+				}
+			}
+			s.audit(d, e, "system", fmt.Sprintf("ONU %s re-synced from the OLT poll: was OLT %q PON %d ONU id %d, now %s PON %d ONU id %d", o.Serial, eq.OLTID, eq.PONPort, eq.OnuID, store.OLTLabel(e), o.PON, o.ID))
+			eq.OLTID, eq.PONPort, eq.OnuID, eq.OnuIDAt, eq.UpdatedAt = e.ID, o.PON, o.ID, now, now
+			d.Equipment[eq.ID] = eq
 		}
 		old := map[string]store.OLTFound{}
 		for _, f := range st.Found {
