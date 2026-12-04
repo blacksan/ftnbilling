@@ -97,6 +97,25 @@ func (s *Server) siteAccounts(siteID string) []store.Account {
 	return out
 }
 
+// serialMACAnchors is the serial-linked equipment and MACs of each account (account id -> link), for the data
+// plane's MAC sets.
+func (s *Server) serialMACAnchors(accts []store.Account) map[string]serialAnchor {
+	out := map[string]serialAnchor{}
+	s.st.View(func(d *store.Data) {
+		for _, a := range accts {
+			if eid, macs := d.SerialMACAnchors(a.ID); eid != "" || len(macs) > 0 {
+				out[a.ID] = serialAnchor{equipmentID: eid, macs: macs}
+			}
+		}
+	})
+	return out
+}
+
+type serialAnchor struct {
+	equipmentID string
+	macs        []string
+}
+
 // ---- GET live ------------------------------------------------------------------------------------------
 
 func (s *Server) apiRouterLive(w http.ResponseWriter, r *http.Request, c *apiCtx) {
@@ -200,10 +219,13 @@ func (s *Server) buildClients(ctx context.Context, st store.Site, q, kind, onlin
 	col := s.mgr.Collector(st.ID)
 	in := sites.ClientInput{Now: now, Tables: tables}
 	var pkgState = func(a store.Account) string { return billing.AccountState(a, now) }
-	for _, a := range s.siteAccounts(st.ID) {
+	accts := s.siteAccounts(st.ID)
+	anchors := s.serialMACAnchors(accts)
+	for _, a := range accts {
 		fi := facts(a)
 		ca := sites.ClientAccount{ID: a.ID, Code: a.Code, Flat: a.Flat, Tenant: a.Tenant, State: pkgState(a), MAC: a.MAC, IP: a.IP,
 			LeaseStatus: fi.rs.LeaseStatus, LastSeen: fi.rs.LastSeen, SuspendedOnRouter: fi.rs.SuspendedOnRouter, InSync: fi.rs.InSync}
+		ca.EquipmentID, ca.AnchorMACs = anchors[a.ID].equipmentID, anchors[a.ID].macs
 		if col != nil {
 			ca.UsageToday, ca.UsageMonth = col.FlatUsage(a.Code, now)
 		}
