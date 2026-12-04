@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 
+	"ispbill/internal/acs"
 	"ispbill/internal/billing"
 	"ispbill/internal/store"
 )
@@ -36,17 +37,72 @@ type apiEquipment struct {
 	OLTName      string   `json:"olt_name,omitempty"`
 	ApartmentIDs []string `json:"apartment_ids,omitempty"` // an ONU: the apartments its PON port serves
 	Warnings     []string `json:"warnings,omitempty"`
+	// Serial-first identity of an ONU (kind ont), added next to the existing fields: PrimarySerial is the serial the
+	// box is known by (TR-069, else GPON, else the label serial) and DeviceID is "OUI / ProductClass / Serial". The
+	// MAC stays in `mac`: a physical / stock-take detail. device_oui, device_class, bound_by and bound_at are the
+	// register item's own (already in the embedded item); IdentState and IdentClass come from the read-only
+	// reconciler (internal/ident).
+	PrimarySerial   string `json:"primary_serial,omitempty"`
+	DeviceID        string `json:"device_id,omitempty"`
+	IdentState      string `json:"ident_state,omitempty"`
+	IdentClass      string `json:"ident_class,omitempty"`
+	IdentClassTitle string `json:"ident_class_title,omitempty"`
 }
 
 func (s *Server) equipDTO(e store.Equipment) apiEquipment {
+	var idx identIndex
+	if e.Kind == store.KindONT {
+		s.st.View(func(d *store.Data) { idx = newIdentIndex(d) })
+	}
+	return s.equipDTOWith(e, idx)
+}
+
+// equipDTOWith is equipDTO with the reconciler index already built (a list builds it once).
+func (s *Server) equipDTOWith(e store.Equipment, idx identIndex) apiEquipment {
 	out := apiEquipment{Equipment: e, HasMgmtPass: e.MgmtPass != ""}
 	out.Equipment.MgmtPass = ""
 	if e.Kind == store.KindONT {
 		p := s.svc.PlacementOf(e.ID)
 		out.OLTName, out.ApartmentIDs, out.Warnings = p.OLTName, p.ApartmentIDs, p.Warnings
+		c := idx.equipIdent(e, "")
+		out.PrimarySerial, out.DeviceID, out.IdentState, out.IdentClass, out.IdentClassTitle = c.Serial, c.DeviceID, c.IdentState, c.ReconClass, c.ReconTitle
 	}
 	return out
 }
+
+// apiONU is an ACS ONU (acs.ONUView, every field as before) with its serial-first identity added. `serial` is the
+// serial the box reported over TR-069, i.e. its DeviceID serial; the MACs stay in `macs`.
+type apiONU struct {
+	acs.ONUView
+	PrimarySerial   string `json:"primary_serial"`
+	DeviceID        string `json:"device_id"`
+	DeviceOUI       string `json:"device_oui,omitempty"`
+	DeviceClass     string `json:"device_class,omitempty"`
+	IdentState      string `json:"ident_state,omitempty"`
+	IdentClass      string `json:"ident_class,omitempty"`
+	IdentClassTitle string `json:"ident_class_title,omitempty"`
+	BoundBy         string `json:"bound_by,omitempty"`
+	BoundAt         any    `json:"bound_at"` // RFC 3339, or null when the box was never bound
+}
+
+func apiONUOf(v acs.ONUView, c identCell) apiONU {
+	return apiONU{ONUView: v, PrimarySerial: c.Serial, DeviceID: c.DeviceID, DeviceOUI: c.OUI, DeviceClass: c.Class, IdentState: c.IdentState,
+		IdentClass: c.ReconClass, IdentClassTitle: c.ReconTitle, BoundBy: c.BoundBy, BoundAt: tp(c.BoundAt)}
+}
+
+// onuDTOs adds the identity to each ONU of list (one reconciler run for the whole list; never nil).
+func (s *Server) onuDTOs(list []acs.ONUView) []apiONU {
+	out := make([]apiONU, 0, len(list))
+	s.st.View(func(d *store.Data) {
+		idx := newIdentIndex(d)
+		for _, v := range list {
+			out = append(out, apiONUOf(v, idx.onuIdent(d, v)))
+		}
+	})
+	return out
+}
+
+func (s *Server) onuDTO(v acs.ONUView) apiONU { return s.onuDTOs([]acs.ONUView{v})[0] }
 
 type apiTreeApt struct {
 	ID   string `json:"id"`
@@ -67,6 +123,16 @@ type apiTreeONU struct {
 	LastSeen   any      `json:"last_seen"`
 	TR069      any      `json:"tr069"`
 	Warnings   []string `json:"warnings"`
+	// Serial-first identity, added next to the fields above (see apiEquipment).
+	PrimarySerial   string `json:"primary_serial,omitempty"`
+	DeviceID        string `json:"device_id,omitempty"`
+	DeviceOUI       string `json:"device_oui,omitempty"`
+	DeviceClass     string `json:"device_class,omitempty"`
+	IdentState      string `json:"ident_state,omitempty"`
+	IdentClass      string `json:"ident_class,omitempty"`
+	IdentClassTitle string `json:"ident_class_title,omitempty"`
+	BoundBy         string `json:"bound_by,omitempty"`
+	BoundAt         any    `json:"bound_at"`
 }
 
 type apiTreePON struct {
@@ -95,12 +161,15 @@ type apiTreeOLT struct {
 	PONs         []apiTreePON `json:"pons"`
 }
 
-func treeONU(n billing.TreeONU) apiTreeONU {
+func treeONU(n billing.TreeONU, idx identIndex) apiTreeONU {
 	o := apiTreeONU{ID: n.Equip.ID, Serial: n.Equip.Serial, GPONSerial: n.Equip.GPONSerial, Model: n.Equip.Model, MAC: n.Equip.MAC, Status: n.Equip.Status,
 		OLTID: n.Equip.OLTID, PONPort: n.Equip.PONPort, Online: n.Online, LastSeen: tp(n.LastSeen), Warnings: n.Warnings}
 	if o.Warnings == nil {
 		o.Warnings = []string{}
 	}
+	c := idx.equipIdent(n.Equip, "")
+	o.PrimarySerial, o.DeviceID, o.DeviceOUI, o.DeviceClass = c.Serial, c.DeviceID, c.OUI, c.Class
+	o.IdentState, o.IdentClass, o.IdentClassTitle, o.BoundBy, o.BoundAt = c.IdentState, c.ReconClass, c.ReconTitle, c.BoundBy, tp(c.BoundAt)
 	if n.AccountID != "" {
 		o.House = map[string]any{"account_id": n.AccountID, "code": n.Code, "unit": n.House, "apartment_id": n.ApartmentID, "apartment": n.Apartment, "customer": n.Customer}
 	}
@@ -110,7 +179,7 @@ func treeONU(n billing.TreeONU) apiTreeONU {
 	return o
 }
 
-func treeOLT(o billing.TreeOLT) apiTreeOLT {
+func treeOLT(o billing.TreeOLT, idx identIndex) apiTreeOLT {
 	out := apiTreeOLT{ID: o.Equip.ID, Name: o.Label, Model: o.Equip.Model, Serial: o.Equip.Serial, MAC: o.Equip.MAC, Firmware: o.Equip.Firmware, Status: o.Equip.Status,
 		RouterID: o.Equip.SiteID, RouterPort: o.Equip.RouterPort, PONPorts: o.Equip.PONPorts, MgmtIP: o.Equip.MgmtIP, MgmtUser: o.Equip.MgmtUser, HasMgmtPass: o.HasPassword,
 		ONUCount: o.ONUCount, OnlineCount: o.Online, WarningCount: o.Warnings, PONs: []apiTreePON{}}
@@ -120,7 +189,7 @@ func treeOLT(o billing.TreeOLT) apiTreeOLT {
 			tp.Apartments = append(tp.Apartments, apiTreeApt{a.ID, a.Name})
 		}
 		for _, n := range p.ONUs {
-			tp.ONUs = append(tp.ONUs, treeONU(n))
+			tp.ONUs = append(tp.ONUs, treeONU(n, idx))
 		}
 		out.PONs = append(out.PONs, tp)
 	}
@@ -129,6 +198,8 @@ func treeOLT(o billing.TreeOLT) apiTreeOLT {
 
 func (s *Server) apiEquipmentTree(w http.ResponseWriter, r *http.Request, c *apiCtx) {
 	t := s.svc.Tree(nil)
+	var idx identIndex
+	s.st.View(func(d *store.Data) { idx = newIdentIndex(d) })
 	routers := []map[string]any{}
 	for _, rt := range t.Routers {
 		apts, olts := []apiTreeApt{}, []apiTreeOLT{}
@@ -136,16 +207,16 @@ func (s *Server) apiEquipmentTree(w http.ResponseWriter, r *http.Request, c *api
 			apts = append(apts, apiTreeApt{a.ID, a.Name})
 		}
 		for _, o := range rt.OLTs {
-			olts = append(olts, treeOLT(o))
+			olts = append(olts, treeOLT(o, idx))
 		}
 		routers = append(routers, map[string]any{"id": rt.Site.ID, "name": rt.Site.Name, "apartments": apts, "olts": olts, "onu_count": rt.ONUCount, "online_count": rt.Online})
 	}
 	un, onus := []apiTreeOLT{}, []apiTreeONU{}
 	for _, o := range t.UnplacedOLTs {
-		un = append(un, treeOLT(o))
+		un = append(un, treeOLT(o, idx))
 	}
 	for _, n := range t.UnplacedONUs {
-		onus = append(onus, treeONU(n))
+		onus = append(onus, treeONU(n, idx))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"routers": routers, "unplaced_olts": un, "unplaced_onus": onus})
 }

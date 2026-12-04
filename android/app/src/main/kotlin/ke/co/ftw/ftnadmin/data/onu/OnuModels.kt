@@ -132,7 +132,17 @@ data class Onu(
     val blocked: Boolean = false,
     /** Set while the ONU waits for its management MAC to match the registered ONU. */
     @SerialName("mac_wait") val macWait: OnuMacWait? = null,
-) {
+    // Serial-first identity (see [SerialIdentity]); `serial` is already the TR-069 serial of the box.
+    @SerialName("primary_serial") override val primarySerial: String = "",
+    @SerialName("device_id") override val deviceId: String = "",
+    @SerialName("ident_state") override val identState: String = "",
+    @SerialName("ident_class") override val identClass: String = "",
+    @SerialName("ident_class_title") override val identClassTitle: String = "",
+    @SerialName("bound_by") override val boundBy: String = "",
+    @SerialName("bound_at") override val boundAt: String? = null,
+) : SerialIdentity {
+    /** What the ONU is called first: its serial. */
+    val primary: String get() = primarySerial.ifBlank { serial }
     val isQuarantined: Boolean get() = quarantine != null
     val isWaitingForMac: Boolean get() = macWait != null
     val title: String get() = listOf(manufacturer, model).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "ONU" }
@@ -168,7 +178,7 @@ data class AccountOnu(
 @Serializable
 data class OnuTaskReply(val task: OnuTask? = null)
 
-/** An ONU (kind ont) of the equipment register: a serial and WAN MAC pair. */
+/** An ONU (kind ont) of the equipment register: known by its serial; the WAN MAC is a physical / stock-take detail. */
 @Serializable
 data class RegisterItem(
     val id: String = "",
@@ -185,4 +195,15 @@ data class RegisterItem(
     @SerialName("olt_name") val oltName: String = "",
     @SerialName("pon_port") val ponPort: Int = 0,
     val warnings: List<String> = emptyList(),
-)
+    // Serial-first identity (see [SerialIdentity]); `serial` here is the label serial, `mac` the physical / stock-take MAC.
+    @SerialName("primary_serial") override val primarySerial: String = "",
+    @SerialName("device_id") override val deviceId: String = "",
+    @SerialName("ident_state") override val identState: String = "",
+    @SerialName("ident_class") override val identClass: String = "",
+    @SerialName("ident_class_title") override val identClassTitle: String = "",
+    @SerialName("bound_by") override val boundBy: String = "",
+    @SerialName("bound_at") override val boundAt: String? = null,
+) : SerialIdentity {
+    /** What the ONU is called first: its TR-069 serial, else its GPON serial, else the label serial. */
+    val primary: String get() = primarySerial.ifBlank { tr069Serial.ifBlank { gponSerial.ifBlank { serial } } }
+}

@@ -296,6 +296,10 @@
     <string name="gpon_serial">GPON serial</string>
     <string name="gpon_serial_hint">Only if different from the serial</string>
     <string name="wan_mac">WAN MAC</string>
+    <string name="mac_physical">MAC (physical / stock-take)</string>
+    <string name="label_serial">Label serial</string>
+    <string name="ident_state_chip">State: %1$s</string>
+    <string name="ident_bound">Bound: %1$s</string>
     <string name="gpon_serial_short">GPON serial</string>
     <string name="last_request">Last request</string>
     <string name="same_wifi_both_bands">Same name and password on 2.4 and 5 GHz</string>

@@ -82,18 +82,17 @@ func (s *Server) apiAccountONU(w http.ResponseWriter, r *http.Request, c *apiCtx
 	}
 	out := map[string]any{"onu": nil, "task": nil}
 	if v, ok := s.acs.OfAccount(a.ID); ok {
-		out["onu"] = v
+		out["onu"] = s.onuDTO(v)
 		if t, ok := s.acs.TaskStatus(a.ID); ok {
 			out["task"] = t
 		}
 	}
-	var stock []store.Equipment
-	s.st.View(func(d *store.Data) {
-		if e, ok := billing.ONTOfAccount(d, a.ID); ok {
-			out["register"] = e
-		}
-	})
-	_ = stock
+	var reg store.Equipment
+	var haveReg bool
+	s.st.View(func(d *store.Data) { reg, haveReg = billing.ONTOfAccount(d, a.ID) })
+	if haveReg {
+		out["register"] = s.equipDTO(reg) // the register item as before, plus its serial-first identity
+	}
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -302,7 +301,7 @@ func (s *Server) apiONUDecide(what string) apiFunc {
 		}
 		c.audit(s, "ONU "+r.PathValue("id")+" "+what)
 		v, _ := s.acs.ONU(r.PathValue("id"))
-		writeJSON(w, http.StatusOK, v)
+		writeJSON(w, http.StatusOK, s.onuDTO(v))
 	}
 }
 
@@ -453,7 +452,7 @@ func (s *Server) apiSiteONUs(w http.ResponseWriter, r *http.Request, c *apiCtx) 
 	if !ok || !s.apiACS(w) {
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": s.acs.ONUs(st.ID), "management_network": st.MgmtSubnet()})
+	writeJSON(w, http.StatusOK, map[string]any{"items": s.onuDTOs(s.acs.ONUs(st.ID)), "management_network": st.MgmtSubnet()})
 }
 
 func (s *Server) apiONUs(w http.ResponseWriter, r *http.Request, c *apiCtx) {
@@ -470,10 +469,7 @@ func (s *Server) apiONUs(w http.ResponseWriter, r *http.Request, c *apiCtx) {
 		}
 		list = f
 	}
-	if list == nil {
-		list = []acs.ONUView{}
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": list})
+	writeJSON(w, http.StatusOK, map[string]any{"items": s.onuDTOs(list)})
 }
 
 func (s *Server) apiONULink(w http.ResponseWriter, r *http.Request, c *apiCtx) {
@@ -491,7 +487,7 @@ func (s *Server) apiONULink(w http.ResponseWriter, r *http.Request, c *apiCtx) {
 		return
 	}
 	v, _ := s.acs.ONU(r.PathValue("id"))
-	writeJSON(w, http.StatusOK, v)
+	writeJSON(w, http.StatusOK, s.onuDTO(v))
 }
 
 func (s *Server) apiONUUnlink(w http.ResponseWriter, r *http.Request, c *apiCtx) {
@@ -503,7 +499,7 @@ func (s *Server) apiONUUnlink(w http.ResponseWriter, r *http.Request, c *apiCtx)
 		return
 	}
 	v, _ := s.acs.ONU(r.PathValue("id"))
-	writeJSON(w, http.StatusOK, v)
+	writeJSON(w, http.StatusOK, s.onuDTO(v))
 }
 
 func (s *Server) apiONUInventory(w http.ResponseWriter, r *http.Request, c *apiCtx) {
@@ -564,9 +560,11 @@ func (s *Server) apiEquipmentList(w http.ResponseWriter, r *http.Request, c *api
 	} else {
 		sort.Slice(raw, func(i, j int) bool { return raw[i].CreatedAt.After(raw[j].CreatedAt) })
 	}
+	var idx identIndex
+	s.st.View(func(d *store.Data) { idx = newIdentIndex(d) })
 	items := make([]apiEquipment, 0, len(raw))
 	for _, e := range raw {
-		items = append(items, s.equipDTO(e)) // never the sealed OLT password
+		items = append(items, s.equipDTOWith(e, idx)) // never the sealed OLT password
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }
