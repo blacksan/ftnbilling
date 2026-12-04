@@ -22,6 +22,7 @@ func (s *Server) toolsRoutes(get, post func(string, http.HandlerFunc)) {
 	post("/admin/tools/traceroute", s.toolsTraceroute)
 	post("/admin/tools/console", s.toolsConsole)
 	post("/admin/tools/olt-console", s.toolsOLTConsole)
+	s.termRoutes(get, post)
 }
 
 type oltOpt struct{ ID, Name string }

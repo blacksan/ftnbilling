@@ -1,0 +1,25 @@
+{{/* The live terminal: its panel (shared by the dialog on the Tools page and the standalone page) and the standalone page.
+     The panel is a re-authentication form, then the terminal. term.js drives it; with no script it says so. */}}
+{{define "term_ui"}}<div class="termui" data-term data-target="{{.Key}}" data-label="{{.Label}}" data-auth="/admin/tools/term/auth" data-ws="/admin/tools/term/ws" data-newtab="/admin/tools/term" data-xterm="{{static "vendor/xterm/xterm.mjs"}}" data-fit="{{static "vendor/xterm/addon-fit.mjs"}}">
+<div class="term-bar">
+<div class="term-id"><b data-term-label>{{.Label}}</b><span class="pill unknown" data-term-state role="status" aria-live="polite">Not connected</span></div>
+<div class="term-acts"><button type="button" class="btn ghost sm" data-term-reconnect hidden>Reconnect</button><button type="button" class="btn ghost sm" data-term-newtab>Open in new tab</button>{{if .Dialog}}<button type="button" class="btn sm" data-term-close>Close</button>{{else}}<a class="btn sm" href="/admin/tools" data-term-leave>Back to Tools</a>{{end}}</div>
+</div>
+<p class="note bad term-end" role="alert" data-term-end hidden></p>
+<form class="f term-auth" method="post" action="/admin/tools/term/auth" data-term-form autocomplete="off"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="target" value="{{.Key}}">
+<p class="muted">Confirm it is you. A live terminal can change anything on the device, so it asks for your password and a fresh authenticator code every time it opens.</p>
+<label>Password<input type="password" name="password" autocomplete="current-password" required maxlength="300"></label>
+<label>6-digit code<input name="code" inputmode="numeric" pattern="[0-9 ]*" autocomplete="one-time-code" required maxlength="12"></label>
+<p class="note bad" role="alert" data-term-err hidden></p>
+<div class="dfoot"><button>Connect</button></div></form>
+<noscript><p class="note bad">The live terminal needs JavaScript. The single-command consoles on the Tools page work without it.</p></noscript>
+<div class="note warn term-warn" role="alert" data-term-warn hidden><span data-term-warn-msg></span>{{with termExtend}} <button type="button" class="btn sm" data-term-extend>Extend {{.}}</button>{{end}}</div>
+<div class="term-host" data-term-host hidden role="group" aria-label="Terminal. Press F6 to leave it."></div>
+<div class="term-keys" data-term-keys hidden aria-label="Keys a phone keyboard lacks"><button type="button" class="btn ghost sm" data-k="esc">Esc</button><button type="button" class="btn ghost sm" data-k="tab">Tab</button><button type="button" class="btn ghost sm" data-k="ctrlc">Ctrl+C</button><button type="button" class="btn ghost sm" data-k="ctrld">Ctrl+D</button><button type="button" class="btn ghost sm" data-k="up" aria-label="Up">&uarr;</button><button type="button" class="btn ghost sm" data-k="down" aria-label="Down">&darr;</button><button type="button" class="btn ghost sm" data-k="left" aria-label="Left">&larr;</button><button type="button" class="btn ghost sm" data-k="right" aria-label="Right">&rarr;</button></div>
+</div>{{end}}
+
+{{define "admin_term"}}<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="light dark"><meta name="robots" content="noindex,nofollow"><title>Terminal: {{.Data.Term.Label}} · {{.Brand}}</title><link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<script src="{{static "theme.js"}}"></script><link rel="stylesheet" href="{{static "tokens.css"}}"><link rel="stylesheet" href="{{static "app.css"}}"><link rel="stylesheet" href="{{static "vendor/xterm/xterm.css"}}"><script src="{{static "term.js"}}" defer></script></head>
+<body class="termpage"><main id="main" class="termmain"><h1 class="sr">Live terminal: {{.Data.Term.Label}}</h1>
+{{template "term_ui" (dict "CSRF" .CSRF "Key" .Data.Term.Key "Label" .Data.Term.Label "Dialog" false)}}
+</main></body></html>{{end}}

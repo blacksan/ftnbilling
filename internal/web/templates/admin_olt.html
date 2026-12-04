@@ -49,6 +49,7 @@
 <div class="abar"><a class="btn" href="/admin/olts/manage?id={{$E.ID}}">OLT management</a>{{if and .Data.HasPass .IsOwner}}{{template "rf_more" "m-olt"}}<div class="rmenu" id="m-olt" popover role="menu" aria-label="More actions for this OLT">
 <a role="menuitem" href="#d-olt-reveal" data-open="d-olt-reveal" aria-haspopup="dialog">Show OLT password</a></div>{{end}}</div></div>
 <div class="deck">
+{{template "olt_held_note" (dict "ID" $E.ID "Owner" .IsOwner)}}
 <section class="panel rc" aria-labelledby="olt-id-h">{{template "set_ch" (dict "ID" "olt-id" "I" "equipment" "T" "OLT" "E" "d-olt-edit")}}
 <dl class="kv"><div><dt>Name</dt><dd>{{if $E.Name}}{{$E.Name}}{{else}}<span class="muted">not named</span>{{end}}</dd></div>
 <div><dt>Model</dt><dd>{{if $E.Model}}{{$E.Model}}{{else}}<span class="muted">not recorded</span>{{end}}</dd></div>

@@ -127,7 +127,8 @@ func openSSH(ctx context.Context, d *Dialect, t Target, conn net.Conn) (*Session
 		_ = cl.Close()
 		return nil, fmt.Errorf("olt: SSH shell: %w", err)
 	}
-	rw := &sshRW{r: out, w: in, closeFn: func() { _ = sess.Close(); _ = cl.Close() }}
+	rw := &sshRW{r: out, w: in, closeFn: func() { _ = sess.Close(); _ = cl.Close() },
+		win: func(cols, rows int) error { return sess.WindowChange(rows, cols) }}
 	s := newSession(d, rw, "\r")
 	s.NewHostKey = newKey
 	return s, nil
@@ -137,7 +138,11 @@ type sshRW struct {
 	r       io.Reader
 	w       io.WriteCloser
 	closeFn func()
+	win     func(cols, rows int) error
 }
+
+// Resize tells the OLT the terminal's size (a live terminal session; the scripted sessions keep the 200x200 they ask for).
+func (x *sshRW) Resize(cols, rows int) error { return x.win(cols, rows) }
 
 func (x *sshRW) Read(p []byte) (int, error)  { return x.r.Read(p) }
 func (x *sshRW) Write(p []byte) (int, error) { return x.w.Write(p) }

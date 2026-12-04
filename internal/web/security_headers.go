@@ -85,6 +85,10 @@ func (s *Server) securityHeaders(h http.Header, r *http.Request) {
 		h.Set("Content-Security-Policy", cspMapWorker)
 		return
 	}
+	if p == "/admin/tools" || strings.HasPrefix(p, "/admin/tools/") { // the page, and the results pages it renders
+		h.Set("Content-Security-Policy", s.termCSP(r))
+		return
+	}
 	if strings.HasPrefix(p, "/admin") {
 		h.Set("Content-Security-Policy", s.adminCSP())
 		return
@@ -101,6 +105,39 @@ func (s *Server) adminCSP() string {
 		return strings.Replace(cspAdmin, "form-action 'self'", "form-action 'self'"+f, 1)
 	}
 	return cspAdmin
+}
+
+// termCSP is the admin policy plus the live terminal's WebSocket, and only on the two pages that open one (the Tools
+// page and /admin/tools/term). 'self' covers a same-origin WebSocket in current browsers, but Safari and older engines
+// match ws: and wss: only when the scheme is written out, so connect-src also names this site's own ws(s):// origin, not
+// the whole scheme. Nothing else is loosened.
+func (s *Server) termCSP(r *http.Request) string {
+	csp := s.adminCSP()
+	if !hostPortOK(r.Host) {
+		return csp
+	}
+	scheme := "ws://"
+	if s.secureCookies() {
+		scheme = "wss://"
+	}
+	return strings.Replace(csp, "connect-src 'self';", "connect-src 'self' "+scheme+r.Host+";", 1)
+}
+
+// hostPortOK accepts "name" or "name:port" made of letters, digits, dots and hyphens, so a forged Host header can never
+// add anything but a host name to the header.
+func hostPortOK(h string) bool {
+	name, port, hasPort := strings.Cut(h, ":")
+	if hasPort {
+		if len(port) == 0 || len(port) > 5 {
+			return false
+		}
+		for _, c := range port {
+			if c < '0' || c > '9' {
+				return false
+			}
+		}
+	}
+	return hostnameOK(name)
 }
 
 // webFigFormAction is " https://<WEBFIG_DOMAIN>" when remote WebFig is on, else "".

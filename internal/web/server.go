@@ -28,6 +28,7 @@ import (
 	"ispbill/internal/settings"
 	"ispbill/internal/sites"
 	"ispbill/internal/store"
+	"ispbill/internal/term"
 )
 
 //go:embed templates/*.html
@@ -74,6 +75,8 @@ type Server struct {
 
 	wf webfigState
 
+	term *term.Manager // live terminals of the Tools page (term.go)
+
 	onlineMu sync.Mutex
 	online   map[string]onlineEntry
 }
@@ -93,6 +96,7 @@ func New(cfg config.Config, st *store.Store, au *authn.Service, svc *billing.Ser
 		s.wgNet = p.Masked()
 	}
 	s.initWebFig()
+	s.initTerm()
 	s.authn = au
 	au.SetAlert(s.securityAlert)
 	s.idem = newIdemStore()
@@ -116,30 +120,33 @@ func New(cfg config.Config, st *store.Store, au *authn.Service, svc *billing.Ser
 			st.View(func(d *store.Data) { n = d.Apartments[a.ApartmentID].Name })
 			return aptHouse(n, a)
 		},
-		"endsSoon": func(t time.Time) bool { return !t.IsZero() && t.Before(svc.Now().Add(72*time.Hour)) },
-		"phone":    displayPhone,
-		"method":   payMethodName,
-		"dur":      billing.DescribeMinutes,
-		"eat":      whenEAT, // one date format everywhere: "2 Dec 2026, 07:54" (24-hour, EAT)
-		"eats":     whenEAT,
-		"left":     func(t time.Time) string { return billing.Remaining(t, svc.Now()) },
-		"pkgOf":    func(m map[string]store.Package, id string) store.Package { return m[id] },
-		"acctOf":   func(m map[string]store.Account, id string) store.Account { return m[id] },
-		"state":    func(a store.Account) string { return billing.AccountState(a, svc.Now()) },
-		"dashHref": dashHref,
-		"f1":       func(v float64) string { return fmt.Sprintf("%.1f", v) },
-		"f0":       func(v float64) string { return fmt.Sprintf("%.0f", v) },
-		"f2":       func(v float64) string { return fmt.Sprintf("%.2f", v) },
-		"fv":       func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }, // a form value that saves back as it was (2.5, not f0's 2)
-		"eatNow":   func() string { return svc.Now().In(billing.EAT).Format("2006-01-02T15:04") },
-		"inc":      func(i int) int { return i + 1 },
-		"day":      day,
-		"stat":     func(v string) string { return strings.ReplaceAll(v, "_", " ") },
-		"kesc":     func(n int) string { return "KES " + commas(n) }, // customer pages: KES 12,500
-		"nb":       nbMpesa,                                          // escapes, and keeps "M-Pesa" in one piece
-		"eatd":     func(t time.Time) string { return nbsp(t.In(billing.EAT).Format("2 Jan 2006")) },
-		"month":    monthText,
-		"label":    statusLabel,
+		"endsSoon":     func(t time.Time) bool { return !t.IsZero() && t.Before(svc.Now().Add(72*time.Hour)) },
+		"phone":        displayPhone,
+		"method":       payMethodName,
+		"dur":          billing.DescribeMinutes,
+		"eat":          whenEAT, // one date format everywhere: "2 Dec 2026, 07:54" (24-hour, EAT)
+		"eats":         whenEAT,
+		"left":         func(t time.Time) string { return billing.Remaining(t, svc.Now()) },
+		"pkgOf":        func(m map[string]store.Package, id string) store.Package { return m[id] },
+		"acctOf":       func(m map[string]store.Account, id string) store.Account { return m[id] },
+		"state":        func(a store.Account) string { return billing.AccountState(a, svc.Now()) },
+		"dashHref":     dashHref,
+		"f1":           func(v float64) string { return fmt.Sprintf("%.1f", v) },
+		"f0":           func(v float64) string { return fmt.Sprintf("%.0f", v) },
+		"f2":           func(v float64) string { return fmt.Sprintf("%.2f", v) },
+		"fv":           func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }, // a form value that saves back as it was (2.5, not f0's 2)
+		"termSessions": s.termSessions,
+		"termExtend":   s.termExtendText,
+		"oltHeld":      s.oltHeld,
+		"eatNow":       func() string { return svc.Now().In(billing.EAT).Format("2006-01-02T15:04") },
+		"inc":          func(i int) int { return i + 1 },
+		"day":          day,
+		"stat":         func(v string) string { return strings.ReplaceAll(v, "_", " ") },
+		"kesc":         func(n int) string { return "KES " + commas(n) }, // customer pages: KES 12,500
+		"nb":           nbMpesa,                                          // escapes, and keeps "M-Pesa" in one piece
+		"eatd":         func(t time.Time) string { return nbsp(t.In(billing.EAT).Format("2 Jan 2006")) },
+		"month":        monthText,
+		"label":        statusLabel,
 		// money: the value is an amount in KES (it reads in gold, app.css .money)
 		"money": func(v any) bool { return strings.HasPrefix(fmt.Sprint(v), "KES ") },
 		"eqStat": func(v string) string {

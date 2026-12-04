@@ -14,6 +14,7 @@
 {{if .Data.MgmtPort}}<form method="post" action="/admin/olts/manage/mgmt-port"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><input type="hidden" name="action" value="clear"><button role="menuitem" class="danger">Remove role and router rules</button></form>{{end}}
 {{if $st.Status.ONUs}}<a role="menuitem" class="danger" href="#d-om-rmonu" data-open="d-om-rmonu" aria-haspopup="dialog">Remove an ONU from the OLT</a>{{end}}{{end}}</div>{{end}}</div></div>
 <div class="deck">
+{{template "olt_held_note" (dict "ID" $E.ID "Owner" .IsOwner)}}
 {{with .Data.Job}}{{if or .Running .UnfinishedSecure .UnfinishedApply}}<section class="panel mt-3" role="status"{{if .Running}} {{if $.IsOwner}}data-job-poll="/admin/olts/manage/job-status?id={{$E.ID}}" data-running="1"{{else}}data-reload="5"{{end}}{{end}}>
 {{if .Running}}<p><b>{{.Label}}&hellip;</b> started {{.Started}}. <span data-job-stage>{{.Stage}}</span></p><p class="muted">Takes a few minutes. Nothing else can start on this OLT meanwhile.</p>{{end}}
 {{if .UnfinishedSecure}}<p><span class="pill suspended">Unfinished</span> Secure did not finish (server stopped or failed part way). The new login is kept encrypted and tried at the next check.</p>{{end}}
@@ -177,3 +178,5 @@
 <p>Password: <span class="mono">{{.Data.Login}}</span></p>
 <p>Enable password: {{if .Data.Enable}}<span class="mono">{{.Data.Enable}}</span>{{else}}<span class="muted">none</span>{{end}}</p></section>
 {{template "afoot" .}}{{end}}
+
+{{define "olt_held_note"}}{{with oltHeld .ID}}<section class="panel wide mt-3" role="status" data-term-held><p><span class="pill suspended">Terminal open</span> A live terminal is holding this OLT ({{.By}}, since {{.Since}}); its status is not updating and new ONUs are not being authorised.{{if $.Owner}} <a href="/admin/tools#term-sessions">Close it from the live sessions list</a>.{{end}}</p></section>{{end}}{{end}}
