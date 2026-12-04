@@ -175,6 +175,7 @@ func (s *Service) handleInform(w http.ResponseWriter, r *http.Request, site stor
 				return store.ErrNoChange
 			}
 		}
+		cur = s.bindIdentity(d, cur, v, in, now)
 		o = cur
 		return nil
 	})
