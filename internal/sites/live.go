@@ -888,7 +888,18 @@ func MergeClients(in ClientInput) []Client {
 		// lease that carries no atadevice host-name stays a plain exact-MAC match.
 		anchors := anchorMACs(mac, a.AnchorMACs)
 		var group []LiveLease
-		if !(mac != "" && hasLease && hostNameMAC(l.Host) == "") {
+		// Precedence: the serial link is authoritative. An account whose ONU is linked by serial owns exactly
+		// the host-name group(s) that linked equipment presents; its own (possibly stale or typed) MAC does not
+		// pull in another group, and an exact-MAC lease with no atadevice host-name does not hide the linked
+		// group. The MAC/host-name heuristic below is only the fallback when there is no serial link, or when the
+		// linked equipment presents no lease group yet.
+		serialWins := false
+		if serialAnchors := anchorMACs("", a.AnchorMACs); a.EquipmentID != "" || len(serialAnchors) > 0 {
+			if g := groups.of(serialAnchors); len(g) > 0 {
+				group, anchors, serialWins = g, serialAnchors, true
+			}
+		}
+		if !serialWins && !(mac != "" && hasLease && hostNameMAC(l.Host) == "") {
 			group = groups.of(anchors)
 		}
 		var groupMACs map[string]bool
@@ -931,7 +942,11 @@ func MergeClients(in ClientInput) []Client {
 			}
 			c.CircuitID = l.CircuitID
 		}
-		h, hasHost := hostByMAC[mac]
+		var h LiveHost
+		var hasHost bool
+		if !serialWins { // a stale account MAC must not lend its port/online state to a serial-linked group
+			h, hasHost = hostByMAC[mac]
+		}
 		for gm := range groupMACs {
 			if gh, ok := hostByMAC[gm]; ok && !hasHost {
 				h, hasHost = gh, true
@@ -947,7 +962,7 @@ func MergeClients(in ClientInput) []Client {
 		if liveNow {
 			c.DownBps, c.UpBps = int64(a.LiveDown), int64(a.LiveUp)
 		}
-		c.Online = liveNow || seen(a.LastSeen) || hasHost || (mac != "" && arpOn[mac]) || anyMAC(groupMACs, arpOn)
+		c.Online = liveNow || seen(a.LastSeen) || hasHost || (mac != "" && !serialWins && arpOn[mac]) || anyMAC(groupMACs, arpOn)
 		if !a.LastSeen.IsZero() {
 			s := a.LastSeen.UTC().Format(time.RFC3339)
 			c.LastSeen = &s
