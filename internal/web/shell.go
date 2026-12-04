@@ -55,6 +55,7 @@ var pageMetas = map[string]pageMeta{
 	"set-onu":       {"System", "ONU management", "/admin/settings/onu", "ONU", "management.", "The TR-069 address and login the OLT hands to every ONU."},
 	"set-tools":     {"System", "Tools", "/admin/tools", "Router", "tools.", "Ping, trace and run a read-only command from the server."},
 	"audit":         {"System", "Security", "/admin/security?tab=audit", "Audit", "trail.", "Who changed what, newest first."},
+	"ident":         {"System", "Serial identity", "/admin/ident", "Serial", "identity.", "What the register, the OLT and the ACS each say about every ONU. Read only."},
 	"search":        {"", "Search", "/admin/search", "Search", "results.", ""},
 }
 

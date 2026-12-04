@@ -1,0 +1,11 @@
+{{define "admin_ident"}}{{template "ahead" .}}
+<p class="muted">Read only. For each ONU this sets what the equipment register, the last OLT poll and the ACS each say. Nothing here changes anything.{{if not .Data.HasACS}} The ACS is off on this server, so no box can show as contacted.{{end}}</p>
+{{range .Data.Sections}}
+<h2 class="ttl-h" id="ident-{{.Key}}">{{.Title}} <span class="pill unknown">{{.N}}</span></h2>
+<p class="muted">{{.Help}}</p>
+{{if .Rows}}<div class="tw"><table class="rs"><thead><tr><th>Serial</th><th>Inventory</th><th>OLT poll</th><th>ACS</th><th>Why</th></tr></thead><tbody>
+{{range .Rows}}<tr><td class="who" data-label="Serial"><b>{{.Serial}}</b>{{if .Site}}<br><span class="muted">{{.Site}}</span>{{end}}</td><td class="wrap" data-label="Inventory">{{.Inventory}}</td><td class="wrap" data-label="OLT poll">{{.OLT}}</td><td class="wrap" data-label="ACS">{{.ACS}}</td><td class="wrap muted" data-label="Why">{{range .Reasons}}{{.}}<br>{{end}}</td></tr>
+{{end}}</tbody></table></div>
+{{else}}<p class="muted">None.</p>{{end}}
+{{end}}
+{{template "afoot" .}}{{end}}
