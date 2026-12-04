@@ -98,7 +98,11 @@ func TestRepairNeverForUntrusted(t *testing.T) {
 		{"held for the MAC check", func(d *store.Data) { o := d.ONUs["o1"]; o.Sec.MACCheck = store.MACWaiting; d.ONUs["o1"] = o }},
 		{"returned", func(d *store.Data) { o := d.ONUs["o1"]; o.State.Returned = true; d.ONUs["o1"] = o }},
 		{"no house", func(d *store.Data) { o := d.ONUs["o1"]; o.AccountID = ""; d.ONUs["o1"] = o }},
-		{"item retired", func(d *store.Data) { e := d.Equipment["eq1"]; e.Status = store.EqRetired; d.Equipment["eq1"] = e }},
+		{"item retired", func(d *store.Data) {
+			e := d.Equipment["eq1"]
+			e.Status, e.AccountID = store.EqRetired, ""
+			d.Equipment["eq1"] = e
+		}},
 		{"a second record of the item", func(d *store.Data) {
 			d.ONUs["o2"] = store.ONU{ID: "o2", Serial: "sn1", OUI: "A0B1C2", ProductClass: "V2802-RWZ"}
 		}},
