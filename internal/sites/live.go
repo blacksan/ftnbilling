@@ -769,6 +769,9 @@ type Client struct {
 	// internet lease is the one in IP and is not repeated here.
 	GroupMACs []string `json:"group_macs,omitempty"`
 	GroupIPs  []string `json:"group_ips,omitempty"`
+	// MACSet is every MAC this flat's ONU presents (sorted, canonical): any lease on one of them belongs to this
+	// flat. EquipmentID (set on a flat) is the serial-linked register item the set is keyed by.
+	MACSet []string `json:"mac_set,omitempty"`
 	// Equipment is the register label of an unregistered device that is an ONU ("ONU <model> · <serial>"),
 	// EquipmentID its item; NotCreatable: that ONU is not in stock, so Create customer is not offered.
 	Equipment    string `json:"equipment,omitempty"`
@@ -786,12 +789,17 @@ type ClientCounts struct {
 // ClientAccount is what the merge needs to know about an account.
 type ClientAccount struct {
 	ID, Code, Flat, Tenant, State, MAC, IP string
-	LeaseStatus                            string
-	LastSeen                               time.Time
-	SuspendedOnRouter, InSync              bool
-	UsageToday, UsageMonth                 uint64
-	LiveDown, LiveUp                       float64 // bit/s from the collector
-	LiveAt                                 time.Time
+	// EquipmentID is the register item linked to the account's ONU by serial, and AnchorMACs the MACs that
+	// item records (its label/WAN MAC and the ONU's reported WAN MACs). Both are optional extra anchors for the
+	// MACSet; they come from the serial link, never from a MAC.
+	EquipmentID               string
+	AnchorMACs                []string
+	LeaseStatus               string
+	LastSeen                  time.Time
+	SuspendedOnRouter, InSync bool
+	UsageToday, UsageMonth    uint64
+	LiveDown, LiveUp          float64 // bit/s from the collector
+	LiveAt                    time.Time
 }
 
 // ClientDevice is a device that has no account (billing.UnregDevice, trimmed).
@@ -822,22 +830,10 @@ type ClientInput struct {
 func MergeClients(in ClientInput) []Client {
 	leaseByMAC := map[string]LiveLease{}
 	leaseByIP := map[string]LiveLease{}
-	// onuGroups groups leases by the label MAC in their "atadevice<MAC>" host-name:
-	// one ONU presents several MACs (label, service label+1, mgmt label+2, ...) and
-	// the host-name is the same on all of them, so a group is one ONU. A lease that
-	// appears later under the same host-name joins the group with no code change.
-	onuGroups := map[string][]LiveLease{}
-	onuOfMAC := map[string]string{} // lease MAC -> group key
-	for _, l := range in.Tables.Leases {
-		if hm := hostNameMAC(l.Host); hm != "" {
-			onuGroups[hm] = append(onuGroups[hm], l)
-			if l.MAC != "" {
-				if _, ok := onuOfMAC[l.MAC]; !ok {
-					onuOfMAC[l.MAC] = hm
-				}
-			}
-		}
-	}
+	// groups groups leases by the label MAC in their "atadevice<MAC>" host-name (see macset.go):
+	// one ONU presents several MACs and a lease that appears later under the same host-name joins
+	// its group with no code change.
+	groups := groupLeases(in.Tables.Leases)
 	for _, l := range in.Tables.Leases {
 		if l.MAC != "" {
 			// a bound row wins over a waiting one for the same MAC
@@ -885,16 +881,15 @@ func MergeClients(in ClientInput) []Client {
 			c.LeaseStatus = "none"
 		}
 		l, hasLease := leaseByMAC[mac]
-		// The ONU group this account's MAC resolves to: the label MAC (the host-name
-		// MAC), or any MAC of a lease in the group. An exact lease that carries no
-		// atadevice host-name stays a plain exact-MAC match.
+		// The ONU's MACSet: the group of leases (shared atadevice<label-MAC> host-name) that any MAC
+		// the account is anchored by resolves to. The anchors are the account's own MAC plus the MACs
+		// of the equipment linked to its ONU by serial (a.AnchorMACs). The set only answers "which
+		// subscriber owns this lease"; it never decides which ONU (serial) the account has. An exact
+		// lease that carries no atadevice host-name stays a plain exact-MAC match.
+		anchors := anchorMACs(mac, a.AnchorMACs)
 		var group []LiveLease
-		if mac != "" && !(hasLease && hostNameMAC(l.Host) == "") {
-			if g, ok := onuGroups[mac]; ok {
-				group = g
-			} else if k, ok := onuOfMAC[mac]; ok {
-				group = onuGroups[k]
-			}
+		if !(mac != "" && hasLease && hostNameMAC(l.Host) == "") {
+			group = groups.of(anchors)
 		}
 		var groupMACs map[string]bool
 		if len(group) > 0 {
@@ -909,10 +904,16 @@ func MergeClients(in ClientInput) []Client {
 			for _, gl := range group {
 				if gl.MAC != "" {
 					groupMACs[gl.MAC] = true
-					macs[gl.MAC] = true // every MAC of the ONU is this flat's, not a new device
 				}
 			}
 			c.GroupMACs, c.GroupIPs = groupLists(group, l)
+		}
+		set := NewMACSet(a.EquipmentID, anchors, group)
+		for _, m := range set.MACs {
+			macs[m] = true // every MAC of the ONU is this flat's, not a new device
+		}
+		if len(set.MACs) > 1 || a.EquipmentID != "" {
+			c.MACSet, c.EquipmentID = set.MACs, set.EquipmentID
 		}
 		if !hasLease && a.IP != "" {
 			l, hasLease = leaseByIP[a.IP]
