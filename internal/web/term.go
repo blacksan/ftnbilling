@@ -378,8 +378,13 @@ func (s *Server) termClose(w http.ResponseWriter, r *http.Request) {
 	}
 	who := term.Who{UserID: u.ID, User: u.Username, IP: realIP(r)}
 	if err := s.term.Close(r.PostFormValue("id"), who); err != nil {
-		s.back(w, r, "/admin/tools#term-sessions", "Error: "+err.Error())
+		s.backToSessions(w, r, "Error: "+err.Error())
 		return
 	}
-	s.back(w, r, "/admin/tools#term-sessions", "The terminal session was closed")
+	s.backToSessions(w, r, "The terminal session was closed")
+}
+
+// backToSessions returns to the sessions card with a message (the anchor goes after the query, which s.back cannot do).
+func (s *Server) backToSessions(w http.ResponseWriter, r *http.Request, msg string) {
+	http.Redirect(w, r, "/admin/tools?msg="+url.QueryEscape(msg)+"#term-sessions", http.StatusSeeOther)
 }

@@ -403,7 +403,7 @@ func Banner(t Target, l Limits) string {
 	}
 	extra := ""
 	if t.Kind == KindOLT && l.ExtendBy > 0 {
-		extra = fmt.Sprintf(" (extend it by %s when asked). While it is open the OLT's status does not update and new ONUs are not authorised: close it when you are done.", dur(l.ExtendBy))
+		extra = fmt.Sprintf(" (you can extend it by %s when asked). While it is open the OLT's status does not update and new ONUs are not authorised, so close it when you are done", dur(l.ExtendBy))
 	}
 	return fmt.Sprintf("\x1b[1;33m*** LIVE %s: %s ***\x1b[0m\r\n"+
 		"\x1b[33mThis is the real device. Everything you type is recorded in the audit log with your name.\r\n"+

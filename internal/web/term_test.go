@@ -32,7 +32,26 @@ type termRig struct {
 func newTermRig(t *testing.T) *termRig {
 	t.Helper()
 	r := newRFRig(t)
-	return &termRig{rfRig: r, site: r.a.site}
+	tr := &termRig{rfRig: r, site: r.a.site}
+	// A session logs its end after the test body returns: let every one finish before the data directory is removed.
+	t.Cleanup(func() {
+		for i := 0; i < 500; i++ {
+			begun, ended := 0, 0
+			for _, e := range tr.termEvents() {
+				if strings.Contains(e, " opened on ") {
+					begun++
+				}
+				if strings.Contains(e, " ended: ") {
+					ended++
+				}
+			}
+			if begun == ended {
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	})
+	return tr
 }
 
 func (r *termRig) key(kind string) string {
@@ -690,7 +709,7 @@ func TestTermLiveSessionsListAndBreakGlassClose(t *testing.T) {
 	// an unknown id says so and ends nothing
 	resp := r.a.br.Do(r.a.cl, r.a.ts.URL, "POST", "/admin/tools/term/close", url.Values{"id": {"nope"}})
 	resp.Body.Close()
-	if resp.StatusCode != 303 || !strings.Contains(resp.Header.Get("Location"), "not+open+any+more") && !strings.Contains(resp.Header.Get("Location"), "not%20open") {
+	if resp.StatusCode != 303 || !strings.Contains(resp.Header.Get("Location"), "not+open+any+more") || !strings.HasSuffix(resp.Header.Get("Location"), "#term-sessions") {
 		t.Fatalf("unknown id: %d %s", resp.StatusCode, resp.Header.Get("Location"))
 	}
 	// the owner closes it

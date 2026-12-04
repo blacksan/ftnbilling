@@ -179,4 +179,4 @@
 <p>Enable password: {{if .Data.Enable}}<span class="mono">{{.Data.Enable}}</span>{{else}}<span class="muted">none</span>{{end}}</p></section>
 {{template "afoot" .}}{{end}}
 
-{{define "olt_held_note"}}{{with oltHeld .ID}}<section class="panel mt-3" role="status" data-term-held><p><span class="pill suspended">Terminal open</span> A live terminal is holding this OLT ({{.By}}, since {{.Since}}); its status is not updating and new ONUs are not being authorised.{{if $.Owner}} <a href="/admin/tools#term-sessions">Close it from the live sessions list</a>.{{end}}</p></section>{{end}}{{end}}
+{{define "olt_held_note"}}{{with oltHeld .ID}}<section class="panel wide mt-3" role="status" data-term-held><p><span class="pill suspended">Terminal open</span> A live terminal is holding this OLT ({{.By}}, since {{.Since}}); its status is not updating and new ONUs are not being authorised.{{if $.Owner}} <a href="/admin/tools#term-sessions">Close it from the live sessions list</a>.{{end}}</p></section>{{end}}{{end}}
