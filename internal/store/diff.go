@@ -33,6 +33,7 @@ func (x Customer) norm() Customer {
 }
 func (x Equipment) norm() Equipment {
 	x.InstalledAt, x.CreatedAt, x.UpdatedAt = nt(x.InstalledAt), nt(x.CreatedAt), nt(x.UpdatedAt)
+	x.OnuIDAt, x.BoundAt = nt(x.OnuIDAt), nt(x.BoundAt)
 	if m, ok := CanonMAC(x.MAC); ok {
 		x.MAC = m
 	}

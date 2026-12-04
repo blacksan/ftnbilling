@@ -232,7 +232,11 @@ func TestCodecRoundTripEveryField(t *testing.T) {
 	roundTrip(t, ctx, tx, sitesC, func(v *store.Site) { v.Mode = "wg"; v.Lat, v.Lng = 12.5, 40.25; v.AccessMode = store.AccessIPoE }, store.Site.Norm)
 	roundTrip(t, ctx, tx, packagesC, nil, store.Package.Norm)
 	roundTrip(t, ctx, tx, customersC, nil, store.Customer.Norm)
-	roundTrip(t, ctx, tx, equipmentC, func(v *store.Equipment) { v.Kind, v.Status = "ont", "installed" }, store.Equipment.Norm)
+	roundTrip(t, ctx, tx, equipmentC, func(v *store.Equipment) {
+		v.Kind, v.Status = "ont", "installed"
+		v.OnuID, v.OnuIDAt, v.DeviceOUI, v.DeviceClass = 7, time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC), "00259E", "HG8310M"
+		v.BoundBy, v.BoundAt = store.BoundExact, time.Date(2026, 1, 3, 3, 4, 5, 0, time.UTC)
+	}, store.Equipment.Norm)
 	roundTrip(t, ctx, tx, accountsC, func(v *store.Account) { v.MAC = "AA:BB:CC:DD:EE:FF"; v.IP = "10.20.0.7" }, store.Account.Norm)
 	roundTrip(t, ctx, tx, tenanciesC, func(v *store.Tenancy) { v.MoveOut = v.MoveIn.Add(time.Hour) }, store.Tenancy.Norm)
 	roundTrip(t, ctx, tx, apartmentsC, nil, store.Apartment.Norm)

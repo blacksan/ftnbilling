@@ -244,6 +244,57 @@ func Validate(d *Data) []string {
 			serials[k] = e.ID
 		}
 	}
+	// Serial-first identity: one normalised serial names one live ONT, one ONU id per PON port, one ONU row per
+	// (OUI, serial).
+	ident := map[string]string{}
+	slot := map[string]string{}
+	for _, e := range d.Equipment {
+		if e.Kind != KindONT || e.Status == EqRetired {
+			continue
+		}
+		seen := map[string]bool{}
+		for _, v := range []string{e.Serial, e.GPONSerial, e.TR069Serial} {
+			n := NormSerial(v)
+			if n == "" || seen[n] {
+				continue
+			}
+			seen[n] = true
+			if o, ok := ident[n]; ok && o != e.ID {
+				add("Two ONT items answer to the serial %s (%s and %s).", n, o, e.ID)
+			}
+			ident[n] = e.ID
+		}
+		if e.OnuID < 0 {
+			add("Equipment %s has a negative ONU id.", e.ID)
+		}
+		switch e.BoundBy {
+		case "", BoundExact, BoundOwner:
+		default:
+			add("Equipment %s has an unknown bound_by %q.", e.ID, e.BoundBy)
+		}
+		if e.OnuID > 0 {
+			k := fmt.Sprintf("%s|%d|%d", e.OLTID, e.PONPort, e.OnuID)
+			if o, ok := slot[k]; ok {
+				add("Two ONTs hold ONU id %d on PON port %d of the same OLT (%s and %s).", e.OnuID, e.PONPort, o, e.ID)
+			}
+			slot[k] = e.ID
+		}
+	}
+	onuKeys := map[string]string{}
+	for _, o := range d.ONUs {
+		if n := NormSerial(o.Serial); n != "" {
+			k := strings.ToUpper(strings.TrimSpace(o.OUI)) + "|" + n
+			if p, ok := onuKeys[k]; ok {
+				add("Two ONU rows have the same OUI and serial %s (%s and %s).", n, p, o.ID)
+			}
+			onuKeys[k] = o.ID
+		}
+		switch o.IdentState {
+		case "", IdentDiscovered, IdentAuthorised, IdentContacted, IdentLinked, IdentProvisioned, IdentConfirmed:
+		default:
+			add("ONU %s has an unknown ident_state %q.", o.ID, o.IdentState)
+		}
+	}
 	names := map[string]string{}
 	for _, a := range d.ApartmentList() {
 		if a.ID == "" || strings.TrimSpace(a.Name) == "" {

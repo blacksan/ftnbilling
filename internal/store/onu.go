@@ -24,6 +24,16 @@ const (
 	LinkManual    = "manual"    // the owner picked the account
 )
 
+// ONU.IdentState values, in order of progress.
+const (
+	IdentDiscovered  = "discovered"  // seen on the OLT, not yet allowed
+	IdentAuthorised  = "authorised"  // the OLT has authorised its serial
+	IdentContacted   = "contacted"   // it has reached the ACS
+	IdentLinked      = "linked"      // bound to a register item by serial
+	IdentProvisioned = "provisioned" // its configuration has been pushed
+	IdentConfirmed   = "confirmed"   // the push was read back and matches
+)
+
 // ONU task kinds and statuses.
 const (
 	TaskWiFi         = "wifi"          // apply the desired Wi-Fi configuration
@@ -237,8 +247,12 @@ type ONU struct {
 	Profile        ONUProfile `json:"profile"`
 	AccountID      string     `json:"account_id,omitempty"`
 	Link           string     `json:"link,omitempty"`
-	Sec            ONUSec     `json:"sec"`
-	State          ONUState   `json:"state"`
+	// EquipmentID is the register item (kind ont) this ONU is bound to by serial ("" = not bound). IdentState is
+	// how far the box has got (the Ident* values; "" = not tracked).
+	EquipmentID string   `json:"equipment_id,omitempty"`
+	IdentState  string   `json:"ident_state,omitempty"`
+	Sec         ONUSec   `json:"sec"`
+	State       ONUState `json:"state"`
 	// LegacyDesired is read from older files only: the Wi-Fi choice used to be kept on the box and now belongs to
 	// the account (Account.HomeWiFi). It is moved on load and never written.
 	LegacyDesired *WiFiDesired `json:"desired,omitempty"`
@@ -490,6 +504,54 @@ func (d *Data) ONTBySerial(serial string) (Equipment, bool) {
 		}
 	}
 	return best, found
+}
+
+// ONTByIdentity finds an ONT of the equipment register by the TR-069 DeviceID a box reports: its normalised serial
+// is tried against GPONSerial first, then TR069Serial, then Serial (the first field that finds an item wins). When
+// oui or class is given, an item that recorded a different DeviceOUI / DeviceClass is passed over; an item that
+// recorded none still matches. Among several matches in one field an exact OUI match beats a bare one, then an
+// installed item beats a stock one, then the lowest id wins. Retired items are skipped. The store keeps no
+// in-memory indexes (every other lookup scans the maps), so this scans too.
+func (d *Data) ONTByIdentity(oui, class, serial string) (Equipment, bool) {
+	n := NormSerial(serial)
+	if n == "" {
+		return Equipment{}, false
+	}
+	oui, class = strings.TrimSpace(oui), strings.TrimSpace(class)
+	fields := []func(Equipment) string{
+		func(e Equipment) string { return e.GPONSerial },
+		func(e Equipment) string { return e.TR069Serial },
+		func(e Equipment) string { return e.Serial },
+	}
+	for _, field := range fields {
+		var best Equipment
+		bestScore, found := -1, false
+		for _, e := range d.Equipment {
+			if e.Kind != KindONT || e.Status == EqRetired || NormSerial(field(e)) != n {
+				continue
+			}
+			if oui != "" && e.DeviceOUI != "" && !strings.EqualFold(e.DeviceOUI, oui) {
+				continue
+			}
+			if class != "" && e.DeviceClass != "" && !strings.EqualFold(e.DeviceClass, class) {
+				continue
+			}
+			score := 0
+			if oui != "" && strings.EqualFold(e.DeviceOUI, oui) {
+				score += 2
+			}
+			if e.Status == EqInstalled {
+				score++
+			}
+			if !found || score > bestScore || (score == bestScore && e.ID < best.ID) {
+				best, bestScore, found = e, score, true
+			}
+		}
+		if found {
+			return best, true
+		}
+	}
+	return Equipment{}, false
 }
 
 func newONUTaskID() string {
