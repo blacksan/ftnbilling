@@ -10,9 +10,9 @@ import (
 
 // Read-back confirmation of a bound box (serial-first identity, step Linked -> Provisioned -> Confirmed).
 //
-// This only READS. It never writes a parameter and never queues a task: a mismatch is logged and left as it is (the
-// reconciler shows the state; fixing the box is another step). IdentState only moves forward and only one step at a
-// time from the state the box is in:
+// The comparison only READS. A mismatch is logged and the state is left as it is; when the Wi-Fi names are what differs,
+// repair.go queues the house's Wi-Fi again (always-auto-repair, for a fully identified box only). IdentState only moves
+// forward and only one step at a time from the state the box is in:
 //
 //	Linked       -> Provisioned  the box reports a WAN connection that is up (the connection status leaf of the parameter
 //	                             tree, read by the metrics sample of this very session)
@@ -84,7 +84,8 @@ func (s *Service) advanceIdent(onuID, from, to string) bool {
 }
 
 // confirmIdent runs at the end of a trusted session, after the metrics sample. It reads back and compares; see above.
-func (s *Service) confirmIdent(ctx context.Context, ss *session, onuID string) {
+// It says whether it queued a repair push, which the caller then runs in this same session.
+func (s *Service) confirmIdent(ctx context.Context, ss *session, onuID string) (repaired bool) {
 	o, ok := s.loadONU(onuID)
 	if !ok || o.EquipmentID == "" || o.Root == "" {
 		return
@@ -100,7 +101,7 @@ func (s *Service) confirmIdent(ctx context.Context, ss *session, onuID string) {
 			return
 		}
 		s.log.Info("ACS: read-back shows the WAN up: provisioned", "onu", onuID)
-		s.confirmIdent(ctx, ss, onuID) // the Wi-Fi may be confirmed in the same session
+		return s.confirmIdent(ctx, ss, onuID) // the Wi-Fi may be confirmed in the same session
 	case store.IdentProvisioned:
 		var want store.WiFiDesired
 		var e store.Equipment
@@ -125,7 +126,12 @@ func (s *Service) confirmIdent(ctx context.Context, ss *session, onuID string) {
 		}
 		if good, why := confirmable(cur, e, want); !good {
 			s.log.Info("ACS: read-back does not match, state left as it is", "onu", onuID, "state", cur.IdentState, "why", why)
-			return
+			if !ssidDiffers(cur, want) {
+				return false // firmware (or a name not read): there is nothing the ACS pushes for it
+			}
+			r := s.repairWiFi(onuID)
+			s.log.Info("ACS: auto-repair of the house's Wi-Fi", "onu", onuID, "outcome", r.Outcome, "why", r.Reason)
+			return r.Outcome == PushQueued
 		}
 		if s.advanceIdent(onuID, store.IdentProvisioned, store.IdentConfirmed) {
 			s.log.Info("ACS: read-back matches the house and the register: confirmed", "onu", onuID)
