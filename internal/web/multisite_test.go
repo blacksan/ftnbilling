@@ -3,12 +3,14 @@ package web_test
 import (
 	"bytes"
 	"context"
+	"html"
 	"ispbill/internal/acs"
 	"ispbill/internal/billing/onutest"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -410,5 +412,41 @@ func TestHealthzCountsBuildings(t *testing.T) {
 	b := body(t, r)
 	if r.StatusCode != 200 || !strings.Contains(b, `"sites_total":1`) || !strings.Contains(b, `"router_ok"`) {
 		t.Fatalf("healthz %d %s", r.StatusCode, b)
+	}
+}
+
+// The routers list's Open button selects that router and lands on the router's own page, not the Overview.
+func TestRoutersListOpenGoesToTheRouterPage(t *testing.T) {
+	m := newMulti(t)
+	A, B := m.addSite(t, "Alpha Heights"), m.addSite(t, "Beta Court")
+	list := m.adminGet(t, "/admin/equipment?tab=routers")
+	re := regexp.MustCompile(`href="(/admin/site/select\?site=` + regexp.QuoteMeta(B.ID) + `&amp;next=[^"]+)">Open</a>`)
+	mt := re.FindStringSubmatch(list)
+	if mt == nil {
+		t.Fatalf("no Open link for %s in the routers list", B.Name)
+	}
+	href := html.UnescapeString(mt[1])
+	r := m.admin("GET", href, nil)
+	r.Body.Close()
+	if r.StatusCode != 303 {
+		t.Fatalf("Open: %d", r.StatusCode)
+	}
+	if loc, want := r.Header.Get("Location"), "/admin/routers/view?id="+B.ID; loc != want {
+		t.Fatalf("Open lands on %q, want %q", loc, want)
+	}
+	var scoped bool
+	for _, c := range r.Cookies() {
+		scoped = scoped || (c.Name == "ftn_site" && c.Value == B.ID)
+	}
+	if !scoped {
+		t.Error("Open did not switch the router scope")
+	}
+	m.cookie = &http.Cookie{Name: "ftn_site", Value: B.ID}
+	page := m.adminGet(t, r.Header.Get("Location"))
+	if !strings.Contains(page, B.Name) || !strings.Contains(page, `aria-label="Router sections"`) {
+		t.Error("the router page does not show Beta Court's tabs")
+	}
+	if strings.Contains(page, "Alpha Heights</h1>") && A.Name != B.Name {
+		t.Error("landed on the wrong router")
 	}
 }
