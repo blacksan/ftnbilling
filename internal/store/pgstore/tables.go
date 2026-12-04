@@ -305,14 +305,17 @@ var customersC = (&codec[store.Customer]{
 var equipmentC = (&codec[store.Equipment]{
 	name: "equipment", pk: []string{"id"}, key: func(v store.Equipment) string { return v.ID },
 	cols: []string{"id", "kind", "serial", "mac", "model", "firmware", "status", "site_id", "account_id", "installed_at", "notes", "created_at", "updated_at", "gpon_serial",
-		"name", "router_port", "pon_ports", "pon_apartments", "mgmt_ip", "mgmt_user", "mgmt_pass", "olt_id", "pon_port", "tr069_serial"},
+		"name", "router_port", "pon_ports", "pon_apartments", "mgmt_ip", "mgmt_user", "mgmt_pass", "olt_id", "pon_port", "tr069_serial",
+		"onu_id", "onu_id_at", "device_oui", "device_class", "bound_by", "bound_at"},
 	args: func(v store.Equipment) []any {
 		return []any{v.ID, v.Kind, v.Serial, v.MAC, v.Model, v.Firmware, v.Status, fk(v.SiteID), fk(v.AccountID), nt(v.InstalledAt), v.Notes, tm(v.CreatedAt), nt(v.UpdatedAt), v.GPONSerial,
-			v.Name, v.RouterPort, v.PONPorts, jsonArg(v.PONApartments, "{}"), v.MgmtIP, v.MgmtUser, v.MgmtPass, v.OLTID, v.PONPort, v.TR069Serial}
+			v.Name, v.RouterPort, v.PONPorts, jsonArg(v.PONApartments, "{}"), v.MgmtIP, v.MgmtUser, v.MgmtPass, v.OLTID, v.PONPort, v.TR069Serial,
+			v.OnuID, nt(v.OnuIDAt), v.DeviceOUI, v.DeviceClass, v.BoundBy, nt(v.BoundAt)}
 	},
 	dst: func(v *store.Equipment) []any {
 		return []any{&v.ID, &v.Kind, &v.Serial, &v.MAC, &v.Model, &v.Firmware, &v.Status, s_(&v.SiteID), s_(&v.AccountID), t_(&v.InstalledAt), &v.Notes, t_(&v.CreatedAt), t_(&v.UpdatedAt), &v.GPONSerial,
-			&v.Name, &v.RouterPort, &v.PONPorts, jsonScan[map[string][]string]{&v.PONApartments}, &v.MgmtIP, &v.MgmtUser, &v.MgmtPass, &v.OLTID, &v.PONPort, &v.TR069Serial}
+			&v.Name, &v.RouterPort, &v.PONPorts, jsonScan[map[string][]string]{&v.PONApartments}, &v.MgmtIP, &v.MgmtUser, &v.MgmtPass, &v.OLTID, &v.PONPort, &v.TR069Serial,
+			&v.OnuID, t_(&v.OnuIDAt), &v.DeviceOUI, &v.DeviceClass, &v.BoundBy, t_(&v.BoundAt)}
 	},
 }).build()
 
@@ -481,16 +484,16 @@ func (d jsonScan[T]) Scan(v any) error {
 var onusC = (&codec[store.ONU]{
 	name: "onus", pk: []string{"id"}, key: func(v store.ONU) string { return v.ID },
 	cols: []string{"id", "serial", "oui", "manufacturer", "product_class", "sw_version", "hw_version", "root", "site_id", "mgmt_ip", "conn_req_url",
-		"cr_user_enc", "cr_pass_enc", "cr_applied", "first_seen", "last_inform", "last_events", "macs", "wifi", "profile", "account_id", "link", "sec", "state"},
+		"cr_user_enc", "cr_pass_enc", "cr_applied", "first_seen", "last_inform", "last_events", "macs", "wifi", "profile", "account_id", "link", "sec", "state", "equipment_id", "ident_state"},
 	args: func(v store.ONU) []any {
 		return []any{v.ID, v.Serial, v.OUI, v.Manufacturer, v.ProductClass, v.SWVersion, v.HWVersion, v.Root, v.SiteID, v.MgmtIP, v.ConnReqURL,
 			v.ConnReqUserEnc, v.ConnReqPassEnc, v.CRApplied, nt(v.FirstSeen), nt(v.LastInform), v.LastEvents, jsonArg(v.MACs, "[]"), jsonArg(v.WiFi, "[]"),
-			jsonArg(v.Profile, "{}"), v.AccountID, v.Link, jsonArg(v.Sec, "{}"), jsonArg(v.State, "{}")}
+			jsonArg(v.Profile, "{}"), v.AccountID, v.Link, jsonArg(v.Sec, "{}"), jsonArg(v.State, "{}"), v.EquipmentID, v.IdentState}
 	},
 	dst: func(v *store.ONU) []any {
 		return []any{&v.ID, &v.Serial, &v.OUI, &v.Manufacturer, &v.ProductClass, &v.SWVersion, &v.HWVersion, &v.Root, &v.SiteID, &v.MgmtIP, &v.ConnReqURL,
 			&v.ConnReqUserEnc, &v.ConnReqPassEnc, &v.CRApplied, t_(&v.FirstSeen), t_(&v.LastInform), &v.LastEvents, jsonScan[[]string]{&v.MACs}, jsonScan[[]store.ONUWiFi]{&v.WiFi},
-			jsonScan[store.ONUProfile]{&v.Profile}, &v.AccountID, &v.Link, jsonScan[store.ONUSec]{&v.Sec}, jsonScan[store.ONUState]{&v.State}}
+			jsonScan[store.ONUProfile]{&v.Profile}, &v.AccountID, &v.Link, jsonScan[store.ONUSec]{&v.Sec}, jsonScan[store.ONUState]{&v.State}, &v.EquipmentID, &v.IdentState}
 	},
 }).build()
 

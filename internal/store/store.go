@@ -530,7 +530,24 @@ type Equipment struct {
 	// OLTID and PONPort place an ONU (kind ont) under an OLT and one of its PON ports (0 = not set).
 	OLTID   string `json:"olt_id,omitempty"`
 	PONPort int    `json:"pon_port,omitempty"`
+
+	// Serial-first identity (the TR-069 DeviceID: OUI + ProductClass + SerialNumber). OnuID is the ONU's id on its
+	// PON port (1-128, 0 = not assigned) and OnuIDAt when it was assigned. DeviceOUI and DeviceClass are the OUI
+	// and ProductClass the box reported. BoundBy says how the box was tied to this item (BoundExact or BoundOwner)
+	// and BoundAt when. The serial is the only thing that binds; a MAC never does.
+	OnuID       int       `json:"onu_id,omitempty"`
+	OnuIDAt     time.Time `json:"onu_id_at,omitempty"`
+	DeviceOUI   string    `json:"device_oui,omitempty"`
+	DeviceClass string    `json:"device_class,omitempty"`
+	BoundBy     string    `json:"bound_by,omitempty"`
+	BoundAt     time.Time `json:"bound_at,omitempty"`
 }
+
+// Equipment.BoundBy values.
+const (
+	BoundExact = "exact" // the box's serial equals the register item's serial
+	BoundOwner = "owner" // the owner linked the box to the item by hand
+)
 
 // Equipment event kinds.
 const (
