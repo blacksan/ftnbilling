@@ -137,4 +137,5 @@ func (s *Service) confirmIdent(ctx context.Context, ss *session, onuID string) (
 			s.log.Info("ACS: read-back matches the house and the register: confirmed", "onu", onuID)
 		}
 	}
+	return
 }
