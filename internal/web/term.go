@@ -225,16 +225,20 @@ func (p wsPeer) Close(reason string) {
 // "ticket.<pass>" value of the same header, not in the URL, so it cannot land in a reverse proxy's access log.
 const termProto = "ftn.term.1"
 
-// ticketOf finds the one-time pass among the offered subprotocols.
-func ticketOf(r *http.Request) string {
+// ticketOf finds the one-time pass among the offered subprotocols. proto says the client also offered termProto: the
+// upgrade is refused without it, so the server never agrees to a socket whose protocol it did not pick.
+func ticketOf(r *http.Request) (tok string, proto bool) {
 	for _, h := range r.Header.Values("Sec-WebSocket-Protocol") {
 		for _, p := range strings.Split(h, ",") {
-			if t, ok := strings.CutPrefix(strings.TrimSpace(p), "ticket."); ok {
-				return t
+			p = strings.TrimSpace(p)
+			if p == termProto {
+				proto = true
+			} else if t, ok := strings.CutPrefix(p, "ticket."); ok && tok == "" {
+				tok = t
 			}
 		}
 	}
-	return ""
+	return tok, proto
 }
 
 // termOriginOK is stricter than sameOrigin: the upgrade must carry an Origin, and it must be this site's. (Browsers
@@ -262,8 +266,13 @@ func (s *Server) termWS(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
 	}
+	tok, proto := ticketOf(r)
+	if !proto {
+		http.Error(w, "unsupported terminal protocol", http.StatusForbidden)
+		return
+	}
 	who := term.Who{UserID: u.ID, User: u.Username, IP: realIP(r), SessionID: sess.ID}
-	adm, err := s.term.Redeem(ticketOf(r), who, t)
+	adm, err := s.term.Redeem(tok, who, t)
 	if err != nil {
 		code := http.StatusForbidden
 		var he *term.OLTShellError
@@ -291,6 +300,9 @@ func (s *Server) termWS(w http.ResponseWriter, r *http.Request) {
 		ss, uu, ok := s.authn.Session(cookie)
 		return ok && ss.ID == sess.ID && ss.MFA && uu.ID == u.ID && uu.Role == store.RoleOwner
 	}
+	// Run releases the slot itself; this is for the paths that never reach it (a panic in between would otherwise
+	// leave a phantom holder of the one OLT shell, blocking every later terminal until the server restarts).
+	defer adm.Release()
 	cols, _ := strconv.Atoi(r.URL.Query().Get("cols"))
 	rows, _ := strconv.Atoi(r.URL.Query().Get("rows"))
 	s.term.Run(context.Background(), adm, wsPeer{c}, cols, rows, valid)
@@ -352,6 +364,16 @@ func idleText(d time.Duration) string {
 		return fmt.Sprintf("%d s", int(d/time.Second))
 	}
 	return fmt.Sprintf("%d min", int(d/time.Minute))
+}
+
+// termExtendText is how long the Extend control adds, in the words the banner uses. The button's label is rendered
+// from the limit itself, so it cannot promise a different time from the one the server grants.
+func (s *Server) termExtendText() string {
+	d := s.term.Limits().ExtendBy
+	if d <= 0 {
+		return "" // extending is off in this build: no control
+	}
+	return term.DurText(d)
 }
 
 // oltHold is what the OLT pages show when a live terminal holds the OLT.

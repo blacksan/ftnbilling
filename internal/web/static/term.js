@@ -65,7 +65,7 @@
     this.form.addEventListener("submit", function (e) { e.preventDefault(); self.auth(); });
     this.reconnect.addEventListener("click", function () { self.showAuth(); });
     /* extending is a deliberate click or keypress on this button; the server logs it */
-    this.extendBtn.addEventListener("click", function () { self.sendCtl({ t: "extend" }); if (self.term) self.term.focus(); });
+    if (this.extendBtn) this.extendBtn.addEventListener("click", function () { self.sendCtl({ t: "extend" }); if (self.term) self.term.focus(); });
     $("[data-term-newtab]", root).addEventListener("click", function () { self.newTab(); });
     var close = $("[data-term-close]", root);
     if (close) close.addEventListener("click", function () { self.close(); });

@@ -609,6 +609,15 @@ func TestTermTicketTravelsInTheSubprotocolHeaderNotTheURL(t *testing.T) {
 		}
 		t.Fatalf("a pass in the URL opened a session: %v %v", resp, err)
 	}
+	// a socket that does not offer the terminal protocol is refused, even with a good pass: the server never agrees
+	// to one whose protocol it did not pick
+	_, tok3, _ := r.auth(t, r.a.br, r.a.owner, r.key("router"), pw)
+	if c3, resp, err := r.dialWith(r.a.br, r.key("router"), "", []string{"ticket." + tok3}, nil); err == nil || resp == nil || resp.StatusCode != 403 {
+		if c3 != nil {
+			c3.CloseNow()
+		}
+		t.Fatalf("a socket without %q opened: %v %v", "ftn.term.1", resp, err)
+	}
 	// and the page's script puts it in the header
 	js, _ := os.ReadFile("static/term.js")
 	if strings.Contains(string(js), "&ticket=") || !strings.Contains(string(js), `"ticket." + ticket`) {
@@ -738,6 +747,28 @@ func TestTermLiveSessionsListAndBreakGlassClose(t *testing.T) {
 		_, page := r.get(t, r.a.br, "/admin/tools", nil)
 		return strings.Contains(page, "No terminal is open.")
 	})
+}
+
+// The Extend control's label comes from the limit, so it cannot promise a different time from the one granted.
+func TestTermExtendLabelIsRenderedFromTheLimit(t *testing.T) {
+	r := newTermRig(t)
+	for _, p := range []string{"/admin/tools", "/admin/tools/term?target=" + r.key("olt")} {
+		if _, page := r.get(t, r.a.br, p, nil); !strings.Contains(page, ">Extend 15 min</button>") {
+			t.Errorf("%s: the default label is not rendered from ExtendBy", p)
+		}
+	}
+	l := term.DefaultLimits()
+	l.ExtendBy = 7 * time.Minute
+	r.a.srv.SetTermLimits(l)
+	_, page := r.get(t, r.a.br, "/admin/tools", nil)
+	if !strings.Contains(page, ">Extend 7 min</button>") || strings.Contains(page, "Extend 15 min") {
+		t.Error("the label did not follow ExtendBy")
+	}
+	l.ExtendBy = 0
+	r.a.srv.SetTermLimits(l)
+	if _, page := r.get(t, r.a.br, "/admin/tools", nil); strings.Contains(page, "data-term-extend") {
+		t.Error("an Extend control is offered although extending is off")
+	}
 }
 
 func TestTermOLTLifetimeWarningExtendOverTheSocket(t *testing.T) {

@@ -136,6 +136,7 @@ func New(cfg config.Config, st *store.Store, au *authn.Service, svc *billing.Ser
 		"f2":           func(v float64) string { return fmt.Sprintf("%.2f", v) },
 		"fv":           func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }, // a form value that saves back as it was (2.5, not f0's 2)
 		"termSessions": s.termSessions,
+		"termExtend":   s.termExtendText,
 		"oltHeld":      s.oltHeld,
 		"eatNow":       func() string { return svc.Now().In(billing.EAT).Format("2006-01-02T15:04") },
 		"inc":          func(i int) int { return i + 1 },

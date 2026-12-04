@@ -411,6 +411,9 @@ func Banner(t Target, l Limits) string {
 		strings.ToUpper(what), t.Label, dur(l.Idle), dur(l.life(t.Kind)), extra)
 }
 
+// DurText renders a limit the way the banner and the page say it ("15 min", "1 h").
+func DurText(d time.Duration) string { return dur(d) }
+
 func dur(d time.Duration) string {
 	if d%time.Hour == 0 && d >= time.Hour {
 		return fmt.Sprintf("%d h", d/time.Hour)

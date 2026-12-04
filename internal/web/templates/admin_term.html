@@ -13,7 +13,7 @@
 <p class="note bad" role="alert" data-term-err hidden></p>
 <div class="dfoot"><button>Connect</button></div></form>
 <noscript><p class="note bad">The live terminal needs JavaScript. The single-command consoles on the Tools page work without it.</p></noscript>
-<div class="note warn term-warn" role="alert" data-term-warn hidden><span data-term-warn-msg></span> <button type="button" class="btn sm" data-term-extend>Extend 15 minutes</button></div>
+<div class="note warn term-warn" role="alert" data-term-warn hidden><span data-term-warn-msg></span>{{with termExtend}} <button type="button" class="btn sm" data-term-extend>Extend {{.}}</button>{{end}}</div>
 <div class="term-host" data-term-host hidden role="group" aria-label="Terminal. Press F6 to leave it."></div>
 <div class="term-keys" data-term-keys hidden aria-label="Keys a phone keyboard lacks"><button type="button" class="btn ghost sm" data-k="esc">Esc</button><button type="button" class="btn ghost sm" data-k="tab">Tab</button><button type="button" class="btn ghost sm" data-k="ctrlc">Ctrl+C</button><button type="button" class="btn ghost sm" data-k="ctrld">Ctrl+D</button><button type="button" class="btn ghost sm" data-k="up" aria-label="Up">&uarr;</button><button type="button" class="btn ghost sm" data-k="down" aria-label="Down">&darr;</button><button type="button" class="btn ghost sm" data-k="left" aria-label="Left">&larr;</button><button type="button" class="btn ghost sm" data-k="right" aria-label="Right">&rarr;</button></div>
 </div>{{end}}
