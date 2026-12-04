@@ -52,6 +52,9 @@ const (
 	maxQueue    = 50
 	maxLineRune = 4096
 	maxResult   = 1 << 20 // one command's output
+	// maxPending bounds what waits for Read. Every editing key redraws the whole line, so a frame full of cursor
+	// keys on a long line would otherwise make the server build hundreds of megabytes before the reader drains it.
+	maxPending = 2 << 20
 )
 
 // NewLineConn starts a line session. prompt is printed before each line.
@@ -123,8 +126,8 @@ func (c *LineConn) Write(b []byte) (int, error) {
 // A line that wraps takes several rows: the cursor first goes up to the prompt's row, and everything from there down
 // is erased and drawn again.
 func (c *LineConn) redraw() {
-	if c.busy {
-		return
+	if c.busy || len(c.out) > maxPending {
+		return // a redraw is a full rewrite of the line, so dropping one while the reader is behind is safe
 	}
 	s := ""
 	if c.row > 0 {

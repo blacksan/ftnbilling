@@ -208,3 +208,52 @@ func TestScreenTracksWhatTheTerminalShows(t *testing.T) {
 		}
 	}
 }
+
+// A command the device echoed is logged as it was typed, even when it ends in a word like "password" or "pin": only a
+// prompt the device did not echo hides what follows it. Otherwise a line ending in such a word would go unrecorded.
+func TestEchoedCommandEndingInAPasswordWordIsStillLogged(t *testing.T) {
+	for _, cmd := range []string{"show user password", "show running-config | include secret", "set pin"} {
+		tr := newTracker(100, nil)
+		tr.feedOutput([]byte("gpon-olt# "))
+		tr.feedOutput([]byte(cmd)) // the device echoes what is typed, as a real CLI does
+		got, over := tr.feedInput([]byte(cmd + "\r"))
+		if over || len(got) != 1 || got[0] != cmd {
+			t.Errorf("%q logged as %q (over=%v)", cmd, got, over)
+		}
+	}
+	// a real prompt still hides the line: the device echoes nothing there
+	tr := newTracker(100, nil)
+	tr.feedOutput([]byte("\r\nPassword: "))
+	got, _ := tr.feedInput([]byte("s3cr3t-Pa55\r"))
+	if len(got) != 1 || got[0] != "[hidden: typed at a password prompt]" {
+		t.Fatalf("at a prompt: %q", got)
+	}
+}
+
+// A client that sends bytes and never a Return must not make the tracker grow without bound.
+func TestTypedLineIsBounded(t *testing.T) {
+	tr := newTracker(100, nil)
+	chunk := []byte(strings.Repeat("a", 32<<10))
+	for i := 0; i < 32; i++ { // 1 MiB with no Return
+		tr.feedInput(chunk)
+	}
+	if len(tr.typed) > maxTyped {
+		t.Fatalf("%d runes buffered, want at most %d", len(tr.typed), maxTyped)
+	}
+}
+
+// Every editing key redraws the line; a flood of them must not make the line session build output without bound.
+func TestLineConnPendingOutputIsBounded(t *testing.T) {
+	c := NewLineConn("> ", func(ctx context.Context, line string) (string, error) { return "", nil })
+	defer c.Close()
+	_, _ = c.Write([]byte(strings.Repeat("a", maxLineRune)))
+	for i := 0; i < 20; i++ { // 20 x 8192 cursor-left keys on a full line
+		_, _ = c.Write([]byte(strings.Repeat("\x1b[D", 8192)))
+	}
+	c.mu.Lock()
+	n := len(c.out)
+	c.mu.Unlock()
+	if n > maxPending+64<<10 {
+		t.Fatalf("%d bytes waiting for Read, want about %d at most", n, maxPending)
+	}
+}

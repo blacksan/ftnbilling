@@ -36,8 +36,11 @@ func newTracker(maxLines int, redact func(string) string) *tracker {
 
 func (t *tracker) feedOutput(b []byte) { t.scr.feed(b) }
 
-// maxLogLine bounds one logged line.
-const maxLogLine = 1000
+// maxLogLine bounds one logged line, maxTyped the line being typed (a client that sends bytes and never a Return).
+const (
+	maxLogLine = 1000
+	maxTyped   = 4 * maxLogLine
+)
 
 var pwPrompt = regexp.MustCompile(`(?i)(pass(word|phrase|code)?|secret|pin)\s*(for [^:]{0,40})?\s*[:?>]?\s*$`)
 
@@ -103,7 +106,9 @@ func (t *tracker) feedInput(b []byte) (committed []string, over bool) {
 			t.pending = append(t.pending, c)
 			if utf8.FullRune(t.pending) {
 				r, _ := utf8.DecodeRune(t.pending)
-				t.typed = append(t.typed, r)
+				if len(t.typed) < maxTyped { // a client that never sends Enter must not grow this without bound
+					t.typed = append(t.typed, r)
+				}
 				t.pending = t.pending[:0]
 			} else if len(t.pending) > 4 {
 				t.pending = t.pending[:0]
@@ -116,7 +121,9 @@ func (t *tracker) feedInput(b []byte) (committed []string, over bool) {
 func (t *tracker) flushRune() { t.pending = t.pending[:0] }
 
 func (t *tracker) mark(name string) {
-	t.typed = append(t.typed, []rune("<"+name+">")...)
+	if len(t.typed) < maxTyped {
+		t.typed = append(t.typed, []rune("<"+name+">")...)
+	}
 	t.marked = true
 }
 
@@ -146,8 +153,10 @@ func (t *tracker) commit() (string, bool) {
 	typed := string(t.typed)
 	marked := t.marked
 	t.typed, t.marked = t.typed[:0], false
-	hidden := t.atPasswordPrompt()
 	screen := strings.TrimSpace(t.scr.text())
+	// A password prompt is a prompt the device did NOT echo: when the screen shows what was typed, the device echoed
+	// it, so this is an ordinary command that merely ends in a word like "password" or "pin" — log it as it was typed.
+	hidden := t.atPasswordPrompt() && !(typed != "" && strings.Contains(screen, typed))
 	if typed == "" && !hidden {
 		return "", false // an empty Enter
 	}
