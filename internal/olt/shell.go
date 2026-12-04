@@ -25,8 +25,9 @@ type Shell struct {
 // ShellOpenTimeout bounds waiting for the OLT's slot, the login and the enable step.
 var ShellOpenTimeout = 45 * time.Second
 
-// OpenShell logs in to the OLT and returns the open shell. Close it to release the OLT.
-func (s *Service) OpenShell(ctx context.Context, id string, cols, rows int) (*Shell, error) {
+// OpenShell logs in to the OLT and returns the open shell; by names the person, for the notice that the OLT is held.
+// Only one shell can be open at a time over all OLTs. Close it to release the OLT.
+func (s *Service) OpenShell(ctx context.Context, id string, cols, rows int, by string) (*Shell, error) {
 	sh := &Shell{done: make(chan struct{}), fin: make(chan struct{})}
 	ready := make(chan error, 1)
 	octx, cancel := context.WithTimeout(ctx, ShellOpenTimeout)
@@ -34,6 +35,10 @@ func (s *Service) OpenShell(ctx context.Context, id string, cols, rows int) (*Sh
 	go func() {
 		defer close(sh.fin)
 		err := s.withSession(octx, id, true, func(o *opened) error {
+			if err := s.takeShell(id, by); err != nil {
+				return err
+			}
+			defer s.dropShell(id)
 			if err := o.sess.Raise(octx, ModePriv); err != nil {
 				return err
 			}

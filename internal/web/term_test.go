@@ -55,6 +55,11 @@ func (r *termRig) auth(t *testing.T, b *browser, w *who, key, password string) (
 }
 
 func (r *termRig) dial(b *browser, key, ticket string, hdr map[string]string) (*websocket.Conn, *http.Response, error) {
+	return r.dialWith(b, key, "", []string{"ftn.term.1", "ticket." + ticket}, hdr)
+}
+
+// dialWith opens the socket with an exact query and subprotocol list.
+func (r *termRig) dialWith(b *browser, key, extraQuery string, protos []string, hdr map[string]string) (*websocket.Conn, *http.Response, error) {
 	h := http.Header{}
 	h.Set("Cookie", b.Cookie.String())
 	h.Set("Origin", r.a.ts.URL)
@@ -63,8 +68,8 @@ func (r *termRig) dial(b *browser, key, ticket string, hdr map[string]string) (*
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	u := "ws" + strings.TrimPrefix(r.a.ts.URL, "http") + "/admin/tools/term/ws?cols=100&rows=30&target=" + url.QueryEscape(key) + "&ticket=" + url.QueryEscape(ticket)
-	return websocket.Dial(ctx, u, &websocket.DialOptions{HTTPHeader: h})
+	u := "ws" + strings.TrimPrefix(r.a.ts.URL, "http") + "/admin/tools/term/ws?cols=100&rows=30&target=" + url.QueryEscape(key) + extraQuery
+	return websocket.Dial(ctx, u, &websocket.DialOptions{HTTPHeader: h, Subprotocols: protos})
 }
 
 // until reads frames until the terminal text holds want (or an end message arrives) and returns what was shown.
@@ -523,4 +528,241 @@ func inlineScript(page string) bool {
 		}
 	}
 	return regexp.MustCompile(`(?i)\son[a-z]+=`).MatchString(page) || strings.Contains(strings.ToLower(page), "javascript:")
+}
+
+// ---- the hardenings, the OLT rules and the live sessions list ---------------------------------------------------
+
+func TestTermSocketNeedsAnOriginAndAMatchingOne(t *testing.T) {
+	r := newTermRig(t)
+	var opened atomic.Int32
+	r.a.srv.SetTermOpener(func(ctx context.Context, tg term.Target, cols, rows int) (term.Conn, error) {
+		opened.Add(1)
+		return nil, io.EOF
+	})
+	for name, origin := range map[string]string{"empty": "", "other site": "https://evil.example", "other port": "http://127.0.0.1:1", "not a URL": "null"} {
+		_, tok, _ := r.auth(t, r.a.br, r.a.owner, r.key("router"), pw)
+		c, resp, err := r.dial(r.a.br, r.key("router"), tok, map[string]string{"Origin": origin})
+		if err == nil {
+			c.CloseNow()
+			t.Errorf("%s: the socket opened", name)
+			continue
+		}
+		if resp == nil || resp.StatusCode != 403 {
+			t.Errorf("%s: %v %v", name, resp, err)
+		}
+	}
+	if opened.Load() != 0 {
+		t.Fatal("a device was contacted for a socket without a matching Origin")
+	}
+	// the same pass with this site's Origin works
+	_, tok, _ := r.auth(t, r.a.br, r.a.owner, r.key("router"), pw)
+	c, _, err := r.dial(r.a.br, r.key("router"), tok, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.CloseNow()
+}
+
+func TestTermTicketTravelsInTheSubprotocolHeaderNotTheURL(t *testing.T) {
+	r := newTermRig(t)
+	_, tok, _ := r.auth(t, r.a.br, r.a.owner, r.key("router"), pw)
+	c, resp, err := r.dial(r.a.br, r.key("router"), tok, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.CloseNow()
+	if strings.Contains(resp.Request.URL.String(), tok) || strings.Contains(resp.Request.URL.RawQuery, "ticket") {
+		t.Fatalf("the pass is in the URL: %s", resp.Request.URL)
+	}
+	if got := resp.Request.Header.Get("Sec-WebSocket-Protocol"); !strings.Contains(got, "ticket."+tok) {
+		t.Fatalf("the pass is not in the subprotocol header: %q", got)
+	}
+	if got := resp.Header.Get("Sec-WebSocket-Protocol"); got != "ftn.term.1" || strings.Contains(got, tok) {
+		t.Fatalf("the server echoed %q: it must pick the plain protocol and never repeat the pass", got)
+	}
+	until(t, c, "LIVE ROUTER")
+
+	// the old way, a pass in the query string, no longer opens anything
+	_, tok2, _ := r.auth(t, r.a.br, r.a.owner, r.key("router"), pw)
+	if c2, resp, err := r.dialWith(r.a.br, r.key("router"), "&ticket="+url.QueryEscape(tok2), []string{"ftn.term.1"}, nil); err == nil || resp == nil || resp.StatusCode != 403 {
+		if c2 != nil {
+			c2.CloseNow()
+		}
+		t.Fatalf("a pass in the URL opened a session: %v %v", resp, err)
+	}
+	// and the page's script puts it in the header
+	js, _ := os.ReadFile("static/term.js")
+	if strings.Contains(string(js), "&ticket=") || !strings.Contains(string(js), `"ticket." + ticket`) {
+		t.Fatal("term.js still sends the pass in the URL")
+	}
+}
+
+func TestTermOnlyOneOLTShellServerWideAndRoutersAreUnaffected(t *testing.T) {
+	r := newTermRig(t)
+	_, tok, _ := r.auth(t, r.a.br, r.a.owner, r.key("olt"), pw)
+	c, _, err := r.dial(r.a.br, r.key("olt"), tok, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.CloseNow()
+	until(t, c, "#")
+	st, tok2, msg := r.auth(t, r.a.br, r.a.owner, r.key("olt"), pw)
+	if st != 429 || tok2 != "" {
+		t.Fatalf("second OLT terminal: %d %q", st, tok2)
+	}
+	for _, want := range []string{"in use by " + r.a.owner.Name, "since", "Only one OLT terminal", "new ONUs can still be authorised"} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("message %q lacks %q", msg, want)
+		}
+	}
+	// another owner, same refusal, the same holder named
+	if st, _, msg2 := r.auth(t, r.a.br, r.a.owner, r.key("olt"), pw); st != 429 || msg2 != msg {
+		t.Fatalf("%d %q", st, msg2)
+	}
+	// a router terminal opens beside it
+	st, rtok, _ := r.auth(t, r.a.br, r.a.owner, r.key("router"), pw)
+	if st != 200 || rtok == "" {
+		t.Fatalf("router refused while an OLT terminal is open: %d", st)
+	}
+}
+
+func TestTermOLTPagesShowWhoHoldsTheOLTAndClearWhenItEnds(t *testing.T) {
+	r := newTermRig(t)
+	pages := []string{"/admin/olts/view?id=" + r.olt, "/admin/olts/manage?id=" + r.olt}
+	for _, p := range pages {
+		if code, page := r.get(t, r.a.br, p, nil); code != 200 || strings.Contains(page, "data-term-held") {
+			t.Fatalf("%s before any terminal: %d", p, code)
+		}
+	}
+	_, tok, _ := r.auth(t, r.a.br, r.a.owner, r.key("olt"), pw)
+	c, _, err := r.dial(r.a.br, r.key("olt"), tok, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.CloseNow()
+	until(t, c, "#")
+	for _, p := range pages {
+		code, page := r.get(t, r.a.br, p, nil)
+		want := "A live terminal is holding this OLT (" + r.a.owner.Name + ", since "
+		if code != 200 || !strings.Contains(page, "data-term-held") || !strings.Contains(page, want) || !strings.Contains(page, "its status is not updating and new ONUs are not being authorised.") {
+			t.Errorf("%s while held: %d, notice missing", p, code)
+		}
+	}
+	_ = c.Write(context.Background(), websocket.MessageText, []byte(`{"t":"bye"}`))
+	waitFor(t, func() bool {
+		return strings.Contains(strings.Join(r.termEvents(), "\n"), "ended: you closed the session")
+	})
+	for _, p := range pages {
+		if _, page := r.get(t, r.a.br, p, nil); strings.Contains(page, "data-term-held") {
+			t.Errorf("%s: the notice stayed after the session ended", p)
+		}
+	}
+}
+
+func TestTermLiveSessionsListAndBreakGlassClose(t *testing.T) {
+	r := newTermRig(t)
+	if _, page := r.get(t, r.a.br, "/admin/tools", nil); !strings.Contains(page, `id="term-sessions"`) || !strings.Contains(page, "No terminal is open.") {
+		t.Fatal("the sessions card is missing or not empty")
+	}
+	_, tok, _ := r.auth(t, r.a.br, r.a.owner, r.key("olt"), pw)
+	c, _, err := r.dial(r.a.br, r.key("olt"), tok, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.CloseNow()
+	until(t, c, "#")
+	_, page := r.get(t, r.a.br, "/admin/tools", nil)
+	m := regexp.MustCompile(`name="id" value="([^"]+)"><button class="ghost danger sm">Close`).FindStringSubmatch(page)
+	if m == nil || !strings.Contains(page, r.a.owner.Name) || !strings.Contains(page, "OLT</span>") {
+		t.Fatalf("the live session is not listed with a Close button")
+	}
+	// operators and viewers cannot close it (the whole Tools area is owners only)
+	for _, role := range []string{"operator", "viewer"} {
+		resp := r.roles[role].Do(r.a.cl, r.a.ts.URL, "POST", "/admin/tools/term/close", url.Values{"id": {m[1]}})
+		resp.Body.Close()
+		if resp.StatusCode != 403 {
+			t.Errorf("%s: close %d", role, resp.StatusCode)
+		}
+	}
+	if code, _ := r.get(t, r.a.br, "/admin/tools", nil); code != 200 {
+		t.Fatal(code)
+	}
+	// an unknown id says so and ends nothing
+	resp := r.a.br.Do(r.a.cl, r.a.ts.URL, "POST", "/admin/tools/term/close", url.Values{"id": {"nope"}})
+	resp.Body.Close()
+	if resp.StatusCode != 303 || !strings.Contains(resp.Header.Get("Location"), "not+open+any+more") && !strings.Contains(resp.Header.Get("Location"), "not%20open") {
+		t.Fatalf("unknown id: %d %s", resp.StatusCode, resp.Header.Get("Location"))
+	}
+	// the owner closes it
+	resp = r.a.br.Do(r.a.cl, r.a.ts.URL, "POST", "/admin/tools/term/close", url.Values{"id": {m[1]}})
+	resp.Body.Close()
+	if resp.StatusCode != 303 {
+		t.Fatalf("close: %d", resp.StatusCode)
+	}
+	_, end := until(t, c, "\x00never")
+	if !strings.Contains(end, "closed by "+r.a.owner.Name) {
+		t.Fatalf("the session was not told: %q", end)
+	}
+	waitFor(t, func() bool { return strings.Contains(strings.Join(r.termEvents(), "\n"), "ended: closed by") })
+	ev := strings.Join(r.termEvents(), "\n")
+	if !strings.Contains(ev, "closed by "+r.a.owner.Name+" from the live sessions list") {
+		t.Fatalf("no audit event for the close:\n%s", ev)
+	}
+	go func() { // a browser answers the close handshake by reading on
+		for {
+			if _, _, err := c.Read(context.Background()); err != nil {
+				return
+			}
+		}
+	}()
+	waitFor(t, func() bool {
+		_, page := r.get(t, r.a.br, "/admin/tools", nil)
+		return strings.Contains(page, "No terminal is open.")
+	})
+}
+
+func TestTermOLTLifetimeWarningExtendOverTheSocket(t *testing.T) {
+	r := newTermRig(t)
+	l := term.DefaultLimits()
+	l.OLTLife, l.ExtendBy, l.Warn = 1500*time.Millisecond, 1500*time.Millisecond, 1200*time.Millisecond
+	r.a.srv.SetTermLimits(l)
+	_, tok, _ := r.auth(t, r.a.br, r.a.owner, r.key("olt"), pw)
+	c, _, err := r.dial(r.a.br, r.key("olt"), tok, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.CloseNow()
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	extended, warned := 0, 0
+	var end string
+	for end == "" {
+		typ, b, err := c.Read(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if typ != websocket.MessageText {
+			continue
+		}
+		var m struct {
+			T, Msg string
+			Extend bool
+		}
+		_ = json.Unmarshal(b, &m)
+		switch m.T {
+		case "warn":
+			warned++
+			if warned == 1 {
+				_ = c.Write(ctx, websocket.MessageText, []byte(`{"t":"extend"}`))
+			}
+		case "extended":
+			extended++
+		case "end":
+			end = m.Msg
+		}
+	}
+	if warned < 2 || extended != 1 || !strings.Contains(end, "session length limit reached") {
+		t.Fatalf("warned %d, extended %d, end %q", warned, extended, end)
+	}
+	waitFor(t, func() bool { return strings.Contains(strings.Join(r.termEvents(), "\n"), "extended by") })
 }

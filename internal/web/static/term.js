@@ -49,6 +49,9 @@
     this.label = $("[data-term-label]", root);
     this.keys = $("[data-term-keys]", root);
     this.reconnect = $("[data-term-reconnect]", root);
+    this.warn = $("[data-term-warn]", root);
+    this.warnMsg = $("[data-term-warn-msg]", root);
+    this.extendBtn = $("[data-term-extend]", root);
     this.target = root.getAttribute("data-target") || "";
     this.name = root.getAttribute("data-label") || "";
     this.live = false;     // a session is connected (or connecting)
@@ -61,6 +64,8 @@
 
     this.form.addEventListener("submit", function (e) { e.preventDefault(); self.auth(); });
     this.reconnect.addEventListener("click", function () { self.showAuth(); });
+    /* extending is a deliberate click or keypress on this button; the server logs it */
+    this.extendBtn.addEventListener("click", function () { self.sendCtl({ t: "extend" }); if (self.term) self.term.focus(); });
     $("[data-term-newtab]", root).addEventListener("click", function () { self.newTab(); });
     var close = $("[data-term-close]", root);
     if (close) close.addEventListener("click", function () { self.close(); });
@@ -112,6 +117,7 @@
     this.host.hidden = true;
     this.keys.hidden = true;
     this.reconnect.hidden = true;
+    this.warn.hidden = true;
     this.form.hidden = false;
     $("input[name=password]", this.form).value = "";
     $("input[name=code]", this.form).value = "";
@@ -174,8 +180,9 @@
       self.ro = new ResizeObserver(function () { cancelAnimationFrame(pend); pend = requestAnimationFrame(function () { try { fit.fit(); } catch (e) {} }); });
       self.ro.observe(self.host);
       doc.fonts && doc.fonts.ready.then(function () { try { fit.fit(); } catch (e) {} });
-      var q = "target=" + encodeURIComponent(self.target) + "&ticket=" + encodeURIComponent(ticket) + "&cols=" + t.cols + "&rows=" + t.rows;
-      var ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + self.root.getAttribute("data-ws") + "?" + q);
+      /* the one-time pass goes in the Sec-WebSocket-Protocol header, not in the URL, so no proxy log keeps it */
+      var q = "target=" + encodeURIComponent(self.target) + "&cols=" + t.cols + "&rows=" + t.rows;
+      var ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + self.root.getAttribute("data-ws") + "?" + q, ["ftn.term.1", "ticket." + ticket]);
       ws.binaryType = "arraybuffer";
       self.ws = ws;
       self.opened = false;
@@ -185,6 +192,8 @@
           var m; try { m = JSON.parse(e.data); } catch (x) { return; }
           if (m.t === "state" && m.s === "connected") { self.setState("live"); self.focusTerm(); }
           else if (m.t === "end") self.endMsg = m.msg || "";
+          else if (m.t === "warn") { self.warnMsg.textContent = m.msg || "This session is about to end."; self.warn.hidden = !m.extend; }
+          else if (m.t === "extended") self.warn.hidden = true;
           return;
         }
         t.write(new Uint8Array(e.data));
@@ -211,6 +220,7 @@
     this.endNote.hidden = false;
     this.reconnect.hidden = false;
     this.keys.hidden = true;
+    this.warn.hidden = true;
     if (this.term) this.term.write("\r\n\x1b[31m[disconnected: " + why.replace(/[\x00-\x1f]/g, " ") + "]\x1b[0m\r\n");
   };
 

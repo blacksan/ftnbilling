@@ -29,6 +29,7 @@ func (s *Server) termRoutes(get, post func(string, http.HandlerFunc)) {
 	get("/admin/tools/term", s.termPage)
 	post("/admin/tools/term/auth", s.termAuth)
 	get("/admin/tools/term/ws", s.termWS)
+	post("/admin/tools/term/close", s.termClose)
 }
 
 // SetTermLimits replaces the terminal limits (tests).
@@ -98,7 +99,7 @@ func (s *Server) openTerm(ctx context.Context, t term.Target, cols, rows int) (t
 		if s.olt == nil {
 			return nil, errors.New("OLT management is not available in this build")
 		}
-		return s.olt.OpenShell(ctx, t.ID, cols, rows)
+		return s.olt.OpenShell(ctx, t.ID, cols, rows, t.By)
 	case term.KindRouter:
 		ex, ok := s.mgr.Router(t.ID).(routeros.Executor)
 		if !ok {
@@ -164,7 +165,7 @@ func (s *Server) termAuth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// A clear message first, so a refused session does not use up a code.
-	if err := s.term.Admit(u.ID); err != nil {
+	if err := s.term.Admit(u.ID, t); err != nil {
 		termJSON(w, http.StatusTooManyRequests, termAuthOut{Error: capital(err.Error()) + "."}, 0)
 		return
 	}
@@ -220,6 +221,28 @@ func (p wsPeer) Close(reason string) {
 	_ = p.c.Close(websocket.StatusNormalClosure, reason)
 }
 
+// termProto is the WebSocket subprotocol the page asks for. The one-time pass travels beside it as a second
+// "ticket.<pass>" value of the same header, not in the URL, so it cannot land in a reverse proxy's access log.
+const termProto = "ftn.term.1"
+
+// ticketOf finds the one-time pass among the offered subprotocols.
+func ticketOf(r *http.Request) string {
+	for _, h := range r.Header.Values("Sec-WebSocket-Protocol") {
+		for _, p := range strings.Split(h, ",") {
+			if t, ok := strings.CutPrefix(strings.TrimSpace(p), "ticket."); ok {
+				return t
+			}
+		}
+	}
+	return ""
+}
+
+// termOriginOK is stricter than sameOrigin: the upgrade must carry an Origin, and it must be this site's. (Browsers
+// always send one on a WebSocket; a request without it is not a page of ours.)
+func (s *Server) termOriginOK(r *http.Request) bool {
+	return r.Header.Get("Origin") != "" && s.sameOrigin(r)
+}
+
 // termWS upgrades to a WebSocket and runs the session. The guard has already checked the sign-in and the owner role
 // (minRole); the socket then needs the one-time pass from termAuth, minted in this same admin session for this same
 // target. Without it nothing is upgraded and no device is contacted.
@@ -230,7 +253,7 @@ func (s *Server) termWS(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "owners only", http.StatusForbidden)
 		return
 	}
-	if !s.sameOrigin(r) {
+	if !s.termOriginOK(r) {
 		http.Error(w, "cross-site request refused", http.StatusForbidden)
 		return
 	}
@@ -240,10 +263,11 @@ func (s *Server) termWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	who := term.Who{UserID: u.ID, User: u.Username, IP: realIP(r), SessionID: sess.ID}
-	adm, err := s.term.Redeem(r.URL.Query().Get("ticket"), who, t)
+	adm, err := s.term.Redeem(ticketOf(r), who, t)
 	if err != nil {
 		code := http.StatusForbidden
-		if errors.Is(err, term.ErrUserLimit) || errors.Is(err, term.ErrTotal) {
+		var he *term.OLTShellError
+		if errors.Is(err, term.ErrUserLimit) || errors.Is(err, term.ErrTotal) || errors.As(err, &he) {
 			code = http.StatusTooManyRequests
 		}
 		http.Error(w, err.Error(), code)
@@ -253,7 +277,7 @@ func (s *Server) termWS(w http.ResponseWriter, r *http.Request) {
 	if pu, perr := url.Parse(s.cfg.PublicBaseURL); perr == nil && pu.Host != "" {
 		patterns = append(patterns, pu.Host)
 	}
-	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: patterns, CompressionMode: websocket.CompressionDisabled})
+	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: patterns, Subprotocols: []string{termProto}, CompressionMode: websocket.CompressionDisabled})
 	if err != nil {
 		adm.Release()
 		return
@@ -299,7 +323,63 @@ func (l termLog) Line(w term.Who, t term.Target, id, line string) error {
 	return l.add(w, t, fmt.Sprintf("terminal session %s on %s sent: %s", id, what(t), line))
 }
 
+func (l termLog) Event(w term.Who, t term.Target, id, msg string) { _ = l.add(w, t, msg) }
+
 func (l termLog) End(w term.Who, t term.Target, id string, s term.Summary) {
 	_ = l.add(w, t, fmt.Sprintf("terminal session %s on %s ended: %s. %d lines sent, %d bytes typed, %d bytes shown, lasted %s",
 		id, what(t), s.Reason, s.Lines, s.In, s.Out, s.Ended.Sub(s.Started).Round(time.Second)))
+}
+
+// ---- the live sessions list (break glass) ------------------------------------------------------------------------
+
+type termSessRow struct{ ID, Kind, Label, User, Started, Idle string }
+
+// termSessions lists the live terminal sessions for the Tools page card (owners).
+func (s *Server) termSessions() []termSessRow {
+	var out []termSessRow
+	for _, x := range s.term.Sessions() {
+		out = append(out, termSessRow{ID: x.ID, Kind: map[string]string{term.KindOLT: "OLT", term.KindRouter: "Router"}[x.Kind], Label: x.Label, User: x.User,
+			Started: whenEAT(x.Started), Idle: idleText(x.Idle)})
+	}
+	return out
+}
+
+func idleText(d time.Duration) string {
+	switch {
+	case d < 5*time.Second:
+		return "active now"
+	case d < time.Minute:
+		return fmt.Sprintf("%d s", int(d/time.Second))
+	}
+	return fmt.Sprintf("%d min", int(d/time.Minute))
+}
+
+// oltHold is what the OLT pages show when a live terminal holds the OLT.
+type oltHold struct{ By, Since string }
+
+// oltHeld is nil unless a live terminal holds that OLT.
+func (s *Server) oltHeld(id string) *oltHold {
+	if s.olt == nil {
+		return nil
+	}
+	if h, ok := s.olt.ShellHolderOf(id); ok {
+		return &oltHold{By: h.By, Since: whenEAT(h.Since)}
+	}
+	return nil
+}
+
+// termClose ends one live session: the break-glass for a terminal someone left open. Owners only; the close is in the
+// audit log, and the person at the terminal sees who closed it.
+func (s *Server) termClose(w http.ResponseWriter, r *http.Request) {
+	u, _ := userOf(r)
+	if u.Role != store.RoleOwner {
+		s.back(w, r, "/admin/tools", "Error: only an owner can close a terminal session")
+		return
+	}
+	who := term.Who{UserID: u.ID, User: u.Username, IP: realIP(r)}
+	if err := s.term.Close(r.PostFormValue("id"), who); err != nil {
+		s.back(w, r, "/admin/tools#term-sessions", "Error: "+err.Error())
+		return
+	}
+	s.back(w, r, "/admin/tools#term-sessions", "The terminal session was closed")
 }

@@ -20,6 +20,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -39,6 +40,8 @@ type Target struct {
 	Label string
 	// SiteID and EquipmentID tie the log lines to the router or OLT page.
 	SiteID, EquipmentID string
+	// By is the signed-in user opening the session (filled in for the Opener: an OLT names who holds it).
+	By string
 }
 
 // Key is "router:<id>" or "olt:<id>", the form the page and the socket take.
@@ -104,13 +107,22 @@ type Summary struct {
 type Log interface {
 	Begin(w Who, t Target, id string)
 	Line(w Who, t Target, id, line string) error
+	// Event records something done to a session (an extension, a close by another owner).
+	Event(w Who, t Target, id, msg string)
 	End(w Who, t Target, id string, s Summary)
 }
 
 // Limits are the rules every session lives under.
 type Limits struct {
-	Idle      time.Duration // no byte in either direction
-	MaxLife   time.Duration // total length of a session
+	Idle    time.Duration // no byte in either direction
+	MaxLife time.Duration // total length of a session
+	// An OLT terminal holds the OLT's one session slot, which stops its polls and the automatic ONU add, so it is
+	// shorter: OLTLife, which the person can extend by ExtendBy once the last Warn is running (and again after).
+	OLTLife  time.Duration
+	ExtendBy time.Duration
+	Warn     time.Duration
+	// OLTShells is how many OLT terminals can be open at once over the whole server (0: no limit).
+	OLTShells int
 	PerUser   int           // sessions at once for one user
 	Total     int           // sessions at once over all users
 	MaxOutput int64         // bytes shown to the browser in one session
@@ -123,8 +135,16 @@ type Limits struct {
 
 // DefaultLimits are the values the server runs with.
 func DefaultLimits() Limits {
-	return Limits{Idle: 10 * time.Minute, MaxLife: time.Hour, PerUser: 2, Total: 4, MaxOutput: 8 << 20, MaxLines: 2000,
+	return Limits{Idle: 10 * time.Minute, MaxLife: time.Hour, OLTLife: 15 * time.Minute, ExtendBy: 15 * time.Minute, Warn: 2 * time.Minute, OLTShells: 1, PerUser: 2, Total: 4, MaxOutput: 8 << 20, MaxLines: 2000,
 		TicketTTL: 30 * time.Second, Connect: 40 * time.Second, KeepAlive: 25 * time.Second, Recheck: 5 * time.Second}
+}
+
+// life is how long a session on that kind of device may last before it is extended.
+func (l Limits) life(kind string) time.Duration {
+	if kind == KindOLT && l.OLTLife > 0 {
+		return l.OLTLife
+	}
+	return l.MaxLife
 }
 
 // Errors the page shows as they are.
@@ -133,6 +153,17 @@ var (
 	ErrUserLimit = errors.New("you already have the most terminal sessions allowed at once: close one first")
 	ErrTotal     = errors.New("the server's terminal sessions are all in use: try again when one has ended")
 )
+
+// OLTShellError says the one OLT terminal the server allows is open already, and whose it is.
+type OLTShellError struct {
+	User, Label string
+	Since       time.Time
+}
+
+func (e *OLTShellError) Error() string {
+	return fmt.Sprintf("the OLT terminal is in use by %s on %s since %s. Only one OLT terminal can be open at a time, so that new ONUs can still be authorised: ask them to close it, or close it from the live sessions list",
+		e.User, e.Label, e.Since.In(time.FixedZone("EAT", 3*3600)).Format("2 Jan 2006, 15:04"))
+}
 
 type ticket struct {
 	who     Who
@@ -174,9 +205,24 @@ func (m *Manager) countLocked(user string) (mine, all int) {
 	return
 }
 
-func (m *Manager) admitLocked(user string) error {
+func (m *Manager) admitLocked(user string, t Target) error {
 	if m.closed {
 		return errors.New("the server is shutting down")
+	}
+	if t.Kind == KindOLT && m.lim.OLTShells > 0 {
+		n := 0
+		var first *session
+		for _, s := range m.active {
+			if s.target.Kind == KindOLT {
+				n++
+				if first == nil || s.started.Before(first.started) {
+					first = s
+				}
+			}
+		}
+		if n >= m.lim.OLTShells {
+			return &OLTShellError{User: first.who.User, Label: first.target.Label, Since: first.started}
+		}
 	}
 	mine, all := m.countLocked(user)
 	switch {
@@ -190,10 +236,10 @@ func (m *Manager) admitLocked(user string) error {
 
 // Admit says whether a new session would be allowed now (the re-authentication step asks before it checks a
 // password, so the answer is a clear message and not a refused socket). Redeem makes the real decision.
-func (m *Manager) Admit(userID string) error {
+func (m *Manager) Admit(userID string, t Target) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.admitLocked(userID)
+	return m.admitLocked(userID, t)
 }
 
 // Issue mints the one-time pass for opening a session on t, after the re-authentication step passed.
@@ -205,7 +251,7 @@ func (m *Manager) Issue(w Who, t Target) (string, time.Time, error) {
 	tok := base64.RawURLEncoding.EncodeToString(raw[:])
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if err := m.admitLocked(w.UserID); err != nil {
+	if err := m.admitLocked(w.UserID, t); err != nil {
 		return "", time.Time{}, err
 	}
 	now := m.Now()
@@ -250,12 +296,13 @@ func (m *Manager) Redeem(token string, w Who, t Target) (*Admission, error) {
 	if token == "" || !ok || !m.Now().Before(tk.expires) || tk.who.UserID != w.UserID || tk.who.SessionID != w.SessionID || tk.target != t.Key() {
 		return nil, ErrTicket
 	}
-	if err := m.admitLocked(w.UserID); err != nil {
+	if err := m.admitLocked(w.UserID, t); err != nil {
 		return nil, err
 	}
 	var raw [9]byte
 	_, _ = rand.Read(raw[:])
-	s := &session{id: base64.RawURLEncoding.EncodeToString(raw[:]), who: w, target: t}
+	s := &session{id: base64.RawURLEncoding.EncodeToString(raw[:]), who: w, target: t, started: time.Now()}
+	s.act.Store(time.Now().UnixNano())
 	m.active[s.id] = s
 	return &Admission{m: m, s: s}, nil
 }
@@ -284,17 +331,68 @@ func (m *Manager) Shutdown() {
 }
 
 type session struct {
-	id     string
-	who    Who
-	target Target
-	end    func(reason string) // set by Run
+	id      string
+	who     Who
+	target  Target
+	started time.Time
+	act     atomic.Int64        // the last byte in either direction (unix nanoseconds)
+	end     func(reason string) // set by Run
+	pending string              // a close asked for before Run began
+}
+
+// SessionInfo describes one live session for the list the owner can close from.
+type SessionInfo struct {
+	ID, Key, Kind, Label, User, IP string
+	Started                        time.Time
+	Idle                           time.Duration
+}
+
+// Sessions lists the live sessions, oldest first.
+func (m *Manager) Sessions() []SessionInfo {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make([]SessionInfo, 0, len(m.active))
+	for _, s := range m.active {
+		out = append(out, SessionInfo{ID: s.id, Key: s.target.Key(), Kind: s.target.Kind, Label: s.target.Label, User: s.who.User, IP: s.who.IP,
+			Started: s.started, Idle: time.Since(time.Unix(0, s.act.Load()))})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Started.Before(out[j].Started) })
+	return out
+}
+
+// ErrNoSession is returned by Close for a session that is not (or no longer) live.
+var ErrNoSession = errors.New("that terminal session is not open any more")
+
+// Close ends a live session on behalf of by (an owner's break-glass). The person at the terminal is told who closed it,
+// and the audit log records the close.
+func (m *Manager) Close(id string, by Who) error {
+	m.mu.Lock()
+	s := m.active[id]
+	if s == nil {
+		m.mu.Unlock()
+		return ErrNoSession
+	}
+	reason := "closed by " + by.User + " from the live sessions list"
+	end := s.end
+	if end == nil {
+		s.pending = reason
+	}
+	m.mu.Unlock()
+	m.log.Event(by, s.target, s.id, fmt.Sprintf("terminal session %s on %s \"%s\" (opened by %s) closed by %s from the live sessions list", s.id, s.target.Kind, s.target.Label, s.who.User, by.User))
+	if end != nil {
+		end(reason)
+	}
+	return nil
 }
 
 // control messages, server to browser (text frames).
 type ctl struct {
 	T   string `json:"t"`
 	S   string `json:"s,omitempty"`   // state: connecting, connected
-	Msg string `json:"msg,omitempty"` // end: why, in words
+	Msg string `json:"msg,omitempty"` // end, warn, extended: in words
+	// Until is when an OLT session ends (unix milliseconds); with Extend set the page offers "Extend".
+	Until  int64 `json:"until,omitempty"`
+	Extend bool  `json:"extend,omitempty"`
 }
 
 // Banner is the first thing a session prints.
@@ -303,10 +401,14 @@ func Banner(t Target, l Limits) string {
 	if t.Kind == KindOLT {
 		what = "OLT"
 	}
+	extra := ""
+	if t.Kind == KindOLT && l.ExtendBy > 0 {
+		extra = fmt.Sprintf(" (extend it by %s when asked). While it is open the OLT's status does not update and new ONUs are not authorised: close it when you are done.", dur(l.ExtendBy))
+	}
 	return fmt.Sprintf("\x1b[1;33m*** LIVE %s: %s ***\x1b[0m\r\n"+
 		"\x1b[33mThis is the real device. Everything you type is recorded in the audit log with your name.\r\n"+
-		"Idle limit %s, session limit %s. Ctrl+C goes to the device.\x1b[0m\r\n\r\n",
-		strings.ToUpper(what), t.Label, dur(l.Idle), dur(l.MaxLife))
+		"Idle limit %s, session limit %s%s. Ctrl+C goes to the device.\x1b[0m\r\n\r\n",
+		strings.ToUpper(what), t.Label, dur(l.Idle), dur(l.life(t.Kind)), extra)
 }
 
 func dur(d time.Duration) string {
@@ -340,8 +442,14 @@ func (m *Manager) Run(ctx context.Context, adm *Admission, p Peer, cols, rows in
 		reasonMu.Unlock()
 		cancel()
 	}
+	m.mu.Lock()
 	s.end = finish
+	pend := s.pending
+	m.mu.Unlock()
 	m.log.Begin(s.who, s.target, s.id)
+	if pend != "" {
+		finish(pend)
+	}
 
 	var wmu sync.Mutex
 	send := func(f Frame) error {
@@ -379,7 +487,9 @@ func (m *Manager) Run(ctx context.Context, adm *Admission, p Peer, cols, rows in
 	_ = send(Frame{Data: []byte(Banner(s.target, m.lim))})
 	sendCtl(ctl{T: "state", S: "connecting"})
 	octx, ocancel := context.WithTimeout(ctx, m.lim.Connect)
-	conn, err := m.open(octx, s.target, clamp(cols, 20, 500, 80), clamp(rows, 5, 200, 24))
+	ot := s.target
+	ot.By = s.who.User
+	conn, err := m.open(octx, ot, clamp(cols, 20, 500, 80), clamp(rows, 5, 200, 24))
 	ocancel()
 	if err != nil {
 		if ctx.Err() != nil {
@@ -393,10 +503,13 @@ func (m *Manager) Run(ctx context.Context, adm *Admission, p Peer, cols, rows in
 	defer conn.Close()
 	sendCtl(ctl{T: "state", S: "connected"})
 
-	var actMu sync.Mutex
-	last := time.Now()
-	touch := func() { actMu.Lock(); last = time.Now(); actMu.Unlock() }
-	idleFor := func() time.Duration { actMu.Lock(); defer actMu.Unlock(); return time.Since(last) }
+	touch := func() { s.act.Store(time.Now().UnixNano()) }
+	idleFor := func() time.Duration { return time.Since(time.Unix(0, s.act.Load())) }
+	touch()
+	// the end of the session: fixed for a router, extendable for an OLT
+	var dlMu sync.Mutex
+	deadline := time.Now().Add(m.lim.life(s.target.Kind))
+	canExtend := s.target.Kind == KindOLT && m.lim.ExtendBy > 0
 
 	tr := newTracker(m.lim.MaxLines, func(l string) string {
 		if m.Redact != nil {
@@ -471,6 +584,20 @@ func (m *Manager) Run(ctx context.Context, adm *Admission, p Peer, cols, rows in
 				case "bye":
 					finish("you closed the session")
 					return
+				case "extend":
+					dlMu.Lock()
+					ok := canExtend && time.Until(deadline) <= m.lim.Warn
+					if ok {
+						deadline = deadline.Add(m.lim.ExtendBy)
+					}
+					until := deadline
+					dlMu.Unlock()
+					if ok {
+						m.log.Event(s.who, s.target, s.id, fmt.Sprintf("terminal session %s on %s extended by %s: it now ends at %s",
+							s.id, s.target.Kind+` "`+s.target.Label+`"`, dur(m.lim.ExtendBy), until.In(time.FixedZone("EAT", 3*3600)).Format("2 Jan 2006, 15:04:05")))
+						sendCtl(ctl{T: "extended", Until: until.UnixMilli(), Msg: "Extended by " + dur(m.lim.ExtendBy)})
+						_ = send(Frame{Data: []byte("\r\n\x1b[33m[session extended by " + dur(m.lim.ExtendBy) + "]\x1b[0m\r\n")})
+					}
 				}
 				continue
 			}
@@ -504,8 +631,7 @@ func (m *Manager) Run(ctx context.Context, adm *Admission, p Peer, cols, rows in
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		life := time.NewTimer(m.lim.MaxLife)
-		defer life.Stop()
+		var warnedFor time.Time
 		tick := time.NewTicker(tickEvery(m.lim))
 		defer tick.Stop()
 		lastPing, lastCheck := time.Now(), time.Now()
@@ -513,10 +639,21 @@ func (m *Manager) Run(ctx context.Context, adm *Admission, p Peer, cols, rows in
 			select {
 			case <-ctx.Done():
 				return
-			case <-life.C:
-				finish(fmt.Sprintf("session length limit reached (%s)", dur(m.lim.MaxLife)))
-				return
 			case <-tick.C:
+				dlMu.Lock()
+				dl := deadline
+				dlMu.Unlock()
+				if !time.Now().Before(dl) {
+					finish(fmt.Sprintf("session length limit reached (%s)", dur(m.lim.life(s.target.Kind))))
+					return
+				}
+				if canExtend && m.lim.Warn > 0 && time.Until(dl) <= m.lim.Warn && !warnedFor.Equal(dl) {
+					warnedFor = dl
+					left := time.Until(dl).Round(time.Second)
+					msg := fmt.Sprintf("This OLT session ends in %s. While it is open the OLT's status does not update and new ONUs are not authorised. Extend it only if you are still working.", dur(left))
+					sendCtl(ctl{T: "warn", Until: dl.UnixMilli(), Extend: true, Msg: msg})
+					_ = send(Frame{Data: []byte("\r\n\x1b[1;33m[" + msg + "]\x1b[0m\r\n")})
+				}
 				if idleFor() >= m.lim.Idle {
 					finish(fmt.Sprintf("closed after %s without activity", dur(m.lim.Idle)))
 					return
@@ -549,7 +686,7 @@ func (m *Manager) Run(ctx context.Context, adm *Admission, p Peer, cols, rows in
 
 func tickEvery(l Limits) time.Duration {
 	d := time.Second
-	for _, x := range []time.Duration{l.Idle / 4, l.Recheck, l.KeepAlive} {
+	for _, x := range []time.Duration{l.Idle / 4, l.Recheck, l.KeepAlive, l.MaxLife / 10, l.OLTLife / 10, l.Warn / 4} {
 		if x > 0 && x < d {
 			d = x
 		}

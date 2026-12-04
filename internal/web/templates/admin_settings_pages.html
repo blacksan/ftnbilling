@@ -123,6 +123,11 @@
 <label>Commands (one per line)<textarea name="cmd" rows="6" class="mono" placeholder="show dhcp-snooping configuration" autocomplete="off">{{.Data.OLTCmd}}</textarea></label>
 <div class="row"><button>Run</button></div></form>
 {{with .Data.OLTResult}}<div class="mt-2">{{range .}}<div class="mono"><b>{{.Cmd}}</b>{{if .Err}} <span class="bad">{{.Err}}</span>{{end}}</div>{{if .Out}}<pre class="out">{{.Out}}</pre>{{end}}{{end}}</div>{{end}}</div>{{end}}
+{{if .IsOwner}}<div class="card" id="term-sessions"><b>Live terminal sessions</b><p class="muted">Every terminal open right now. Close one that was left open: the person at it is told who closed it, and it is recorded in the audit log. An open OLT terminal stops that OLT from updating and from authorising new ONUs.</p>
+{{with termSessions}}<div class="tw"><table class="rs"><thead><tr><th>Device</th><th>Opened by</th><th>Started</th><th>Idle</th><th></th></tr></thead><tbody>
+{{range .}}<tr><td data-label="Device"><b>{{.Label}}</b> <span class="muted">{{.Kind}}</span></td><td data-label="Opened by">{{.User}}</td><td data-label="Started">{{.Started}}</td><td data-label="Idle">{{.Idle}}</td>
+<td><form method="post" action="/admin/tools/term/close"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button class="ghost danger sm">Close</button></form></td></tr>{{end}}</tbody></table></div>
+{{else}}<p class="muted">No terminal is open.</p>{{end}}</div>{{end}}
 </div>
 <dialog class="modal dlg term-dlg" id="d-term" aria-labelledby="d-term-t" data-term-dialog>
 <div class="mcard term-card">

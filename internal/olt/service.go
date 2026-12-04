@@ -77,6 +77,10 @@ type Service struct {
 	jobs map[string]*job
 	// held are the OLTs an adoption pass that is not a job is working on (job.go hold), guarded by mu.
 	held map[string]bool
+	// shells are the live terminals holding an OLT (shell.go), guarded by mu.
+	shells map[string]ShellHolder
+	// skipLogged is the hold (by its start) whose skipped poll was logged already, guarded by mu.
+	skipLogged map[string]time.Time
 }
 
 // New creates the service.
@@ -99,7 +103,7 @@ func New(o Options) *Service {
 	if o.Timeout <= 0 {
 		o.Timeout = 20 * time.Second
 	}
-	return &Service{o: o, sem: make(chan struct{}, o.MaxSessions), locks: map[string]chan struct{}{}, jobs: map[string]*job{}}
+	return &Service{o: o, sem: make(chan struct{}, o.MaxSessions), locks: map[string]chan struct{}{}, jobs: map[string]*job{}, shells: map[string]ShellHolder{}, skipLogged: map[string]time.Time{}}
 }
 
 // Dialect is the command dialect in use.
@@ -191,13 +195,13 @@ func (s *Service) withSessionAs(ctx context.Context, id string, wait bool, c *cr
 		select {
 		case lk <- struct{}{}:
 		case <-ctx.Done():
-			return ctx.Err()
+			return s.heldOr(id, ctx.Err())
 		}
 	} else {
 		select {
 		case lk <- struct{}{}:
 		default:
-			return ErrBusy
+			return s.heldOr(id, ErrBusy)
 		}
 	}
 	defer func() { <-lk }()
@@ -345,8 +349,13 @@ func (s *Service) PollAll(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		if err := s.Poll(ctx, id, false); err != nil && !errors.Is(err, ErrBusy) {
-			s.o.Log.Warn("OLT poll failed", "olt", id, "err", errText(err))
+		if err := s.Poll(ctx, id, false); err != nil {
+			var he *HeldError
+			if errors.As(err, &he) {
+				s.noteSkipped(id, he.Holder)
+			} else if !errors.Is(err, ErrBusy) {
+				s.o.Log.Warn("OLT poll failed", "olt", id, "err", errText(err))
+			}
 		}
 	}
 }

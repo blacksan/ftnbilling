@@ -133,7 +133,19 @@ type memLog struct {
 	begins []string
 	lines  []string
 	ends   []Summary
+	events []string
 	fail   error
+}
+
+func (l *memLog) Event(w Who, t Target, id, msg string) {
+	l.mu.Lock()
+	l.events = append(l.events, w.User+": "+msg)
+	l.mu.Unlock()
+}
+func (l *memLog) eventList() []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return append([]string(nil), l.events...)
 }
 
 func (l *memLog) Begin(w Who, t Target, id string) {
@@ -316,7 +328,7 @@ func TestSessionLimitsPerUserAndTotal(t *testing.T) {
 	if _, _, err := r.m.Issue(alice, rtr1); !errors.Is(err, ErrUserLimit) {
 		t.Fatalf("second session for one user: %v", err)
 	}
-	if err := r.m.Admit(alice.UserID); !errors.Is(err, ErrUserLimit) {
+	if err := r.m.Admit(alice.UserID, olt1); !errors.Is(err, ErrUserLimit) {
 		t.Fatalf("admit: %v", err)
 	}
 	bob := Who{UserID: "u2", User: "bob", SessionID: "s9"}

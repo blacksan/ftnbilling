@@ -241,7 +241,10 @@ func oltErr(err error) error {
 }
 
 func oltErrText(err error) string {
+	var held *olt.HeldError
 	switch {
+	case errors.As(err, &held):
+		return held.Error()
 	case errors.Is(err, olt.ErrBusy):
 		return "another operation is running on this OLT; try again in a minute"
 	case errors.Is(err, context.DeadlineExceeded):

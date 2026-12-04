@@ -1370,3 +1370,6 @@ main#main.termmain>.termui{flex:1;min-height:0}
   dialog.term-dlg .term-card>header.dh{display:none}
   .term-acts .btn{flex:1 1 auto}
 }
+.term-warn{--nt:var(--warn);--ns:var(--warn-soft);margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3)}
+.term-warn[hidden]{display:none}
+.term-warn span{flex:1 1 16rem;min-width:0}
