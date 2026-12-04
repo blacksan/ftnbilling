@@ -44,6 +44,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ke.co.ftw.ftnadmin.core.network.UserInfo
 import ke.co.ftw.ftnadmin.data.onu.Onu
 import ke.co.ftw.ftnadmin.ui.components.AccountPicker
+import ke.co.ftw.ftnadmin.ui.components.OnuIdentityDetails
 import ke.co.ftw.ftnadmin.ui.designsystem.component.AppTopBar
 import ke.co.ftw.ftnadmin.ui.designsystem.component.CenteredLoading
 import ke.co.ftw.ftnadmin.ui.designsystem.component.ErrorState
@@ -126,7 +127,7 @@ fun OnusScreen(
 @Composable
 private fun OnuCard(onu: Onu, canWrite: Boolean, isOwner: Boolean, busy: Boolean, vm: OnusViewModel, onOpenAccount: (String) -> Unit) {
     var confirmUnlink by remember { mutableStateOf(false) }
-    SectionCard(onu.title, overline = false) {
+    SectionCard(onu.primary.ifBlank { onu.title }, overline = false, mono = onu.primary.isNotBlank()) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             StatusChip(stringResource(if (onu.online) R.string.state_online else R.string.silent), if (onu.online) Tone.Good else Tone.Warn)
             if (!onu.inInventory) StatusChip(stringResource(R.string.ui_not_in_the_register), Tone.Neutral)
@@ -166,9 +167,10 @@ private fun OnuCard(onu: Onu, canWrite: Boolean, isOwner: Boolean, busy: Boolean
         if (onu.blocked && !onu.isQuarantined && canWrite) {
             FilledTonalButton(onClick = { vm.unblock(onu) }, enabled = !busy) { Text(stringResource(R.string.ui_unblock)) }
         }
-        LabeledValue(stringResource(R.string.serial), onu.serial, mono = true)
+        OnuIdentityDetails(onu)
+        LabeledValue(stringResource(R.string.model), onu.title)
         LabeledValue(stringResource(R.string.management_ip), onu.mgmtIp, mono = true)
-        LabeledValue(stringResource(R.string.ui_mac), onu.macs.joinToString(", "), mono = true)
+        LabeledValue(stringResource(R.string.mac_physical), onu.macs.joinToString(", "), mono = true)
         LabeledValue(stringResource(R.string.house), if (onu.isLinked) "${onu.unit} (${onu.accountCode})" else stringResource(R.string.not_linked))
         onu.wifi.forEach { w -> LabeledValue("${w.band} GHz", w.ssid) }
         onu.warnings.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }

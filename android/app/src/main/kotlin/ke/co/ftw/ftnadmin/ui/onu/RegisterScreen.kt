@@ -45,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ke.co.ftw.ftnadmin.core.network.UserInfo
 import ke.co.ftw.ftnadmin.data.onu.RegisterItem
+import ke.co.ftw.ftnadmin.ui.components.OnuIdentityDetails
 import ke.co.ftw.ftnadmin.ui.designsystem.component.AppTopBar
 import ke.co.ftw.ftnadmin.ui.designsystem.component.CenteredLoading
 import ke.co.ftw.ftnadmin.ui.designsystem.component.ErrorState
@@ -146,14 +147,16 @@ fun RegisterScreen(user: UserInfo, onBack: () -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RegisterCard(e: RegisterItem) {
-    SectionCard(e.serial.ifBlank { stringResource(R.string.no_serial) }, overline = false, mono = e.serial.isNotBlank()) {
+    SectionCard(e.primary.ifBlank { stringResource(R.string.no_serial) }, overline = false, mono = e.primary.isNotBlank()) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             StatusChip(registerStatusLabel(e.status), registerTone(e.status))
         }
-        LabeledValue(stringResource(R.string.wan_mac), e.mac, mono = true)
+        OnuIdentityDetails(e)
+        if (e.serial.isNotBlank() && e.serial != e.primary) LabeledValue(stringResource(R.string.label_serial), e.serial, mono = true)
+        if (e.gponSerial.isNotBlank() && e.gponSerial != e.primary) LabeledValue(stringResource(R.string.gpon_serial_short), e.gponSerial, mono = true)
         if (e.oltId.isNotBlank()) LabeledValue(stringResource(R.string.ui_olt), if (e.ponPort > 0) "${e.oltName.ifBlank { e.oltId }}, PON ${e.ponPort}" else e.oltName.ifBlank { e.oltId })
-        if (e.gponSerial.isNotBlank()) LabeledValue(stringResource(R.string.gpon_serial_short), e.gponSerial, mono = true)
         LabeledValue(stringResource(R.string.model), e.model)
+        LabeledValue(stringResource(R.string.mac_physical), e.mac, mono = true)
     }
 }
 

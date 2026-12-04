@@ -217,11 +217,13 @@ type eqONURow struct {
 	CheckIn   time.Time
 	Held      bool
 	Online    bool
+	// Id is the serial-first identity (primary serial, DeviceID, ident state, reconciler class, bind provenance).
+	Id identCell
 }
 
 func (s *Server) eqONUs(w http.ResponseWriter, r *http.Request) {
 	p := s.eqPage(r, "equipment", eqTabONU)
-	p.H1a, p.H1b, p.Lead = "Your", "ONUs.", "The ONU register: serial, WAN MAC, where each one hangs, which house has it and when it last checked in over TR-069."
+	p.H1a, p.H1b, p.Lead = "Your", "ONUs.", "The ONU register: each ONU by its TR-069 serial (DeviceID), its identity state, where it hangs, which house has it and when it last checked in. The MAC is a physical / stock-take detail."
 	if p.CanWrite {
 		p.Acts = []heroAct{{Label: "Add ONU", Href: "#add"}, {Label: "Import a list", Href: "#import", Ghost: true}, {Label: "TR-069 check-ins", Href: "/admin/onus", Ghost: true}}
 	} else {
@@ -254,6 +256,7 @@ func (s *Server) eqONUs(w http.ResponseWriter, r *http.Request) {
 	var rows []eqONURow
 	counts := map[string]int{}
 	s.st.View(func(d *store.Data) {
+		idx := newIdentIndex(d) // the read-only reconciler, run once for the list
 		for _, e := range d.Equipment {
 			if e.Kind != store.KindONT || (e.SiteID != "" && !sc.Has(e.SiteID)) {
 				continue
@@ -268,7 +271,7 @@ func (s *Server) eqONUs(w http.ResponseWriter, r *http.Request) {
 			if olt != "" && e.OLTID != olt {
 				continue
 			}
-			row := eqONURow{E: e, Router: names[site], OLTID: e.OLTID}
+			row := eqONURow{E: e, Router: names[site], OLTID: e.OLTID, Id: idx.equipIdent(e, "")}
 			if o, ok := d.Equipment[e.OLTID]; ok && e.OLTID != "" {
 				row.OLTLabel = store.OLTLabel(o)
 			}

@@ -50,6 +50,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ke.co.ftw.ftnadmin.core.network.UserInfo
 import ke.co.ftw.ftnadmin.data.equipment.TreeOlt
 import ke.co.ftw.ftnadmin.data.equipment.TreeOnu
+import ke.co.ftw.ftnadmin.ui.components.OnuIdentityDetails
 import ke.co.ftw.ftnadmin.data.equipment.TreePon
 import ke.co.ftw.ftnadmin.ui.designsystem.component.AppTopBar
 import ke.co.ftw.ftnadmin.ui.designsystem.component.CenteredLoading
@@ -234,7 +235,8 @@ internal fun OnuNode(onu: TreeOnu, canWrite: Boolean, onMove: (TreeOnu) -> Unit,
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(onu.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             if (onu.model.isNotBlank()) Text(onu.model, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (onu.mac.isNotBlank()) MonoText(onu.mac, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OnuIdentityDetails(onu)
+            if (onu.mac.isNotBlank()) MonoText("${stringResource(R.string.mac_physical)}: ${onu.mac}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (placement.isNotBlank()) Text(placement, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (onu.status.isNotBlank()) StatusChip(onuStatusLabel(onu.status), Tone.Neutral)

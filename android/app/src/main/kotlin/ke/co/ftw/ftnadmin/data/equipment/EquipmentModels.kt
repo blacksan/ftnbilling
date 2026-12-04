@@ -1,5 +1,6 @@
 package ke.co.ftw.ftnadmin.data.equipment
 
+import ke.co.ftw.ftnadmin.data.onu.SerialIdentity
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -41,8 +42,18 @@ data class TreeOnu(
     @SerialName("last_seen") val lastSeen: String? = null,
     val tr069: TreeTr069? = null,
     val warnings: List<String> = emptyList(),
-) {
-    val title: String get() = serial.ifBlank { mac.ifBlank { "(ONU)" } }
+    // Serial-first identity (see [SerialIdentity]); `serial` is the label serial, `mac` the physical / stock-take MAC.
+    @SerialName("primary_serial") override val primarySerial: String = "",
+    @SerialName("device_id") override val deviceId: String = "",
+    @SerialName("ident_state") override val identState: String = "",
+    @SerialName("ident_class") override val identClass: String = "",
+    @SerialName("ident_class_title") override val identClassTitle: String = "",
+    @SerialName("bound_by") override val boundBy: String = "",
+    @SerialName("bound_at") override val boundAt: String? = null,
+) : SerialIdentity {
+    /** What the ONU is called first: its serial (the TR-069 one when the server sends it; else the register's). */
+    val primary: String get() = primarySerial.ifBlank { serial.ifBlank { gponSerial } }
+    val title: String get() = primary.ifBlank { mac.ifBlank { "(ONU)" } }
 }
 
 @Serializable

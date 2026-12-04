@@ -118,7 +118,8 @@ func (s *Server) onuTabData(data map[string]any, st store.Site) {
 	if s.acs == nil {
 		return
 	}
-	data["ONUs"] = s.acs.ONUs(st.ID)
+	list := s.acs.ONUs(st.ID)
+	data["ONUs"], data["OnuIdent"] = list, s.onuIdentMap(list)
 	data["Unknown"] = s.acs.UnknownONUs(st.ID)
 	data["AddBack"] = "/admin/equipment?tab=onu"
 	data["ONUVLAN"] = st.MgmtVLANOrDefault()
@@ -166,7 +167,7 @@ func (s *Server) adminONUs(w http.ResponseWriter, r *http.Request) {
 	p.Detail = "TR-069 check-ins"
 	p.Lead = "" // a detail page shows its own description, not the list page's
 	list := s.acs.ONUs(p.Site)
-	p.Data["ONUs"] = list
+	p.Data["ONUs"], p.Data["OnuIdent"] = list, s.onuIdentMap(list)
 	p.Data["Unknown"] = s.acs.UnknownONUs(p.Site)
 	var free []store.Account
 	s.st.View(func(d *store.Data) {

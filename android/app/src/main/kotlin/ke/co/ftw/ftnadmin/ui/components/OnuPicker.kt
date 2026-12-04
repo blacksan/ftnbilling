@@ -57,11 +57,11 @@ fun OnuField(
     enabled: Boolean = true,
     isError: Boolean = false,
 ) {
-    val fieldDesc = stringResource(R.string.onu_field_desc, selected?.serial ?: stringResource(R.string.none))
+    val fieldDesc = stringResource(R.string.onu_field_desc, selected?.primary ?: stringResource(R.string.none))
     val openLabel = stringResource(R.string.choose_the_onu)
     Box(modifier.fillMaxWidth()) {
         OdinTextField(
-            value = selected?.serial.orEmpty(),
+            value = selected?.primary.orEmpty(),
             onValueChange = {},
             readOnly = true,
             singleLine = true,
@@ -136,7 +136,7 @@ private fun OnuRow(o: RegisterItem, selected: Boolean, onClick: () -> Unit) {
     ) {
         Row(Modifier.padding(14.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(o.serial.ifBlank { stringResource(R.string.no_serial) }, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(o.primary.ifBlank { stringResource(R.string.no_serial) }, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(o.mac, style = MaterialTheme.typography.bodyMedium.copy(fontFamily = GeistMono), maxLines = 1)
                 Text(
                     o.model.ifBlank { stringResource(R.string.model_not_recorded) },

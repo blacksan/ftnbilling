@@ -58,3 +58,17 @@ A task is `queued` until the ONU checks in, `sending` while the ACS talks to it,
 Status values: `in_stock`, `installed`, `faulty`, `returned`, `retired`. A serial (either kind) and a MAC cannot be on two items. A house MAC that is another apartment's still falls under the MAC-in-another-apartment rule when the ONU is given out.
 
 New devices: a MAC that holds a lease of the ONU-management DHCP server (`odin-onu-dhcp`) or is seen on its VLAN (`vlan<id>-onu`) is an ONU's TR-069 WAN, not a customer device. It has `class: {kind: "onu_mgmt", label: "ONU management (TR-069) — <model · serial of the matching registered ONU | unknown ONU>", creatable: false, attachable: false}`; the ONU is the one whose ACS device record is bound to that MAC or address, else the only register ONT whose WAN MAC is within 8 of it (same OUI). Create customer and attach are refused (400 `validation_failed` on `mac`), and it is left out of Clients and Live now. A MAC that is a customer account's MAC, or a register ONT's WAN MAC (firmware that uses one MAC for TR-069 and internet), is never classed this way.
+
+## Serial-first identity fields (added; nothing renamed or removed)
+
+An ONU is known by its TR-069 serial / DeviceID (`OUI / ProductClass / Serial`); its MAC is a physical, stock-take detail and stays in `mac` / `macs`. Read-only: these fields are filled from the register, the ACS row and the identity reconciler (`internal/ident`), and nothing here binds, trusts or pushes.
+
+| Field | Where | Meaning |
+|---|---|---|
+| `primary_serial` | register item (kind `ont`), ACS ONU (`/onus`, `/sites/{id}/onus`, `/accounts/{id}/onu`), `/equipment/tree` ONUs | the serial the box is known by: TR-069 serial, else GPON serial, else the label serial (an ACS ONU's `serial` is already its TR-069 serial) |
+| `device_id` | same | `"OUI / ProductClass / Serial"`, a dash for a part not known yet |
+| `device_oui`, `device_class` | same | the OUI and ProductClass the box reported (blank until known) |
+| `ident_state` | same | `discovered`, `authorised`, `contacted`, `linked`, `provisioned` or `confirmed`; blank when not tracked |
+| `ident_class`, `ident_class_title` | same | the reconciler's class: `linked`, `authorised_not_contacted`, `contacted_not_linked`, `unknown`, `placement_mismatch` or `serial_mismatch`, and its heading |
+| `bound_by`, `bound_at` | same | how (`exact` or `owner`) and when the box was bound to its register item. On a register item `bound_at` is the stored time (year 1 when never bound); on an ACS ONU or tree ONU it is RFC 3339 or `null` |
+

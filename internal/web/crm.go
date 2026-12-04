@@ -361,11 +361,15 @@ func (s *Server) adminEquipmentView(w http.ResponseWriter, r *http.Request) {
 	var accts []store.Account
 	aptNames := map[string]string{}
 	var ponMax int
+	var idc identCell
 	s.st.View(func(d *store.Data) {
 		for _, a := range d.Apartments {
 			aptNames[a.ID] = a.Name
 		}
 		e, ok = d.Equipment[id]
+		if ok && e.Kind == store.KindONT {
+			idc = newIdentIndex(d).equipIdent(e, "")
+		}
 		if o, has := d.Equipment[e.OLTID]; has && e.OLTID != "" {
 			ponMax = o.PONPorts
 		}
@@ -400,6 +404,7 @@ func (s *Server) adminEquipmentView(w http.ResponseWriter, r *http.Request) {
 	p.Lead = "" // a detail page shows its own description, not the list page's
 	sort.Slice(hist, func(i, j int) bool { return hist[i].Ev.Time.After(hist[j].Ev.Time) })
 	p.Data["E"], p.Data["Acct"], p.Data["Cust"], p.Data["Hist"], p.Data["Accts"] = e, acct, cust, hist, accts
+	p.Data["Ident"] = idc
 	p.Data["Kinds"], p.Data["Statuses"] = billing.EquipmentKinds, billing.EquipmentStatuses
 	p.Data["Sites"] = sc.Sites
 	p.Data["SiteName"] = p.Data["SiteNames"].(map[string]string)[e.SiteID]

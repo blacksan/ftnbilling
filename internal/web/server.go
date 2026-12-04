@@ -155,6 +155,7 @@ func New(cfg config.Config, st *store.Store, au *authn.Service, svc *billing.Ser
 			}
 			return strings.ReplaceAll(v, "_", " ")
 		},
+		"identFor":  identFor, // the serial-first identity cell of an ONU (ident_view.go)
 		"oltLabel":  store.OLTLabel,
 		"vendorTip": oui.VendorFull,
 		"deref":     func(b *bool) bool { return b != nil && *b },
