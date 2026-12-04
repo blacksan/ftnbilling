@@ -17,6 +17,7 @@ import (
 //  3. A verified box linked to a house gets the house's Wi-Fi (admin lock, and the Wi-Fi itself) when it is new to the
 //     house, or when it has just come back from a factory reset.
 //  4. The queued tasks run.
+//  5. A trusted box that is bound to a register item is read back, and its IdentState advances (readback.go).
 //
 // A boot (1 BOOT) only refreshes what the ONU reports; it never writes the Wi-Fi configuration (the owner of the
 // box may have changed it by hand).
@@ -59,6 +60,9 @@ func (s *Service) program(ctx context.Context, ss *session, in Inform, onuID str
 		s.serveLiveRead(ctx, ss, onuID)
 		s.maybeWalk(ctx, ss, onuID, reset)
 		s.collectMetrics(ctx, ss, onuID, boot || bootstrap, needDiscover)
+		if ctx.Err() == nil {
+			s.confirmIdent(ctx, ss, onuID)
+		}
 	}
 }
 
