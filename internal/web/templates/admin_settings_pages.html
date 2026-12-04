@@ -112,16 +112,24 @@
 {{if .Hops}}<div class="mt-2 tw"><table class="rs"><tr><th class="n">Hop</th><th>Address</th><th class="n">Loss</th><th class="n">Sent</th><th class="n">Last</th><th class="n">Avg</th><th class="n">Best</th><th class="n">Worst</th></tr>{{range .Hops}}<tr><td class="n" data-label="Hop">{{.N}}</td><td data-label="Address">{{.Address}}</td><td class="n" data-label="Loss">{{.Loss}}</td><td class="n" data-label="Sent">{{.Sent}}</td><td class="n" data-label="Last">{{.Last}}</td><td class="n" data-label="Avg">{{.Avg}}</td><td class="n" data-label="Best">{{.Best}}</td><td class="n" data-label="Worst">{{.Worst}}</td></tr>{{end}}</table></div>{{end}}
 {{if .Output}}<pre class="out">{{.Output}}</pre>{{end}}</div>{{end}}
 <div class="card" id="console"><b>Router console</b><p class="muted">One plain RouterOS command, e.g. <code>/ip address print where interface=ether1</code>. No scripting: <code>; [ ] { } $ :</code> are refused. Read-only commands (print, get, monitor ... once, export, ping, tool traceroute) run at once, secrets hidden. add, set, remove, enable, disable and reset-counters need the router name and your password. reboot and shutdown: use the router's Danger tab. Users, scripts, scheduler, services, certificates, WireGuard, files and secrets are never run. Every submission is logged with secrets masked, never the output.</p>
+<p class="termrow"><button type="button" class="btn sm" data-term-open="router" data-term-from="#console select[name=site]" aria-haspopup="dialog">{{template "si" "term"}}Open live terminal</button><span class="muted">Type commands and see the answers at once, with no page reload. Recorded; asks for your password and code.</span></p>
 <form method="post" action="/admin/tools/console" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}">
 <div class="row"><label>Router<select name="site">{{range .Data.Sites}}<option value="{{.ID}}"{{if eq .ID $.Data.SiteID}} selected{{end}}>{{.Name}}</option>{{end}}</select></label><label>Command<input name="cmd" value="{{.Data.Cmd}}" class="mono" placeholder="/ip/dhcp-server/lease/print" autocomplete="off"></label></div>
 <div class="row"><label>Router name (needed to change something)<input name="confirm_site" autocomplete="off"></label><label>Admin password<input type="password" name="current_password" autocomplete="current-password"></label><button>Run</button></div></form></div>
 {{if .Data.OLTs}}<div class="card" id="olt-console"><b>OLT console</b><p class="muted">Runs commands on the OLT over SSH using the stored login and enable passwords — you don't enter them. It starts at the privileged prompt; include <code>configure terminal</code> and <code>end</code> to change config. One command per line. This is a live OLT: a wrong command can disrupt customers, and enabling DHCP snooping without trusting the uplink first breaks DHCP for every flat. Every run is logged.</p>
+<p class="termrow"><button type="button" class="btn sm" data-term-open="olt" data-term-from="#olt-console select[name=olt]" aria-haspopup="dialog">{{template "si" "term"}}Open live terminal</button><span class="muted">A real SSH session with the OLT, as if you were connected to it. Recorded; asks for your password and code.</span></p>
 <form method="post" action="/admin/tools/olt-console" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}">
 <label>OLT<select name="olt">{{range .Data.OLTs}}<option value="{{.ID}}"{{if eq .ID $.Data.OLTID}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
 <label>Commands (one per line)<textarea name="cmd" rows="6" class="mono" placeholder="show dhcp-snooping configuration" autocomplete="off">{{.Data.OLTCmd}}</textarea></label>
 <div class="row"><button>Run</button></div></form>
 {{with .Data.OLTResult}}<div class="mt-2">{{range .}}<div class="mono"><b>{{.Cmd}}</b>{{if .Err}} <span class="bad">{{.Err}}</span>{{end}}</div>{{if .Out}}<pre class="out">{{.Out}}</pre>{{end}}{{end}}</div>{{end}}</div>{{end}}
 </div>
+<dialog class="modal dlg term-dlg" id="d-term" aria-labelledby="d-term-t" data-term-dialog>
+<div class="mcard term-card">
+<header class="dh term-head"><h2 id="d-term-t">Live terminal</h2><p>A live device. Everything you type is recorded in the audit log.</p></header>
+{{template "term_ui" (dict "CSRF" .CSRF "Key" "" "Label" "" "Dialog" true)}}
+</div></dialog>
+<link rel="stylesheet" href="{{static "vendor/xterm/xterm.css"}}"><script src="{{static "term.js"}}" defer></script>
 {{end}}
 {{template "afoot" .}}{{end}}
 

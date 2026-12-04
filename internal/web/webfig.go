@@ -313,10 +313,17 @@ func (s *Server) webfigPost(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, s.wf.mgr.OpenURL(tok), http.StatusSeeOther)
 }
 
-// webfigStepUp checks the password and the authenticator code like the sign-in
-// does (same limits, same back-off). It answers the request itself on failure.
-func (s *Server) webfigStepUp(w http.ResponseWriter, r *http.Request, st store.Site, u store.AdminUser, sess store.AdminSession, ip, pass, code string) bool {
-	fail := func(status int, msg string) bool { s.webfigForm(w, r, st, status, msg); return false }
+// stepResult is the outcome of a step-up: status 0 is a pass.
+type stepResult struct {
+	status int
+	msg    string
+	retry  int // Retry-After seconds, when limited
+}
+
+// passCodeCheck checks the password and the authenticator code like the sign-in does (same limits, same back-off). It is the
+// re-authentication of every sensitive action that asks for both (remote WebFig, the live terminal).
+func (s *Server) passCodeCheck(r *http.Request, u store.AdminUser, ip, pass, code string) stepResult {
+	fail := func(status int, msg string) stepResult { return stepResult{status: status, msg: msg} }
 	if pass == "" || len(pass) > 300 || code == "" {
 		return fail(http.StatusUnauthorized, "Enter your password and the 6-digit code from your authenticator app.")
 	}
@@ -325,8 +332,9 @@ func (s *Server) webfigStepUp(w http.ResponseWriter, r *http.Request, st store.S
 		if out.limited {
 			s.auth.auditBlocked(ip, time.Now())
 		}
-		w.Header().Set("Retry-After", strconv.Itoa(int(out.wait.Seconds())+1))
-		return fail(http.StatusTooManyRequests, "Too many attempts. Wait a few minutes and try again.")
+		res := fail(http.StatusTooManyRequests, "Too many attempts. Wait a few minutes and try again.")
+		res.retry = int(out.wait.Seconds()) + 1
+		return res
 	}
 	pause(r, out.delay)
 	good, busy := s.auth.password(u, true, pass, out.known)
@@ -346,6 +354,18 @@ func (s *Server) webfigStepUp(w http.ResponseWriter, r *http.Request, st store.S
 		return fail(http.StatusUnauthorized, "Wrong password or code.")
 	}
 	att.end(false, true)
+	return stepResult{}
+}
+
+// webfigStepUp runs the step-up for WebFig. It answers the request itself on failure.
+func (s *Server) webfigStepUp(w http.ResponseWriter, r *http.Request, st store.Site, u store.AdminUser, sess store.AdminSession, ip, pass, code string) bool {
+	if res := s.passCodeCheck(r, u, ip, pass, code); res.status != 0 {
+		if res.retry > 0 {
+			w.Header().Set("Retry-After", strconv.Itoa(res.retry))
+		}
+		s.webfigForm(w, r, st, res.status, res.msg)
+		return false
+	}
 	s.markStep(sess.ID)
 	s.authn.AuditNow(u.Username, ip, "WebFig step-up passed")
 	return true

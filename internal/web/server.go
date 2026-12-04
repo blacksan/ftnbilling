@@ -28,6 +28,7 @@ import (
 	"ispbill/internal/settings"
 	"ispbill/internal/sites"
 	"ispbill/internal/store"
+	"ispbill/internal/term"
 )
 
 //go:embed templates/*.html
@@ -74,6 +75,8 @@ type Server struct {
 
 	wf webfigState
 
+	term *term.Manager // live terminals of the Tools page (term.go)
+
 	onlineMu sync.Mutex
 	online   map[string]onlineEntry
 }
@@ -93,6 +96,7 @@ func New(cfg config.Config, st *store.Store, au *authn.Service, svc *billing.Ser
 		s.wgNet = p.Masked()
 	}
 	s.initWebFig()
+	s.initTerm()
 	s.authn = au
 	au.SetAlert(s.securityAlert)
 	s.idem = newIdemStore()

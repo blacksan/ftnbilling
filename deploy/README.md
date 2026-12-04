@@ -217,6 +217,17 @@ Admin, Routers, the router, Overview: **Open WebFig** (owners only; the Android 
 - Activity: every open and every end (idle, 2 hour limit, replaced, ended by an owner) is written to the audit log against the router with who, when and the client IP, and shown on the router page. Sessions live in the server's memory: a restart ends them (an end then has no record; the open does).
 - Behind Caddy only. The client address the ticket is bound to is the one Caddy reports, so a phone that changes network between the admin and the WebFig host must open it again.
 
+## Live terminal (Tools page)
+
+Tools has a **Open live terminal** button on the Router console and on the OLT console. It opens a dialog (or, with **Open in new tab**, a page of its own at `/admin/tools/term?target=router:<id>` or `olt:<id>`) where commands run and print as you type, over a WebSocket, with no page reload. Owners only. Caddy needs no change (`reverse_proxy` passes WebSockets through, and a second proxy must not be added in front of it).
+
+- **OLT: a real SSH session.** The server logs in with the stored login and enable password (you never type them), raises to the privileged prompt and hands you the OLT's own CLI: a PTY, the OLT's prompts, completion and history, as if you were connected to it. It holds the OLT's one session slot while open, so the poll and the scripted jobs wait.
+- **Router: a persistent command session, not a shell.** The server's RouterOS login is an API-only user (its group has no `ssh`, `policy` or `local` right), and the router's SSH service answers the admin LAN only, not the WireGuard tunnel, so there is no SSH to open. The terminal therefore keeps one connection to the router's REST service and sends each line to `/rest/execute` the moment you press Enter. It looks like a terminal (line editing, history, Ctrl+C stops the wait) but each line is a separate call: no state between lines, no interactive programs, and a command that runs longer than 20 s is given up on (the router may still finish it). What the router lets that API user do is what the terminal can do.
+- **Asks again every time.** Opening a session needs your password and a fresh authenticator code (the same check as sign-in, with the same limits), which mints a pass for that one device: 30 seconds, used once, tied to your browser session. Reconnecting asks again.
+- **Recorded.** The audit log (Security, Audit; or the router's or OLT's own activity) gets the session's start, every line you send (before it is sent; a line typed at a password prompt is logged as hidden, and what looks like a password in a command is masked) and the end with the reason, bytes and length. If the log cannot be written the session is closed. Output is not logged.
+- **Limits.** 10 minutes without activity, 1 hour in all, 2 sessions per owner and 4 in all, 8 MiB of output and 2000 logged lines per session; each ends the session with a message saying which. Signing out, losing the owner role or restarting the server ends a live session at once.
+- **Content-Security-Policy.** `/admin/tools` and `/admin/tools/term` add this site's own `ws(s)://` address to `connect-src`; nothing else is loosened, and the terminal runs no inline script.
+
 ## Remote WinBox
 
 Open WinBox on a router from your laptop or phone, from anywhere, through this server:
