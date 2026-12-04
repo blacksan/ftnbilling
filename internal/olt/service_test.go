@@ -314,6 +314,10 @@ func TestProvisioningOffWritesNothing(t *testing.T) {
 
 func TestAutoAddsInventoryOnCorrectPON(t *testing.T) {
 	e := newEnv(t)
+	_ = e.st.Update(func(d *store.Data) error {
+		d.ONUs["o1"] = store.ONU{ID: "o1", Serial: "VSOL00000001", EquipmentID: "ont1", IdentState: store.IdentDiscovered}
+		return nil
+	})
 	// ONU id 1 and 2 are taken on PON 1: the next free is 3.
 	e.f.SetRunning(base + "interface gpon 0/1\n  onu add 1 profile default sn VSOL00000071\n  onu add 2 profile default sn VSOL00000072\n")
 	e.f.AutoFind = [][2]string{{"1", "VSOL00000001"}, {"1", "VSOL99999999"}, {"1", "VSOL00000002"}}
@@ -354,6 +358,14 @@ func TestAutoAddsInventoryOnCorrectPON(t *testing.T) {
 	if eq.OLTID != oltID || eq.PONPort != 1 {
 		t.Errorf("placement not recorded: %+v", eq)
 	}
+	if eq.OnuID != 3 || eq.OnuIDAt.IsZero() {
+		t.Errorf("onu-id not persisted on the equipment: id %d at %v", eq.OnuID, eq.OnuIDAt)
+	}
+	e.st.View(func(d *store.Data) {
+		if o := d.ONUs["o1"]; o.IdentState != store.IdentAuthorised {
+			t.Errorf("ident state of the bound ONU = %q, want authorised", o.IdentState)
+		}
+	})
 	for _, f := range st.Found {
 		if f.Serial == "VSOL00000001" && f.Verdict != store.OLTFoundAdded {
 			t.Errorf("verdict %s", f.Verdict)
@@ -688,5 +700,36 @@ func TestProvisionNowNeedsProvisioningOn(t *testing.T) {
 	e.f.SetRunning(base)
 	if _, err := e.svc.ProvisionNow(context.Background(), oltID, "owner"); err != ErrProvisioningOff {
 		t.Fatalf("%v", err)
+	}
+}
+
+func TestPollResyncsPlacementFromTheOLT(t *testing.T) {
+	e := newEnv(t)
+	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	_ = e.st.Update(func(d *store.Data) error {
+		eq := d.Equipment["ont1"]
+		eq.OLTID, eq.PONPort, eq.OnuID, eq.OnuIDAt = oltID, 1, 3, at
+		d.Equipment["ont1"] = eq
+		eq = d.Equipment["ont2"]
+		eq.OLTID, eq.PONPort, eq.OnuID, eq.OnuIDAt = oltID, 2, 4, at
+		d.Equipment["ont2"] = eq
+		return nil
+	})
+	// ont1 (lower-case serial, as an OLT may print it) now sits on PON 2 as ONU 9; ont2 is where the register says.
+	e.svc.record(oltID, pollResult{onus: []store.OLTONU{
+		{PON: 2, ID: 9, Serial: "vsol00000001", Online: true},
+		{PON: 2, ID: 4, Serial: "VSOL00000002", Online: true},
+	}})
+	var one, two store.Equipment
+	e.st.View(func(d *store.Data) { one, two = d.Equipment["ont1"], d.Equipment["ont2"] })
+	if one.OLTID != oltID || one.PONPort != 2 || one.OnuID != 9 || !one.OnuIDAt.After(at) {
+		t.Errorf("placement not re-synced: %+v", one)
+	}
+	if two.PONPort != 2 || two.OnuID != 4 || !two.OnuIDAt.Equal(at) {
+		t.Errorf("a placement that already matches was changed: %+v", two)
+	}
+	txt := e.auditText()
+	if strings.Count(txt, "re-synced") != 1 {
+		t.Errorf("exactly the moved ONU should be audited as re-synced:\n%s", txt)
 	}
 }
