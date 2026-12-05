@@ -1051,3 +1051,6 @@ func (s *Service) ClassifyMAC(siteID, mac string) DeviceClass {
 	})
 	return c
 }
+
+// MACNear24 is macNear24 for other packages (the web layer's New devices join): same OUI and the last 24 bits within 8.
+func MACNear24(a, b string) bool { return macNear24(a, b) }

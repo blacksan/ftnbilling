@@ -1,5 +1,6 @@
 package ke.co.ftw.ftnadmin.domain
 
+import ke.co.ftw.ftnadmin.data.onu.SerialIdentity
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -485,7 +486,25 @@ data class NewDevice(
     @SerialName("belongs_to") val belongsTo: BelongsTo? = null,
     /** Where the device sits in the equipment hierarchy: an OLT, an ONU of the register, or unknown. */
     @SerialName("class") val deviceClass: DeviceClassInfo = DeviceClassInfo(),
-) {
+    // Serial-first identity of an ONU-looking device (see [SerialIdentity]): the TR-069 serial the ACS has seen for it. Blank on an
+    // older server, for a device that is not an ONU, and for an ONU that has not contacted the ACS yet.
+    @SerialName("primary_serial") override val primarySerial: String = "",
+    @SerialName("device_id") override val deviceId: String = "",
+    @SerialName("device_class") val productClass: String = "",
+    /** known (serial seen), awaiting (looks like an ONU, no TR-069 Inform yet), ambiguous (several fit), or blank (not an ONU). */
+    @SerialName("tr069_state") val tr069State: String = "",
+    @SerialName("serial_candidates") val serialCandidates: List<String> = emptyList(),
+    // The reconciler fields are not sent for a new device.
+    override val identState: String = "",
+    override val identClass: String = "",
+    override val identClassTitle: String = "",
+    override val boundBy: String = "",
+    override val boundAt: String? = null,
+) : SerialIdentity {
+    /** The ONU's serial is known: it leads the row, the MAC is the physical / stock-take detail. */
+    val hasSerial: Boolean get() = tr069State == "known" && primarySerial.isNotBlank()
+    val isAwaitingTr069: Boolean get() = tr069State == "awaiting"
+    val isAmbiguousSerial: Boolean get() = tr069State == "ambiguous"
     val routerKey: String get() = routerId.ifBlank { siteId }
     val routerLabel: String get() = routerName.ifBlank { siteName }
 }
