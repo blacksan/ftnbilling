@@ -308,7 +308,11 @@ private fun DeviceRow(d: NewDevice, onClick: () -> Unit) {
             // The same dot as everywhere else (green online); the line below says "online" or when it was last seen.
             StatusDot(if (d.online) true else null, describe = false)
             Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                MonoText(d.mac, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                // An ONU is known by its TR-069 serial; the MAC is the physical / stock-take detail.
+                MonoText(if (d.hasSerial) d.primarySerial else d.mac, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                if (d.hasSerial) {
+                    Text(stringResource(R.string.new_device_physical_mac, d.mac), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Text(
                     listOf(d.vendor.ifBlank { stringResource(R.string.ui_unknown_vendor) }, d.hostName, d.ip.ifBlank { d.addressNote }).filter { it.isNotBlank() }.joinToString("  |  "),
                     style = MaterialTheme.typography.bodyMedium,
@@ -321,6 +325,9 @@ private fun DeviceRow(d: NewDevice, onClick: () -> Unit) {
                 )
                 if (d.deviceClass.label.isNotBlank() && !d.deviceClass.kind.equals("unknown", true)) {
                     Text(d.deviceClass.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                }
+                if (d.isAwaitingTr069) {
+                    Text(stringResource(R.string.new_device_awaiting_tr069), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 }
                 d.belongsTo?.let { b ->
                     Text(
@@ -348,7 +355,17 @@ private fun DeviceSheetContent(
     val d = sheet.device
     OdinSheet(onDismiss = vm::closeSheet) {
         run {
-            MonoText(d.mac, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+            MonoText(if (d.hasSerial) d.primarySerial else d.mac, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+            if (d.hasSerial) {
+                if (d.deviceId.isNotBlank()) MonoText(d.deviceId, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.new_device_physical_mac, d.mac), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (d.isAwaitingTr069) {
+                Text(stringResource(R.string.new_device_awaiting_tr069), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            }
+            if (d.isAmbiguousSerial) {
+                Text(stringResource(R.string.new_device_serial_candidates, d.serialCandidates.joinToString(", ")), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Text(
                 listOf(d.vendor, d.hostName, d.ip.ifBlank { d.addressNote }, d.routerLabel).filter { it.isNotBlank() }.joinToString("  |  "),
                 style = MaterialTheme.typography.bodyMedium,

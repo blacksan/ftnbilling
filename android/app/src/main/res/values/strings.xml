@@ -299,6 +299,9 @@
     <string name="mac_physical">MAC (physical / stock-take)</string>
     <string name="label_serial">Label serial</string>
     <string name="ident_state_chip">State: %1$s</string>
+    <string name="new_device_physical_mac">Physical / stock-take MAC: %1$s</string>
+    <string name="new_device_awaiting_tr069">ONU — awaiting TR-069 (no serial yet)</string>
+    <string name="new_device_serial_candidates">Several TR-069 candidates: %1$s</string>
     <string name="ident_bound">Bound: %1$s</string>
     <string name="gpon_serial_short">GPON serial</string>
     <string name="last_request">Last request</string>

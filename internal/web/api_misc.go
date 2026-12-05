@@ -166,6 +166,7 @@ func (s *Server) apiUnregistered(w http.ResponseWriter, r *http.Request, c *apiC
 	})
 	type sug struct{ noMAC, stale *apiSuggested }
 	sugs := map[string]sug{}
+	idents := s.newDevIdentIndex()
 	items := []map[string]any{}
 	sort.SliceStable(devs, func(i, j int) bool {
 		oi, oj := deviceOnline(devs[i], now), deviceOnline(devs[j], now)
@@ -213,10 +214,16 @@ func (s *Server) apiUnregistered(w http.ResponseWriter, r *http.Request, c *apiC
 				"apartment": map[string]any{"id": bt.ApartmentID, "name": bt.Apartment}, "unit": bt.Unit,
 				"site_id": bt.SiteID, "site_name": bt.SiteName, "same_apartment": bt.SameApartment, "move_to_choices": choices}
 		}
-		items = append(items, map[string]any{"site_id": dv.SiteID, "site_name": names[dv.SiteID], "mac": dv.MAC, "vendor": dv.Vendor,
+		it := map[string]any{"site_id": dv.SiteID, "site_name": names[dv.SiteID], "mac": dv.MAC, "vendor": dv.Vendor,
 			"host_name": dv.HostName, "ip": dv.IP, "source": dv.Source, "port": dv.Port, "address_note": billing.UnregDevice{Device: dv}.AddrNote(), "online": on, "first_seen": tp(dv.FirstSeen), "last_seen": tp(dv.LastSeen),
 			"hits": dv.Hits, "suggested_account": suggested, "belongs_to": belongs,
-			"class": apiDeviceClass(cls)})
+			"class": apiDeviceClass(cls)}
+		// Serial-first (additive): the ONU's TR-069 identity when the ACS has seen it. tr069_state is "known",
+		// "awaiting" (looks like an ONU, no Inform yet), "ambiguous" (several ACS records fit) or "" (not an ONU).
+		id := idents.lookup(dv, cls)
+		it["serial"], it["primary_serial"], it["device_id"], it["device_oui"], it["device_class"] = id.Serial, id.Serial, id.DeviceID, id.OUI, id.Class
+		it["tr069_state"], it["label_mac"], it["serial_candidates"] = id.State, id.LabelMAC, append([]string{}, id.Candidates...)
+		items = append(items, it)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }

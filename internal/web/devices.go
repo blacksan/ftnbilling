@@ -52,13 +52,18 @@ func (s *Server) adminRouterDevices(w http.ResponseWriter, r *http.Request) {
 		IP       string `json:"ip"`
 		Online   bool   `json:"online"`
 		Seen     string `json:"seen"`
+		Serial   string `json:"serial,omitempty"`
+		Awaiting bool   `json:"awaiting_tr069,omitempty"`
 	}
+	idents := s.newDevIdentIndex()
 	items := []item{}
 	for _, u := range s.svc.Unregistered(st.ID, false) {
 		if len(items) >= 40 {
 			break
 		}
-		items = append(items, item{MAC: u.MAC, Vendor: u.Vendor, HostName: u.HostName, IP: u.IP, Online: u.Online, Seen: shortAge(s.svc.Now().Sub(u.LastSeen)) + " ago"})
+		id := idents.lookup(u.Device, u.Class)
+		items = append(items, item{MAC: u.MAC, Vendor: u.Vendor, HostName: u.HostName, IP: u.IP, Online: u.Online, Seen: shortAge(s.svc.Now().Sub(u.LastSeen)) + " ago",
+			Serial: id.Serial, Awaiting: id.Awaiting()})
 	}
 	out["items"] = items
 	writeJSON(w, http.StatusOK, out)
@@ -74,6 +79,8 @@ type pickItem struct {
 type devRow struct {
 	billing.UnregDevice
 	Pick []pickItem
+	// Ident is the TR-069 serial / DeviceID of an ONU-looking row (joined from the ACS unknown list), or "awaiting".
+	Ident devIdent
 }
 
 func (s *Server) adminDevices(w http.ResponseWriter, r *http.Request) {
@@ -107,6 +114,7 @@ func (s *Server) adminDevices(w http.ResponseWriter, r *http.Request) {
 		}
 	})
 	rows := make([]devRow, 0, len(list))
+	idents := s.newDevIdentIndex()
 	for _, u := range list {
 		if _, ok := stale[u.SiteID]; !ok {
 			stale[u.SiteID] = s.svc.StaleAccountIDs(u.SiteID)
@@ -116,7 +124,7 @@ func (s *Server) adminDevices(w http.ResponseWriter, r *http.Request) {
 			pk[i].Stale = stale[u.SiteID][pk[i].ID]
 		}
 		sort.SliceStable(pk, func(i, j int) bool { return pk[i].Stale && !pk[j].Stale })
-		rows = append(rows, devRow{UnregDevice: u, Pick: pk})
+		rows = append(rows, devRow{UnregDevice: u, Pick: pk, Ident: idents.lookup(u.Device, u.Class)})
 	}
 	now := s.svc.Now().In(billing.EAT)
 	dayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, billing.EAT)
