@@ -1373,3 +1373,28 @@ main#main.termmain>.termui{flex:1;min-height:0}
 .term-warn{--nt:var(--warn);--ns:var(--warn-soft);margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3)}
 .term-warn[hidden]{display:none}
 .term-warn span{flex:1 1 16rem;min-width:0}
+
+/* the router Setup tab, read first: progress as one row of ticks, the checks that need a look first, the rest
+   behind one disclosure, and the join line in a dialog that the server shows by itself (no script) after a POST */
+.sprog .steps{display:flex;flex-wrap:wrap;gap:var(--sp-2) var(--sp-5)}
+.sprog .steps li{display:flex;align-items:center;gap:var(--sp-2);padding:0}
+.sprog .steps li::before{display:none}
+.sprog .steps .dot{width:24px;height:24px}
+.sprog .steps b{display:inline;font-weight:600;font-size:var(--fs-13)}
+.sprog .steps li>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--sp-2)}
+.sprog .steps li.done span:not(.dot){display:none}
+.sprog .next-action{margin:var(--sp-3) 0 0;padding-block:var(--sp-2)}
+.sprog .next-action.ok{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.sprog .steps{margin:0}
+.allchecks{margin:var(--sp-3) 0 0}
+.allchecks>summary{min-height:var(--ctl-sm);display:flex;align-items:center;font-size:var(--fs-13)}
+.allchecks>.checks{margin-top:var(--sp-2)}
+.more-rep{margin:var(--sp-2) 0 0}
+dialog.dlg[data-now]:not([open]){display:block;position:fixed;inset:0;margin:auto;height:fit-content;z-index:60;box-shadow:0 0 0 100vmax rgba(4,10,12,.6)}
+:root:has(main#main:target) dialog.dlg[data-now]:not([open]){display:none}
+dialog.dlg .cmdbox{text-align:left}
+dialog.dlg .note{text-align:left}
+dialog.modal.wide{width:min(760px,calc(100vw - 24px))}
+dialog.dlg pre.code{text-align:left;max-height:50vh}
+main#main:has(form.f) .panel.rc>p.rc-note,main#main:has(form.f) .panel.rc>p.muted{text-align:left}
+dialog.dlg pre.code{margin-bottom:var(--sp-4)}

@@ -242,7 +242,7 @@ func TestAddRouterModalFlow(t *testing.T) {
 func TestRouterSetupTabChecklistEndpoints(t *testing.T) {
 	m, site, _ := uiRig(t)
 	h := m.adminGet(t, "/admin/routers/view?id="+site+"&tab=setup")
-	for _, want := range []string{"data-setup=", "data-checks", "data-recheck", "data-setup-view", "data-reset-router"} {
+	for _, want := range []string{"data-setup=", "data-checks", "data-recheck", "data-setup-view", "data-checks-all"} {
 		if !strings.Contains(h, want) {
 			t.Errorf("setup tab lacks %q", want)
 		}

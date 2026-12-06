@@ -180,6 +180,7 @@
       d.__ret = true;
       d.addEventListener("close", function () { var b = d.__from; if (b && b.isConnected && b.focus) setTimeout(function () { b.focus(); }, 0); });
     }
+    d.removeAttribute("data-now"); /* shown by the server without script (CSS); the modal takes over */
     if (!d.open) d.showModal();
     var f = (d.classList.contains("sheet") && d.querySelector("input[type=radio]:checked"))
       || d.querySelector("[autofocus],input:not([type=hidden]):not([type=radio]):not([type=checkbox]):not([disabled]),select,textarea")
@@ -795,44 +796,55 @@
   if (setup) {
     var rid = setup.getAttribute("data-setup"), list = $("[data-checks]", setup), sum = $("[data-checks-sum]", setup);
     var ORDER = { fail: 0, warn: 1, unknown: 2, ok: 3, info: 4 }, MARK = { ok: "", warn: "!", fail: "×", unknown: "?", info: "i" }; // ok: a check drawn in CSS (.check.s-ok .st)
+    var allBox = $("[data-checks-all]", setup), allList = $("[data-checks-list]", setup);
+    var checkRow = function (it) {
+      var li = el("li", "check s-" + it.status);
+      li.appendChild(el("span", "st", it.status in MARK ? MARK[it.status] : "?")); li.lastChild.setAttribute("aria-label", it.status);
+      if (it.status === "ok") li.lastChild.appendChild(el("span", "sr-only", "done"));
+      var body = el("div"); body.appendChild(el("h4", "", it.title));
+      if (it.detail) body.appendChild(el("p", "", it.detail));
+      var evid = (it.evidence || []).filter(function (x) { return typeof x === "string" && x.trim() !== ""; });
+      if (evid.length) {
+        var dt = el("details"); dt.appendChild(el("summary", "muted", "What the router said"));
+        var ul = el("ul", "ev"); evid.slice(0, 12).forEach(function (x) { ul.appendChild(el("li", "", x)); }); dt.appendChild(ul); body.appendChild(dt);
+      }
+      var fx = it.fix || {};
+      if (it.auto && it.auto.text) body.appendChild(el("p", "muted auto-" + (it.auto.state || ""), it.auto.text));
+      li.appendChild(body);
+      // The server applies a safe fix by itself: no button, except "Try now" after a failed automatic attempt.
+      var showBtn = (fx.kind === "confirm") || (fx.kind === "auto" && (!fx.automatic || fx.try_now));
+      if (showBtn && it.status !== "ok" && it.status !== "info") {
+        var wrap = el("div", "fix"), b = el("button", "btn sm", fx.kind === "auto" && fx.automatic ? "Try now" : (fx.label || "Fix")); b.type = "button";
+        b.onclick = function () {
+          var go = fx.kind === "confirm" ? ask(fx.label || "Confirm", fx.confirm_text || "Go ahead with this change?", fx.label || "Confirm") : Promise.resolve(true);
+          go.then(function (yes) {
+            if (!yes) return; b.disabled = true; b.textContent = "Working…";
+            postForm("/admin/routers/fix", { id: rid, check: it.id, confirm: fx.kind === "confirm" ? "1" : "" }).then(function (r) {
+              if (r.ok) toast((r.applied && r.applied.length ? r.applied.join(". ") : "Fixed") + "."); else toast(r.error || "That fix did not work.", true);
+              loadChecks(true);
+            });
+          });
+        };
+        wrap.appendChild(b); li.appendChild(wrap);
+      }
+      return li;
+    };
+    // The checks that need a look come first; every check (the same rows) sits behind "Show all checks".
     var renderChecks = function (j) {
-      list.textContent = "";
+      list.textContent = ""; if (allList) allList.textContent = ""; if (allBox) allBox.hidden = true;
       if (!j.items) { list.appendChild(el("li", "ph", j.error ? "The router could not be read: " + j.error : "Could not load the checklist.")); sum.textContent = ""; return; }
       var s = j.summary || {};
-      sum.textContent = (s.fail ? s.fail + " to fix, " : "") + (s.warn ? s.warn + " to look at, " : "") + (s.ok || 0) + " fine" + (j.router && j.router.reachable === false ? ". The router is not reachable right now." : "");
       if (j.items.length && j.items.every(function (it) { return it.status === "unknown"; })) { sum.textContent = ""; list.appendChild(el("li", "ph", "The router has not answered yet, so its " + j.items.length + " checks are waiting. They appear here once the tunnel is up.")); return; }
-      j.items.slice().sort(function (a, b) { return (ORDER[a.status] - ORDER[b.status]) || 0; }).forEach(function (it) {
-        var li = el("li", "check s-" + it.status);
-        li.appendChild(el("span", "st", MARK[it.status] || "?")); li.lastChild.setAttribute("aria-label", it.status);
-        if (it.status === "ok") li.lastChild.appendChild(el("span", "sr-only", "done"));
-        var body = el("div"); body.appendChild(el("h4", "", it.title));
-        if (it.detail) body.appendChild(el("p", "", it.detail));
-        var evid = (it.evidence || []).filter(function (x) { return typeof x === "string" && x.trim() !== ""; });
-        if (evid.length) {
-          var dt = el("details"); dt.appendChild(el("summary", "muted", "What the router said"));
-          var ul = el("ul", "ev"); evid.slice(0, 12).forEach(function (x) { ul.appendChild(el("li", "", x)); }); dt.appendChild(ul); body.appendChild(dt);
-        }
-        var fx = it.fix || {};
-        if (it.auto && it.auto.text) body.appendChild(el("p", "muted auto-" + (it.auto.state || ""), it.auto.text));
-        li.appendChild(body);
-        // The server applies a safe fix by itself: no button, except "Try now" after a failed automatic attempt.
-        var showBtn = (fx.kind === "confirm") || (fx.kind === "auto" && (!fx.automatic || fx.try_now));
-        if (showBtn && it.status !== "ok" && it.status !== "info") {
-          var wrap = el("div", "fix"), b = el("button", "btn sm", fx.kind === "auto" && fx.automatic ? "Try now" : (fx.label || "Fix")); b.type = "button";
-          b.onclick = function () {
-            var go = fx.kind === "confirm" ? ask(fx.label || "Confirm", fx.confirm_text || "Go ahead with this change?", fx.label || "Confirm") : Promise.resolve(true);
-            go.then(function (yes) {
-              if (!yes) return; b.disabled = true; b.textContent = "Working…";
-              postForm("/admin/routers/fix", { id: rid, check: it.id, confirm: fx.kind === "confirm" ? "1" : "" }).then(function (r) {
-                if (r.ok) toast((r.applied && r.applied.length ? r.applied.join(". ") : "Fixed") + "."); else toast(r.error || "That fix did not work.", true);
-                loadChecks(true);
-              });
-            });
-          };
-          wrap.appendChild(b); li.appendChild(wrap);
-        }
-        list.appendChild(li);
-      });
+      var items = j.items.slice().sort(function (a, b) { return (ORDER[a.status] - ORDER[b.status]) || 0; });
+      var need = items.filter(function (it) { return it.status === "fail" || it.status === "warn" || it.status === "unknown"; });
+      var unk = items.filter(function (it) { return it.status === "unknown"; }).length;
+      var parts = [(s.ok || 0) + " fine"];
+      if (s.fail) parts.push(s.fail + " to fix");
+      if (s.warn) parts.push(s.warn + " to look at");
+      if (unk) parts.push(unk + " not read yet");
+      sum.textContent = parts.join(" \u00b7 ") + (j.router && j.router.reachable === false ? ". The router is not reachable right now." : "");
+      need.forEach(function (it) { list.appendChild(checkRow(it)); });
+      if (allList) { items.forEach(function (it) { allList.appendChild(checkRow(it)); }); allBox.hidden = false; $("summary", allBox).textContent = "Show all checks (" + items.length + ")"; }
     };
     var loadChecks = function (fresh) {
       sum.textContent = "Reading the router…";
