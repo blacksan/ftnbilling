@@ -70,6 +70,7 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	s.onuRoutes(get, post)
 	s.oltRoutes(get, post)
 	s.identRoutes(get)
+	s.tr069Routes(get)
 	s.navMergeRoutes(get)
 }
 

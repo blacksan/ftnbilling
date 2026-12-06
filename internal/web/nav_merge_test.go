@@ -10,7 +10,7 @@ import (
 	"ispbill/internal/store"
 )
 
-// The merged admin pages (Performance, Payments, Security's Audit tab, Settings' Alerts) and the 13-item sidebar:
+// The merged admin pages (Performance, Payments, Security's Audit tab, Settings' Alerts) and the 14-item sidebar:
 // each tab has its own address, every old address redirects to it, the sidebar lights the right item on every
 // page and tab, and a role sees a tab only when it could see that page before.
 
@@ -191,12 +191,12 @@ func TestMergedPagesHaveTheirTabs(t *testing.T) {
 	}
 }
 
-func TestSidebarHasThirteenItemsAndLightsTheRightOne(t *testing.T) {
+func TestSidebarHasFourteenItemsAndLightsTheRightOne(t *testing.T) {
 	o := newOpsRig(t)
 	a := o.joined(t, "Alpha Court", "10.99.0.2", true)
 	o.selectSite(t, a.ID)
 	want := []string{"/admin", "/admin/accounts", "/admin/apartments", "/admin/devices", "/admin/messages",
-		"/admin/network", "/admin/equipment", "/admin/performance", "/admin/payments", "/admin/packages",
+		"/admin/network", "/admin/equipment", "/admin/tr069", "/admin/performance", "/admin/payments", "/admin/packages",
 		"/admin/settings", "/admin/security", "/admin/tools"}
 	hrefs, _ := navItems(o.adminGet(t, "/admin"))
 	if strings.Join(hrefs, " ") != strings.Join(want, " ") {
@@ -289,7 +289,7 @@ func TestMergedTabsFollowTheRole(t *testing.T) {
 		if got := strings.Contains(strings.Join(hrefs, " "), "/admin/settings"); got != owner {
 			t.Errorf("%s: Settings in the sidebar %v, want %v", role, got, owner)
 		}
-		if len(hrefs) != 13-b2i(!owner) {
+		if len(hrefs) != 14-b2i(!owner) {
 			t.Errorf("%s: %d sidebar items (%v)", role, len(hrefs), hrefs)
 		}
 	}
