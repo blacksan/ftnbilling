@@ -56,6 +56,7 @@ var pageMetas = map[string]pageMeta{
 	"set-tools":     {"System", "Tools", "/admin/tools", "Router", "tools.", "Ping, trace and run a read-only command from the server."},
 	"audit":         {"System", "Security", "/admin/security?tab=audit", "Audit", "trail.", "Who changed what, newest first."},
 	"ident":         {"System", "Serial identity", "/admin/ident", "Serial", "identity.", "What the register, the OLT and the ACS each say about every ONU. Read only."},
+	"tr069":         {"Network", "TR-069", "/admin/tr069", "TR-069", "activity.", "Which ONUs have contacted the ACS, which unknown boxes are knocking, and how the ACS is set up. Read only."},
 	"search":        {"", "Search", "/admin/search", "Search", "results.", ""},
 }
 
