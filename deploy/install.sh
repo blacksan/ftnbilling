@@ -4,9 +4,11 @@
 # It installs EVERY dependency itself. Safe to run again: a re-run is an upgrade
 # that keeps your data, settings and keys.
 #
-#   curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
-#     https://raw.githubusercontent.com/blacksan/ftnbilling/main/deploy/install.sh \
-#     | sudo GH_TOKEN=$GH_TOKEN DOMAIN=billing.example.co.ke bash
+#   curl -fsSL https://raw.githubusercontent.com/blacksan/ftnbilling/main/deploy/install.sh \
+#     | sudo DOMAIN=billing.example.co.ke FROM_SOURCE=1 bash
+#
+# The repo is public, so no GitHub token is needed. GH_TOKEN is optional and
+# only raises the GitHub API rate limit when installing a published release.
 #
 # Offline / no GitHub: copy ftnbilling-<version>-linux-<arch>.tar.gz to the
 # server, then
@@ -34,8 +36,9 @@
 #                 needed for M-Pesa and for the router join command. Without it
 #                 the portal is served on http://<VPS IP> and join commands are
 #                 refused.
-#   GH_TOKEN      GitHub token with read access to the repo (it is private):
-#                 needed to download a release or clone the source.
+#   GH_TOKEN      optional; the repo is public. Only raises the GitHub API rate
+#                 limit when downloading a published release. Not needed to
+#                 clone the source (FROM_SOURCE) or to fetch this installer.
 #   VERSION       release to install, e.g. v1.4.0 (default: latest release; if the
 #                 repo has no release, the source is built on the server).
 #   FROM_SOURCE=1 skip releases, clone BRANCH and build on the server.
@@ -416,11 +419,11 @@ get_bundle_from_release() {
   code=$(curl -sS -o "$tmp/meta.json" -w '%{http_code}' --max-time 30 "${hdr[@]}" -H 'Accept: application/vnd.github+json' "$url" || true)
   case "$code" in
     200) ;;
-    401 | 403) rm -rf "$tmp"; die "GitHub refused the token (HTTP $code). Check GH_TOKEN (needs Contents: read on $REPO)." ;;
+    401 | 403) rm -rf "$tmp"; die "GitHub returned HTTP $code for the releases API. If you passed GH_TOKEN, check it; otherwise you may have hit the unauthenticated API rate limit — retry later, or use FROM_SOURCE=1 to build from source." ;;
     *)
       rm -rf "$tmp"
-      [ "$WANT_VERSION" = latest ] || die "release $tag was not found (HTTP ${code:-none}). VERSION is a pin, so the installer will not build another version instead. Check the tag, and GH_TOKEN for a private repo."
-      note "no release found (HTTP ${code:-none}; for a private repo a missing or wrong GH_TOKEN also looks like this)"; return 1 ;;
+      [ "$WANT_VERSION" = latest ] || die "release $tag was not found (HTTP ${code:-none}). VERSION is a pin, so the installer will not build another version instead. Check the tag."
+      note "no release found (HTTP ${code:-none}); building from source"; return 1 ;;
   esac
   name=$(jq -r --arg re "^ftnbilling-.*-linux-${GOARCH}\\.tar\\.gz\$" '.assets[]? | select(.name|test($re)) | .name' "$tmp/meta.json" | head -1)
   id=$(jq -r --arg n "$name" '.assets[]? | select(.name==$n) | .id' "$tmp/meta.json" | head -1)
@@ -454,12 +457,12 @@ get_source_and_build() {
   local auth=() need cur gov sha
   [ -n "${GH_TOKEN:-}" ] && auth=(-c "http.https://github.com/.extraheader=Authorization: Basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)")
   if [ -d "$SRC/.git" ]; then
-    git "${auth[@]}" -C "$SRC" fetch -q --depth 1 origin "$BRANCH" || die "git fetch failed (is GH_TOKEN set and valid?)"
+    git "${auth[@]}" -C "$SRC" fetch -q --depth 1 origin "$BRANCH" || die "git fetch failed: check network/DNS to github.com (the repo is public, so no token is needed)."
     git -C "$SRC" reset -q --hard FETCH_HEAD
   else
     install -d "$OPT"
     git "${auth[@]}" clone -q --depth 1 --branch "$BRANCH" "https://github.com/$REPO.git" "$SRC" \
-      || die "git clone failed. The repo is private: pass GH_TOKEN=<token with Contents: read>"
+      || die "git clone failed: check network/DNS to github.com (the repo is public, so no token is needed)."
   fi
   PROG_VERSION="src-$(git -C "$SRC" rev-parse --short HEAD)"
   need=$(awk '/^go /{print $2}' "$SRC/go.mod")
