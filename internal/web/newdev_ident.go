@@ -28,7 +28,7 @@ type devIdent struct {
 	Serial, OUI, Class string // Class is the ProductClass / model the box reported
 	DeviceID           string
 	Candidates         []string // serials, when more than one unknown ONU fits (never guessed between)
-	LabelMAC           string   // the sticker MAC, from the atadevice<MAC> host-name
+	LabelMAC           string   // the sticker MAC, from the ONU's host-name (internal; never displayed as a name)
 }
 
 func (i devIdent) Known() bool     { return i.State == devIDKnown }
@@ -45,23 +45,12 @@ func (s *Server) newDevIdentIndex() devIdentIndex {
 	return devIdentIndex{unknown: s.acs.UnknownONUs("")}
 }
 
-// atadeviceLabelMAC is the sticker MAC of a V-SOL ONU, from its DHCP host-name "atadevice<MAC>"; "" for any other name.
-func atadeviceLabelMAC(host string) string {
-	h := strings.TrimSpace(host)
-	const prefix = "atadevice"
-	if len(h) <= len(prefix) || !strings.EqualFold(h[:len(prefix)], prefix) {
-		return ""
-	}
-	mac, ok := store.CanonMAC(h[len(prefix):])
-	if !ok {
-		return ""
-	}
-	return mac
-}
+// hostLabelMAC is the sticker MAC of a V-SOL ONU, parsed from the DHCP host-name it sends (billing.ONULabelMAC); "" for any other name.
+func hostLabelMAC(host string) string { return billing.ONULabelMAC(host) }
 
-// onuLooking: the device is probably an ONU: an atadevice host-name, or a V-SOL OUI.
+// onuLooking: the device is probably an ONU: its host-name carries a label MAC, or it has a V-SOL OUI.
 func onuLooking(dv store.Device) (label string, ok bool) {
-	label = atadeviceLabelMAC(dv.HostName)
+	label = hostLabelMAC(dv.HostName)
 	if label != "" {
 		return label, true
 	}
@@ -88,9 +77,15 @@ func (x devIdentIndex) lookup(dv store.Device, cls billing.DeviceClass) devIdent
 	if label != "" {
 		keys = append(keys, label)
 	}
+	return x.byKeys(dv.SiteID, keys, label)
+}
+
+// byKeys joins the ACS unknown list to an ONU by MAC-near on any of keys (its MACs and label MAC): one record = known,
+// none = awaiting TR-069, several = ambiguous (never guessed between).
+func (x devIdentIndex) byKeys(siteID string, keys []string, label string) devIdent {
 	seen := map[string]acs.UnknownONU{}
 	for _, u := range x.unknown {
-		if u.LeaseMAC == "" || (u.SiteID != "" && dv.SiteID != "" && u.SiteID != dv.SiteID) {
+		if u.LeaseMAC == "" || (u.SiteID != "" && siteID != "" && u.SiteID != siteID) {
 			continue
 		}
 		for _, k := range keys {
@@ -115,4 +110,50 @@ func (x devIdentIndex) lookup(dv store.Device, cls billing.DeviceClass) devIdent
 	}
 	sort.Strings(c)
 	return devIdent{State: devIDAmbiguous, Candidates: c, LabelMAC: label}
+}
+
+// serialOf is sites.ClientInput.SerialOf: the TR-069 serial of an ONU row of the Router -> Clients view. A register item
+// linked by serial answers first (its TR-069 / GPON / own serial); else the ACS unknown list is joined by MAC-near.
+func (s *Server) serialOf(siteID string, idx devIdentIndex) func(equipmentID string, macs []string, label string) (string, string) {
+	return func(equipmentID string, macs []string, label string) (string, string) {
+		if equipmentID != "" {
+			sn := ""
+			s.st.View(func(d *store.Data) {
+				if e, ok := d.Equipment[equipmentID]; ok {
+					sn = primarySerial(e)
+				}
+			})
+			if sn != "" {
+				return sn, devIDKnown
+			}
+		}
+		keys := append([]string(nil), macs...)
+		if label != "" {
+			keys = append(keys, label)
+		}
+		id := idx.byKeys(siteID, keys, label)
+		return id.Serial, id.State
+	}
+}
+
+// bestONURow picks the row that leads a folded ONU group: online first, then one whose serial is known, then the lowest MAC.
+func bestONURow(g []int, f func(i int) (online, known bool, mac string)) int {
+	best := g[0]
+	for _, k := range g[1:] {
+		ko, kk, km := f(k)
+		bo, bk, bm := f(best)
+		switch {
+		case ko != bo:
+			if ko {
+				best = k
+			}
+		case kk != bk:
+			if kk {
+				best = k
+			}
+		case km < bm:
+			best = k
+		}
+	}
+	return best
 }

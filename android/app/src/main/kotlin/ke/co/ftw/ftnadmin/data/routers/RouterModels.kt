@@ -139,6 +139,13 @@ data class Client(
     val mac: String = "",
     val vendor: String = "",
     @SerialName("host_name") val hostName: String = "",
+    /** The ONU's TR-069 serial: its primary identifier. Blank until the ONU has informed the ACS. */
+    val serial: String = "",
+    /** What the row shows for the ONU: the serial, else its label MAC (see [awaitingTr069]). */
+    val identifier: String = "",
+    @SerialName("label_mac") val labelMac: String = "",
+    @SerialName("awaiting_tr069") val awaitingTr069: Boolean = false,
+    @SerialName("group_macs") val groupMacs: List<String> = emptyList(),
     val ip: String = "",
     val online: Boolean = false,
     @SerialName("lease_status") val leaseStatus: String = "none",
@@ -165,6 +172,7 @@ data class Client(
     val title: String
         get() = when {
             isFlat && flat.isNotBlank() -> flat
+            identifier.isNotBlank() -> identifier
             hostName.isNotBlank() -> hostName
             vendor.isNotBlank() -> vendor
             else -> mac.ifBlank { "Unknown device" }
@@ -174,7 +182,7 @@ data class Client(
     fun matches(q: String): Boolean {
         val n = q.trim().lowercase()
         if (n.isEmpty()) return true
-        return listOf(flat, tenant, code, ip, mac, vendor, hostName).any { it.lowercase().contains(n) }
+        return listOf(flat, tenant, code, ip, mac, vendor, hostName, serial, identifier, labelMac).any { it.lowercase().contains(n) }
     }
 }
 

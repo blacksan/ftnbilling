@@ -54,16 +54,37 @@ func (s *Server) adminRouterDevices(w http.ResponseWriter, r *http.Request) {
 		Seen     string `json:"seen"`
 		Serial   string `json:"serial,omitempty"`
 		Awaiting bool   `json:"awaiting_tr069,omitempty"`
+		LabelMAC string `json:"label_mac,omitempty"`
+		// GroupMACs / GroupIPs are the other MACs and IPs of the same ONU, folded into this one row.
+		GroupMACs []string `json:"group_macs,omitempty"`
+		GroupIPs  []string `json:"group_ips,omitempty"`
 	}
 	idents := s.newDevIdentIndex()
 	items := []item{}
-	for _, u := range s.svc.Unregistered(st.ID, false) {
+	list := s.svc.Unregistered(st.ID, false)
+	ids := make([]devIdent, len(list))
+	keys := make([]billing.ONUKey, len(list))
+	for i, u := range list {
+		ids[i] = idents.lookup(u.Device, u.Class)
+		keys[i] = billing.ONUKey{Site: u.SiteID, MAC: u.MAC, Label: hostLabelMAC(u.HostName), ONU: ids[i].State != ""}
+	}
+	for _, g := range billing.GroupONUs(keys) { // an ONU is one row, whatever MACs it presents
 		if len(items) >= 40 {
 			break
 		}
-		id := idents.lookup(u.Device, u.Class)
-		items = append(items, item{MAC: u.MAC, Vendor: u.Vendor, HostName: u.HostName, IP: u.IP, Online: u.Online, Seen: shortAge(s.svc.Now().Sub(u.LastSeen)) + " ago",
-			Serial: id.Serial, Awaiting: id.Awaiting()})
+		p := bestONURow(g, func(i int) (bool, bool, string) { return list[i].Online, ids[i].Known(), list[i].MAC })
+		u, id := list[p], ids[p]
+		it := item{MAC: u.MAC, Vendor: u.Vendor, HostName: billing.DisplayHostName(u.HostName), IP: u.IP, Online: u.Online, Seen: shortAge(s.svc.Now().Sub(u.LastSeen)) + " ago",
+			Serial: id.Serial, Awaiting: id.Awaiting(), LabelMAC: id.LabelMAC}
+		for _, k := range g {
+			if k != p {
+				it.GroupMACs = append(it.GroupMACs, list[k].MAC)
+				if list[k].IP != "" && list[k].IP != u.IP {
+					it.GroupIPs = append(it.GroupIPs, list[k].IP)
+				}
+			}
+		}
+		items = append(items, it)
 	}
 	out["items"] = items
 	writeJSON(w, http.StatusOK, out)
@@ -81,6 +102,8 @@ type devRow struct {
 	Pick []pickItem
 	// Ident is the TR-069 serial / DeviceID of an ONU-looking row (joined from the ACS unknown list), or "awaiting".
 	Ident devIdent
+	// Others are the other MACs / IPs of the same ONU, folded into this row (an ONU is listed once).
+	OtherMACs, OtherIPs []string
 }
 
 func (s *Server) adminDevices(w http.ResponseWriter, r *http.Request) {
@@ -115,7 +138,29 @@ func (s *Server) adminDevices(w http.ResponseWriter, r *http.Request) {
 	})
 	rows := make([]devRow, 0, len(list))
 	idents := s.newDevIdentIndex()
-	for _, u := range list {
+	ids := make([]devIdent, len(list))
+	gkeys := make([]billing.ONUKey, len(list))
+	for i, u := range list {
+		ids[i] = idents.lookup(u.Device, u.Class)
+		gkeys[i] = billing.ONUKey{Site: u.SiteID, MAC: u.MAC, Label: hostLabelMAC(u.HostName), ONU: ids[i].State != ""}
+	}
+	groups := billing.GroupONUs(gkeys) // an ONU is one row, whatever MACs it presents
+	for _, g := range groups {
+		pi := bestONURow(g, func(i int) (bool, bool, string) { return list[i].Online, ids[i].Known(), list[i].MAC })
+		u := list[pi]
+		var otherMACs, otherIPs []string
+		for _, k := range g {
+			if k != pi {
+				otherMACs = append(otherMACs, list[k].MAC)
+				if list[k].IP != "" && list[k].IP != u.IP {
+					otherIPs = append(otherIPs, list[k].IP)
+				}
+				u.Online = u.Online || list[k].Online
+				if list[k].LastSeen.After(u.LastSeen) {
+					u.LastSeen = list[k].LastSeen
+				}
+			}
+		}
 		if _, ok := stale[u.SiteID]; !ok {
 			stale[u.SiteID] = s.svc.StaleAccountIDs(u.SiteID)
 		}
@@ -124,7 +169,8 @@ func (s *Server) adminDevices(w http.ResponseWriter, r *http.Request) {
 			pk[i].Stale = stale[u.SiteID][pk[i].ID]
 		}
 		sort.SliceStable(pk, func(i, j int) bool { return pk[i].Stale && !pk[j].Stale })
-		rows = append(rows, devRow{UnregDevice: u, Pick: pk, Ident: idents.lookup(u.Device, u.Class)})
+		u.HostName = billing.DisplayHostName(u.HostName) // an ONU's own host-name is never shown: its serial identifies it
+		rows = append(rows, devRow{UnregDevice: u, Pick: pk, Ident: ids[pi], OtherMACs: otherMACs, OtherIPs: otherIPs})
 	}
 	now := s.svc.Now().In(billing.EAT)
 	dayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, billing.EAT)

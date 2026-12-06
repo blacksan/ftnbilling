@@ -8,7 +8,7 @@ import (
 
 // A MACSet is the set of MACs one ONU presents on the data plane: its label (sticker) MAC, its service/WAN MAC
 // (label+1, VLAN 100), its mgmt MAC (label+2, VLAN 99) and any later per-VLAN MAC (label+n). All of them carry
-// the same DHCP host-name "atadevice<label-MAC>".
+// the same label MAC in their DHCP host-name.
 //
 // The set is DERIVED, not stored: it is recomputed on every merge from the router's lease table, so a MAC that
 // appears under the ONU's host-name joins with no migration, and nothing can go stale. It is keyed by the
@@ -50,7 +50,7 @@ func NewMACSet(equipmentID string, anchors []string, group []LiveLease) MACSet {
 	return MACSet{EquipmentID: equipmentID, MACs: out}
 }
 
-// leaseGroups indexes the leases by the label MAC of their "atadevice<MAC>" host-name.
+// leaseGroups indexes the leases by the label MAC in their ONU host-name.
 type leaseGroups struct {
 	byLabel    map[string][]LiveLease
 	labelOfMAC map[string]string // lease MAC -> label MAC

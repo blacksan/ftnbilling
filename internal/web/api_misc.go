@@ -168,6 +168,7 @@ func (s *Server) apiUnregistered(w http.ResponseWriter, r *http.Request, c *apiC
 	sugs := map[string]sug{}
 	idents := s.newDevIdentIndex()
 	items := []map[string]any{}
+	var gkeys []billing.ONUKey
 	sort.SliceStable(devs, func(i, j int) bool {
 		oi, oj := deviceOnline(devs[i], now), deviceOnline(devs[j], now)
 		if oi != oj {
@@ -215,7 +216,7 @@ func (s *Server) apiUnregistered(w http.ResponseWriter, r *http.Request, c *apiC
 				"site_id": bt.SiteID, "site_name": bt.SiteName, "same_apartment": bt.SameApartment, "move_to_choices": choices}
 		}
 		it := map[string]any{"site_id": dv.SiteID, "site_name": names[dv.SiteID], "mac": dv.MAC, "vendor": dv.Vendor,
-			"host_name": dv.HostName, "ip": dv.IP, "source": dv.Source, "port": dv.Port, "address_note": billing.UnregDevice{Device: dv}.AddrNote(), "online": on, "first_seen": tp(dv.FirstSeen), "last_seen": tp(dv.LastSeen),
+			"host_name": billing.DisplayHostName(dv.HostName), "ip": dv.IP, "source": dv.Source, "port": dv.Port, "address_note": billing.UnregDevice{Device: dv}.AddrNote(), "online": on, "first_seen": tp(dv.FirstSeen), "last_seen": tp(dv.LastSeen),
 			"hits": dv.Hits, "suggested_account": suggested, "belongs_to": belongs,
 			"class": apiDeviceClass(cls)}
 		// Serial-first (additive): the ONU's TR-069 identity when the ACS has seen it. tr069_state is "known",
@@ -224,8 +225,37 @@ func (s *Server) apiUnregistered(w http.ResponseWriter, r *http.Request, c *apiC
 		it["serial"], it["primary_serial"], it["device_id"], it["device_oui"], it["device_class"] = id.Serial, id.Serial, id.DeviceID, id.OUI, id.Class
 		it["tr069_state"], it["label_mac"], it["serial_candidates"] = id.State, id.LabelMAC, append([]string{}, id.Candidates...)
 		items = append(items, it)
+		gkeys = append(gkeys, billing.ONUKey{Site: dv.SiteID, MAC: dv.MAC, Label: hostLabelMAC(dv.HostName), ONU: id.State != ""})
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+	// An ONU is one row, whatever MACs it presents (its service and mgmt MACs fold by label / MAC-near).
+	folded := make([]map[string]any, 0, len(items))
+	for _, g := range billing.GroupONUs(gkeys) {
+		p := bestONURow(g, func(i int) (bool, bool, string) {
+			return items[i]["online"] == true, items[i]["tr069_state"] == devIDKnown, items[i]["mac"].(string)
+		})
+		it := items[p]
+		var gm, gi []string
+		for _, k := range g {
+			if k != p {
+				gm = append(gm, items[k]["mac"].(string))
+				if ip, _ := items[k]["ip"].(string); ip != "" && ip != it["ip"] {
+					gi = append(gi, ip)
+				}
+			}
+		}
+		if len(gm) > 0 {
+			it["group_macs"], it["group_ips"] = gm, gi
+			if len(g) > 1 && it["online"] != true {
+				for _, k := range g {
+					if items[k]["online"] == true {
+						it["online"] = true
+					}
+				}
+			}
+		}
+		folded = append(folded, it)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": folded})
 }
 
 func (s *Server) apiUnregRefresh(w http.ResponseWriter, r *http.Request, c *apiCtx) {

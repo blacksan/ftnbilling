@@ -644,6 +644,8 @@
     <string name="ui_rates_appear_after_the_next_refresh">Rates appear after the next refresh</string>
     <string name="ui_resync">Resync</string>
     <string name="ui_host_name">Host name</string>
+    <string name="ui_awaiting_tr069">Awaiting TR-069 (no serial yet)</string>
+    <string name="ui_other_macs">Other MACs</string>
     <string name="ui_usage_this_month">Usage this month</string>
     <string name="ui_usage_today">Usage today</string>
     <string name="ui_now">Now</string>

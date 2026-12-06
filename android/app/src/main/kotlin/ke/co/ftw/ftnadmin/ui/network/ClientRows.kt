@@ -67,8 +67,12 @@ internal fun ClientRow(
                 StatusDot(c.online, size = 12.dp, describe = c.online)
                 Column(Modifier.weight(1f)) {
                     Text(c.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    val who = listOf(c.tenant, c.hostName.takeIf { c.isFlat }).filter { !it.isNullOrBlank() }.joinToString(" - ")
-                    if (who.isNotBlank()) Text(who, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    // an ONU is identified by its TR-069 serial; with none yet, its label MAC reads "awaiting TR-069"
+                    if (c.tenant.isNotBlank()) Text(c.tenant, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (c.isFlat && c.identifier.isNotBlank()) {
+                        MonoText(c.identifier, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (c.awaitingTr069) Text(stringResource(R.string.ui_awaiting_tr069), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     // IP and MAC each on their own line, in mono, and never cut: a MAC is typed into the router.
                     if (c.ip.isNotBlank()) MonoText(c.ip, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (c.mac.isNotBlank()) MonoText(c.mac, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -94,6 +98,7 @@ internal fun ClientRow(
                     }
                     if (c.port.isNotBlank()) LabeledValue(stringResource(R.string.label_port), c.port)
                     if (c.hostName.isNotBlank()) LabeledValue(stringResource(R.string.ui_host_name), c.hostName)
+                    if (c.groupMacs.isNotEmpty()) LabeledValue(stringResource(R.string.ui_other_macs), c.groupMacs.joinToString(", "))
                     LabeledValue(stringResource(R.string.label_last_seen), ageText(c.lastSeen))
                     if (canWrite) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

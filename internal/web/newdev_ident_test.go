@@ -8,7 +8,7 @@ import (
 	"ispbill/internal/store"
 )
 
-// A V-SOL ONU as the New devices list sees it: label MAC ...0F (the atadevice host-name), WAN ...10, TR-069 mgmt ...11.
+// A V-SOL ONU as the New devices list sees it: label MAC ...0F (in its DHCP host-name), WAN ...10, TR-069 mgmt ...11.
 const (
 	vsolLabel = "68:22:9F:12:7E:0F"
 	vsolWAN   = "68:22:9F:12:7E:10"
@@ -45,18 +45,26 @@ func TestNewDevicesPageLeadsWithTheONUSerial(t *testing.T) {
 	a := newONUApp(t)
 	a.svc.NoteDevice(a.site, vsolWAN, "10.5.50.30", "dhcp")
 	hostName(t, a.st, vsolWAN, "atadevice"+vsolLabel)
+	a.svc.NoteDevice(a.site, vsolMgmt, "10.6.5.9", "dhcp") // the same ONU's TR-069 mgmt MAC
+	hostName(t, a.st, vsolMgmt, "atadevice"+vsolLabel)
 	a.svc.NoteDevice(a.site, "AA:BB:CC:00:70:01", "10.5.50.31", "dhcp") // a phone: not an ONU
 	hostName(t, a.st, "AA:BB:CC:00:70:01", "Pixel-7")
 	seedUnknownONU(t, a.st, a.site, "VSOL00127E0F", vsolMgmt)
 
 	page := a.adminGet(t, "/admin/devices")
-	for _, want := range []string{"VSOL00127E0F", "00E0DF / VSOL V414 / VSOL00127E0F", "physical / stock-take", vsolWAN, "atadevice" + vsolLabel} {
+	for _, want := range []string{"VSOL00127E0F", "00E0DF / VSOL V414 / VSOL00127E0F", "physical / stock-take", vsolWAN} {
 		if !strings.Contains(page, want) {
 			t.Errorf("New devices page lacks %q", want)
 		}
 	}
 	if strings.Contains(page, "awaiting TR-069") {
 		t.Error("an ONU the ACS knows must not read as awaiting TR-069")
+	}
+	if strings.Contains(strings.ToLower(page), "atadevice") {
+		t.Error("the ONU's own host-name must never be shown")
+	}
+	if strings.Count(page, "physical / stock-take") != 1 || !strings.Contains(page, vsolMgmt) {
+		t.Errorf("the ONU's WAN and mgmt MACs must fold into one row (mgmt listed as 'also'), got %d rows", strings.Count(page, "physical / stock-take"))
 	}
 	if !strings.Contains(page, "AA:BB:CC:00:70:01") || !strings.Contains(page, "Pixel-7") {
 		t.Error("the non-ONU device must be listed unchanged")
@@ -76,6 +84,12 @@ func TestNewDevicesPageMarksAnONUAwaitingTR069(t *testing.T) {
 	}
 	if strings.Count(page, "awaiting TR-069") != 1 {
 		t.Errorf("only the ONU is awaiting TR-069, got %d", strings.Count(page, "awaiting TR-069"))
+	}
+	if !strings.Contains(page, vsolLabel) {
+		t.Error("an ONU with no serial yet shows its label MAC")
+	}
+	if strings.Contains(strings.ToLower(page), "atadevice") {
+		t.Error("the ONU's own host-name must never be shown")
 	}
 }
 
@@ -98,7 +112,7 @@ func TestAPIUnregisteredCarriesTheONUSerial(t *testing.T) {
 	}
 	onu := by[vsolWAN]
 	if onu == nil || onu["serial"] != "VSOL00127E0F" || onu["device_id"] != "00E0DF / VSOL V414 / VSOL00127E0F" || onu["device_oui"] != "00E0DF" ||
-		onu["device_class"] != "VSOL V414" || onu["tr069_state"] != "known" || onu["host_name"] != "atadevice"+vsolLabel {
+		onu["device_class"] != "VSOL V414" || onu["tr069_state"] != "known" || onu["host_name"] != "" || onu["label_mac"] != vsolLabel {
 		t.Errorf("the ONU entry lacks its serial identity: %v", onu)
 	}
 	if w := by["68:22:9F:99:00:0F"]; w == nil || w["serial"] != "" || w["tr069_state"] != "awaiting" {

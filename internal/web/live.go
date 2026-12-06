@@ -6,6 +6,7 @@ import (
 	"sort"
 	"time"
 
+	"ispbill/internal/billing"
 	"ispbill/internal/store"
 )
 
@@ -85,7 +86,7 @@ func (s *Server) liveRows(sc scope) liveSet {
 			if u.Class.IsEquipment() {
 				continue // an OLT or other equipment is not a customer
 			}
-			ls.Rows = append(ls.Rows, liveRow{SiteID: id, Kind: "unregistered", MAC: u.MAC, IP: u.IP, Flat: u.MAC, Tenant: firstNonEmpty(u.Vendor, u.HostName), Router: names[id], Href: "/admin/devices"})
+			ls.Rows = append(ls.Rows, liveRow{SiteID: id, Kind: "unregistered", MAC: u.MAC, IP: u.IP, Flat: u.MAC, Tenant: firstNonEmpty(u.Vendor, billing.DisplayHostName(u.HostName)), Router: names[id], Href: "/admin/devices"})
 			ls.Unregistered++
 		}
 	}
