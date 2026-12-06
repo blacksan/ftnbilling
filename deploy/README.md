@@ -32,13 +32,13 @@ You need a brand-new, minimal VPS (Ubuntu 22.04/24.04 or Debian 12, 1 vCPU, 2 GB
 Before you start:
 
 1. **Domain:** an A record such as `billing.yourdomain.co.ke` pointing to the VPS. HTTPS is required for M-Pesa and for the router paste line (the setup script carries the router's keys, so it is never served over plain HTTP). You can install without it and re-run later with `DOMAIN=...`.
-2. **GitHub token:** the repo is private. Create a fine-grained token for `blacksan/ftnbilling` with **Contents: Read-only**. It is used to fetch the installer and the release (or the source).
+2. **GitHub token (optional):** the repo is public, so no token is needed. `GH_TOKEN` only raises the GitHub API rate limit when installing a *published release*; it is not needed to fetch this installer or to build from source (`FROM_SOURCE=1`).
 3. **Routers:** RouterOS 7.13 or newer. The paste line checks that the fetch feature is on in device mode and, if it is not, tells you to press the router's button; nothing else is typed on the router.
 
 Then, as a normal sudo user on the new VPS:
 
 ```bash
-GH=github_pat_xxx; curl -fsSL -H "Authorization: Bearer $GH" https://raw.githubusercontent.com/blacksan/ftnbilling/main/deploy/install.sh | sudo GH_TOKEN=$GH DOMAIN=billing.yourdomain.co.ke bash
+curl -fsSL https://raw.githubusercontent.com/blacksan/ftnbilling/main/deploy/install.sh | sudo DOMAIN=billing.yourdomain.co.ke FROM_SOURCE=1 bash
 ```
 
 It prints numbered steps (`[7/14] ...`), stops with a clear message if one fails, and is safe to run again. At the end it runs the doctor (below), prints the admin address and, once, a **setup code** for the first sign-in.
@@ -46,7 +46,7 @@ It prints numbered steps (`[7/14] ...`), stops with a clear message if one fails
 To preview without changing anything: `DRY_RUN=1` (works without root and prints every action):
 
 ```bash
-curl -fsSL -H "Authorization: Bearer $GH" https://raw.githubusercontent.com/blacksan/ftnbilling/main/deploy/install.sh | DRY_RUN=1 bash
+curl -fsSL https://raw.githubusercontent.com/blacksan/ftnbilling/main/deploy/install.sh | DRY_RUN=1 bash
 ```
 
 Options (environment variables): `DOMAIN`, `GH_TOKEN`, `VERSION` (a release tag; default is the latest release), `FROM_SOURCE=1` (build on the server instead of using a release), `NO_POSTGRES=1`, `NO_FIREWALL=1`, `DRY_RUN=1`, `PUBLIC_IP`, `ADMIN_PASS`, `BRAND_NAME`, `SUPPORT_PHONE`, `SUPPORT_EMAIL`, `SUPPORT_WHATSAPP`, `WG_PORT`, `WG_SUBNET`, `MGMT_PORT` (UDP, default 51821) and `MGMT_SUBNET` (default `10.98.0.0/24`) for remote WinBox, `MAC_VENDOR_LOOKUP` and `MAC_VENDOR_DAILY` (below), `SWAP_MB`. The header of `install.sh` lists them.
