@@ -1052,5 +1052,93 @@ func (s *Service) ClassifyMAC(siteID, mac string) DeviceClass {
 	return c
 }
 
+// ONULabelMAC is the label (sticker) MAC an ONU embeds in the DHCP host-name it sends ("<prefix><label-MAC>"), canonical;
+// "" for any other name. This is INTERNAL parsing only (it keys the data-plane lease group): the device's host-name is never
+// shown, because the TR-069 serial is the identifier of an ONU. The one parser: sites and web both call it.
+func ONULabelMAC(host string) string {
+	h := strings.TrimSpace(host)
+	const prefix = "atadevice" // what the V-SOL firmware sends; the only place the literal lives
+	if len(h) <= len(prefix) || !strings.EqualFold(h[:len(prefix)], prefix) {
+		return ""
+	}
+	mac, ok := store.CanonMAC(h[len(prefix):])
+	if !ok {
+		return ""
+	}
+	return mac
+}
+
+// DisplayHostName is a DHCP host-name fit to show: "" for an ONU's own label-bearing name (its identifier is the TR-069
+// serial, or its label MAC while awaiting TR-069), the name unchanged for any other device.
+func DisplayHostName(host string) string {
+	if ONULabelMAC(host) != "" {
+		return ""
+	}
+	return host
+}
+
+// ONUKey is one listed device as GroupONUs sees it.
+type ONUKey struct {
+	Site  string // rows of different routers never fold
+	MAC   string
+	Label string // label MAC from its host-name ("" = none)
+	ONU   bool   // looks like an ONU
+}
+
+// GroupONUs folds the rows of one ONU together, for the lists that must show an ONU once (New devices, Router -> Clients)
+// even before its TR-069 serial is known. Two rows join when they share a label MAC, or, as the serial-less fallback,
+// when both look like ONUs, their MACs are MAC-near (MACNear24: same OUI, last 24 bits within 8: V-SOL label, WAN +1, mgmt +2)
+// and they do not carry two different labels. It returns index groups, in order of first appearance, each ascending.
+// DISPLAY ONLY: it never decides which subscriber owns a lease.
+func GroupONUs(keys []ONUKey) [][]int {
+	n := len(keys)
+	parent := make([]int, n)
+	lbl := make([]string, n)
+	for i := range parent {
+		parent[i], lbl[i] = i, keys[i].Label
+	}
+	find := func(i int) int {
+		for parent[i] != i {
+			parent[i] = parent[parent[i]]
+			i = parent[i]
+		}
+		return i
+	}
+	union := func(a, b int) {
+		ra, rb := find(a), find(b)
+		if ra == rb || (lbl[ra] != "" && lbl[rb] != "" && lbl[ra] != lbl[rb]) {
+			return
+		}
+		parent[rb] = ra
+		if lbl[ra] == "" {
+			lbl[ra] = lbl[rb]
+		}
+	}
+	for i := 0; i < n; i++ {
+		for j := i + 1; j < n; j++ {
+			if keys[i].Site != keys[j].Site {
+				continue
+			}
+			if (keys[i].Label != "" && keys[i].Label == keys[j].Label) ||
+				(keys[i].ONU && keys[j].ONU && macNear24(keys[i].MAC, keys[j].MAC)) {
+				union(i, j)
+			}
+		}
+	}
+	idx := map[int]int{}
+	var out [][]int
+	for i := 0; i < n; i++ {
+		r := find(i)
+		g, ok := idx[r]
+		if !ok {
+			g = len(out)
+			idx[r] = g
+			out = append(out, nil)
+		}
+		out[g] = append(out[g], i)
+	}
+	return out
+}
+
 // MACNear24 is macNear24 for other packages (the web layer's New devices join): same OUI and the last 24 bits within 8.
 func MACNear24(a, b string) bool { return macNear24(a, b) }

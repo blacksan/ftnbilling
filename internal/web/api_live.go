@@ -103,8 +103,16 @@ func (s *Server) serialMACAnchors(accts []store.Account) map[string]serialAnchor
 	out := map[string]serialAnchor{}
 	s.st.View(func(d *store.Data) {
 		for _, a := range accts {
-			if eid, macs := d.SerialMACAnchors(a.ID); eid != "" || len(macs) > 0 {
-				out[a.ID] = serialAnchor{equipmentID: eid, macs: macs}
+			eid, macs := d.SerialMACAnchors(a.ID)
+			sn := ""
+			if o, ok := d.ONUOfAccount(a.ID); ok { // the serial the ONU reported over TR-069, else its register item's
+				sn = o.Serial
+				if e, ok := d.Equipment[o.EquipmentID]; ok && sn == "" {
+					sn = primarySerial(e)
+				}
+			}
+			if eid != "" || len(macs) > 0 || sn != "" {
+				out[a.ID] = serialAnchor{equipmentID: eid, macs: macs, serial: sn}
 			}
 		}
 	})
@@ -114,6 +122,7 @@ func (s *Server) serialMACAnchors(accts []store.Account) map[string]serialAnchor
 type serialAnchor struct {
 	equipmentID string
 	macs        []string
+	serial      string // the ONU's TR-069 serial (the primary identifier)
 }
 
 // ---- GET live ------------------------------------------------------------------------------------------
@@ -221,11 +230,12 @@ func (s *Server) buildClients(ctx context.Context, st store.Site, q, kind, onlin
 	var pkgState = func(a store.Account) string { return billing.AccountState(a, now) }
 	accts := s.siteAccounts(st.ID)
 	anchors := s.serialMACAnchors(accts)
+	idents := s.newDevIdentIndex()
 	for _, a := range accts {
 		fi := facts(a)
 		ca := sites.ClientAccount{ID: a.ID, Code: a.Code, Flat: a.Flat, Tenant: a.Tenant, State: pkgState(a), MAC: a.MAC, IP: a.IP,
 			LeaseStatus: fi.rs.LeaseStatus, LastSeen: fi.rs.LastSeen, SuspendedOnRouter: fi.rs.SuspendedOnRouter, InSync: fi.rs.InSync}
-		ca.EquipmentID, ca.AnchorMACs = anchors[a.ID].equipmentID, anchors[a.ID].macs
+		ca.EquipmentID, ca.AnchorMACs, ca.Serial = anchors[a.ID].equipmentID, anchors[a.ID].macs, anchors[a.ID].serial
 		if col != nil {
 			ca.UsageToday, ca.UsageMonth = col.FlatUsage(a.Code, now)
 		}
@@ -238,6 +248,7 @@ func (s *Server) buildClients(ctx context.Context, st store.Site, q, kind, onlin
 		in.Devices = append(in.Devices, sites.ClientDevice{MAC: d.MAC, IP: d.IP, HostName: "", Vendor: d.Vendor, Online: d.Online, LastSeen: d.LastSeen})
 	}
 	in.Dismissed = s.svc.DismissedMACs(st.ID)
+	in.SerialOf = s.serialOf(st.ID, idents)
 	in.Classify = func(mac string) billing.DeviceClass { return s.svc.ClassifyMAC(st.ID, mac) }
 	all := sites.MergeClients(in)
 	items := sites.FilterClients(all, q, kind, online)

@@ -741,16 +741,25 @@ func cleanHost(s string) string {
 // Client is one row of the clients view: a flat (an account) or a device that
 // has no account.
 type Client struct {
-	Kind              string  `json:"kind"` // flat | unregistered
-	AccountID         string  `json:"account_id"`
-	Code              string  `json:"code"`
-	Flat              string  `json:"flat"`
-	Tenant            string  `json:"tenant"`
-	State             string  `json:"state"`
-	MAC               string  `json:"mac"`
-	CircuitID         string  `json:"circuit_id,omitempty"` // DHCP Option 82 circuit-id the OLT stamped on this flat's lease (physical-ONU anchor); observe-only for now
-	Vendor            string  `json:"vendor"`
-	HostName          string  `json:"host_name"`
+	Kind      string `json:"kind"` // flat | unregistered
+	AccountID string `json:"account_id"`
+	Code      string `json:"code"`
+	Flat      string `json:"flat"`
+	Tenant    string `json:"tenant"`
+	State     string `json:"state"`
+	MAC       string `json:"mac"`
+	CircuitID string `json:"circuit_id,omitempty"` // DHCP Option 82 circuit-id the OLT stamped on this flat's lease (physical-ONU anchor); observe-only for now
+	Vendor    string `json:"vendor"`
+	// HostName is the device's DHCP host-name, shown only when it is NOT an ONU's own label-bearing name (that one is
+	// never surfaced: an ONU is identified by Serial).
+	HostName string `json:"host_name"`
+	// Serial is the ONU's TR-069 serial (the primary identifier); Identifier is what the row shows for the ONU: the serial,
+	// else its label MAC while it is AwaitingTR069 (it has not informed yet). TR069State: known | awaiting | ambiguous | "".
+	Serial            string  `json:"serial,omitempty"`
+	Identifier        string  `json:"identifier,omitempty"`
+	LabelMAC          string  `json:"label_mac,omitempty"`
+	TR069State        string  `json:"tr069_state,omitempty"`
+	AwaitingTR069     bool    `json:"awaiting_tr069,omitempty"`
 	IP                string  `json:"ip"`
 	Online            bool    `json:"online"`
 	LeaseStatus       string  `json:"lease_status"` // bound | waiting | none
@@ -764,7 +773,7 @@ type Client struct {
 	SuspendedOnRouter bool    `json:"suspended_on_router"`
 	InSync            bool    `json:"in_sync"`
 	// GroupMACs / GroupIPs are the other leases of the same ONU (its service, mgmt and any
-	// later per-VLAN MACs, found by the shared atadevice<label-MAC> host-name). The primary
+	// later per-VLAN MACs, found by the label MAC they share in their host-name). The primary
 	// internet lease is the one in IP and is not repeated here.
 	GroupMACs []string `json:"group_macs,omitempty"`
 	GroupIPs  []string `json:"group_ips,omitempty"`
@@ -776,6 +785,7 @@ type Client struct {
 	Equipment    string `json:"equipment,omitempty"`
 	EquipmentID  string `json:"equipment_id,omitempty"`
 	NotCreatable bool   `json:"not_creatable,omitempty"`
+	onu          bool   // the row looks like an ONU (unregistered rows only; drives the "awaiting TR-069" reading)
 }
 
 // ClientCounts are the totals of the whole list, before q/kind/online filters.
@@ -788,6 +798,8 @@ type ClientCounts struct {
 // ClientAccount is what the merge needs to know about an account.
 type ClientAccount struct {
 	ID, Code, Flat, Tenant, State, MAC, IP string
+	// Serial is the ONU's TR-069 serial when the account's ONU is known ("" otherwise).
+	Serial string
 	// EquipmentID is the register item linked to the account's ONU by serial, and AnchorMACs the MACs that
 	// item records (its label/WAN MAC and the ONU's reported WAN MACs). Both are optional extra anchors for the
 	// MACSet; they come from the serial link, never from a MAC.
@@ -822,6 +834,9 @@ type ClientInput struct {
 	// and without Create customer when it is not in stock. Account rows are never classed: an account's MAC is the
 	// WAN MAC of the ONU installed for it, and that is the house.
 	Classify func(mac string) billing.DeviceClass
+	// SerialOf, when set, finds the TR-069 serial of an ONU from its register item (may be ""), the MACs it presents and
+	// its label MAC (may be ""): state is known | awaiting | ambiguous | "" (not an ONU). It never guesses between candidates.
+	SerialOf func(equipmentID string, macs []string, label string) (serial, state string)
 }
 
 // MergeClients joins accounts, unregistered devices and the router's tables.
@@ -829,7 +844,7 @@ type ClientInput struct {
 func MergeClients(in ClientInput) []Client {
 	leaseByMAC := map[string]LiveLease{}
 	leaseByIP := map[string]LiveLease{}
-	// groups groups leases by the label MAC in their "atadevice<MAC>" host-name (see macset.go):
+	// groups groups leases by the label MAC in their ONU host-name (see macset.go):
 	// one ONU presents several MACs and a lease that appears later under the same host-name joins
 	// its group with no code change.
 	groups := groupLeases(in.Tables.Leases)
@@ -880,16 +895,16 @@ func MergeClients(in ClientInput) []Client {
 			c.LeaseStatus = "none"
 		}
 		l, hasLease := leaseByMAC[mac]
-		// The ONU's MACSet: the group of leases (shared atadevice<label-MAC> host-name) that any MAC
+		// The ONU's MACSet: the group of leases (sharing one label MAC in their host-name) that any MAC
 		// the account is anchored by resolves to. The anchors are the account's own MAC plus the MACs
 		// of the equipment linked to its ONU by serial (a.AnchorMACs). The set only answers "which
 		// subscriber owns this lease"; it never decides which ONU (serial) the account has. An exact
-		// lease that carries no atadevice host-name stays a plain exact-MAC match.
+		// lease that carries no ONU label host-name stays a plain exact-MAC match.
 		anchors := anchorMACs(mac, a.AnchorMACs)
 		var group []LiveLease
 		// Precedence: the serial link is authoritative. An account whose ONU is linked by serial owns exactly
 		// the host-name group(s) that linked equipment presents; its own (possibly stale or typed) MAC does not
-		// pull in another group, and an exact-MAC lease with no atadevice host-name does not hide the linked
+		// pull in another group, and an exact-MAC lease with no label host-name does not hide the linked
 		// group. The MAC/host-name heuristic below is only the fallback when there is no serial link, or when the
 		// linked equipment presents no lease group yet.
 		serialWins := false
@@ -933,6 +948,7 @@ func MergeClients(in ClientInput) []Client {
 		}
 		if hasLease {
 			c.HostName = l.Host
+			c.LabelMAC = hostNameMAC(l.Host)
 			if l.IP != "" {
 				c.IP = l.IP
 			}
@@ -966,11 +982,17 @@ func MergeClients(in ClientInput) []Client {
 			s := a.LastSeen.UTC().Format(time.RFC3339)
 			c.LastSeen = &s
 		}
+		serial := a.Serial
+		if serial == "" && in.SerialOf != nil && (a.EquipmentID != "" || c.LabelMAC != "" || len(set.MACs) > 0) {
+			serial, c.TR069State = in.SerialOf(a.EquipmentID, set.MACs, c.LabelMAC)
+		}
+		c.setIdentity(serial, c.LabelMAC, a.EquipmentID != "" || c.LabelMAC != "")
 		out = append(out, c)
 	}
 	sort.SliceStable(out, func(i, j int) bool { return naturalLess(out[i].Flat, out[j].Flat) })
 
 	var devs []Client
+	var metas []devMeta
 	addDev := func(d ClientDevice) {
 		mac, _ := store.CanonMAC(d.MAC)
 		if mac == "" || macs[mac] {
@@ -1004,7 +1026,13 @@ func MergeClients(in ClientInput) []Client {
 			s := d.LastSeen.UTC().Format(time.RFC3339)
 			c.LastSeen = &s
 		}
+		label := hostNameMAC(c.HostName)
+		c.LabelMAC = label
+		onu := label != "" || cl.Class == billing.ClassONU || cl.Class == billing.ClassONUMgmt ||
+			strings.Contains(strings.ToLower(c.Vendor), "v-sol")
+		c.onu = onu
 		devs = append(devs, c)
+		metas = append(metas, devMeta{label: label, onu: onu, rank: hostLeaseRank(leaseByMAC[mac])})
 	}
 	for _, d := range in.Devices {
 		addDev(d)
@@ -1024,13 +1052,124 @@ func MergeClients(in ClientInput) []Client {
 			addDev(ClientDevice{MAC: l.MAC, IP: l.IP, HostName: l.Host})
 		}
 	}
+	devs = collapseONUs(devs, metas)
+	for i := range devs {
+		c := &devs[i]
+		if !c.onu {
+			continue
+		}
+		serial := ""
+		if in.SerialOf != nil {
+			macs := c.MACSet
+			if len(macs) == 0 {
+				macs = []string{c.MAC}
+			}
+			serial, c.TR069State = in.SerialOf(c.EquipmentID, macs, c.LabelMAC)
+		}
+		c.setIdentity(serial, c.LabelMAC, true)
+	}
 	sort.SliceStable(devs, func(i, j int) bool {
 		if devs[i].Online != devs[j].Online {
 			return devs[i].Online
 		}
 		return devs[i].MAC < devs[j].MAC
 	})
-	return append(out, devs...)
+	out = append(out, devs...)
+	for i := range out {
+		out[i].HostName = billing.DisplayHostName(out[i].HostName) // an ONU's own host-name is never surfaced
+	}
+	return out
+}
+
+// devMeta is what collapseONUs needs about one unregistered row.
+type devMeta struct {
+	label string // the ONU's label MAC from its host-name ("" = none)
+	onu   bool   // looks like an ONU: a label host-name, a register ONU, or a V-SOL OUI
+	rank  int    // hostLeaseRank of its lease: the customer-server lease outranks the mgmt one
+}
+
+// setIdentity makes the TR-069 serial the row's identifier. Without a serial an ONU-looking row (onu) shows its label
+// MAC (else its own MAC) and reads "awaiting TR-069"; any other device has no ONU identifier.
+func (c *Client) setIdentity(serial, label string, onu bool) {
+	switch {
+	case serial != "":
+		c.Serial, c.Identifier, c.AwaitingTR069 = serial, serial, false
+		if c.TR069State == "" {
+			c.TR069State = "known"
+		}
+	case onu:
+		c.Identifier = firstNonEmpty(label, c.MAC)
+		c.AwaitingTR069 = c.TR069State != "ambiguous"
+		if c.TR069State == "" {
+			c.TR069State = "awaiting"
+		}
+	}
+}
+
+// collapseONUs folds the rows of one ONU into one. Rows join when they share the label MAC from their host-name, or
+// (the serial-less fallback, display only) when both look like ONUs and their MACs are MAC-near (see billing.GroupONUs: same
+// OUI, last 24 bits within 8: V-SOL label, WAN +1, TR-069 mgmt +2) and they do not carry two different labels. The row
+// of the best lease leads; the others' MACs and IPs go to GroupMACs / GroupIPs and MACSet. This only reshapes the list:
+// it never moves a lease to a subscriber (that is MergeClients' account half).
+func collapseONUs(devs []Client, metas []devMeta) []Client {
+	if len(devs) < 2 {
+		return devs
+	}
+	keys := make([]billing.ONUKey, len(devs))
+	for i := range devs {
+		keys[i] = billing.ONUKey{MAC: devs[i].MAC, Label: metas[i].label, ONU: metas[i].onu}
+	}
+	groups := billing.GroupONUs(keys)
+	out := make([]Client, 0, len(groups))
+	for _, m := range groups {
+		best := m[0]
+		for _, k := range m[1:] {
+			a, b := devs[k], devs[best]
+			if metas[k].rank != metas[best].rank {
+				if metas[k].rank > metas[best].rank {
+					best = k
+				}
+			} else if a.Online != b.Online {
+				if a.Online {
+					best = k
+				}
+			} else if a.MAC < b.MAC {
+				best = k
+			}
+		}
+		c := devs[best]
+		if len(m) > 1 {
+			var macs []string
+			for _, k := range m {
+				d := devs[k]
+				macs = append(macs, d.MAC)
+				if k == best {
+					continue
+				}
+				c.GroupMACs = append(c.GroupMACs, d.MAC)
+				if d.IP != "" && d.IP != c.IP {
+					c.GroupIPs = append(c.GroupIPs, d.IP)
+				}
+				c.Online = c.Online || d.Online
+				c.onu = c.onu || d.onu
+				c.Port = firstNonEmpty(c.Port, d.Port)
+				c.LabelMAC = firstNonEmpty(c.LabelMAC, d.LabelMAC)
+				c.HostName = firstNonEmpty(c.HostName, d.HostName)
+				if c.Equipment == "" && d.Equipment != "" {
+					c.Equipment, c.EquipmentID, c.NotCreatable = d.Equipment, d.EquipmentID, d.NotCreatable
+				}
+				if d.LastSeen != nil && (c.LastSeen == nil || *d.LastSeen > *c.LastSeen) {
+					c.LastSeen = d.LastSeen
+				}
+			}
+			sort.Strings(macs)
+			sort.Strings(c.GroupMACs)
+			sort.Strings(c.GroupIPs)
+			c.MACSet = macs
+		}
+		out = append(out, c)
+	}
+	return out
 }
 
 // groupLists returns the MACs and IPs of an ONU group's leases other than the primary one, sorted.
@@ -1072,21 +1211,9 @@ func hostLeaseRank(l LiveLease) int {
 	return r
 }
 
-// hostNameMAC extracts the MAC from a DHCP host-name of the form
-// "atadevice<MAC>" (case-insensitive prefix), canonicalised; "" when the name
-// is not of that form or carries no valid MAC.
-func hostNameMAC(host string) string {
-	h := strings.TrimSpace(host)
-	const prefix = "atadevice"
-	if len(h) <= len(prefix) || !strings.EqualFold(h[:len(prefix)], prefix) {
-		return ""
-	}
-	mac, ok := store.CanonMAC(h[len(prefix):])
-	if !ok {
-		return ""
-	}
-	return mac
-}
+// hostNameMAC is the label MAC an ONU embeds in its DHCP host-name, canonicalised; "" for any other name. Internal
+// parsing only (billing.ONULabelMAC): it keys the data-plane lease group and is never displayed.
+func hostNameMAC(host string) string { return billing.ONULabelMAC(host) }
 
 // normOpt82 canonicalises a DHCP Option 82 sub-option value for comparison:
 // trimmed and lower-cased. RouterOS reports these as hex (e.g. "000000000111");
@@ -1245,7 +1372,7 @@ func macQueryRe(q string) bool {
 }
 
 func clientMatches(c Client, q, hexQ string) bool {
-	for _, f := range []string{c.Tenant, c.Flat, c.Code, c.IP, c.MAC, c.Vendor, c.HostName} {
+	for _, f := range []string{c.Tenant, c.Flat, c.Code, c.IP, c.MAC, c.Vendor, c.HostName, c.Serial, c.Identifier, c.LabelMAC} {
 		if f != "" && strings.Contains(strings.ToLower(f), q) {
 			return true
 		}

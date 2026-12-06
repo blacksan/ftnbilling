@@ -312,7 +312,9 @@ func (s *Service) PendingRegistrations(has func(siteID string) bool) []Registrat
 func registrationCandidates(devs []UnregDevice, r store.Registration) ([]RegCandidate, string) {
 	out := make([]RegCandidate, 0, len(devs))
 	for _, d := range devs {
-		out = append(out, RegCandidate{UnregDevice: d, NameMatch: deviceNameMatches(r.DeviceName, d.HostName)})
+		c := RegCandidate{UnregDevice: d, NameMatch: deviceNameMatches(r.DeviceName, d.HostName)}
+		c.HostName = DisplayHostName(c.HostName) // matched on the real name above; an ONU's own name is never shown
+		out = append(out, c)
 	}
 	gap := func(c RegCandidate) time.Duration {
 		g := c.FirstSeen.Sub(r.CreatedAt)

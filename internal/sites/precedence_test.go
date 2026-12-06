@@ -32,8 +32,8 @@ func TestSerialLinkBeatsStaleAccountMAC(t *testing.T) {
 	acct := ClientAccount{ID: "a1", Flat: "1", MAC: labelB, EquipmentID: "e1", AnchorMACs: []string{labelA}}
 	all := MergeClients(ClientInput{Now: now, Tables: LiveTables{Leases: leases}, Accounts: []ClientAccount{acct}})
 	c := flatOf(t, all, "a1")
-	if c.IP != "10.5.50.10" || c.HostName != "atadevice"+labelA {
-		t.Fatalf("serial link must win: ip=%q host=%q", c.IP, c.HostName)
+	if c.IP != "10.5.50.10" || c.LabelMAC != labelA || c.HostName != "" {
+		t.Fatalf("serial link must win: ip=%q label=%q host=%q (the ONU's own host-name is never surfaced)", c.IP, c.LabelMAC, c.HostName)
 	}
 	set := MACSet{MACs: c.MACSet}
 	if !set.Has(labelA) || !set.Has(svcA) || set.Has(labelB) || set.Has(svcB) {

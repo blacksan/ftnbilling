@@ -388,11 +388,11 @@ func (s *Server) settingsEquipmentFind(w http.ResponseWriter, r *http.Request) {
 						if f, ok := rows[l.Address]; ok {
 							f.Source += " + DHCP lease"
 							if f.Host == "" {
-								f.Host = l.HostName
+								f.Host = billing.DisplayHostName(l.HostName)
 							}
 							continue
 						}
-						rows[l.Address] = &found{Site: st.Name, IP: l.Address, Host: l.HostName, State: l.Status, Source: "DHCP lease"}
+						rows[l.Address] = &found{Site: st.Name, IP: l.Address, Host: billing.DisplayHostName(l.HostName), State: l.Status, Source: "DHCP lease"}
 					}
 				}
 			}
