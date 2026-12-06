@@ -390,8 +390,7 @@
    "POST /admin/accounts/create [data-ajax=customer] _csrf:hidden, activate:checkbox value=1, apartment_id:select required= options=|\u003cid\u003e, equipment_id:select required= options=|\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, phone:text, site:select options=|\u003cid\u003e, tenant:text, unit:text required=",
    "POST /admin/routers/auto-fixes [] _csrf:hidden, id:hidden value=\u003cid\u003e, paused:hidden value=1, until:datetime-local",
    "POST /admin/routers/create [data-ajax=router] _csrf:hidden, apartment:checkbox value=\u003cid\u003e, customerports:text, fup:text, lanports:text, lansubnet:text, name:text required= maxlength=60, olt:text, oltcap:text, pppoepass:password, pppoeuser:text, subnet:text, support:text, vlan:number min=0 max=4094, wan:text, wanaddr:text, wancap:text, wandns:text, wangw:text, wanmode:select options=dhcp|static|pppoe",
-   "POST /admin/routers/join [] _csrf:hidden, id:hidden value=\u003cid\u003e",
-   "POST /admin/routers/setup/reset [data-reset-router=] _csrf:hidden, confirm_name:text required=, id:hidden value=\u003cid\u003e"
+   "POST /admin/routers/join [] _csrf:hidden, id:hidden value=\u003cid\u003e"
   ],
   "security": [
    "status 200",

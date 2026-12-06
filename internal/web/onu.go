@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"ispbill/internal/acs"
 	"ispbill/internal/billing"
@@ -113,7 +114,7 @@ func (s *Server) settingsONURotate(w http.ResponseWriter, r *http.Request) {
 
 // ---- router tab and the global list ----
 
-func (s *Server) onuTabData(data map[string]any, st store.Site) {
+func (s *Server) onuTabData(ctx context.Context, data map[string]any, st store.Site) {
 	data["ONUOn"] = s.acs != nil
 	if s.acs == nil {
 		return
@@ -124,10 +125,18 @@ func (s *Server) onuTabData(data map[string]any, st store.Site) {
 	data["AddBack"] = "/admin/equipment?tab=onu"
 	data["ONUVLAN"] = st.MgmtVLANOrDefault()
 	data["ONUDefault"] = store.DefaultONUMgmtVLAN
+	data["ONUSet"] = false
 	if st.ONUMgmtN > 0 {
+		data["ONUSet"] = true
 		data["ONUSubnet"], data["ONUGateway"] = st.MgmtSubnet(), st.MgmtGateway()
 		if plan, err := s.mgr.ONUPlan(st); err == nil {
-			data["ONUSnippet"] = plan.Snippet(sites.ONUMgmtParent(s.mgr.Effective(st)))
+			// The script is for a router that does not have the network yet (one built before the feature, or
+			// after a VLAN change). The store does not record how a router was built, so ask the router's own check:
+			// the script is left out only when that check says the network is in place. Any other answer (not
+			// read, unknown, missing parts) keeps it: an "ok" needs the router's tables to have been read.
+			if !s.onuMgmtInPlace(ctx, st.ID) {
+				data["ONUSnippet"] = plan.Snippet(sites.ONUMgmtParent(s.mgr.Effective(st)))
+			}
 		} else {
 			data["ONUPlanErr"] = err.Error()
 		}
@@ -148,6 +157,23 @@ func (s *Server) onuTabData(data map[string]any, st store.Site) {
 	})
 	sortAccountsByUnit(open)
 	data["FreeAccounts"] = open
+}
+
+// onuMgmtInPlace says whether the router's own checklist found the ONU management network in place. The page waits
+// for the router at most 4 seconds: the checklist is cached (and the Setup tab warms it), a pass already running is
+// joined rather than repeated, and a router that did not answer is not waited for again for a while. Whatever it
+// cannot learn in time counts as "not in place".
+func (s *Server) onuMgmtInPlace(ctx context.Context, siteID string) bool {
+	c, ok := s.mgr.ChecksWithin(ctx, siteID, 4*time.Second)
+	if !ok {
+		return false
+	}
+	for _, it := range c.Items {
+		if it.ID == sites.CheckONUMgmt {
+			return it.Status == sites.StatusOK
+		}
+	}
+	return false
 }
 
 func sortAccountsByUnit(a []store.Account) {

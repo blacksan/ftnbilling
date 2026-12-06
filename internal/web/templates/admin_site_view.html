@@ -36,34 +36,40 @@
 {{with .Data.Avail}}{{template "availpanel" .}}{{end}}
 
 {{else if eq $tab "setup"}}
+{{/* read first: progress as one row of ticks, then short cards. The join line, the pause and the full list of
+     checks sit behind a button or a disclosure; Reset router is on the Danger tab. */}}
 <div data-setup="{{$s.ID}}" data-name="{{$s.Name}}"{{if eq .Role "owner"}} data-owner{{end}} class="stack-col">
-{{with .Data.SetupView}}<section class="panel"><div class="panel-h"><h2>Set-up progress</h2><span class="pill {{if eq .State "ready"}}live{{else}}waiting{{end}}" data-setup-state>{{label (setupState .State)}}</span></div>
-<div data-setup-view aria-live="polite">{{template "setup_steps" .}}</div></section>{{end}}
-<section class="panel"><div class="panel-h"><h2>Set up the router</h2></div>
-{{if .Data.Cmd}}<p>Paste this line in the router terminal (WinBox, New Terminal). One use, expires in {{.Data.TTL}} minutes. The router builds itself.</p>
-<p class="note bad" data-ports-notice><strong>{{.Data.PortsNotice}}</strong></p><p>{{.Data.PasteHint}}</p>
+{{with .Data.SetupView}}<section class="panel rc" aria-labelledby="su-prog-h"><header class="ch">{{template "chic" "pulse"}}<h2 id="su-prog-h">Set-up progress</h2><span class="pill {{if eq .State "ready"}}live{{else}}waiting{{end}}" data-setup-state>{{label (setupState .State)}}</span></header>
+<div class="sprog" data-setup-view aria-live="polite">{{template "setup_steps" .}}</div></section>{{end}}
+<div class="deck">
+<section class="panel rc" aria-labelledby="su-join-h"><header class="ch">{{template "chic" "sites"}}<h2 id="su-join-h">Set up the router</h2>{{if or .Data.Cmd .CanWrite}}<a class="btn ghost sm" href="#d-join" data-open="d-join" aria-haspopup="dialog"{{if .Data.Cmd}} data-autoopen="d-join"{{end}}>{{if .Data.Cmd}}Show the line{{else if .Data.Status.Joined}}Make a new line{{else}}Make the line{{end}}</a>{{end}}</header>
+<p class="muted rc-note">{{if .Data.Cmd}}A one-use line was made. It is shown now, in the box that opened; it expires {{eat .Data.CmdExpires}}.{{else}}A one-use line you paste in the router's terminal. It erases and rebuilds the router.{{end}}</p></section>
+<section class="panel rc" aria-labelledby="su-fix-h"><header class="ch">{{template "chic" "check"}}<h2 id="su-fix-h">Automatic fixes</h2>{{if eq .Role "owner"}}<a class="ibtn sm" href="#d-autofix" data-open="d-autofix" aria-haspopup="dialog" aria-label="Pause or resume automatic fixes" title="Edit">{{template "si" "pencil"}}</a>{{end}}</header>
+<dl class="kv"><div><dt>Automatic fixes</dt><dd><span class="pill {{if .Data.Pause.Paused}}paused{{else}}online{{end}}" data-autofix-state>{{if .Data.Pause.Paused}}Paused{{if .Data.Pause.Until}} until {{eat .Data.Pause.Until}}{{end}}{{else}}On{{end}}</span></dd></div></dl></section>
+{{with .Data.JoinReport}}<section class="panel rc" aria-labelledby="su-rep-h"><header class="ch">{{template "chic" "clock"}}<h2 id="su-rep-h">Last join report</h2></header>
+<dl class="kv"><div><dt>{{eat .At}}{{if .ROS}} &middot; RouterOS {{.ROS}}{{end}}</dt><dd><span class="pill {{if .OK}}active{{else}}expired{{end}}">{{if .OK}}Passed{{else}}Needs a look{{end}}</span></dd></div></dl>
+{{if .Lines}}<details class="more-rep"><summary>Show the report</summary><pre class="rep">{{range .Lines}}{{.}}
+{{end}}</pre></details>{{end}}</section>{{end}}
+</div>
+<section class="panel rc" aria-labelledby="su-chk-h"><header class="ch">{{template "chic" "record"}}<h2 id="su-chk-h">Checks</h2><button type="button" class="ghost sm" data-recheck>Check again</button></header>
+<p class="muted" data-checks-sum aria-live="polite"></p><ul class="checks" data-checks><li class="ph">Reading the router.</li></ul>
+<details class="allchecks" data-checks-all hidden><summary>Show all checks</summary><ul class="checks" data-checks-list></ul></details></section>
+{{if eq .Role "owner"}}<p class="muted rc-note">To start over, use Reset router on the <a href="/admin/routers/view?id={{$s.ID}}&amp;tab=danger">Danger tab</a>.</p>{{end}}
+{{if or .Data.Cmd .CanWrite}}<dialog class="modal dlg" id="d-join" aria-labelledby="d-join-t"{{if .Data.Cmd}} data-now{{end}}><div class="mcard">
+{{if .Data.Cmd}}{{template "dlg_head" (dict "ID" "d-join" "T" "Paste this line on the router" "S" (printf "In WinBox, New Terminal. One use, expires in %v minutes. The router builds itself." .Data.TTL))}}
+<p class="note bad" data-ports-notice><strong>{{.Data.PortsNotice}}</strong></p><p class="muted">{{.Data.PasteHint}}</p>
 <div class="cmdbox"><textarea id="joincmd" readonly rows="3" aria-label="Bootstrap line">{{.Data.Cmd}}</textarea><button type="button" class="btn" data-copy-from="#joincmd">Copy line</button></div>
 <details><summary>If the line fails with a certificate error</summary><p class="muted">Usually a wrong router clock. Fix the clock first, or use this line without the certificate check.</p>
 <div class="cmdbox"><textarea id="joincmd2" readonly rows="3" aria-label="Bootstrap line without certificate check">{{.Data.CmdNoCheck}}</textarea><button type="button" class="btn ghost" data-copy-from="#joincmd2">Copy line</button></div></details>
 <p class="muted">Shown only now. Expires {{eat .Data.CmdExpires}}. Do not paste it into chat.</p>
-<form method="post" action="/admin/routers/join/revoke" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}"><button class="ghost">Cancel this line</button></form>
-{{else}}{{if and .Data.Insecure (not .Data.AllowInsecure)}}<p class="note bad">PUBLIC_BASE_URL must start with https:// before a line can be made.</p>{{end}}
-<p class="muted">Needs RouterOS 7 and a correct clock. The line erases and rebuilds the router: use a new one, or one you mean to rebuild. If it asks for the reset button (fetch off in device mode), press it and paste the line again.</p>
+<form method="post" action="/admin/routers/join/revoke" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}"><div class="dfoot"><a class="btn ghost" href="#main" data-close>Close</a><button class="ghost">Cancel this line</button></div></form>
+{{else}}{{template "dlg_head" (dict "ID" "d-join" "T" "Set up the router" "S" "Needs RouterOS 7 and a correct clock. The line erases and rebuilds the router: use a new one, or one you mean to rebuild. If it asks for the reset button (fetch off in device mode), press it and paste the line again.")}}
+{{if and .Data.Insecure (not .Data.AllowInsecure)}}<p class="note bad">PUBLIC_BASE_URL must start with https:// before a line can be made.</p>{{end}}
 <p class="note bad" data-ports-notice><strong>{{.Data.PortsNotice}}</strong></p><p class="muted">{{.Data.PasteHint}}</p>
-{{if .CanWrite}}<form method="post" action="/admin/routers/join" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}"><button>{{if .Data.Status.Joined}}Make a new line (rebuilds the router){{else}}Make the line{{end}}</button></form>{{end}}{{end}}</section>
-<section class="panel"><div class="panel-h"><h2>Automatic fixes</h2><span class="pill {{if .Data.Pause.Paused}}paused{{else}}online{{end}}" data-autofix-state>{{if .Data.Pause.Paused}}Paused{{if .Data.Pause.Until}} until {{eat .Data.Pause.Until}}{{end}}{{else}}On{{end}}</span></div>
-<p class="muted">The server fixes safe problems itself and keeps customer DNS, DHCP and traffic reporting on. Pause while you change one on purpose (saved customer ports are still applied).</p>
-{{if eq .Role "owner"}}<form method="post" action="/admin/routers/auto-fixes" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}">
-{{if .Data.Pause.Paused}}<input type="hidden" name="paused" value="0"><button class="ghost">Resume automatic fixes</button>{{else}}<input type="hidden" name="paused" value="1"><label class="field">Until (optional)<input type="datetime-local" name="until"></label><button class="ghost">Pause automatic fixes</button>{{end}}</form>{{end}}</section>
-<section class="panel"><div class="panel-h"><h2>Checks</h2><button type="button" class="ghost sm" data-recheck>Check again</button></div>
-<p class="muted" data-checks-sum aria-live="polite"></p><ul class="checks" data-checks><li class="ph">Reading the router.</li></ul></section>
-{{with .Data.JoinReport}}<section class="panel"><div class="panel-h"><h2>Last join report</h2><span class="pill {{if .OK}}active{{else}}expired{{end}}">{{if .OK}}Passed{{else}}Needs a look{{end}}</span></div>
-<p class="muted">{{eat .At}}{{if .ROS}} &middot; RouterOS {{.ROS}}{{end}}</p><pre class="rep">{{range .Lines}}{{.}}
-{{end}}</pre></section>{{end}}
-{{if eq .Role "owner"}}<section class="panel danger"><div class="panel-h"><h2 class="bad">Reset router</h2></div>
-<p class="muted">Forgets the tunnel key, API password and join state, and re-queues every house for the next setup. Accounts are kept; the router is untouched (a new line erases and rebuilds it). Type the router name to confirm.</p>
-<form method="post" action="/admin/routers/setup/reset" class="f" data-reset-router><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}">
-<input name="confirm_name" placeholder="{{$s.Name}}" required autocomplete="off" aria-label="Type the router name to reset it"><button class="ghost">Reset router</button></form></section>{{end}}
+<form method="post" action="/admin/routers/join" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}">{{template "dlg_foot" (dict "B" (cond .Data.Status.Joined "Make a new line (rebuilds the router)" "Make the line"))}}</form>{{end}}</div></dialog>{{end}}
+{{if eq .Role "owner"}}<dialog class="modal dlg" id="d-autofix" aria-labelledby="d-autofix-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-autofix" "T" "Automatic fixes" "S" "The server fixes safe problems itself and keeps customer DNS, DHCP and traffic reporting on. Pause while you change one on purpose (saved customer ports are still applied).")}}
+<form method="post" action="/admin/routers/auto-fixes" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}">
+{{if .Data.Pause.Paused}}<input type="hidden" name="paused" value="0">{{template "dlg_foot" (dict "B" "Resume automatic fixes")}}{{else}}<input type="hidden" name="paused" value="1"><label class="field">Until (optional)<input type="datetime-local" name="until"></label>{{template "dlg_foot" (dict "B" "Pause automatic fixes")}}{{end}}</form></div></dialog>{{end}}
 </div>
 
 {{else if eq $tab "equipment"}}{{template "rt_equipment" .}}

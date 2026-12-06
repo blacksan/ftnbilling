@@ -353,7 +353,7 @@ func (s *Server) siteView(w http.ResponseWriter, r *http.Request, st store.Site,
 	p.Data["State"] = states[st.ID]
 	s.routerTabData(r.Context(), p.Data, st, status, tab, strings.TrimSpace(r.URL.Query().Get("q")))
 	if tab == "onus" {
-		s.onuTabData(p.Data, st)
+		s.onuTabData(r.Context(), p.Data, st)
 	}
 	if tab == "equipment" {
 		s.routerEquipmentData(p.Data, st.ID)

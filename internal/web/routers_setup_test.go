@@ -63,10 +63,18 @@ func TestRouterSetupTabStepsLineAndReset(t *testing.T) {
 			t.Errorf("setup tab lacks the step %s", key)
 		}
 	}
-	for _, want := range []string{"data-setup-view", "data-reset-router", `name="confirm_name"`} {
-		if !strings.Contains(h, want) {
-			t.Errorf("setup tab lacks %q", want)
-		}
+	if !strings.Contains(h, "data-setup-view") {
+		t.Error("setup tab lacks the progress view")
+	}
+	// Reset router lives on the Danger tab, with its typed-name form; Setup keeps only a pointer to it.
+	if strings.Contains(h, "data-reset-router") || strings.Contains(h, `name="confirm_name"`) || strings.Contains(h, "/admin/routers/setup/reset") {
+		t.Error("the setup tab still carries the reset form")
+	}
+	if !strings.Contains(h, "tab=danger") {
+		t.Error("the setup tab does not point to the Danger tab")
+	}
+	if d := m.adminGet(t, "/admin/routers/view?id="+site+"&tab=danger"); !strings.Contains(d, `action="/admin/routers/setup/reset"`) || !strings.Contains(d, "data-reset-router") || !strings.Contains(d, `name="confirm_name" placeholder="Alpha Court" required`) {
+		t.Error("the Danger tab lacks the typed-name reset form")
 	}
 	// Making the line shows it once with a copy button; it is the only command.
 	resp := m.admin("POST", "/admin/routers/join", url.Values{"id": {site}})
