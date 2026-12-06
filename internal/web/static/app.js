@@ -842,6 +842,8 @@
       if (s.fail) parts.push(s.fail + " to fix");
       if (s.warn) parts.push(s.warn + " to look at");
       if (unk) parts.push(unk + " not read yet");
+      var inf = items.filter(function (it) { return it.status === "info"; }).length; // the server's summary leaves these out; they are in "Show all checks"
+      if (inf) parts.push(inf + " for information");
       sum.textContent = parts.join(" \u00b7 ") + (j.router && j.router.reachable === false ? ". The router is not reachable right now." : "");
       need.forEach(function (it) { list.appendChild(checkRow(it)); });
       if (allList) { items.forEach(function (it) { allList.appendChild(checkRow(it)); }); allBox.hidden = false; $("summary", allBox).textContent = "Show all checks (" + items.length + ")"; }

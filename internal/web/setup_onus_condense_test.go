@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"ispbill/internal/routeros"
 	"ispbill/internal/sites"
@@ -226,6 +227,30 @@ func TestONUsTabKeepsTheScriptWhenTheRouterCannotBeRead(t *testing.T) {
 		tab := a.adminGet(t, "/admin/routers/view?id="+a.site+"&tab=onus")
 		if !strings.Contains(tab, `id="d-onu-script"`) || !strings.Contains(tab, `id="d-onu-vlan"`) || !strings.Contains(tab, "SN2") {
 			t.Fatalf("view %d: the tab lost the script, the VLAN form or the ONU list when the router failed", i)
+		}
+	}
+}
+
+// The last join report is one row (when, RouterOS version, verdict) and its lines are still on the page, behind
+// "Show the report".
+func TestSetupTabLastJoinReportKeepsItsLines(t *testing.T) {
+	m, site, _ := uiRig(t)
+	if err := m.st.Update(func(d *store.Data) error {
+		d.Settings[sites.JoinReportKey(site)] = store.Setting{Key: sites.JoinReportKey(site),
+			Value: "at=2026-11-18T09:00:00Z ok=false ros=7.25.1\n5 DHCP: failure: already have such name\n6 NTP: failure: no server", UpdatedAt: time.Now()}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h := m.adminGet(t, "/admin/routers/view?id="+site+"&tab=setup")
+	i := strings.Index(h, "Last join report")
+	if i < 0 {
+		t.Fatal("no last join report")
+	}
+	sec := h[i:]
+	for _, want := range []string{"RouterOS 7.25.1", "Needs a look", "Show the report", "5 DHCP: failure: already have such name", "6 NTP: failure: no server"} {
+		if !strings.Contains(sec, want) {
+			t.Errorf("the join report lacks %q", want)
 		}
 	}
 }
