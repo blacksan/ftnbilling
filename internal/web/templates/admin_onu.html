@@ -44,7 +44,7 @@
 {{if .Data.ONUPlanErr}}<div class="flash bad">{{.Data.ONUPlanErr}}</div>{{end}}
 <dl class="kv"><div><dt>Subnet</dt><dd class="mono">{{.Data.ONUSubnet}}</dd></div><div><dt>Router address</dt><dd class="mono">{{.Data.ONUGateway}}</dd></div><div><dt>VLAN</dt><dd>{{.Data.ONUVLAN}}</dd></div></dl></section>
 {{if .Data.ONUSnippet}}<section class="panel rc" aria-labelledby="onu-old-h"><header class="ch">{{template "chic" "devices"}}<h2 id="onu-old-h">Routers built before this feature</h2><a class="btn ghost sm" href="#d-onu-script" data-open="d-onu-script" aria-haspopup="dialog">Show the script</a></header>
-<p class="muted rc-note">This router does not have the management network yet. Paste the script once in its terminal.</p></section>{{end}}
+<p class="muted rc-note">The router has not confirmed the management network (it may predate this feature, or could not be read just now). If it is missing, paste the script once in its terminal.</p></section>{{end}}
 {{else}}<section class="panel rc" aria-labelledby="onu-mg-h"><header class="ch">{{template "chic" "network"}}<h2 id="onu-mg-h">Management network</h2>{{if .CanWrite}}<a class="btn ghost sm" href="#d-onu-vlan" data-open="d-onu-vlan" aria-haspopup="dialog">Set up</a>{{end}}</header>
 <p class="muted rc-note">This router has no management network yet.</p></section>{{end}}
 </div>

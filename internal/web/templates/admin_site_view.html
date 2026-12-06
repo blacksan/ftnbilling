@@ -62,7 +62,7 @@
 <section class="panel rc" aria-labelledby="su-chk-h"><header class="ch">{{template "chic" "record"}}<h2 id="su-chk-h">Checks</h2><button type="button" class="ghost sm" data-recheck>Check again</button></header>
 <p class="muted" data-checks-sum aria-live="polite"></p><ul class="checks" data-checks><li class="ph">Reading the router.</li></ul>
 <details class="allchecks" data-checks-all hidden><summary>Show all checks</summary><ul class="checks" data-checks-list></ul></details></section>
-<p class="muted rc-note">To start over, use Reset router on the <a href="/admin/routers/view?id={{$s.ID}}&amp;tab=danger">Danger tab</a>.</p>
+{{if eq .Role "owner"}}<p class="muted rc-note">To start over, use Reset router on the <a href="/admin/routers/view?id={{$s.ID}}&amp;tab=danger">Danger tab</a>.</p>{{end}}
 {{if or .Data.Cmd .CanWrite}}<dialog class="modal dlg" id="d-join" aria-labelledby="d-join-t"{{if .Data.Cmd}} data-now{{end}}><div class="mcard">
 {{if .Data.Cmd}}{{template "dlg_head" (dict "ID" "d-join" "T" "Paste this line on the router" "S" (printf "In WinBox, New Terminal. One use, expires in %v minutes. The router builds itself." .Data.TTL))}}
 <p class="note bad" data-ports-notice><strong>{{.Data.PortsNotice}}</strong></p><p class="muted">{{.Data.PasteHint}}</p>

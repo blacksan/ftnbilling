@@ -216,7 +216,9 @@ type cachedChecks struct {
 type checksState struct {
 	mu      sync.Mutex
 	cache   map[string]cachedChecks
-	pending map[string]bool // automatic re-checks waiting
+	pending map[string]bool          // automatic re-checks waiting
+	flight  map[string]chan struct{} // a pass started by ChecksWithin and still running
+	hold    map[string]time.Time     // ChecksWithin does not wait for this building's router before this time
 }
 
 func (cs *checksState) get(siteID string, now time.Time) (Checks, bool) {
@@ -235,6 +237,51 @@ func (cs *checksState) put(siteID string, now time.Time, c Checks) {
 		cs.cache = map[string]cachedChecks{}
 	}
 	cs.cache[siteID] = cachedChecks{at: now, c: c}
+}
+
+// join says how a page that wants a pass without waiting for it takes part: the pass already running (started
+// false), a new one (started true, the caller runs it and calls land), or none (nil: the router did not answer
+// lately, so the page does not wait for it again yet).
+func (cs *checksState) join(siteID string, now time.Time) (done chan struct{}, started bool) {
+	cs.mu.Lock()
+	defer cs.mu.Unlock()
+	if until, ok := cs.hold[siteID]; ok && now.Before(until) {
+		return nil, false
+	}
+	if d, ok := cs.flight[siteID]; ok {
+		return d, false
+	}
+	if cs.flight == nil {
+		cs.flight = map[string]chan struct{}{}
+	}
+	d := make(chan struct{})
+	cs.flight[siteID] = d
+	return d, true
+}
+
+func (cs *checksState) land(siteID string, done chan struct{}, holdUntil time.Time) {
+	cs.mu.Lock()
+	if cs.flight[siteID] == done {
+		delete(cs.flight, siteID)
+	}
+	if !holdUntil.IsZero() {
+		cs.holdLocked(siteID, holdUntil)
+	}
+	cs.mu.Unlock()
+	close(done)
+}
+
+func (cs *checksState) holdOff(siteID string, until time.Time) {
+	cs.mu.Lock()
+	defer cs.mu.Unlock()
+	cs.holdLocked(siteID, until)
+}
+
+func (cs *checksState) holdLocked(siteID string, until time.Time) {
+	if cs.hold == nil {
+		cs.hold = map[string]time.Time{}
+	}
+	cs.hold[siteID] = until
 }
 
 func (cs *checksState) drop(siteID string) {
@@ -1640,6 +1687,64 @@ func (m *Manager) Checks(ctx context.Context, siteID string, fresh bool) (Checks
 		return c, err
 	}
 	return m.decorate(siteID, c), nil
+}
+
+// checksPatience is how long ChecksWithin keeps a page from asking again after a router did not answer in time.
+const checksPatience = 30 * time.Second
+
+// ChecksWithin is Checks for a page that must not wait on the router: the cached pass if there is one, else the
+// pass that is running (or one it starts, once for all callers), waited for at most wait. The pass itself runs to
+// the end under the server's own context and budget, never cut to the page's wait, so what it caches is whole.
+// false means no answer in time (or the router did not answer lately, or the site is unknown): the page goes on
+// without it. A router that does not answer is not waited for again for checksPatience.
+func (m *Manager) ChecksWithin(ctx context.Context, siteID string, wait time.Duration) (Checks, bool) {
+	var site store.Site
+	var ok bool
+	m.st.View(func(d *store.Data) { site, ok = d.Sites[siteID] })
+	if !ok || site.Removed {
+		return Checks{}, false
+	}
+	now := m.now()
+	if c, hit := m.chk.get(siteID, now); hit {
+		return m.decorate(siteID, c), true
+	}
+	done, started := m.chk.join(siteID, now)
+	if done == nil {
+		return Checks{}, false
+	}
+	if started {
+		m.mu.RLock()
+		base := m.ctx
+		m.mu.RUnlock()
+		if base == nil {
+			base = context.Background()
+		}
+		go func() {
+			var hold time.Time
+			defer func() { m.chk.land(siteID, done, hold) }()
+			c := m.runChecks(base, site)
+			if c.Router.Reachable {
+				m.chk.put(siteID, now, c)
+			} else {
+				hold = m.now().Add(checksPatience)
+			}
+			if c.Slow {
+				m.scheduleRecheck(siteID, 1)
+			}
+		}()
+	}
+	t := time.NewTimer(wait)
+	defer t.Stop()
+	select {
+	case <-done:
+		if c, hit := m.chk.get(siteID, m.now()); hit {
+			return m.decorate(siteID, c), true
+		}
+	case <-t.C:
+		m.chk.holdOff(siteID, m.now().Add(checksPatience))
+	case <-ctx.Done():
+	}
+	return Checks{}, false
 }
 
 func (m *Manager) checksRaw(ctx context.Context, siteID string, fresh bool) (Checks, error) {

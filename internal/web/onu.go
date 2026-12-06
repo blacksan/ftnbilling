@@ -159,13 +159,13 @@ func (s *Server) onuTabData(ctx context.Context, data map[string]any, st store.S
 	data["FreeAccounts"] = open
 }
 
-// onuMgmtInPlace says whether the router's own checklist found the ONU management network in place. It reads the
-// router for at most a few seconds (the checklist is cached for 15 seconds, and the Setup tab warms it).
+// onuMgmtInPlace says whether the router's own checklist found the ONU management network in place. The page waits
+// for the router at most 4 seconds: the checklist is cached (and the Setup tab warms it), a pass already running is
+// joined rather than repeated, and a router that did not answer is not waited for again for a while. Whatever it
+// cannot learn in time counts as "not in place".
 func (s *Server) onuMgmtInPlace(ctx context.Context, siteID string) bool {
-	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
-	defer cancel()
-	c, err := s.mgr.Checks(ctx, siteID, false)
-	if err != nil {
+	c, ok := s.mgr.ChecksWithin(ctx, siteID, 4*time.Second)
+	if !ok {
 		return false
 	}
 	for _, it := range c.Items {

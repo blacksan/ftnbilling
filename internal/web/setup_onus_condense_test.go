@@ -1,6 +1,7 @@
 package web_test
 
 import (
+	"errors"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -87,7 +88,16 @@ func TestSetupTabRoles(t *testing.T) {
 	if !strings.Contains(vh, "data-autofix-state") {
 		t.Error("a viewer cannot read whether automatic fixes are on")
 	}
+	if strings.Contains(vh, "use Reset router on the") {
+		t.Error("a viewer is pointed to a Reset router they do not have")
+	}
 	_, oh := getAs(t, m.app, operator, path)
+	if strings.Contains(oh, "use Reset router on the") {
+		t.Error("an operator is pointed to a Reset router they do not have")
+	}
+	if !strings.Contains(m.adminGet(t, path), `use Reset router on the <a href="/admin/routers/view?id=`+site+`&amp;tab=danger">Danger tab</a>`) {
+		t.Error("the owner is not pointed to the Danger tab")
+	}
 	if !strings.Contains(oh, `action="/admin/routers/join"`) {
 		t.Error("an operator cannot make the line")
 	}
@@ -176,6 +186,7 @@ func TestONUsTabCardsAndDialogs(t *testing.T) {
 func TestONUsTabHidesTheScriptWhenInPlace(t *testing.T) {
 	a := newONUApp(t)
 	a.seedONU(t, "onu2", "SN2", "", "AA:BB:CC:DD:EE:02")
+	a.rt.SeedOne("/system/resource", routeros.Row{"version": "7.25.1 (stable)", "board-name": "RB5009"}) // a router that answers
 	if tab := a.adminGet(t, "/admin/routers/view?id="+a.site+"&tab=onus"); !strings.Contains(tab, `id="d-onu-script"`) {
 		t.Fatal("a router without the network is not offered the script")
 	}
@@ -202,5 +213,19 @@ func TestONUsTabHidesTheScriptWhenInPlace(t *testing.T) {
 	}
 	if !strings.Contains(tab, `id="d-onu-vlan"`) {
 		t.Error("the VLAN form went with it")
+	}
+}
+
+// Only the router's own "ok" hides the script. A router that cannot be read, or says anything else, keeps it, and the
+// tab still renders (and does not wait on the router again at once).
+func TestONUsTabKeepsTheScriptWhenTheRouterCannotBeRead(t *testing.T) {
+	a := newONUApp(t)
+	a.seedONU(t, "onu2", "SN2", "", "AA:BB:CC:DD:EE:02")
+	a.rt.SetFail(errors.New("dial tcp 10.99.0.2:443: connect: connection refused"))
+	for i := 0; i < 2; i++ {
+		tab := a.adminGet(t, "/admin/routers/view?id="+a.site+"&tab=onus")
+		if !strings.Contains(tab, `id="d-onu-script"`) || !strings.Contains(tab, `id="d-onu-vlan"`) || !strings.Contains(tab, "SN2") {
+			t.Fatalf("view %d: the tab lost the script, the VLAN form or the ONU list when the router failed", i)
+		}
 	}
 }
