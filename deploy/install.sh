@@ -64,13 +64,6 @@
 #                the built-in table does not know, by asking api.macvendors.com from
 #                a background worker (only the first three bytes of the MAC leave the
 #                server). MAC_VENDOR_DAILY caps those requests a day (default 500).
-#   WEBFIG_DOMAIN e.g. tech.ftw.co.ke: opens a router's WebFig through this server, from
-#                the router page in the admin (owners only, after a fresh password and
-#                code). Needs its own DNS A record to this VPS (like DOMAIN) and DOMAIN
-#                set. Adds a second Caddy site with its own certificate and makes the
-#                app listen on 127.0.0.1:8082 for it. Unset = off (and an earlier
-#                setting is kept when a later run leaves it out); WEBFIG_DOMAIN=off
-#                switches it off again. ufw is unchanged (443 is already open).
 #   REPO (blacksan/ftnbilling), BRANCH (main), SWAP_MB (1024).
 set -Eeuo pipefail
 
@@ -255,47 +248,6 @@ mgmt_settings() {
   MGMT_SUBNET=$MGMT_NET/${MGMT_SUBNET#*/}
   MGMT_SERVER_IP=$(int2ip_masked "$MGMT_NET" 32 1)
 }
-# webfig_settings: WEBFIG_DOMAIN from the environment, else from the settings file of an
-# earlier install, else off. "off" switches it off. WEBFIG_PORT is the app's loopback port.
-WEBFIG_PORT=8082
-webfig_settings() {
-  local given="${WEBFIG_DOMAIN:-}" main="${DOMAIN:-}" base
-  WEBFIG_DOMAIN="${given:-$(envget WEBFIG_DOMAIN)}"
-  WEBFIG_DOMAIN=$(printf '%s' "$WEBFIG_DOMAIN" | tr '[:upper:]' '[:lower:]')
-  WEBFIG_OFF=0
-  if [ "$WEBFIG_DOMAIN" = off ]; then WEBFIG_DOMAIN=""; WEBFIG_OFF=1; fi
-  [ -n "$WEBFIG_DOMAIN" ] || return 0
-  [[ $WEBFIG_DOMAIN =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]] || die "WEBFIG_DOMAIN must be a host name like tech.example.co.ke, got: $WEBFIG_DOMAIN"
-  if [[ $WEBFIG_DOMAIN =~ ^[0-9.]+$ ]]; then die "WEBFIG_DOMAIN must be a host name, not an IP address: $WEBFIG_DOMAIN"; fi
-  if [ -z "$main" ]; then
-    base=$(envget PUBLIC_BASE_URL)
-    case "$base" in https://*) main=${base#https://}; main=${main%%[/:]*} ;; esac
-  fi
-  [ -n "$main" ] || die "WEBFIG_DOMAIN needs DOMAIN (HTTPS) for the admin itself: run again with DOMAIN=your.domain WEBFIG_DOMAIN=$WEBFIG_DOMAIN"
-  [ "$WEBFIG_DOMAIN" != "$main" ] || die "WEBFIG_DOMAIN must differ from DOMAIN ($main): WebFig needs its own host name, so it never shares cookies with the admin"
-}
-# render_webfig_block: the Caddy site for WEBFIG_DOMAIN (its own certificate); empty when off.
-render_webfig_block() {
-  [ -n "${WEBFIG_DOMAIN:-}" ] || return 0
-  printf '\n# Remote WebFig: a router'"'"'s own web page, reached through this server only. The app checks\n'
-  printf '# the one-time ticket an owner gets after a fresh password and code, and proxies to that one\n'
-  printf '# router over the tunnel. Same rule as above: Caddy is the only proxy in front of it. No gzip\n'
-  printf '# here: compressing can hold back WebFig'"'"'s long requests.\n'
-  printf '# Access log to the journal (journalctl -u caddy): the ticket (?t=) and cookies are removed.\n'
-  printf '# X-Ftn-Proto tells the app the browser'"'"'s protocol (HTTP/1.1, HTTP/2.0 or HTTP/3.0) for its own log.\n'
-  # WEBFIG_LOG picks how the access log is written, for Caddy versions that differ in the filter syntax:
-  # plain (the default: filters directly in "format filter"), fields (wrapped in "fields { }", which every
-  # 2.x accepts) or none (no access log at all). install_caddyfile tries them in that order.
-  local logblock
-  case "${WEBFIG_LOG:-plain}" in
-    fields) logblock='\tlog {\n\t\tformat filter {\n\t\t\tfields {\n\t\t\t\trequest>uri query {\n\t\t\t\t\tdelete t\n\t\t\t\t}\n\t\t\t\trequest>headers>Cookie delete\n\t\t\t}\n\t\t}\n\t}\n' ;;
-    none) logblock='' ;;
-    *) logblock='\tlog {\n\t\tformat filter {\n\t\t\trequest>uri query {\n\t\t\t\tdelete t\n\t\t\t}\n\t\t\trequest>headers>Cookie delete\n\t\t}\n\t}\n' ;;
-  esac
-  printf '%s {\n' "$WEBFIG_DOMAIN"
-  printf '%b' "$logblock"
-  printf '\treverse_proxy 127.0.0.1:%s {\n\t\tflush_interval -1\n\t\theader_up X-Ftn-Proto {http.request.proto}\n\t}\n}\n' "${WEBFIG_PORT:-8082}"
-}
 # int2ip_masked ADDR BITS [N]: the network address of ADDR/BITS, plus N.
 int2ip_masked() {
   local n mask
@@ -326,7 +278,6 @@ preflight() {
   if [ -f "$ENVF" ]; then UPGRADE=1; note "existing install found: this run is an in-place upgrade"; fi
   recover_domain
   mgmt_settings
-  webfig_settings
   local ID ID_LIKE VERSION_ID PRETTY_NAME
   eval "$( (. /etc/os-release 2>/dev/null; printf 'ID=%q ID_LIKE=%q VERSION_ID=%q PRETTY_NAME=%q' "${ID:-}" "${ID_LIKE:-}" "${VERSION_ID:-}" "${PRETTY_NAME:-}") || true)"
   case "${ID:-}${ID_LIKE:-}" in
@@ -934,12 +885,9 @@ EOF
     [ -z "${BRAND_NAME:-}" ] || setkv BRAND_NAME "$BRAND_NAME"
     BASE=$(envget PUBLIC_BASE_URL)
   fi
-  # Remote WebFig: written only when set (or switched off); a server without it is left as it was.
-  if [ -n "$WEBFIG_DOMAIN" ]; then
-    setkv WEBFIG_DOMAIN "$WEBFIG_DOMAIN"
-    setkv WEBFIG_LISTEN "127.0.0.1:$WEBFIG_PORT"
-  elif [ "$WEBFIG_OFF" = 1 ] && grep -qs '^WEBFIG_DOMAIN=' "$ENVF"; then
-    setkv WEBFIG_DOMAIN ""
+  # Remote WebFig was removed from the app: an older install's two settings are ignored now, so they are dropped.
+  if grep -qs '^WEBFIG_\(DOMAIN\|LISTEN\)=' "$ENVF"; then
+    if [ "$DRY" = 1 ]; then printf '    [dry-run] env remove WEBFIG_DOMAIN, WEBFIG_LISTEN\n'; else sed -i '/^WEBFIG_\(DOMAIN\|LISTEN\)=/d' "$ENVF"; fi
   fi
   # The Network page's map (MapLibre + OpenFreeMap) needs no key. A GOOGLE_MAPS_API_KEY from an older install, in the
   # environment or in the env file, is ignored (the server no longer reads it) and left alone.
@@ -1160,7 +1108,7 @@ $CF_SITE {
 $CF_CB
 	reverse_proxy 127.0.0.1:8080
 }
-$CF_CATCHALL$(render_webfig_block)
+$CF_CATCHALL
 EOF
 }
 
@@ -1197,25 +1145,8 @@ install_caddyfile() {
   tmp=$(mktemp "$dest.new.XXXXXX")
   render_caddyfile >"$tmp"
   if ! out=$(caddy validate --adapter caddyfile --config "$tmp" 2>&1); then
-    # An older Caddy may not know the log filter syntax of the WebFig site. Do not stop the upgrade for a log:
-    # try the "fields { }" form (accepted by every 2.x), then no access log at all (with a warning). The
-    # message shown if nothing helps is the first one, about the file as first rendered.
-    local form ok=0
-    if [ -n "${WEBFIG_DOMAIN:-}" ]; then
-      for form in fields none; do
-        WEBFIG_LOG=$form render_caddyfile >"$tmp"
-        if caddy validate --adapter caddyfile --config "$tmp" >/dev/null 2>&1; then
-          ok=1
-          if [ "$form" = none ]; then warn "this Caddy does not accept the access-log filter for $WEBFIG_DOMAIN: the WebFig site is written without an access log (upgrade Caddy to get it)"
-          else note "this Caddy needs the log filter wrapped in fields { }: using that form for $WEBFIG_DOMAIN"; fi
-          break
-        fi
-      done
-    fi
-    if [ "$ok" != 1 ]; then
-      rm -f "$tmp"
-      die "the new Caddyfile is not valid; $dest was left untouched. caddy said: $out"
-    fi
+    rm -f "$tmp"
+    die "the new Caddyfile is not valid; $dest was left untouched. caddy said: $out"
   fi
   chmod 644 "$tmp"
   if [ "$(id -u)" = 0 ]; then chown root:root "$tmp"; fi

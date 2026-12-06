@@ -8,12 +8,12 @@ import (
 	"testing"
 )
 
-// Remote WebFig goes through the server over the tunnel: the bootstrap leaves
-// the router's www service on the REST port, answering the admin LAN and the
-// server's tunnel address only, and the firewall lets only the server's tunnel
+// The server reaches the router's REST API over the tunnel through the www
+// service: the bootstrap leaves it on the REST port, answering the admin LAN and
+// the server's tunnel address only, and the firewall lets only the server's tunnel
 // address reach that port. The server never writes /ip/service over REST (the
-// policy refuses it), so this is the whole router side of the feature.
-func TestBootstrapKeepsWebFigForTheAdminLANAndTheServerOnly(t *testing.T) {
+// policy refuses it), so this is the whole router side of that access.
+func TestBootstrapKeepsWWWForTheAdminLANAndTheServerOnly(t *testing.T) {
 	files, _ := filepath.Glob("testdata/bootstrap_*.rsc")
 	if len(files) == 0 {
 		t.Fatal("no golden files")

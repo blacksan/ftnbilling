@@ -49,7 +49,7 @@ To preview without changing anything: `DRY_RUN=1` (works without root and prints
 curl -fsSL -H "Authorization: Bearer $GH" https://raw.githubusercontent.com/blacksan/ftnbilling/main/deploy/install.sh | DRY_RUN=1 bash
 ```
 
-Options (environment variables): `DOMAIN`, `GH_TOKEN`, `VERSION` (a release tag; default is the latest release), `FROM_SOURCE=1` (build on the server instead of using a release), `NO_POSTGRES=1`, `NO_FIREWALL=1`, `DRY_RUN=1`, `PUBLIC_IP`, `ADMIN_PASS`, `BRAND_NAME`, `SUPPORT_PHONE`, `SUPPORT_EMAIL`, `SUPPORT_WHATSAPP`, `WG_PORT`, `WG_SUBNET`, `MGMT_PORT` (UDP, default 51821) and `MGMT_SUBNET` (default `10.98.0.0/24`) for remote WinBox, `WEBFIG_DOMAIN` for remote WebFig (below), `MAC_VENDOR_LOOKUP` and `MAC_VENDOR_DAILY` (below), `SWAP_MB`. The header of `install.sh` lists them.
+Options (environment variables): `DOMAIN`, `GH_TOKEN`, `VERSION` (a release tag; default is the latest release), `FROM_SOURCE=1` (build on the server instead of using a release), `NO_POSTGRES=1`, `NO_FIREWALL=1`, `DRY_RUN=1`, `PUBLIC_IP`, `ADMIN_PASS`, `BRAND_NAME`, `SUPPORT_PHONE`, `SUPPORT_EMAIL`, `SUPPORT_WHATSAPP`, `WG_PORT`, `WG_SUBNET`, `MGMT_PORT` (UDP, default 51821) and `MGMT_SUBNET` (default `10.98.0.0/24`) for remote WinBox, `MAC_VENDOR_LOOKUP` and `MAC_VENDOR_DAILY` (below), `SWAP_MB`. The header of `install.sh` lists them.
 
 ### Network map
 
@@ -168,7 +168,7 @@ To restore from a local dump on the same server instead: `sudo systemctl stop ft
 
 **Ports are off until you enable them.** When the setup script finishes, only the uplink (`ether1`) and the admin port (`ether2`) are up. Every other ethernet and SFP port, the OLT port and the customer ports included, is switched off, so a cable plugged into a spare port gets nothing. Enable each port you use from the **Ports** tab (web or Android): the server switches it on at the router and remembers that you enabled it. The sweep never switches on a port you did not enable, and it switches off any port that is on at the router but that you did not enable (an unused port someone switched on by hand stays off). The OLT port cannot be switched off from the tab ("give the OLT role to another port first") but it does start off, so enable it before the customers can connect. The uplink and the admin port are never switched off by the server.
 
-**The admin port has no internet.** A laptop on `ether2` (192.168.88.0/24 by default) can manage the router (WinBox, WebFig, SSH, DNS, ping) and open the billing site and the WebFig site of the server (tcp 80 and 443 to `DOMAIN`, `WEBFIG_DOMAIN` and `PUBLIC_IP`, held in the address list `odin-admin-allow`), and nothing else: three firewall rules at the top of the forward chain drop everything else from the admin LAN towards the WAN. The router's own traffic, the WireGuard tunnel, remote WinBox and the customers are not affected. The sweep repairs the three rules, their position and the address list (it follows a change of `DOMAIN`, `WEBFIG_DOMAIN` or `PUBLIC_IP`).
+**The admin port has no internet.** A laptop on `ether2` (192.168.88.0/24 by default) can manage the router (WinBox, WebFig, SSH, DNS, ping) and open the billing site of the server (tcp 80 and 443 to `DOMAIN` and `PUBLIC_IP`, held in the address list `odin-admin-allow`), and nothing else: three firewall rules at the top of the forward chain drop everything else from the admin LAN towards the WAN. The router's own traffic, the WireGuard tunnel, remote WinBox and the customers are not affected. The sweep repairs the three rules, their position and the address list (it follows a change of `DOMAIN`, `WEBFIG_DOMAIN` or `PUBLIC_IP`).
 
 **Upgrading a router that is already in service.** The first sweep after the upgrade records every port that is on at the router and has a role (OLT, customer port) or a link as enabled by you, so nothing in service goes down. Only ports that are on, have no role and no link are switched off. A port with a link and no role stays up and shows "Up with no role - disable it if you don't use it" in the Ports tab. The admin port rules are added by the same sweep. A router that was set up by an older script keeps its old `lan to wan` accept and admin masquerade, which the new rules sit above and make dead.
 4. The router page, Setup, shows four steps that refresh by themselves: the router fetched the script, the tunnel is up, the server can log in, the checks are green. When all four are done the server gives every house its address and queue.
@@ -179,43 +179,11 @@ To rebuild a router, press **Reset router** and paste the new line (the line era
 
 A router that is "paused" in the admin gets no collection and no router changes, and tenants cannot buy there.
 
-## Remote WebFig
+## Remote WebFig (removed)
 
-Open a router's WebFig (its own web page) from the admin, through this server, from anywhere on the internet. The router's web page is never opened on its WAN: it still answers only the admin LAN and this server's tunnel address, and the server reaches it over the WireGuard tunnel.
+The server no longer opens a router's WebFig through itself: there is no WebFig host, no `WEBFIG_DOMAIN` or `WEBFIG_LISTEN` setting, no step-up page and no "Open WebFig" button. The router's own web page still answers the admin LAN (and the `www` service stays on the REST port, because the server's own router calls use it); reach it from the admin port, or use WinBox.
 
-### Turn it on
-
-1. DNS: an `A` record for the WebFig host name to this server's public IP, like the one for `DOMAIN`. For this server: `tech.ftw.co.ke` -> `162.35.47.106` (the same address as `isp.ftw.co.ke`). The owner created this record; the installer does not check it, `sudo ftnbilling-doctor` does afterwards.
-2. Run the installer again with the setting (the same line you installed with, plus `WEBFIG_DOMAIN`):
-
-```bash
-GH=github_pat_xxx; curl -fsSL -H "Authorization: Bearer $GH" https://raw.githubusercontent.com/blacksan/ftnbilling/main/deploy/install.sh | sudo GH_TOKEN=$GH DOMAIN=isp.ftw.co.ke WEBFIG_DOMAIN=tech.ftw.co.ke bash
-```
-
-It writes `WEBFIG_DOMAIN` and `WEBFIG_LISTEN=127.0.0.1:8082` in `/etc/ftnbilling/ftnbilling.env`, adds a second Caddy site for the WebFig host with its own certificate (issued on first use; the DNS record must already exist), and restarts the app, which then listens on `127.0.0.1:8082` for it. Nothing else changes: ufw is untouched (443 is already open; 8082 is loopback only), and a server without `WEBFIG_DOMAIN` gets exactly the files it had before. Leaving the setting out on a later run keeps it; `WEBFIG_DOMAIN=off` switches the feature off again. `WEBFIG_DOMAIN` must be a host name different from `DOMAIN`.
-
-3. Check: `sudo ftnbilling-doctor` has a "Remote WebFig" section (listener on loopback, Caddy site, DNS points here, `https://<WEBFIG_DOMAIN>/_ftn/open` answers 403 without a ticket).
-
-Router side: nothing to do. The bootstrap line (first provisioning and every rebuild) already leaves the `www` service on the router's API port, restricted to the admin LAN and the server's tunnel address, `www-ssl` off, and the firewall accepts that port from the server's tunnel address only. The server never writes `/ip/service` over the API. A router built before this restriction needs a new line (Setup, Reset router) before the server can reach its web page. So WebFig is available for every router from its first provisioning: once the server has the setting, each router that has a tunnel gets the button.
-
-### Use it
-
-Admin, Routers, the router, Overview: **Open WebFig** (owners only; the Android app has the same button on the router page and opens the system browser). The first time in ten minutes it asks for your password and the 6-digit authenticator code, then sends the browser to `https://<WEBFIG_DOMAIN>/` where the router's own WebFig login appears; sign in there with a router account (for example `admin`). The billing API user cannot sign in to WebFig. The router page lists open WebFig sessions with an **End** button and the recent activity.
-
-### Security model
-
-- Owners only. Operators and viewers get 403 on every WebFig page. The browser needs an admin session, and a fresh step-up: password and authenticator code checked again within the last 10 minutes (same attempt limits and back-off as sign-in; a step-up belongs to that one admin session).
-- The admin mints a one-time ticket for 60 seconds, bound to the admin user, the router and the client address. It is exchanged on the WebFig host for a session cookie that is host-only (`__Host-` prefix: no `Domain`, `Secure`, `Path=/`), `HttpOnly`, `SameSite=Strict`, bound to exactly one router, 30 minutes idle and 2 hours at most. Opening WebFig again in the same browser ends the earlier session. An owner can end a session from the router page; a session also ends if its user stops being an owner or is disabled, or the router is removed.
-- The WebFig host is a different origin from the admin. The admin's cookies are host-only too, so the browser never sends them to the WebFig host and the proxy removes any `ftn_` or `__Host-ftn_` cookie before it talks to the router. No API token or admin cookie is ever forwarded. The admin refuses state-changing requests that say they come from another origin (including the WebFig host, which is "same-site" but not "same-origin"), and needs its CSRF token.
-- Only the session's router can be reached, only at its tunnel address and web port. The request target is always rebuilt: absolute-form targets, `CONNECT`, `//` paths, `..` and encoded dot-dot, backslashes and any `Host` other than `WEBFIG_DOMAIN` are refused, and the connection itself refuses any address but that one. Redirects (`Location`) are rewritten to the WebFig host; redirects to anywhere else become `/`. Cookies the router sets lose their `Domain` and are marked `Secure`. `X-Forwarded-*`, `Forwarded`, `Origin` and `Referer` are not passed to the router.
-- Proxied responses carry `X-Frame-Options: DENY`, `Cache-Control: no-store` and `Referrer-Policy: no-referrer`. The router's own scripts run on the WebFig host (WebFig needs them), which is why it has an origin of its own.
-- A WebFig session is tied to the admin session that opened it: signing out, revoking sessions, a password or second-factor reset, or that session reaching its end closes the WebFig session too (checked on every request, and recorded at once).
-- Every router is served from the same WebFig origin, so the host takes extra care: requests with a `Service-Worker` header are refused, `Service-Worker-Allowed` and `Refresh` are removed from responses, the router's `/rest` API is refused, and the open response (and the page shown after a session ended) sends `Clear-Site-Data: "cache", "storage"` so what one router left in the browser (workers, caches, storage) is wiped before the next session. Limit: a tab of router A that is still open when you open router B keeps running and its requests then go to B, because the browser sends the one cookie. Close the old WebFig tab before opening another router. A real fix is one host name per router (a wildcard certificate); not done.
-- Treat the WebFig host as hostile to the admin: it is same-site with the admin (the admin's SameSite=Strict cookies go with its requests). The admin has no state-changing GET (a test walks every admin GET route and checks nothing is stored), POSTs need the CSRF token and a same-origin request, and the public pay page's double-submit cookie is `__Host-ftn_pay_csrf` over https. A different registrable domain for `WEBFIG_DOMAIN` (not under the admin's) would remove the same-site relation altogether.
-- Ticket redemption: the ticket is bound to the client address. A phone whose address differs between the two names (CGNAT, IPv6 on one name only) gets "Your network changed between the admin and WebFig"; the doctor warns when the admin and WebFig names do not resolve alike.
-- At most 4 requests at once per router and 16 overall (WebFig's long requests hold one each; the admin's own REST budget is separate). More get a 503 and "Retry-After".
-- Activity: every open and every end (idle, 2 hour limit, replaced, ended by an owner) is written to the audit log against the router with who, when and the client IP, and shown on the router page. Sessions live in the server's memory: a restart ends them (an end then has no record; the open does).
-- Behind Caddy only. The client address the ticket is bound to is the one Caddy reports, so a phone that changes network between the admin and the WebFig host must open it again.
+On a server that had it switched on, run the installer again (the same line you installed with): it drops `WEBFIG_DOMAIN` and `WEBFIG_LISTEN` from `/etc/ftnbilling/ftnbilling.env` and writes a Caddyfile without the WebFig site. Until then Caddy still answers on the old WebFig host name and gets no answer from the app (502). The DNS record for it can be deleted. Routers drop the old host from their `odin-admin-allow` list on the next sweep.
 
 ## Live terminal (Tools page)
 
@@ -250,7 +218,7 @@ Not yet run on a real RouterOS 7.25.1 router. On the bench RB5009, once, before 
 
 - [ ] Paste the line with the laptop on `ether2`. The terminal does not stop half way and the router reports back.
 - [ ] `/interface print`: every ethernet and SFP port except `ether1` and `ether2` is disabled (`:foreach ... disabled=yes` ran), including `sfp-sfpplus1`.
-- [ ] `/ip firewall address-list print where list=odin-admin-allow`: with the WAN down at script time the FQDN adds may fail (the script prints a note); after the first sweep all three entries are there. Check what RouterOS does when a static IP is added while an FQDN entry already resolved to the same IP ("already have such entry" is treated as done).
+- [ ] `/ip firewall address-list print where list=odin-admin-allow`: with the WAN down at script time the FQDN adds may fail (the script prints a note); after the first sweep both entries are there. Check what RouterOS does when a static IP is added while an FQDN entry already resolved to the same IP ("already have such entry" is treated as done).
 - [ ] `:typeof [:find $keepUp $n]` gives `"nil"` for a port that is not in the keep-up list (7.25.1 behaviour of the keep-up test).
 - [ ] The admin laptop reaches WinBox, WebFig and the billing site, and gets no other internet; a customer port that was enabled in the Ports tab still works.
 - [ ] After the sweep, `ether3` and the OLT port stay off until enabled in the Ports tab; enabling the OLT port brings the customers back.

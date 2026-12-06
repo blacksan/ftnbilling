@@ -34,30 +34,8 @@ func TestNetMarkerState(t *testing.T) {
 	}
 }
 
-func TestNetworkCSPKeepsWebFigFormAction(t *testing.T) {
-	s := &Server{}
-	if got := s.networkCSP(); !contains(got, "form-action 'self';") {
-		t.Fatalf("plain form-action: %s", got)
-	}
-	s.cfg.WebFigDomain = "tech.example.co.ke"
-	got := s.networkCSP()
-	if want := "form-action 'self' https://tech.example.co.ke;"; !contains(got, want) {
-		t.Errorf("WebFig form-action lost: %s", got)
-	}
-	s.cfg.WebFigDomain = "evil.example; script-src *"
-	if got := s.networkCSP(); contains(got, "evil") {
-		t.Errorf("bad WEBFIG_DOMAIN in the header: %s", got)
-	}
+func TestGoogleMapsLink(t *testing.T) {
 	if got := googleMapsLink(-1.2864, 36.8172); got != "https://www.google.com/maps/search/?api=1&query=-1.2864,36.8172" {
 		t.Errorf("link: %s", got)
 	}
-}
-
-func contains(s, sub string) bool {
-	for i := 0; i+len(sub) <= len(s); i++ {
-		if s[i:i+len(sub)] == sub {
-			return true
-		}
-	}
-	return false
 }

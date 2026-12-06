@@ -200,7 +200,7 @@ func (m *Manager) consume(token, rosVersion, from string, noCheck bool) (script 
 		}
 		in := BootstrapInput{
 			Site: ApplyDefaults(m.cfg, site), PPPoEPass: pppoe, PrivateKey: priv, RESTPass: pass, ServerPub: m.cfg.WGPublicKey,
-			Endpoint: m.cfg.WGEndpoint, WGSubnet: m.pfx, MgmtSubnet: m.mgmt, PublicBase: m.cfg.PublicBaseURL, PublicIP: m.cfg.PublicIP, WebFigDomain: m.cfg.WebFigDomain, Generated: now, NoCheck: noCheck,
+			Endpoint: m.cfg.WGEndpoint, WGSubnet: m.pfx, MgmtSubnet: m.mgmt, PublicBase: m.cfg.PublicBaseURL, PublicIP: m.cfg.PublicIP, Generated: now, NoCheck: noCheck,
 			ROSVersion: rosVersion, Token: token, CRPorts: m.cfg.ACSCRPorts, Brand: m.cfg.BrandName,
 		}
 		in.ACSPort, in.ACSURL = m.ACSAddress()
@@ -231,7 +231,6 @@ func (m *Manager) consume(token, rosVersion, from string, noCheck bool) (script 
 		m.log.Warn("could not write the WireGuard peers file", "site", siteID, "err", err)
 	}
 	m.Reload(siteID)
-	m.routerReset(siteID)
 	m.log.Info("set-up script handed out", "site", siteID, "from", from)
 	return script, siteID, nil
 }

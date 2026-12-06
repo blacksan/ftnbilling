@@ -186,6 +186,50 @@ func (s *Server) termAuth(w http.ResponseWriter, r *http.Request) {
 	termJSON(w, http.StatusOK, termAuthOut{Ticket: tok, Expires: int(s.term.Limits().TicketTTL / time.Second)}, 0)
 }
 
+// stepResult is the outcome of a password-and-code check: status 0 is a pass.
+type stepResult struct {
+	status int
+	msg    string
+	retry  int // Retry-After seconds, when limited
+}
+
+// passCodeCheck checks the password and the authenticator code like the sign-in does (same limits, same back-off). It is the
+// re-authentication of every sensitive action that asks for both (the live terminal).
+func (s *Server) passCodeCheck(r *http.Request, u store.AdminUser, ip, pass, code string) stepResult {
+	fail := func(status int, msg string) stepResult { return stepResult{status: status, msg: msg} }
+	if pass == "" || len(pass) > 300 || code == "" {
+		return fail(http.StatusUnauthorized, "Enter your password and the 6-digit code from your authenticator app.")
+	}
+	att, out := s.auth.begin(ip, u.Username, s.knownID(r, u.ID))
+	if !out.ok {
+		if out.limited {
+			s.auth.auditBlocked(ip, time.Now())
+		}
+		res := fail(http.StatusTooManyRequests, "Too many attempts. Wait a few minutes and try again.")
+		res.retry = int(out.wait.Seconds()) + 1
+		return res
+	}
+	pause(r, out.delay)
+	good, busy := s.auth.password(u, true, pass, out.known)
+	if busy {
+		att.end(!out.known, false)
+		return fail(http.StatusTooManyRequests, "The server is busy checking passwords. Try again in a moment.")
+	}
+	if !good {
+		att.end(true, false)
+		return fail(http.StatusUnauthorized, "Wrong password or code.")
+	}
+	if err := s.authn.VerifyTOTPFrom(u.ID, code, ip); err != nil {
+		att.end(errors.Is(err, authn.ErrBadCode), false)
+		if errors.Is(err, authn.ErrTOTPBackoff) || errors.Is(err, authn.ErrTOTPLocked) {
+			return fail(http.StatusTooManyRequests, "Too many wrong codes. Wait a while and try again.")
+		}
+		return fail(http.StatusUnauthorized, "Wrong password or code.")
+	}
+	att.end(false, true)
+	return stepResult{}
+}
+
 func capital(s string) string {
 	if s == "" {
 		return s

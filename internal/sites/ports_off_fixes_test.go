@@ -176,14 +176,14 @@ func TestAdminRulesAreWrittenEvenWhenTheAllowListWriteFails(t *testing.T) {
 	// the next sweep retries the list
 	m.SetWriteFail("/ip/firewall/address-list", nil)
 	heal(t, f, s)
-	if len(listEntries(m)) != 3 {
+	if len(listEntries(m)) != 2 {
 		t.Fatalf("the list was not retried: %v", listEntries(m))
 	}
 }
 
 func TestAdminAllowListHasIPsBeforeNames(t *testing.T) {
-	e := AdminAllowFor("https://isp.ftw.co.ke", "tech.ftw.co.ke", "162.35.47.106")
-	if len(e) != 3 || e[0].Address != "162.35.47.106" || e[1].Address != "isp.ftw.co.ke" || e[2].Address != "tech.ftw.co.ke" {
+	e := AdminAllowFor("https://isp.ftw.co.ke", "162.35.47.106")
+	if len(e) != 2 || e[0].Address != "162.35.47.106" || e[1].Address != "isp.ftw.co.ke" {
 		t.Fatalf("%+v", e)
 	}
 }
@@ -203,7 +203,7 @@ func TestAdminAllowListTreatsAlreadyHaveSuchEntryAsDone(t *testing.T) {
 	if len(out) == 0 {
 		t.Fatal("nothing was done")
 	}
-	if got := listEntries(m); got["isp.ftw.co.ke"] == "" || got["tech.ftw.co.ke"] == "" {
+	if got := listEntries(m); got["isp.ftw.co.ke"] == "" {
 		t.Fatalf("the names after the refused IP row were not written: %v", got)
 	}
 }
