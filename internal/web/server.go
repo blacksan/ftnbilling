@@ -73,8 +73,6 @@ type Server struct {
 	olt       *olt.Service // nil = OLT management off
 	reboots   rebootGuard  // one router reboot per 10 minutes per router (api_live.go)
 
-	wf webfigState
-
 	term *term.Manager // live terminals of the Tools page (term.go)
 
 	onlineMu sync.Mutex
@@ -95,7 +93,6 @@ func New(cfg config.Config, st *store.Store, au *authn.Service, svc *billing.Ser
 	if p, err := netip.ParsePrefix(cfg.WGSubnet); err == nil {
 		s.wgNet = p.Masked()
 	}
-	s.initWebFig()
 	s.initTerm()
 	s.authn = au
 	au.SetAlert(s.securityAlert)

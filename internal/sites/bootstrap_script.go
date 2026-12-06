@@ -71,8 +71,6 @@ type BootstrapInput struct {
 	Token string
 	// NetflowPort is the server's traffic-flow port; 0 leaves traffic-flow alone.
 	NetflowPort int
-	// WebFigDomain (WEBFIG_DOMAIN) is, with the host of PublicBase and PublicIP, what the admin port may reach.
-	WebFigDomain string
 	// ONU management (TR-069): used when the site has a management subnet (Site.ONUMgmtN > 0). ACSPort and ACSURL
 	// are the ACS the ONUs are pointed to (zero values mean tcp/7547 on the tunnel address); CRPorts the
 	// connection-request ports the server may use towards the ONUs (empty = 7547, 30005 and 58000).
@@ -345,7 +343,7 @@ func RenderBootstrap(in BootstrapInput) ([]byte, error) {
 	httpsBase := u.Scheme == "https"
 	base := strings.TrimRight(in.PublicBase, "/")
 	d.ReportPost = reportPostLine(base, in.Token, httpsBase, in.NoCheck)
-	d.AdminAllow = AdminAllowFor(in.PublicBase, in.WebFigDomain, in.PublicIP)
+	d.AdminAllow = AdminAllowFor(in.PublicBase, in.PublicIP)
 	d.AdminList = AdminAllowList
 	keep := []string{`"` + s.WANInterface + `"`}
 	for _, p := range d.LANPorts {

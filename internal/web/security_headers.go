@@ -49,11 +49,6 @@ const cspMapWorker = "default-src 'none'; script-src 'self'; connect-src 'self' 
 // mapWorkerPath is where netmap.js points setWorkerUrl (static/vendor/maplibre).
 const mapWorkerPath = "/static/vendor/maplibre/maplibre-gl-worker.mjs"
 
-// networkCSP is cspNetwork with the remote WebFig host in form-action when it is on (like adminCSP).
-func (s *Server) networkCSP() string {
-	return strings.Replace(cspNetwork, "form-action 'self'", "form-action 'self'"+s.webFigFormAction(), 1)
-}
-
 // securityHeaders sets the headers every response carries.
 func (s *Server) securityHeaders(h http.Header, r *http.Request) {
 	h.Set("X-Content-Type-Options", "nosniff")
@@ -78,7 +73,7 @@ func (s *Server) securityHeaders(h http.Header, r *http.Request) {
 	}
 	if p == "/admin/network" {
 		// OpenFreeMap needs no key and no Referer, so the site-wide Referrer-Policy (same-origin) stays.
-		h.Set("Content-Security-Policy", s.networkCSP())
+		h.Set("Content-Security-Policy", cspNetwork)
 		return
 	}
 	if p == mapWorkerPath {
@@ -90,21 +85,10 @@ func (s *Server) securityHeaders(h http.Header, r *http.Request) {
 		return
 	}
 	if strings.HasPrefix(p, "/admin") {
-		h.Set("Content-Security-Policy", s.adminCSP())
+		h.Set("Content-Security-Policy", cspAdmin)
 		return
 	}
 	h.Set("Content-Security-Policy", cspPages)
-}
-
-// adminCSP is cspAdmin, plus the remote WebFig host in form-action when it is on.
-// "Open WebFig" posts to /admin/routers/webfig, which answers with a redirect to
-// https://<WEBFIG_DOMAIN>/_ftn/open; Chrome checks form-action against the
-// redirect target too, so without this it blocks the redirect (Firefox lets it through).
-func (s *Server) adminCSP() string {
-	if f := s.webFigFormAction(); f != "" {
-		return strings.Replace(cspAdmin, "form-action 'self'", "form-action 'self'"+f, 1)
-	}
-	return cspAdmin
 }
 
 // termCSP is the admin policy plus the live terminal's WebSocket, and only on the two pages that open one (the Tools
@@ -112,7 +96,7 @@ func (s *Server) adminCSP() string {
 // match ws: and wss: only when the scheme is written out, so connect-src also names this site's own ws(s):// origin, not
 // the whole scheme. Nothing else is loosened.
 func (s *Server) termCSP(r *http.Request) string {
-	csp := s.adminCSP()
+	csp := cspAdmin
 	if !hostPortOK(r.Host) {
 		return csp
 	}
@@ -138,15 +122,6 @@ func hostPortOK(h string) bool {
 		}
 	}
 	return hostnameOK(name)
-}
-
-// webFigFormAction is " https://<WEBFIG_DOMAIN>" when remote WebFig is on, else "".
-func (s *Server) webFigFormAction() string {
-	d := s.cfg.WebFigDomain
-	if d == "" || !hostnameOK(d) {
-		return ""
-	}
-	return " https://" + d
 }
 
 // hostnameOK accepts a plain DNS name (letters, digits, dots and hyphens), so a

@@ -16,7 +16,7 @@ import (
 
 // The admin LAN has no internet. Someone who plugs into the admin port can manage the router (WinBox,
 // WebFig, SSH, DNS and ping all arrive through the input chain, which is untouched) and can open the
-// billing site and the WebFig site of the server, and nothing else: in the forward chain, at the very top
+// billing site of the server, and nothing else: in the forward chain, at the very top
 // (above every established/related accept and above the walled-garden rules), the router carries
 //
 //  1. odin: admin allow billing site   accept br-lan -> WAN, tcp 80,443, to the address list odin-admin-allow
@@ -24,9 +24,8 @@ import (
 //  2. odin: admin no internet          drop   br-lan -> WAN
 //  3. odin: admin net no internet      drop   src <admin LAN subnet> -> WAN (belt and braces)
 //
-// The address list holds the server's own names (DOMAIN = the host of PUBLIC_BASE_URL, WEBFIG_DOMAIN when
-// set) as FQDN entries, which RouterOS resolves and keeps current by itself, and the server's public IP as
-// a fallback. The masquerade of the admin LAN ("odin: lan masquerade") stays: it only ever sees what rule 1
+// The address list holds the server's own name (DOMAIN = the host of PUBLIC_BASE_URL) as an FQDN entry,
+// which RouterOS resolves and keeps current by itself, and the server's public IP as a fallback. The masquerade of the admin LAN ("odin: lan masquerade") stays: it only ever sees what rule 1
 // lets through, and without it that traffic could not come back. Customer and router-own traffic, the
 // WireGuard tunnel and remote WinBox do not match any of these rules.
 const (
@@ -42,18 +41,15 @@ type AdminAllowEntry struct{ Address, Comment string }
 
 // adminAllowEntries are the names (and the IP) the admin LAN may reach, from the server's configuration.
 func (m *Manager) adminAllowEntries() []AdminAllowEntry {
-	return AdminAllowFor(m.cfg.PublicBaseURL, m.cfg.WebFigDomain, m.cfg.PublicIP)
+	return AdminAllowFor(m.cfg.PublicBaseURL, m.cfg.PublicIP)
 }
 
-// AdminAllowFor is the allow list for a server: the host of its public base URL (DOMAIN), the WebFig domain
-// when there is one, and the public IP as a fallback.
-func AdminAllowFor(publicBase, webfigDomain, publicIP string) []AdminAllowEntry {
+// AdminAllowFor is the allow list for a server: the host of its public base URL (DOMAIN) and the public IP
+// as a fallback.
+func AdminAllowFor(publicBase, publicIP string) []AdminAllowEntry {
 	var hosts []string
 	if u, err := url.Parse(publicBase); err == nil && u.Hostname() != "" {
 		hosts = append(hosts, strings.ToLower(u.Hostname()))
-	}
-	if webfigDomain != "" {
-		hosts = append(hosts, strings.ToLower(webfigDomain))
 	}
 	if publicIP != "" {
 		hosts = append(hosts, publicIP)

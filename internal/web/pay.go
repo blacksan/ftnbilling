@@ -101,9 +101,8 @@ func payTokenAccount(tok string, now time.Time) (id string, byCode, ok bool) {
 }
 
 // The double-submit cookie. Over https it is __Host-ftn_pay_csrf (Path=/, no
-// Domain): a script on a sibling host name of the same site, such as the WebFig
-// host, cannot overwrite it. Plain http (a customer on the router's walled
-// network) cannot carry a __Host- cookie and keeps the plain name. The old name
+// Domain): a script on a sibling host name of the same site cannot overwrite it.
+// Plain http (a customer on the router's walled network) cannot carry a __Host- cookie and keeps the plain name. The old name
 // is still read for a while, so forms already on screen keep working; it is
 // never written again over https.
 const (
@@ -141,7 +140,7 @@ func (s *Server) payCSRF(w http.ResponseWriter, r *http.Request) string {
 }
 
 // payOriginOK refuses a POST that says it comes from another origin: another
-// site or, with the WebFig host on the same site, a sibling host name.
+// site or a sibling host name of the same site.
 func payOriginOK(r *http.Request) bool {
 	if v := r.Header.Get("Sec-Fetch-Site"); v != "" && v != "same-origin" && v != "none" {
 		return false

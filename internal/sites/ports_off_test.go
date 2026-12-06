@@ -143,13 +143,10 @@ func TestBootstrapAdminAllowListHoldsTheServersNames(t *testing.T) {
 			t.Errorf("missing %s", want)
 		}
 	}
-	if strings.Contains(out, "tech.ftw.co.ke") {
-		t.Fatal("no WebFig domain is configured")
-	}
 	out = renderOff(t, func(_ *store.Site, in *BootstrapInput) {
-		in.PublicBase, in.WebFigDomain = "https://isp.ftw.co.ke", "Tech.FTW.co.ke"
+		in.PublicBase = "https://isp.ftw.co.ke"
 	})
-	for _, h := range []string{"isp.ftw.co.ke", "tech.ftw.co.ke", "203.0.113.10"} {
+	for _, h := range []string{"isp.ftw.co.ke", "203.0.113.10"} {
 		if !strings.Contains(out, "list=odin-admin-allow address="+h+" ") {
 			t.Errorf("no entry for %s", h)
 		}
@@ -418,7 +415,6 @@ func TestANewScriptStartsThePolicyAndForgetsOldChoices(t *testing.T) {
 
 func adminRig(t *testing.T) (*fixture, store.Site, *routeros.Mock) {
 	f, s, m := cpRig(t, "ether3", 0)
-	f.m.cfg.WebFigDomain = "tech.ftw.co.ke"
 	f.m.cfg.PublicBaseURL = "https://isp.ftw.co.ke"
 	return f, s, m
 }
@@ -480,9 +476,9 @@ func TestAdminRulesAreAddedAtTheTopAndHealedOnTheSweep(t *testing.T) {
 	if len(fw) < 3 || fw[0] != AdminAllowComment || fw[1] != AdminDropComment || fw[2] != AdminNetDropComment {
 		t.Fatalf("forward order: %v", fw)
 	}
-	want := map[string]bool{"isp.ftw.co.ke": true, "tech.ftw.co.ke": true, "203.0.113.10": true}
+	want := map[string]bool{"isp.ftw.co.ke": true, "203.0.113.10": true}
 	got := listEntries(m)
-	if len(got) != 3 {
+	if len(got) != 2 {
 		t.Fatalf("allow list: %v", got)
 	}
 	for a := range want {
@@ -561,14 +557,14 @@ func TestAdminAllowListFollowsTheServersNames(t *testing.T) {
 	heal(t, f, s)
 	// an entry is deleted by hand and another name is added by hand
 	for _, r := range m.Table("/ip/firewall/address-list") {
-		if r["address"] == "tech.ftw.co.ke" {
+		if r["address"] == "isp.ftw.co.ke" {
 			m.RemoveRow(context.Background(), "/ip/firewall/address-list", r[".id"])
 		}
 	}
 	m.SeedRow("/ip/firewall/address-list", R{"list": AdminAllowList, "address": "evil.example.com", "comment": "odin: admin allow evil.example.com"})
 	heal(t, f, s)
 	got := listEntries(m)
-	if _, ok := got["tech.ftw.co.ke"]; !ok {
+	if _, ok := got["isp.ftw.co.ke"]; !ok {
 		t.Fatalf("the missing name was not added back: %v", got)
 	}
 	if _, ok := got["evil.example.com"]; ok {
@@ -576,7 +572,6 @@ func TestAdminAllowListFollowsTheServersNames(t *testing.T) {
 	}
 	// the server's domain changes: the new name comes in, the old one goes
 	f.m.cfg.PublicBaseURL = "https://billing.new.example"
-	f.m.cfg.WebFigDomain = ""
 	heal(t, f, s)
 	got = listEntries(m)
 	if len(got) != 2 || got["billing.new.example"] == "" || got["203.0.113.10"] == "" {

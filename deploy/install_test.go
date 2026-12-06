@@ -531,7 +531,7 @@ func TestInstallCaddyfileValidatesBeforeReplacing(t *testing.T) {
 	fake := "#!/bin/bash\necho \"$@\" >> " + filepath.Join(dir, "calls") + "\nif grep -q BADSITE \"${@: -1}\"; then echo 'Error: adapting config: unrecognized directive' >&2; exit 1; fi\nexit 0\n"
 	os.WriteFile(filepath.Join(bin, "caddy"), []byte(fake), 0o755)
 	run := func(site string) (string, error) {
-		script := "set -e\ndie() { echo \"DIE: $*\" >&2; exit 1; }\nWEBFIG_PORT=8082; WEBFIG_DOMAIN=\n" + fnSrc(t, "render_webfig_block") + "\n" + fnSrc(t, "render_caddyfile") + "\n" + fnSrc(t, "install_caddyfile") +
+		script := "set -e\ndie() { echo \"DIE: $*\" >&2; exit 1; }\n" + fnSrc(t, "render_caddyfile") + "\n" + fnSrc(t, "install_caddyfile") +
 			"\nDRY=0; CF_SITE=" + site + "; CF_CB=''; CF_CATCHALL=''; install_caddyfile\n"
 		cmd := exec.Command("bash", "-c", script)
 		cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"), "CADDYFILE="+dest)
@@ -569,77 +569,6 @@ func TestInstallCaddyfileValidatesBeforeReplacing(t *testing.T) {
 	}
 }
 
-// An older Caddy may refuse the WebFig site's log filter: the installer retries with the fields { } form, then
-// without an access log (with a warning), and stops only when the file is still refused.
-func TestInstallCaddyfileToleratesAnOlderCaddyLogFilter(t *testing.T) {
-	bashOrSkip(t)
-	dir := t.TempDir()
-	bin := filepath.Join(dir, "bin")
-	os.MkdirAll(bin, 0o755)
-	dest := filepath.Join(dir, "etc", "Caddyfile")
-	os.MkdirAll(filepath.Dir(dest), 0o755)
-	// The fake Caddy refuses what a Caddy of the given age refuses: "old" wants fields { }, "oldest" knows no filter.
-	fake := `#!/bin/bash
-f="${@: -1}"
-case "$FAKE_CADDY" in
-  old) if grep -q 'format filter' "$f" && ! grep -q 'fields {' "$f"; then echo 'Error: unrecognized subdirective request>uri' >&2; exit 1; fi ;;
-  oldest) if grep -q 'format filter' "$f"; then echo 'Error: unrecognized subdirective filter' >&2; exit 1; fi ;;
-  never) echo 'Error: adapting config: something else is wrong' >&2; exit 1 ;;
-esac
-exit 0
-`
-	os.WriteFile(filepath.Join(bin, "caddy"), []byte(fake), 0o755)
-	run := func(mode string) (string, error) {
-		script := "set -e\ndie() { echo \"DIE: $*\" >&2; exit 1; }\nnote() { echo \"NOTE: $*\"; }\nwarn() { echo \"WARN: $*\" >&2; }\nWEBFIG_PORT=8082; WEBFIG_DOMAIN=tech.example.co.ke\n" +
-			fnSrc(t, "render_webfig_block") + "\n" + fnSrc(t, "render_caddyfile") + "\n" + fnSrc(t, "install_caddyfile") +
-			"\nDRY=0; CF_SITE=billing.example.co.ke; CF_CB=''; CF_CATCHALL=''; install_caddyfile\n"
-		cmd := exec.Command("bash", "-c", script)
-		cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"), "CADDYFILE="+dest, "FAKE_CADDY="+mode)
-		out, err := cmd.CombinedOutput()
-		return string(out), err
-	}
-	os.WriteFile(dest, []byte("OLD CADDYFILE\n"), 0o644)
-	// a current Caddy: the plain form, no warning
-	if out, err := run("current"); err != nil || strings.Contains(out, "WARN") || strings.Contains(out, "NOTE") {
-		t.Fatalf("current: %v %s", err, out)
-	}
-	if b, _ := os.ReadFile(dest); !strings.Contains(string(b), "format filter {") || strings.Contains(string(b), "fields {") || !strings.Contains(string(b), "request>headers>Cookie delete") {
-		t.Fatalf("plain form expected:\n%s", b)
-	}
-	// an older Caddy: the fields { } form
-	os.WriteFile(dest, []byte("OLD CADDYFILE\n"), 0o644)
-	out, err := run("old")
-	if err != nil || !strings.Contains(out, "fields { }") {
-		t.Fatalf("old: %v %s", err, out)
-	}
-	if b, _ := os.ReadFile(dest); !strings.Contains(string(b), "fields {") || !strings.Contains(string(b), "delete t") || !strings.Contains(string(b), "request>headers>Cookie delete") {
-		t.Fatalf("fields form expected:\n%s", b)
-	}
-	// the oldest: no access log, a warning, the upgrade goes on
-	os.WriteFile(dest, []byte("OLD CADDYFILE\n"), 0o644)
-	out, err = run("oldest")
-	if err != nil || !strings.Contains(out, "WARN: this Caddy does not accept the access-log filter") {
-		t.Fatalf("oldest: %v %s", err, out)
-	}
-	b, _ := os.ReadFile(dest)
-	if strings.Contains(string(b), "log {") || !strings.Contains(string(b), "tech.example.co.ke {") || !strings.Contains(string(b), "reverse_proxy 127.0.0.1:8082") || !strings.Contains(string(b), "header_up X-Ftn-Proto") {
-		t.Fatalf("no-log form expected, site kept:\n%s", b)
-	}
-	// a Caddy that refuses the file for another reason: the installer stops, with the first message, the old file kept
-	os.Remove(dest + ".bak")
-	os.WriteFile(dest, []byte("OLD CADDYFILE\n"), 0o644)
-	out, err = run("never")
-	if err == nil || !strings.Contains(out, "something else is wrong") || !strings.Contains(out, "untouched") {
-		t.Fatalf("never: %v %s", err, out)
-	}
-	if b, _ := os.ReadFile(dest); string(b) != "OLD CADDYFILE\n" {
-		t.Fatalf("the old Caddyfile was replaced: %s", b)
-	}
-	if m, _ := filepath.Glob(dest + ".*"); len(m) != 0 {
-		t.Fatalf("leftovers: %v", m)
-	}
-}
-
 // With CADDY_BIN set (CI installs the real Caddy), the Caddyfile install.sh renders for a domain, with and without
 // the M-Pesa source filter, must pass `caddy validate`.
 func TestInstallCaddyfileValidatesWithRealCaddy(t *testing.T) {
@@ -648,8 +577,8 @@ func TestInstallCaddyfileValidatesWithRealCaddy(t *testing.T) {
 	if bin == "" {
 		t.Skip("set CADDY_BIN to a caddy binary to validate the rendered Caddyfile")
 	}
-	for name, env := range map[string]string{"domain": "DOMAIN=billing.example.co.ke", "domain+filter": "DOMAIN=billing.example.co.ke CADDY_MPESA_IPS='196.201.214.200 196.201.214.0/24'", "domain+webfig": "DOMAIN=billing.example.co.ke WEBFIG_DOMAIN=tech.example.co.ke", "domain+webfig fields": "DOMAIN=billing.example.co.ke WEBFIG_DOMAIN=tech.example.co.ke WEBFIG_LOG=fields", "domain+webfig nolog": "DOMAIN=billing.example.co.ke WEBFIG_DOMAIN=tech.example.co.ke WEBFIG_LOG=none", "no domain": "DOMAIN="} {
-		script := "set -e\ndie() { echo \"$*\" >&2; exit 1; }\nnote() { :; }\nWEBFIG_PORT=8082; WEBFIG_DOMAIN=\n" + fnSrc(t, "render_webfig_block") + "\n" + fnSrc(t, "mpesa_cb_block") + "\n" + fnSrc(t, "render_caddyfile") + "\n" + fnSrc(t, "caddy_vars") + "\n" + env + "\nexport DOMAIN WEBFIG_DOMAIN\ncaddy_vars; render_caddyfile\n"
+	for name, env := range map[string]string{"domain": "DOMAIN=billing.example.co.ke", "domain+filter": "DOMAIN=billing.example.co.ke CADDY_MPESA_IPS='196.201.214.200 196.201.214.0/24'", "no domain": "DOMAIN="} {
+		script := "set -e\ndie() { echo \"$*\" >&2; exit 1; }\nnote() { :; }\n" + fnSrc(t, "mpesa_cb_block") + "\n" + fnSrc(t, "render_caddyfile") + "\n" + fnSrc(t, "caddy_vars") + "\n" + env + "\nexport DOMAIN\ncaddy_vars; render_caddyfile\n"
 		out, err := exec.Command("bash", "-c", script).CombinedOutput()
 		if err != nil {
 			t.Fatalf("%s: %v %s", name, err, out)
@@ -662,119 +591,27 @@ func TestInstallCaddyfileValidatesWithRealCaddy(t *testing.T) {
 	}
 }
 
-// webfigRun runs webfig_settings (and what it prints) with the given environment lines.
-func webfigRun(t *testing.T, envfile string, env []string, tail string) (string, error) {
-	t.Helper()
-	script := "set -e\nDRY=0; ENVF=\"$1\"\nWEBFIG_PORT=8082\ndie() { echo \"DIE: $*\"; exit 1; }\n" +
-		"eval \"$(sed -n '/^envget()/p' install.sh)\"\n" + fnSrc(t, "webfig_settings") + "\n" + fnSrc(t, "render_webfig_block") + "\n" +
-		"webfig_settings\n" + tail + "\n"
-	cmd := exec.Command("bash", "-c", script, "bash", envfile)
-	cmd.Env = append([]string{"PATH=" + os.Getenv("PATH")}, env...)
-	out, err := cmd.CombinedOutput()
-	return string(out), err
-}
-
-func TestInstallWebFigSetting(t *testing.T) {
-	bashOrSkip(t)
-	dir := t.TempDir()
-	missing := filepath.Join(dir, "none.env")
-	// off by default: no block, nothing written for it
-	out, err := webfigRun(t, missing, []string{"DOMAIN=isp.ftw.co.ke"}, `echo "dom=[$WEBFIG_DOMAIN] off=$WEBFIG_OFF"; render_webfig_block`)
-	if err != nil || strings.TrimSpace(out) != "dom=[] off=0" {
-		t.Fatalf("default: %v %q", err, out)
-	}
-	// on: its own site with its own certificate (a site address of its own) to the loopback port
-	out, err = webfigRun(t, missing, []string{"DOMAIN=isp.ftw.co.ke", "WEBFIG_DOMAIN=Tech.FTW.co.ke"}, `echo "dom=[$WEBFIG_DOMAIN]"; render_webfig_block`)
-	if err != nil {
-		t.Fatalf("%v %s", err, out)
-	}
-	for _, want := range []string{"dom=[tech.ftw.co.ke]", "\ntech.ftw.co.ke {", "reverse_proxy 127.0.0.1:8082 {", "flush_interval -1"} {
-		if !strings.Contains(out, want) {
-			t.Errorf("block lacks %q:\n%s", want, out)
-		}
-	}
-	// kept from an earlier install when a later run leaves it out; "off" switches it off
-	envf := filepath.Join(dir, "ftnbilling.env")
-	os.WriteFile(envf, []byte("PUBLIC_BASE_URL=https://isp.ftw.co.ke\nWEBFIG_DOMAIN=tech.ftw.co.ke\n"), 0o600)
-	out, err = webfigRun(t, envf, nil, `echo "dom=[$WEBFIG_DOMAIN]"`)
-	if err != nil || strings.TrimSpace(out) != "dom=[tech.ftw.co.ke]" {
-		t.Fatalf("kept: %v %q", err, out)
-	}
-	out, err = webfigRun(t, envf, []string{"WEBFIG_DOMAIN=off"}, `echo "dom=[$WEBFIG_DOMAIN] off=$WEBFIG_OFF"; render_webfig_block`)
-	if err != nil || strings.TrimSpace(out) != "dom=[] off=1" {
-		t.Fatalf("off: %v %q", err, out)
-	}
-	// refused: not a host name, an address, the admin's own name, no DOMAIN to pair it with
-	for _, c := range []struct {
-		env  []string
-		want string
-	}{
-		{[]string{"DOMAIN=isp.ftw.co.ke", "WEBFIG_DOMAIN=tech"}, "must be a host name"},
-		{[]string{"DOMAIN=isp.ftw.co.ke", "WEBFIG_DOMAIN=tech_x.ftw.co.ke"}, "must be a host name"},
-		{[]string{"DOMAIN=isp.ftw.co.ke", "WEBFIG_DOMAIN=-a.ftw.co.ke"}, "must be a host name"},
-		{[]string{"DOMAIN=isp.ftw.co.ke", "WEBFIG_DOMAIN=162.35.47.106"}, "not an IP"},
-		{[]string{"DOMAIN=isp.ftw.co.ke", "WEBFIG_DOMAIN=isp.ftw.co.ke"}, "must differ from DOMAIN"},
-		{[]string{"WEBFIG_DOMAIN=tech.ftw.co.ke"}, "needs DOMAIN"},
-		{[]string{"DOMAIN=isp.ftw.co.ke", "WEBFIG_DOMAIN=tech.ftw.co.ke}\nevil {"}, "must be a host name"},
-	} {
-		out, err = webfigRun(t, missing, c.env, "")
-		if err == nil || !strings.Contains(out, c.want) {
-			t.Errorf("%v: want failure %q, got %v %q", c.env, c.want, err, out)
-		}
-	}
-}
-
-func TestInstallCaddyfileWithWebFig(t *testing.T) {
-	bashOrSkip(t)
-	render := func(webfig string) string {
-		script := "set -e\nWEBFIG_PORT=8082; WEBFIG_DOMAIN=\"$1\"\n" + fnSrc(t, "render_webfig_block") + "\n" + fnSrc(t, "render_caddyfile") +
-			"\nCF_SITE=isp.ftw.co.ke; CF_CB=''; CF_CATCHALL='http:// {\n\tredir https://isp.ftw.co.ke/pay 302\n}'\nrender_caddyfile\n"
-		out, err := exec.Command("bash", "-c", script, "bash", webfig).CombinedOutput()
-		if err != nil {
-			t.Fatalf("%v: %s", err, out)
-		}
-		return string(out)
-	}
-	off, on := render(""), render("tech.ftw.co.ke")
-	if strings.Contains(off, "8082") || strings.Contains(off, "tech") || strings.Contains(off, "flush_interval") {
-		t.Errorf("a server without WEBFIG_DOMAIN gets WebFig config:\n%s", off)
-	}
-	if !strings.HasPrefix(on, strings.TrimRight(off, "\n")) {
-		t.Errorf("turning WebFig on changed the main site:\n--- off\n%s\n--- on\n%s", off, on)
-	}
-	if strings.Count(on, "reverse_proxy 127.0.0.1:8080") != 1 || !strings.Contains(on, "tech.ftw.co.ke {") || !strings.Contains(on, "reverse_proxy 127.0.0.1:8082") {
-		t.Errorf("Caddyfile with WebFig:\n%s", on)
-	}
-	if wf := on[strings.Index(on, "tech.ftw.co.ke {"):]; strings.Contains(wf, "encode") {
-		t.Errorf("the WebFig site must not compress (long requests):\n%s", wf)
-	}
-	if site := on[strings.Index(on, "tech.ftw.co.ke {"):]; strings.Contains(site, "header_up X-Forwarded") || strings.Contains(site, "header_up -X-Forwarded") || strings.Contains(site, "trusted_proxies") {
-		t.Errorf("the WebFig site must not touch X-Forwarded-For handling:\n%s", on)
-	}
-}
-
-func TestInstallWebFigWiring(t *testing.T) {
+// Remote WebFig was removed: a stale WEBFIG_DOMAIN in the environment is ignored (no Caddy site for it), and an
+// older install's WEBFIG_DOMAIN and WEBFIG_LISTEN lines are dropped from the settings file.
+func TestInstallIgnoresTheRemovedWebFigSetting(t *testing.T) {
 	bashOrSkip(t)
 	src, _ := os.ReadFile("install.sh")
-	for _, want := range []string{"webfig_settings\n  local ID", `setkv WEBFIG_DOMAIN "$WEBFIG_DOMAIN"`, `setkv WEBFIG_LISTEN "127.0.0.1:$WEBFIG_PORT"`, "$CF_CATCHALL$(render_webfig_block)"} {
-		if !strings.Contains(string(src), want) {
-			t.Errorf("install.sh lacks %q", want)
+	for _, gone := range []string{"webfig_settings", "render_webfig_block", "WEBFIG_PORT", "reverse_proxy 127.0.0.1:8082"} {
+		if strings.Contains(string(src), gone) {
+			t.Errorf("install.sh still has %q", gone)
 		}
 	}
-	// ufw is not touched by the setting
-	if i := strings.Index(string(src), "ufw allow"); i >= 0 && strings.Contains(string(src)[i:i+200], "WEBFIG") {
-		t.Error("the installer opens a firewall port for WebFig")
+	if !strings.Contains(string(src), `sed -i '/^WEBFIG_\(DOMAIN\|LISTEN\)=/d'`) {
+		t.Error("install.sh does not drop an older install's WEBFIG_* lines")
 	}
-	// a dry run with the setting works and a bad one stops early
 	cmd := exec.Command("bash", "install.sh")
 	cmd.Env = append(os.Environ(), "DRY_RUN=1", "DOMAIN=isp.example.co.ke", "WEBFIG_DOMAIN=tech.example.co.ke", "PUBLIC_IP=203.0.113.7")
-	if out, err := cmd.CombinedOutput(); err != nil || !strings.Contains(string(out), "write /etc/caddy/Caddyfile") {
-		t.Fatalf("dry run with WEBFIG_DOMAIN: %v\n%s", err, out)
+	out, err := cmd.CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "write /etc/caddy/Caddyfile") {
+		t.Fatalf("dry run: %v\n%s", err, out)
 	}
-	cmd = exec.Command("bash", "install.sh")
-	cmd.Env = append(os.Environ(), "DRY_RUN=1", "DOMAIN=isp.example.co.ke", "WEBFIG_DOMAIN=isp.example.co.ke", "PUBLIC_IP=203.0.113.7")
-	if out, err := cmd.CombinedOutput(); err == nil || !strings.Contains(string(out), "must differ from DOMAIN") {
-		t.Fatalf("same host accepted: %v\n%s", err, out)
+	if strings.Contains(string(out), "tech.example.co.ke") {
+		t.Errorf("a WEBFIG_DOMAIN in the environment still reaches the install:\n%s", out)
 	}
 }
 

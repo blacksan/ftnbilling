@@ -44,7 +44,7 @@ func (s *Server) authPage(r *http.Request) authPage {
 	return authPage{Brand: s.cfg.BrandName, Next: nextParam(r)}
 }
 
-// noticePage is the small card shown for dead ends (forbidden, WebFig not available).
+// noticePage is the small card shown for dead ends (forbidden, page not found).
 type noticePage struct {
 	authPage
 	Title, Msg, Back, BackLabel string
