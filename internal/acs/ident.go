@@ -13,8 +13,13 @@ import (
 //
 // The TR-069 DeviceID (OUI + ProductClass + SerialNumber) is what ties a box to its register item: store.ONTByIdentity
 // finds the item by the serial, and the box's ONU row gets EquipmentID and an IdentState that only ever moves forward.
-// A MAC never binds anything. An Inform never creates a register item: a serial the register does not know is only
-// listed as an unknown ONU (registered.go) for the owner to act on.
+// A lease MAC never binds anything. The one exception is the MAC a box carries *inside its own reported serial*: some
+// ONUs (e.g. V-SOL V2804N-Z) report a TR-069 SerialNumber that is neither their OLT GPON SN nor the serial the owner
+// typed, but that embeds their label MAC (<prefix> + OUI + last 3 MAC bytes, e.g. "12345" + "68229F" + "127C87"). When
+// such a serial does not match the register directly, that embedded MAC locates the one register ONT the owner already
+// entered (by stock-take MAC, or by the tail of the ONT's GPON SN), the box binds to it, and the reported serial is
+// stamped on the ONT so every later Inform is an exact match. This never creates a register item and never relaxes the
+// trust gate: an Inform for a serial with no register ONT is only listed as an unknown ONU (registered.go).
 
 // identRank orders the IdentState values; "" (not tracked) is below all of them.
 var identRank = map[string]int{
@@ -54,6 +59,15 @@ func (s *Service) bindIdentity(d *store.Data, cur store.ONU, v verdict, in Infor
 		return cur
 	}
 	e, found := d.ONTByIdentity(in.OUI, in.ProductClass, in.Serial)
+	macBound := false
+	if !found {
+		// Serial did not match directly. Fall back to the one register ONT this box's serial points at by the MAC it
+		// carries (see the package note): the box's self-reported identity, not a lease MAC, used only to locate an ONT
+		// the owner already entered. On a bind below the reported serial is stamped so the next Inform matches directly.
+		if em, ok := ontByEmbeddedMAC(d, in.OUI, in.Serial); ok {
+			e, found, macBound = em, true, true
+		}
+	}
 	if !found {
 		return o // not the register's: nothing is bound (a registered-only ACS has listed it as unknown already)
 	}
@@ -82,20 +96,99 @@ func (s *Service) bindIdentity(d *store.Data, cur store.ONU, v verdict, in Infor
 	if e.BoundBy == store.BoundOwner {
 		return o // the owner's own link stays as it is
 	}
-	if e.BoundBy != store.BoundExact || e.DeviceOUI != in.OUI || e.DeviceClass != cls {
-		first := e.BoundBy == ""
-		if e.BoundBy != store.BoundExact {
-			e.BoundBy, e.BoundAt = store.BoundExact, now
-		}
-		e.DeviceOUI, e.DeviceClass, e.UpdatedAt = in.OUI, cls, now
+	changed, first := false, e.BoundBy == ""
+	if e.BoundBy != store.BoundExact {
+		e.BoundBy, e.BoundAt, changed = store.BoundExact, now, true
+	}
+	if e.DeviceOUI != in.OUI || e.DeviceClass != cls {
+		e.DeviceOUI, e.DeviceClass, changed = in.OUI, cls, true
+	}
+	if macBound && store.NormSerial(e.TR069Serial) != store.NormSerial(in.Serial) {
+		// remember the serial this box actually reports so the next Inform is a direct ONTByIdentity hit, not a re-match
+		e.TR069Serial, changed = store.NormSerial(in.Serial), true
+	}
+	if changed {
+		e.UpdatedAt = now
 		d.Equipment[e.ID] = e
 		if first {
+			note := "bound to the ONU that reported serial " + cleanText(in.Serial)
+			if macBound {
+				note = "linked by its embedded MAC to the ONU reporting serial " + cleanText(in.Serial)
+			}
 			ev := store.EquipmentEvent{ID: newONUID(), EquipmentID: e.ID, Kind: store.EqEvEdited, FromStatus: e.Status, ToStatus: e.Status, SiteID: e.SiteID,
-				AccountID: e.AccountID, Note: "bound to the ONU that reported serial " + cleanText(in.Serial), Time: now}
+				AccountID: e.AccountID, Note: note, Time: now}
 			d.EquipmentEvents[ev.ID] = ev
 		}
 	}
 	return o
+}
+
+// ontByEmbeddedMAC finds the one register ONT a V-SOL-style Inform points at when its serial did not match the register
+// directly. The serial embeds the box's label MAC as its trailing OUI + 6 hex: that MAC is matched against the ONT's
+// stock-take MAC (store.ONTByMAC), and, failing that, the trailing 6 hex (the last 3 MAC bytes) against the tail of the
+// ONT's GPON SN — V-SOL GPON SNs end in those same 3 bytes (e.g. "VSOL00127C87"). It binds only on a single non-retired
+// match; anything ambiguous returns false and the box stays an unknown ONU.
+func ontByEmbeddedMAC(d *store.Data, oui, serial string) (store.Equipment, bool) {
+	if mac := macFromSerial(oui, serial); mac != "" {
+		if e, ok := d.ONTByMAC(mac); ok {
+			return e, true
+		}
+	}
+	tail := serialTail6(serial)
+	if tail == "" {
+		return store.Equipment{}, false
+	}
+	var hit store.Equipment
+	n := 0
+	for _, e := range d.Equipment {
+		if e.Kind != store.KindONT || e.Status == store.EqRetired || e.GPONSerial == "" {
+			continue
+		}
+		g := store.NormSerial(e.GPONSerial)
+		if len(g) >= 6 && strings.EqualFold(g[len(g)-6:], tail) {
+			hit, n = e, n+1
+		}
+	}
+	if n == 1 {
+		return hit, true
+	}
+	return store.Equipment{}, false
+}
+
+// macFromSerial returns the canonical label MAC a box embeds in its reported serial, or "". The serial's trailing 12 hex
+// are the MAC, led by the Inform's OUI (e.g. OUI "68229F", serial "...68229F127C87" -> "68:22:9F:12:7C:87").
+func macFromSerial(oui, serial string) string {
+	o := strings.ToUpper(strings.TrimSpace(oui))
+	s := strings.ToUpper(strings.TrimSpace(serial))
+	if len(o) != 6 || len(s) < 12 {
+		return ""
+	}
+	tail := s[len(s)-12:]
+	if tail[:6] != o {
+		return ""
+	}
+	mac, ok := store.CanonMAC(tail)
+	if !ok {
+		return ""
+	}
+	return mac
+}
+
+// serialTail6 returns the trailing 6 hex digits of a normalised serial (the last 3 MAC bytes), upper-cased, or "" when
+// the serial is too short or does not end in 6 hex digits.
+func serialTail6(serial string) string {
+	s := strings.ToUpper(store.NormSerial(serial))
+	if len(s) < 6 {
+		return ""
+	}
+	t := s[len(s)-6:]
+	for i := 0; i < len(t); i++ {
+		c := t[i]
+		if !(c >= '0' && c <= '9' || c >= 'A' && c <= 'F') {
+			return ""
+		}
+	}
+	return t
 }
 
 // Preregister authorises a serial before the box has contacted the ACS: the owner enters the serial the box will report

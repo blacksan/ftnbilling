@@ -219,7 +219,7 @@ func (s *Service) handleInform(w http.ResponseWriter, r *http.Request, site stor
 	s.sessions[ss.id] = ss
 	s.mu.Unlock()
 	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: ss.id, Path: "/", HttpOnly: true})
-	s.log.Info("ACS: Inform", "onu", o.ID, "serial", o.Serial, "events", strings.Join(in.Events, ","), "from", ip.String(), "state", v.state)
+	s.log.Info("ACS: Inform", "onu", o.ID, "serial", o.Serial, "reported", in.Serial, "oui", in.OUI, "class", in.ProductClass, "events", strings.Join(in.Events, ","), "from", ip.String(), "state", v.state)
 	if v.trust == trustNone {
 		// Quarantined or not yet verified: the box gets its answer and nothing else (no secret, no task).
 		close(ss.done)
