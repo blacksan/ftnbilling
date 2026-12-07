@@ -1,5 +1,6 @@
 /* The live terminal (Tools page dialog and /admin/tools/term). The panel is a re-authentication form, then an xterm.js
-   terminal on a WebSocket. Keys go to the device as they are typed; Escape and Ctrl+C belong to the device, so the
+   terminal on a WebSocket. Keys go to the device as they are typed; Escape and Ctrl+C belong to the device (Ctrl+C copies only while text is selected; Ctrl+Shift+C/V, right-click
+   and middle-click copy and paste), so the
    dialog never closes from the keyboard while a session is live: it has a Close button, which asks first.
    xterm.js is vendored (static/vendor/xterm) and loaded only when a terminal is opened. */
 (function () {
@@ -171,8 +172,32 @@
       try { fit.fit(); } catch (e) {}
       t.attachCustomKeyEventHandler(function (ev) {
         if (ev.type === "keydown" && ev.key === "F6") { ev.preventDefault(); var b = $("[data-term-newtab]", self.root); if (b) b.focus(); return false; }
+        if (ev.type === "keydown" && (ev.ctrlKey || ev.metaKey) && !ev.altKey) {
+          var k = ev.key.toLowerCase();
+          /* Ctrl+Shift+C / Ctrl+Insert / Cmd+C copy; plain Ctrl+C copies only while text is selected, else it is the device's interrupt */
+          if ((k === "c" && (ev.shiftKey || ev.metaKey || t.hasSelection())) || (ev.key === "Insert" && !ev.shiftKey)) {
+            if (t.hasSelection()) { ev.preventDefault(); self.copy(); return false; }
+            if (ev.shiftKey || ev.metaKey) return false;
+          } else if ((k === "v" && (ev.shiftKey || ev.metaKey)) || (ev.key === "Insert" && ev.shiftKey)) {
+            /* the browser's own paste event reaches xterm's textarea and goes through onData: let it, unless the Clipboard API is the only route */
+            return true;
+          }
+        }
         return true;
       });
+      /* right-click: copy a selection, else paste; middle-click pastes. Both are user gestures, so the Clipboard API allows them */
+      self.host.addEventListener("contextmenu", self.onCtx = function (ev) {
+        ev.preventDefault();
+        if (t.hasSelection()) { self.copy(); t.clearSelection(); } else self.paste();
+        t.focus();
+      });
+      self.host.addEventListener("auxclick", self.onAux = function (ev) {
+        if (ev.button !== 1) return;
+        ev.preventDefault();
+        self.paste();
+        t.focus();
+      });
+      self.host.addEventListener("mousedown", self.onDown = function (ev) { if (ev.button === 1) ev.preventDefault(); }); // no autoscroll
       t.onData(function (d) { self.send(d); });
       t.onBinary(function (d) { if (self.ws && self.ws.readyState === 1) { var a = new Uint8Array(d.length); for (var i = 0; i < d.length; i++) a[i] = d.charCodeAt(i) & 255; self.ws.send(a); } });
       t.onResize(function (s) { self.sendCtl({ t: "resize", c: s.cols, r: s.rows }); });
@@ -222,6 +247,35 @@
     this.keys.hidden = true;
     this.warn.hidden = true;
     if (this.term) this.term.write("\r\n\x1b[31m[disconnected: " + why.replace(/[\x00-\x1f]/g, " ") + "]\x1b[0m\r\n");
+  };
+
+  /* copy the selection: Clipboard API, then the old execCommand route */
+  Panel.prototype.copy = function () {
+    var t = this.term, text = t ? t.getSelection() : "";
+    if (!text) return;
+    function legacy() {
+      var ta = doc.createElement("textarea");
+      ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+      (t.element || doc.body).appendChild(ta); ta.select();
+      try { doc.execCommand("copy"); } catch (e) {}
+      ta.remove(); t.focus();
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(legacy); else legacy();
+  };
+
+  /* paste goes through term.paste(), which applies bracketed-paste and newline handling and then onData -> send -> the ws */
+  Panel.prototype.paste = function () {
+    var t = this.term;
+    if (!t || !this.live) return;
+    if (!navigator.clipboard || !navigator.clipboard.readText) { this.pasteNote(); return; }
+    var self = this;
+    navigator.clipboard.readText().then(function (text) { if (text && self.term) self.term.paste(text); }, function () { self.pasteNote(); });
+  };
+  Panel.prototype.pasteNote = function () {
+    this.endNote.textContent = "The browser blocked reading the clipboard. Use Ctrl+Shift+V to paste.";
+    this.endNote.hidden = false;
+    var n = this.endNote;
+    setTimeout(function () { if (n.textContent.indexOf("blocked reading") > -1 && !n.closest("[data-term]").querySelector("[data-term-reconnect]:not([hidden])")) n.hidden = true; }, 4000);
   };
 
   Panel.prototype.send = function (s) { if (this.ws && this.ws.readyState === 1 && s) this.ws.send(enc(s)); };
