@@ -350,14 +350,24 @@ func (s *Service) afterApply(o *opened, p Plan) {
 // autoProvision authorises the found ONUs that are ready, inside the poll's session. It changes nothing but ONUs: the
 // base configuration (VLANs, profiles) must already be there, else the ONUs wait.
 func (s *Service) autoProvision(ctx context.Context, o *opened) {
-	var ready []DesiredONU
+	var ready, boot []DesiredONU
 	s.o.Store.View(func(d *store.Data) {
-		ready = readyAdds(d, d.Equipment[o.e.ID], d.OLTStateOf(o.e.ID), 30*time.Minute, s.now())
+		olt, st := d.Equipment[o.e.ID], d.OLTStateOf(o.e.ID)
+		ready = readyAdds(d, olt, st, 30*time.Minute, s.now())
+		if s.bootstrapOn() {
+			boot = bootstrapAdds(d, olt, st, bootstrapRetry, s.now())
+		}
 	})
-	if len(ready) > 8 {
-		ready = ready[:8]
+	if len(ready) > bootstrapMax {
+		ready = ready[:bootstrapMax]
 	}
-	if len(ready) == 0 {
+	if room := bootstrapMax - len(ready); len(boot) > room {
+		boot = boot[:room]
+	}
+	// With the bootstrap on, ONUs already on the OLT are checked for TR-069 lines every pass, so the running configuration is
+	// read even when no ONU is waiting to be added. With it off nothing changes: no ready ONU, no read.
+	bootOn := s.bootstrapOn()
+	if len(ready) == 0 && len(boot) == 0 && !bootOn {
 		return
 	}
 	text, err := s.readRunning(ctx, o.sess)
@@ -366,30 +376,57 @@ func (s *Service) autoProvision(ctx context.Context, o *opened) {
 	}
 	run := ParseRunning(text)
 	dl := s.o.Dialect
-	if !run.HasBlock("profile line name "+dl.DefaultLine) || !run.HasBlock("profile srv name "+dl.DefaultSrv) {
-		s.markFound(o.e.ID, ready, store.OLTFoundHeld, "the base configuration (profiles) is not on the OLT yet: open Plan and apply it first")
+	if len(ready)+len(boot) > 0 && (!run.HasBlock("profile line name "+dl.DefaultLine) || !run.HasBlock("profile srv name "+dl.DefaultSrv)) {
+		s.markFound(o.e.ID, append(append([]DesiredONU(nil), ready...), boot...), store.OLTFoundHeld, "the base configuration (profiles) is not on the OLT yet: open Plan and apply it first")
 		return
 	}
 	var want Desired
+	var topups []DesiredONU
 	s.o.Store.View(func(d *store.Data) {
-		want, _, _ = BuildDesired(d, d.Equipment[o.e.ID], d.OLTStateOf(o.e.ID), run, ready, true, s.o.Dialect, s.acsInfo())
+		olt := d.Equipment[o.e.ID]
+		want, _, _ = BuildDesired(d, olt, d.OLTStateOf(o.e.ID), run, ready, true, s.o.Dialect, s.acsInfo())
+		// The bootstrap needs the ACS (valid) and the router's ONU management VLAN: else an ONU would be authorised with no
+		// TR-069 lines, and nothing is added for it.
+		if bootOn && bootstrapPossible(want) {
+			for _, b := range boot {
+				b.Add = true
+				want.ONUs = append(want.ONUs, b)
+			}
+			topups = bootstrapTopups(d, olt, run, want, s.bootTriedSnapshot(), bootstrapRetry, s.now())
+			want.ONUs = append(want.ONUs, topups...)
+		} else {
+			boot = nil
+		}
 	})
 	p := s.o.Dialect.BuildPlan(want, run)
-	if len(p.Adds) == 0 {
+	// Only a new ONU, or a TR-069 top-up of an ONU the server does not own, sets a pass going: the lines an ONU already on the
+	// OLT lacks are sent along with them (as before), never on their own.
+	topupWork := false
+	if len(topups) > 0 {
+		tw := want
+		tw.ONUs = topups
+		topupWork = !s.o.Dialect.BuildPlan(tw, run).Empty()
+	}
+	if len(p.Adds) == 0 && !topupWork {
 		return
 	}
-	res, err := s.applyPlan(ctx, o, p, "before automatic ONU add", "system", s.verifyPlan(o.e.ID, true), nil)
+	res, err := s.applyPlan(ctx, o, p, "before automatic ONU add", "system", s.verifyAuto(o.e.ID), nil)
 	if err != nil {
-		s.markFound(o.e.ID, ready, store.OLTFoundFailed, errText(err))
+		s.markFound(o.e.ID, append(append([]DesiredONU(nil), ready...), boot...), store.OLTFoundFailed, errText(err))
+		s.markBootTried(o.e.ID, topups)
 		return
 	}
 	if !res.Verified && s.o.Alert != nil {
-		s.o.Alert("OLT "+store.OLTLabel(o.e)+": check the ONUs", fmt.Sprintf("%d ONU(s) were authorised but the OLT's configuration does not show every line.", len(p.Adds)))
+		s.o.Alert("OLT "+store.OLTLabel(o.e)+": check the ONUs", fmt.Sprintf("%d ONU(s) were authorised or topped up, but the OLT's configuration does not show every line.", len(p.Adds)+len(topups)))
 	}
-	if s.o.Alert != nil {
+	if s.o.Alert != nil && len(p.Adds) > 0 {
 		var l []string
 		for _, a := range p.Adds {
-			l = append(l, fmt.Sprintf("%s on PON %d as ONU %d (%s)", a.Serial, a.PON, a.ID, a.Label))
+			label := a.Label
+			if a.EquipmentID == "" {
+				label = "TR-069 bootstrap: not a customer yet"
+			}
+			l = append(l, fmt.Sprintf("%s on PON %d as ONU %d (%s)", a.Serial, a.PON, a.ID, label))
 		}
 		s.o.Alert("OLT "+store.OLTLabel(o.e)+": ONU authorised", strings.Join(l, "; "))
 	}
@@ -497,6 +534,7 @@ func (s *Service) ProvisionNow(ctx context.Context, id, by string) (string, erro
 		}
 	}
 	// Forget when each found ONU was last tried: record() and readyAdds() then see no backoff to wait out.
+	s.clearBootTried(id)
 	if err := s.upd(id, func(d *store.Data, e store.Equipment, st *store.OLTState) {
 		for i := range st.Found {
 			st.Found[i].TriedAt = time.Time{}

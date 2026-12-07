@@ -61,6 +61,10 @@ type Options struct {
 	// ACS gives the address and the shared first-contact login of the TR-069 ACS (nil result: none). The login is a secret:
 	// it only ever goes into the lines sent to the OLT.
 	ACS func() *ACS
+	// TR069Bootstrap turns on the TR-069 bootstrap (bootstrap.go): with provisioning on and an ACS configured, an ONU the OLT
+	// finds that is not a customer yet is authorised with the full per-ONU config (both WANs and tr069_mng), so it informs
+	// its serial to the ACS before it is tied to a house. Off (the zero value) = only inventory ONUs given to a house are added.
+	TR069Bootstrap bool
 	// Timeout is the time one command may take (default 20 s).
 	Timeout time.Duration
 }
@@ -71,6 +75,9 @@ type Service struct {
 	sem   chan struct{}
 	mu    sync.Mutex
 	locks map[string]chan struct{}
+	// bootTried is when the TR-069 top-up of an ONU that is on the OLT already last failed (olt|pon|serial -> time), guarded
+	// by mu: the retry wait of ONUs that have no found-list entry to keep a TriedAt on.
+	bootTried map[string]time.Time
 	// alerted rate-limits the possible-OLT alerts (key -> last sent).
 	alerted map[string]time.Time
 	// jobs are the latest background job of each OLT (job.go), guarded by mu.
@@ -103,7 +110,7 @@ func New(o Options) *Service {
 	if o.Timeout <= 0 {
 		o.Timeout = 20 * time.Second
 	}
-	return &Service{o: o, sem: make(chan struct{}, o.MaxSessions), locks: map[string]chan struct{}{}, jobs: map[string]*job{}, shells: map[string]ShellHolder{}, skipLogged: map[string]time.Time{}}
+	return &Service{o: o, sem: make(chan struct{}, o.MaxSessions), locks: map[string]chan struct{}{}, jobs: map[string]*job{}, shells: map[string]ShellHolder{}, skipLogged: map[string]time.Time{}, bootTried: map[string]time.Time{}}
 }
 
 // Dialect is the command dialect in use.
@@ -553,7 +560,9 @@ func (s *Service) record(id string, r pollResult) {
 			}
 			if (v == VerdictUnknown || v == VerdictHeld) && now.Sub(rec.AlertedAt) >= 24*time.Hour {
 				rec.AlertedAt = now
-				if v == VerdictUnknown {
+				if v == VerdictUnknown && s.bootstrapOn() {
+					alerts = append(alerts, fmt.Sprintf("PON %d: %s is not in the inventory (%s). It is authorised for TR-069 only (TR-069 bootstrap): it will report its serial to the ACS and stays unassigned until you attach it to a house.", f.PON, f.Serial, detail))
+				} else if v == VerdictUnknown {
 					alerts = append(alerts, fmt.Sprintf("PON %d: %s is not in the inventory (%s). It was NOT added.", f.PON, f.Serial, detail))
 				} else {
 					alerts = append(alerts, fmt.Sprintf("PON %d: %s is held: %s.", f.PON, f.Serial, detail))
