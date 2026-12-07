@@ -232,6 +232,8 @@ func run(log *slog.Logger) error {
 				},
 				EnsurePort: mgr.EnsureOLTMgmt,
 				Vendor:     oui.Vendor,
+				// The TR-069 bootstrap (OLT_TR069_BOOTSTRAP, default on): authorise found ONUs with the full TR-069 config.
+				TR069Bootstrap: cfg.TR069Bootstrap,
 				ACS: func() *olt.ACS {
 					// The ACS address and the shared first-contact login the ONUs are given (a Pri profile on the OLT). Nil when the
 					// ACS is off or has no login yet.

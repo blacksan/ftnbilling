@@ -44,6 +44,9 @@ type DesiredONU struct {
 	EquipmentID string
 	Label       string // house or apartment, for the page
 	Add         bool
+	// TR069Only: an ONU the server does not own (the TR-069 bootstrap tops it up): only its missing TR-069 lines are
+	// planned, never the line/service profile binds.
+	TR069Only bool
 }
 
 // Step is one titled group of commands in a plan. Each step is sent as its own batch (see Service.applyPlan): a refused
@@ -342,12 +345,12 @@ func (d *Dialect) buildONUs(want Desired, run *Running, p Plan) Plan {
 			}
 			// An ONU that is on the OLT already keeps what it has; only what is missing is added. It is not given the
 			// Pri profile (its own WAN lines would be doubled): the TR-069 WAN is added to it line by line.
-			if want.LineProfile != "" {
+			if want.LineProfile != "" && !o.TR069Only {
 				if l := d.ONUBindLine(id, "line", want.LineProfile); !run.Has(hdr, l) {
 					have = append(have, l)
 				}
 			}
-			if want.SrvProfile != "" {
+			if want.SrvProfile != "" && !o.TR069Only {
 				if l := d.ONUBindLine(id, "srv", want.SrvProfile); !run.Has(hdr, l) {
 					have = append(have, l)
 				}

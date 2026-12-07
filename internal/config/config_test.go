@@ -332,3 +332,16 @@ func TestACSRegisteredOnlyDefaultsOn(t *testing.T) {
 		}
 	}
 }
+
+func TestTR069BootstrapDefaultsOnAndToggles(t *testing.T) {
+	c, err := Load(env(map[string]string{"ADMIN_PASS": "s3cret!", "ROUTER_MOCK": "true"}))
+	if err != nil || !c.TR069Bootstrap {
+		t.Fatalf("default: %v %v", c.TR069Bootstrap, err)
+	}
+	for v, want := range map[string]bool{"true": true, "off": false, "false": false, "0": false, "yes": true} {
+		c, err = Load(env(map[string]string{"ADMIN_PASS": "s3cret!", "ROUTER_MOCK": "true", "OLT_TR069_BOOTSTRAP": v}))
+		if err != nil || c.TR069Bootstrap != want {
+			t.Errorf("OLT_TR069_BOOTSTRAP=%q: %v %v", v, c.TR069Bootstrap, err)
+		}
+	}
+}

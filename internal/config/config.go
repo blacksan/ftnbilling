@@ -110,6 +110,10 @@ type Config struct {
 	// ACSRegisteredOnly (ACS_REGISTERED_ONLY, default on): the ACS takes a first check-in only from a serial that is in the
 	// ONU inventory, and holds the first house secrets until the management MAC is near the registered WAN MAC.
 	ACSRegisteredOnly bool
+	// TR069Bootstrap (OLT_TR069_BOOTSTRAP, default on): with OLT provisioning on and an ACS configured, an ONU the OLT finds that
+	// is not a customer yet is authorised with the full per-ONU config (TR-069 included) so it reports its serial to the ACS
+	// before it is tied to a house. It authorises any ONU seen on a PON port: set it to off where that is not wanted.
+	TR069Bootstrap bool
 	// ACSAllowPrivate lets ACS_LISTEN be a private address that is neither the server's WireGuard address nor
 	// loopback (ACS_LISTEN_ALLOW_PRIVATE=true). Off by default: a private NIC that is 1:1 NATed to a public address
 	// would expose the ACS.
@@ -529,6 +533,10 @@ func (c *Config) loadACS(get func(k, def string) string, errs *[]error) {
 	c.ACSRegisteredOnly = true
 	if v := get("ACS_REGISTERED_ONLY", ""); v != "" {
 		c.ACSRegisteredOnly = parseBool(v)
+	}
+	c.TR069Bootstrap = true
+	if v := get("OLT_TR069_BOOTSTRAP", ""); v != "" {
+		c.TR069Bootstrap = parseBool(v)
 	}
 	c.ACSCRPorts = DefaultACSCRPorts()
 	if v := get("ACS_CR_PORTS", ""); v != "" {
