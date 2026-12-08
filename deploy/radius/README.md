@@ -1,0 +1,69 @@
+# FreeRADIUS integration for ftnbilling (PPPoE subscriber auth)
+
+> Part of the PPPoE + RADIUS rewrite. Design: `claude/pppoe-radius-auth-design.md` in the project.
+> **Status: Stage 0 — reference artifacts.** The authoritative schema lands as store migration `0027`
+> (Go pgstore). This directory holds the FreeRADIUS config and a schema *reference* so the two stay aligned.
+
+## Role in the system
+
+```
+ftnbilling (brain + Postgres)          MikroTik RB (BNG, per building)         V-SOL OLT / ONU
+  │  owns accounts, packages,            │  PPPoE server on VLAN 100              │ HGU dials PPPoE
+  │  ppp_subscribers, nas rows           │  RADIUS client -> FreeRADIUS          │ creds pushed by OLT
+  │                                      │                                        │
+  ▼  rlm_sql (read live state)           ▼  auth/acct UDP 1812/1813               ▼
+FreeRADIUS (VPS) ───────────────────────  over WireGuard  ─────────────────────────
+  ▲  CoA/Disconnect UDP 3799 originated by ftnbilling directly to the RB on payment/suspend
+```
+
+- **FreeRADIUS runs on the VPS** and authenticates PPPoE sessions for every building's RB.
+- It reads subscriber state **live from ftnbilling's Postgres** via `rlm_sql` — there is **no separate
+  RADIUS account store and no sync job**. The billing DB is the single source of truth.
+- Each building (`Site`) is a NAS. FreeRADIUS loads clients from the `nas` table (`read_clients`), so
+  ftnbilling adds/removes a NAS row per site; no `clients.conf` edits per building.
+- **CoA/Disconnect** (plan/suspend/package-change) is sent by **ftnbilling itself** straight to the RB's
+  CoA port (UDP 3799) — CoA is NAS-directed, so it does not need to originate from FreeRADIUS.
+
+## Auth & walled-garden model (important)
+
+Authentication and **entitlement are separated**:
+
+1. **Authentication** proves the subscriber exists and the password matches. An **unpaid / expired /
+   suspended** subscriber still **authenticates** — they are **never `Access-Reject`ed**, because a
+   rejected session cannot reach the payment page.
+2. **Authorization (reply attributes)** encodes entitlement:
+   - **Entitled** (not suspended, `expires_at > now`, package set) → `Mikrotik-Rate-Limit` from the
+     package and the normal group/pool.
+   - **Not entitled** → `Mikrotik-Group = "walled"` (a PPP profile on the RB whose firewall/address-list
+     allows only DNS + the billing server `/pay`), optionally a low rate.
+
+This mirrors the current IPoE walled garden (`odin-suspended` + captive redirect) but expressed as a
+RADIUS reply instead of per-IP address-list membership.
+
+## Credential storage decision
+
+MikroTik PPPoE auth is PAP/CHAP/MS-CHAP; FreeRADIUS must see the password (or an NT-hash) to verify it.
+ftnbilling **generates** each subscriber's PPPoE secret and pushes it to the ONU via the OLT, so the same
+value must be readable by FreeRADIUS. The secret is therefore stored in `ppp_subscribers.secret` in a
+form `rlm_sql` can return as `Cleartext-Password` (bench) — **not** app-level secretbox-sealed, which
+FreeRADIUS could not decrypt. Threat model: the secret is machine-generated, per-subscriber, carried only
+over the WireGuard tunnel between the RB and the VPS, and grants a single PPPoE line. Harden later with
+pgcrypto column encryption + a shared key, or MS-CHAP NT-hashes, if required. **Flagged for review.**
+
+## Files
+
+- `schema_reference.sql` — the intended Postgres objects (tables, columns, views) FreeRADIUS depends on.
+  Reference only; the real DDL is store migration `0027`. Keep this file in lockstep with that migration.
+- `freeradius/mods-available/sql` — the `rlm_sql` module: Postgres connection, custom authorize/reply
+  queries against the billing schema, standard `radacct` accounting, and `nas`-table client loading.
+- `freeradius/sites-available/pppoe` — the virtual server: `authorize` / `authenticate` / `accounting` /
+  `post-auth` sections for the PPPoE service.
+
+## Deploy (outline — wired into the installer in a later stage)
+
+1. `apt-get install freeradius freeradius-postgresql`.
+2. Create the DB objects (store migration `0027`, run by ftnbilling).
+3. Install these configs; `ln -s mods-available/sql mods-enabled/` and `sites-available/pppoe sites-enabled/`.
+4. Set the SQL connection (DB host/name/user/pass) and the module-level RADIUS secret policy.
+5. Open UDP 1812/1813 (and 3799 for CoA from ftnbilling) on the WireGuard interface only.
+6. `freeradius -XC` to check config, then enable the service.

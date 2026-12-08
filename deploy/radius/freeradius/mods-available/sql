@@ -1,0 +1,130 @@
+# ftnbilling rlm_sql module (FreeRADIUS 3.x, PostgreSQL)
+#
+# Reads subscriber state live from ftnbilling's Postgres. No separate RADIUS account store.
+# Objects referenced here are created by store migration 0027 (see ../../schema_reference.sql).
+# Fill in the connection block from the ftnbilling DB settings at install time.
+
+sql {
+    dialect = "postgresql"
+    driver  = "rlm_sql_postgresql"
+
+    postgresql {
+        # send_application_name = yes
+    }
+
+    # --- connection (set at install) ---
+    server   = "localhost"
+    port     = 5432
+    login    = "ftnbilling"
+    password = "CHANGEME"
+    radius_db = "ftnbilling"
+
+    # Read NAS/clients from the nas table (ftnbilling upserts one row per Site).
+    read_clients = yes
+    client_table = "nas"
+
+    # We drive our own queries below rather than the stock radcheck/radreply schema.
+    acct_table1  = "radacct"
+    acct_table2  = "radacct"
+    postauth_table = "radpostauth"
+
+    pool {
+        start    = 1
+        min      = 1
+        max      = 16
+        spare    = 2
+        idle_timeout = 60
+        lifetime = 0
+    }
+
+    # ----------------------------------------------------------------------
+    # authorize: fetch the password (authentication) + the reply attributes
+    # (authorization/entitlement). Unpaid users still return a password and a
+    # 'walled' group — they authenticate, they are not rejected. See README.
+    # ----------------------------------------------------------------------
+    authorize_check_query = "\
+        SELECT 0 AS id, username, 'Cleartext-Password' AS attribute, \
+               cleartext_password AS value, ':=' AS op \
+        FROM radius_authorize \
+        WHERE username = '%{SQL-User-Name}'"
+
+    authorize_reply_query = "\
+        SELECT prio AS id, username, attribute, value, op \
+        FROM radius_reply \
+        WHERE username = '%{SQL-User-Name}' \
+        ORDER BY prio"
+
+    # Group queries unused (entitlement comes from radius_reply); return nothing.
+    authorize_group_check_query = "SELECT 0,'','','','' WHERE false"
+    authorize_group_reply_query = "SELECT 0,'','','','' WHERE false"
+    group_membership_query      = "SELECT '' WHERE false"
+
+    # ----------------------------------------------------------------------
+    # accounting: FreeRADIUS stock PostgreSQL radacct Start/Interim/Stop.
+    # ----------------------------------------------------------------------
+    accounting {
+        reference = "%{tolower:type.%{Acct-Status-Type}.query}"
+
+        type {
+            accounting-on {
+                query = "\
+                    UPDATE radacct SET acctstoptime = TO_TIMESTAMP(%{integer:Event-Timestamp}), \
+                        acctterminatecause = 'NAS-Reboot' \
+                    WHERE acctstoptime IS NULL AND nasipaddress = '%{NAS-IP-Address}' \
+                        AND acctstarttime <= TO_TIMESTAMP(%{integer:Event-Timestamp})"
+            }
+            accounting-off = accounting-on
+
+            start {
+                query = "\
+                    INSERT INTO radacct (acctsessionid, acctuniqueid, username, nasipaddress, \
+                        nasportid, nasporttype, acctstarttime, acctupdatetime, acctauthentic, \
+                        connectinfo_start, calledstationid, callingstationid, servicetype, \
+                        framedprotocol, framedipaddress) \
+                    VALUES ('%{Acct-Session-Id}', '%{Acct-Unique-Session-Id}', '%{SQL-User-Name}', \
+                        '%{NAS-IP-Address}', NULLIF('%{NAS-Port-Id}',''), '%{NAS-Port-Type}', \
+                        TO_TIMESTAMP(%{integer:Event-Timestamp}), TO_TIMESTAMP(%{integer:Event-Timestamp}), \
+                        '%{Acct-Authentic}', '%{Connect-Info}', '%{Called-Station-Id}', \
+                        '%{Calling-Station-Id}', '%{Service-Type}', '%{Framed-Protocol}', \
+                        NULLIF('%{Framed-IP-Address}','')::inet) \
+                    ON CONFLICT (acctuniqueid) DO NOTHING"
+            }
+
+            interim-update {
+                query = "\
+                    UPDATE radacct SET acctupdatetime = TO_TIMESTAMP(%{integer:Event-Timestamp}), \
+                        acctinterval = %{integer:Acct-Interim-Interval:-0}, \
+                        acctsessiontime = NULLIF('%{Acct-Session-Time}','')::bigint, \
+                        acctinputoctets = (%{%{Acct-Input-Gigawords}:-0}::bigint << 32) + %{%{Acct-Input-Octets}:-0}::bigint, \
+                        acctoutputoctets = (%{%{Acct-Output-Gigawords}:-0}::bigint << 32) + %{%{Acct-Output-Octets}:-0}::bigint, \
+                        framedipaddress = NULLIF('%{Framed-IP-Address}','')::inet \
+                    WHERE acctuniqueid = '%{Acct-Unique-Session-Id}' AND acctstoptime IS NULL"
+            }
+
+            stop {
+                query = "\
+                    UPDATE radacct SET acctstoptime = TO_TIMESTAMP(%{integer:Event-Timestamp}), \
+                        acctsessiontime = NULLIF('%{Acct-Session-Time}','')::bigint, \
+                        acctinputoctets = (%{%{Acct-Input-Gigawords}:-0}::bigint << 32) + %{%{Acct-Input-Octets}:-0}::bigint, \
+                        acctoutputoctets = (%{%{Acct-Output-Gigawords}:-0}::bigint << 32) + %{%{Acct-Output-Octets}:-0}::bigint, \
+                        acctterminatecause = '%{Acct-Terminate-Cause}', \
+                        connectinfo_stop = '%{Connect-Info}' \
+                    WHERE acctuniqueid = '%{Acct-Unique-Session-Id}' AND acctstoptime IS NULL"
+            }
+        }
+    }
+
+    # ----------------------------------------------------------------------
+    # post-auth: log accepts/rejects to radpostauth.
+    # ----------------------------------------------------------------------
+    post-auth {
+        query = "\
+            INSERT INTO radpostauth (username, pass, reply, authdate) \
+            VALUES ('%{SQL-User-Name}', '', '%{reply:Packet-Type}', now())"
+    }
+
+    # Read NAS rows from the nas table.
+    client_query = "\
+        SELECT id, nasname, shortname, type, ports, secret, server, community, description \
+        FROM nas"
+}
