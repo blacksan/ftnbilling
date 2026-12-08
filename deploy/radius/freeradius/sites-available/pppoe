@@ -9,11 +9,13 @@ server pppoe {
         type = auth
         ipaddr = *          # bind to the WireGuard address at install
         port = 1812
+        clients = pppoe_nas
     }
     listen {
         type = acct
         ipaddr = *
         port = 1813
+        clients = pppoe_nas
     }
 
     authorize {
@@ -53,6 +55,39 @@ server pppoe {
         sql
         Post-Auth-Type REJECT {
             sql
+        }
+    }
+}
+
+# -----------------------------------------------------------------------------
+# Dynamic clients: recognise a building (NAS) the first time it sends a packet,
+# by looking its source IP up in the radius_clients view (migration 0029). No
+# nas table, no sync, and no reload when a building is added. The RBs reach
+# FreeRADIUS over the WireGuard subnet, so only that subnet is eligible.
+# -----------------------------------------------------------------------------
+clients pppoe_nas {
+    client wireguard {
+        ipaddr          = 10.99.0.0/24     # the WireGuard subnet the RBs live on (set at install)
+        dynamic_clients = pppoe_dynamic
+        lifetime        = 600              # re-read the view every 10 min (picks up a rotated secret)
+    }
+}
+
+server pppoe_dynamic {
+    authorize {
+        update control {
+            &FreeRADIUS-Client-IP-Address = "%{Packet-Src-IP-Address}"
+        }
+        if ("%{sql:SELECT nasname FROM radius_clients WHERE nasname = '%{control:FreeRADIUS-Client-IP-Address}'}") {
+            update control {
+                &FreeRADIUS-Client-Shortname = "%{sql:SELECT shortname FROM radius_clients WHERE nasname = '%{control:FreeRADIUS-Client-IP-Address}'}"
+                &FreeRADIUS-Client-Secret    = "%{sql:SELECT secret FROM radius_clients WHERE nasname = '%{control:FreeRADIUS-Client-IP-Address}'}"
+            }
+            updated
+        }
+        else {
+            # Unknown source IP (not a live pppoe building): do not add it as a client.
+            reject
         }
     }
 }

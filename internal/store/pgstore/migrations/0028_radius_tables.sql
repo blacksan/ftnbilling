@@ -1,22 +1,9 @@
--- PPPoE + RADIUS (Stage 2): the FreeRADIUS-owned tables (design: claude/pppoe-radius-auth-design.md).
--- ftnbilling does NOT model these in its store; FreeRADIUS reads/writes them via rlm_sql (see
--- deploy/radius/). ftnbilling upserts nas rows (one per pppoe building) in a later stage. They are
--- classified in pgstore/wipe.go (KeptTables). Forward-only; never edit once released.
+-- PPPoE + RADIUS (Stage 2): the FreeRADIUS-owned accounting tables (design: claude/pppoe-radius-auth-design.md).
+-- ftnbilling does NOT model these in its store; FreeRADIUS writes them via rlm_sql (see deploy/radius/).
+-- The RADIUS client list is NOT a table -- FreeRADIUS reads it (dynamic clients) from the radius_clients
+-- view over sites (migration 0029). These two are classified in pgstore/wipe.go (KeptTables).
+-- Forward-only; never edit once released.
 SET LOCAL lock_timeout = '10s';
-
--- NAS/client list: one row per building (nasname = the RB's WireGuard address). FreeRADIUS read_clients.
-CREATE TABLE nas (
-    id          serial PRIMARY KEY,
-    nasname     text NOT NULL,
-    shortname   text,
-    type        text DEFAULT 'mikrotik',
-    ports       integer,
-    secret      text NOT NULL,
-    server      text,
-    community   text,
-    description text
-);
-CREATE INDEX nas_nasname_idx ON nas (nasname);
 
 -- Session accounting (FreeRADIUS stock radacct, PostgreSQL). Written by the rlm_sql accounting queries.
 CREATE TABLE radacct (

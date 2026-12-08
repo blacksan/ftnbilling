@@ -53,7 +53,6 @@ var KeptTables = map[string]string{
 	"meta":              "import bookkeeping (imported_at): deleting it would let an old ispbill.json import again",
 	"oui_cache":         "answers of the MAC-vendor lookup: public registry data, no customer information",
 	"schema_migrations": "the schema version: the app must still start on the wiped database",
-	"nas":               "FreeRADIUS client list (one row per router, with its RADIUS secret): rebuilt by the RADIUS sync, not store-owned business data",
 	"radacct":           "FreeRADIUS session accounting (written by FreeRADIUS, not the store): operational data cleared with the RADIUS service, not by a business wipe",
 	"radpostauth":       "FreeRADIUS auth log (written by FreeRADIUS, not the store): operational, not business data",
 }

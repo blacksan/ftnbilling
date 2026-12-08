@@ -132,8 +132,13 @@ type Site struct {
 	Lng     float64   `json:"lng,omitempty"`
 	GoLive  time.Time `json:"go_live,omitempty"`
 
-	// AccessMode is always ipoe; empty is stored as ipoe.
+	// AccessMode is the building's data plane: "ipoe" (default; empty reads as
+	// ipoe) or "pppoe" (PPPoE sessions authenticated by RADIUS).
 	AccessMode string `json:"access_mode,omitempty"`
+	// RadiusSecret is the shared secret between this building's RB (as a RADIUS
+	// NAS) and FreeRADIUS, used when AccessMode is pppoe. FreeRADIUS reads it via
+	// the radius_clients view (dynamic clients), so it is stored readable, not sealed.
+	RadiusSecret string `json:"radius_secret,omitempty"`
 
 	// ONU management (TR-069). ONUMgmtN > 0 gives the router the management subnet 10.6.<n>.0/24 (unique per
 	// router, allocated like the tunnel address) on VLAN ONUMgmtVLAN (0 = 99) of the OLT port.

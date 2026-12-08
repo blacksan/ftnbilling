@@ -19,9 +19,10 @@ sql {
     password = "CHANGEME"
     radius_db = "ftnbilling"
 
-    # Read NAS/clients from the nas table (ftnbilling upserts one row per Site).
-    read_clients = yes
-    client_table = "nas"
+    # Clients are NOT loaded statically here. Buildings are recognised via FreeRADIUS
+    # "dynamic clients", which look a NAS up in the radius_clients view by source IP on
+    # its first packet (see sites-available/pppoe) -- no nas table, no reload on add.
+    read_clients = no
 
     # We drive our own queries below rather than the stock radcheck/radreply schema.
     acct_table1  = "radacct"
@@ -123,8 +124,4 @@ sql {
             VALUES ('%{SQL-User-Name}', '', '%{reply:Packet-Type}', now())"
     }
 
-    # Read NAS rows from the nas table.
-    client_query = "\
-        SELECT id, nasname, shortname, type, ports, secret, server, community, description \
-        FROM nas"
 }

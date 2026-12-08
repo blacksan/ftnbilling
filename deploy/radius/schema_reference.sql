@@ -21,25 +21,15 @@
 --   ALTER TABLE packages ADD COLUMN rate_down_kbps/rate_up_kbps/burst_down_kbps/burst_up_kbps integer NOT NULL DEFAULT 0;
 --   CREATE VIEW radius_authorize ...;   -- username + cleartext_password for open pppoe subscribers
 --   CREATE VIEW radius_reply ...;       -- (username, prio, attribute, op, value) entitlement-driven reply
+-- Shipped by 0029:
+--   ALTER TABLE sites ADD COLUMN radius_secret text NOT NULL DEFAULT '';   -- per-building NAS shared secret
+--   CREATE VIEW radius_clients ...;     -- nasname/shortname/secret per live pppoe building (dynamic clients)
 
 -- ---------------------------------------------------------------------------
--- 2. FreeRADIUS-owned tables -- land in a later migration (Stage 2), read/written by rlm_sql.
---    ftnbilling does not model these in its store; they exist only for FreeRADIUS.
+-- 2. FreeRADIUS-owned accounting tables -- shipped in migration 0028, written by rlm_sql.
+--    ftnbilling does not model these in its store; they exist only for FreeRADIUS. There is no
+--    nas table: the client list is the radius_clients view (migration 0029), read via dynamic clients.
 -- ---------------------------------------------------------------------------
-
--- NAS/client list. ftnbilling upserts one row per Site (nasname = the RB's WireGuard address).
-CREATE TABLE IF NOT EXISTS nas (
-    id          serial PRIMARY KEY,
-    nasname     text   NOT NULL,
-    shortname   text,
-    type        text   DEFAULT 'mikrotik',
-    ports       integer,
-    secret      text   NOT NULL,
-    server      text,
-    community   text,
-    description text
-);
-CREATE INDEX IF NOT EXISTS nas_nasname_idx ON nas (nasname);
 
 -- Accounting (FreeRADIUS stock radacct, PostgreSQL). Written by the rlm_sql accounting queries.
 CREATE TABLE IF NOT EXISTS radacct (
