@@ -170,7 +170,7 @@ func TestCommitMapsIntegrityRefusals(t *testing.T) {
 		}
 	}
 	must("seed", commit(&store.ChangeSet{
-		Sites:      store.Delta[store.Site]{Upsert: []store.Site{{ID: "s1", Name: "A", Mode: "env", AccessMode: "hotspot", CreatedAt: now}}},
+		Sites:      store.Delta[store.Site]{Upsert: []store.Site{{ID: "s1", Name: "A", Mode: "env", AccessMode: "ipoe", CreatedAt: now}}},
 		Equipment:  store.Delta[store.Equipment]{Upsert: []store.Equipment{{ID: "e1", Kind: "ont", MAC: "AA:BB:CC:DD:EE:10", Status: "in_stock", CreatedAt: now}}},
 		AdminUsers: store.Delta[store.AdminUser]{Upsert: []store.AdminUser{{ID: "u1", Username: "Brian", Role: "owner", CreatedAt: now}}},
 		APIDevices: store.Delta[store.APIDevice]{Upsert: []store.APIDevice{{ID: "d1", UserID: "u1", AccessHash: "ah", RefreshHash: "rh", CreatedAt: now}}},
