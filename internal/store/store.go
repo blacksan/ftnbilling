@@ -58,9 +58,13 @@ const (
 	SiteModeEnv = "env" // legacy rows only (the on-router container): kept so old data loads, never run
 )
 
-// Site access mode (Site.AccessMode). Every router is IPoE: the column keeps
-// the single value "ipoe" (an empty value reads as ipoe).
-const AccessIPoE = "ipoe"
+// Site access mode (Site.AccessMode). A building is either IPoE (the legacy
+// data plane: static leases and per-flat queues keyed on the ONT MAC) or PPPoE
+// (PPPoE sessions authenticated by RADIUS). An empty value reads as ipoe.
+const (
+	AccessIPoE  = "ipoe"
+	AccessPPPoE = "pppoe"
+)
 
 // Site is one building: one MikroTik router, built by the bootstrap script.
 type Site struct {
@@ -170,6 +174,13 @@ type Package struct {
 	Disabled    bool   `json:"disabled"`
 	Deleted     bool   `json:"deleted,omitempty"` // kept only so old payments show its name
 	Sort        int    `json:"sort"`
+
+	// Rate limits for the PPPoE/RADIUS reply (kbps; 0 = fall back to SpeedMbps).
+	// Mikrotik-Rate-Limit is built from these for access_mode=pppoe sessions.
+	RateDownKbps  int `json:"rate_down_kbps,omitempty"`
+	RateUpKbps    int `json:"rate_up_kbps,omitempty"`
+	BurstDownKbps int `json:"burst_down_kbps,omitempty"`
+	BurstUpKbps   int `json:"burst_up_kbps,omitempty"`
 }
 
 // RateLimit is the RouterOS rate-limit string, e.g. "10M/10M".
@@ -211,6 +222,11 @@ type Account struct {
 	PackageID string    `json:"package_id,omitempty"`
 	ExpiresAt time.Time `json:"expires_at,omitempty"`
 	Suspended bool      `json:"suspended,omitempty"`
+
+	// PPPSecret is the flat's PPPoE password (buildings with access_mode=pppoe);
+	// the PPPoE username is the Code. FreeRADIUS reads it to authenticate the
+	// session, so it is not sealed. Empty = no credential issued yet.
+	PPPSecret string `json:"ppp_secret,omitempty"`
 
 	// Reminder bookkeeping: the ExpiresAt value an event was already logged for.
 	RemindedFor time.Time `json:"reminded_for,omitempty"`

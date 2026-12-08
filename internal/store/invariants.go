@@ -86,7 +86,7 @@ func checkAccountInvariants(d *Data, cs *ChangeSet) error {
 func checkOtherInvariants(d *Data, cs *ChangeSet) error {
 	for _, st := range cs.Sites.Upsert {
 		switch st.AccessMode {
-		case AccessIPoE:
+		case AccessIPoE, AccessPPPoE:
 		default:
 			return fmt.Errorf("%w: %q", ErrBadAccessMode, st.AccessMode)
 		}

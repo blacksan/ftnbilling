@@ -360,7 +360,7 @@ func Validate(d *Data) []string {
 	}
 	for _, s := range d.Sites {
 		switch s.AccessMode {
-		case "", AccessIPoE:
+		case "", AccessIPoE, AccessPPPoE:
 		default:
 			add("Router %q has access mode %q.", s.Name, s.AccessMode)
 		}

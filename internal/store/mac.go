@@ -73,8 +73,8 @@ var (
 	ErrDuplicateUsername = errors.New("that user name is already taken")
 	// ErrDuplicateToken: an access or refresh token hash is already in use.
 	ErrDuplicateToken = errors.New("that token is already in use")
-	// ErrBadAccessMode: a building's access mode is not ipoe.
-	ErrBadAccessMode = errors.New("the router access mode must be ipoe")
+	// ErrBadAccessMode: a building's access mode is neither ipoe nor pppoe.
+	ErrBadAccessMode = errors.New("the router access mode must be ipoe or pppoe")
 )
 
 // Apartment rules (format 8).

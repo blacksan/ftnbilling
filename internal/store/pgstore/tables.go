@@ -279,12 +279,12 @@ var sitesC = (&codec[store.Site]{
 
 var packagesC = (&codec[store.Package]{
 	name: "packages", pk: []string{"id"}, key: func(v store.Package) string { return v.ID },
-	cols: []string{"id", "name", "slug", "duration_min", "speed_mbps", "price_kes", "disabled", "deleted", "sort"},
+	cols: []string{"id", "name", "slug", "duration_min", "speed_mbps", "price_kes", "disabled", "deleted", "sort", "rate_down_kbps", "rate_up_kbps", "burst_down_kbps", "burst_up_kbps"},
 	args: func(v store.Package) []any {
-		return []any{v.ID, v.Name, v.Slug, v.DurationMin, v.SpeedMbps, v.PriceKES, v.Disabled, v.Deleted, v.Sort}
+		return []any{v.ID, v.Name, v.Slug, v.DurationMin, v.SpeedMbps, v.PriceKES, v.Disabled, v.Deleted, v.Sort, v.RateDownKbps, v.RateUpKbps, v.BurstDownKbps, v.BurstUpKbps}
 	},
 	dst: func(v *store.Package) []any {
-		return []any{&v.ID, &v.Name, &v.Slug, &v.DurationMin, &v.SpeedMbps, &v.PriceKES, &v.Disabled, &v.Deleted, &v.Sort}
+		return []any{&v.ID, &v.Name, &v.Slug, &v.DurationMin, &v.SpeedMbps, &v.PriceKES, &v.Disabled, &v.Deleted, &v.Sort, &v.RateDownKbps, &v.RateUpKbps, &v.BurstDownKbps, &v.BurstUpKbps}
 	},
 }).build()
 
@@ -323,16 +323,16 @@ var accountsC = (&codec[store.Account]{
 	name: "accounts", pk: []string{"id"}, key: func(v store.Account) string { return v.ID },
 	cols: []string{"id", "site_id", "code", "flat", "floor", "mac", "tenant", "phone", "notes", "whatsapp", "wa_opt_out", "customer_id", "package_id",
 		"expires_at", "suspended", "reminded_for", "expired_for", "odb", "splitter_id", "splitter_port", "created_at", "closed_at",
-		"mac_conflict", "ip", "apartment_id", "unit", "wa_same_phone", "home_wifi"},
+		"mac_conflict", "ip", "apartment_id", "unit", "wa_same_phone", "home_wifi", "ppp_secret"},
 	args: func(v store.Account) []any {
 		return []any{v.ID, v.SiteID, v.Code, v.Flat, v.Floor, v.MAC, v.Tenant, v.Phone, v.Notes, v.WhatsApp, v.WAOptOut, fk(v.CustomerID), fk(v.PackageID),
 			nt(v.ExpiresAt), v.Suspended, nt(v.RemindedFor), nt(v.ExpiredFor), v.ODB, fk(v.SplitterID), v.SplitterPort, tm(v.CreatedAt), nt(v.ClosedAt),
-			v.MACConflict, v.IP, fk(v.ApartmentID), v.Unit, v.WASamePhone, jsonArg(v.HomeWiFi, "{}")}
+			v.MACConflict, v.IP, fk(v.ApartmentID), v.Unit, v.WASamePhone, jsonArg(v.HomeWiFi, "{}"), v.PPPSecret}
 	},
 	dst: func(v *store.Account) []any {
 		return []any{&v.ID, &v.SiteID, &v.Code, &v.Flat, &v.Floor, &v.MAC, &v.Tenant, &v.Phone, &v.Notes, &v.WhatsApp, &v.WAOptOut, s_(&v.CustomerID), s_(&v.PackageID),
 			t_(&v.ExpiresAt), &v.Suspended, t_(&v.RemindedFor), t_(&v.ExpiredFor), &v.ODB, s_(&v.SplitterID), &v.SplitterPort, t_(&v.CreatedAt), t_(&v.ClosedAt),
-			&v.MACConflict, &v.IP, s_(&v.ApartmentID), &v.Unit, &v.WASamePhone, jsonScan[store.WiFiDesired]{&v.HomeWiFi}}
+			&v.MACConflict, &v.IP, s_(&v.ApartmentID), &v.Unit, &v.WASamePhone, jsonScan[store.WiFiDesired]{&v.HomeWiFi}, &v.PPPSecret}
 	},
 }).build()
 

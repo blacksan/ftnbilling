@@ -44,7 +44,7 @@ RADIUS reply instead of per-IP address-list membership.
 
 MikroTik PPPoE auth is PAP/CHAP/MS-CHAP; FreeRADIUS must see the password (or an NT-hash) to verify it.
 ftnbilling **generates** each subscriber's PPPoE secret and pushes it to the ONU via the OLT, so the same
-value must be readable by FreeRADIUS. The secret is therefore stored in `ppp_subscribers.secret` in a
+value must be readable by FreeRADIUS. The secret is therefore stored in `accounts.ppp_secret` (the PPPoE username is the account `code`) in a
 form `rlm_sql` can return as `Cleartext-Password` (bench) — **not** app-level secretbox-sealed, which
 FreeRADIUS could not decrypt. Threat model: the secret is machine-generated, per-subscriber, carried only
 over the WireGuard tunnel between the RB and the VPS, and grants a single PPPoE line. Harden later with
@@ -52,8 +52,10 @@ pgcrypto column encryption + a shared key, or MS-CHAP NT-hashes, if required. **
 
 ## Files
 
-- `schema_reference.sql` — the intended Postgres objects (tables, columns, views) FreeRADIUS depends on.
-  Reference only; the real DDL is store migration `0027`. Keep this file in lockstep with that migration.
+- `schema_reference.sql` — the Postgres objects FreeRADIUS depends on. The billing-side objects
+  (`sites.access_mode='pppoe'`, `accounts.ppp_secret`, package rate columns, and the `radius_authorize`
+  / `radius_reply` views) ship in store migration `0027`; the FreeRADIUS-owned tables (`nas`, `radacct`,
+  `radpostauth`) land in a later migration. Reference only — keep it in lockstep with the migrations.
 - `freeradius/mods-available/sql` — the `rlm_sql` module: Postgres connection, custom authorize/reply
   queries against the billing schema, standard `radacct` accounting, and `nas`-table client loading.
 - `freeradius/sites-available/pppoe` — the virtual server: `authorize` / `authenticate` / `accounting` /
