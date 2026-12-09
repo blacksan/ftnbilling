@@ -1,0 +1,53 @@
+============================================================================
+V-SOL GPON OLT -- provision one ONU with a PPPoE WAN (fresh bench install)
+----------------------------------------------------------------------------
+Part of the PPPoE + RADIUS rewrite. Design: claude/pppoe-radius-auth-design.md.
+Reference for the DHCP form + CLI rules: claude/olt-command-reference.md.
+Run in the in-app OLT console (auto-fills login + enable), via SSH, or the Web CLI.
+
+The ONU dials PPPoE with:
+    user = the account Code        (accounts.code)
+    pwd  = the account PPP secret   (accounts.ppp_secret -- see seed-test-subscriber.sql)
+These MUST match what the billing DB holds, because FreeRADIUS authenticates the
+PPPoE session against accounts.code / accounts.ppp_secret via the radius_authorize view.
+
+Only the internet WAN (index 1) changes vs the DHCP form: route ipv4 dhcp -> route ipv4 pppoe,
+and MTU 1500 -> 1492 (PPPoE header overhead). Everything else mirrors the known-good HGU setup.
+============================================================================
+
+# Replace: <id> onu number on the PON, <SERIAL> = VSOL + 8 lower-hex (e.g. VSOL00127e0f),
+#          <CODE> = accounts.code, <PPPSECRET> = accounts.ppp_secret, <label> = a description.
+# Start EVERY console "Run" with `configure terminal` (config mode does not persist between Runs).
+
+configure terminal
+interface gpon 0/1
+onu add <id> profile default sn <SERIAL>
+onu <id> profile line name line_hgu
+onu <id> profile srv name srv_hgu
+onu <id> pri wan_adv add route
+onu <id> pri wan_adv index 1 route mode internet mtu 1492
+onu <id> pri wan_adv index 1 route ipv4 pppoe proxy disable user <CODE> pwd <PPPSECRET> mode auto nat enable
+onu <id> pri wan_adv index 1 vlan tag wan_vlan 100 0 qos enable
+onu <id> pri wan_adv index 1 bind lan lan1 lan2 lan3 lan4
+onu <id> pri wan_adv index 1 bind ssid ssid1
+onu <id> desc <label>
+exit
+write
+
+# If the ONU was authorised before its WAN was set, reboot it so the WAN comes up:
+#   configure terminal
+#   interface gpon 0/1
+#   onu <id> reboot
+
+============================================================================
+BENCH-VERIFY on V-SOL FRR V1.0.5 (unconfirmed -- confirm these on the bench):
+  1. `route ipv4 pppoe` on a FRESH ONU index 1 applies with only the global `write`
+     (no `wan_adv commit`), as the DHCP form did. If a re-provision of an ONU that
+     already had a DHCP WAN refuses, delete it first: `no onu <id>`, then re-run.
+  2. The PPPoE WAN SURVIVES AN OLT REBOOT (not just an ONU reboot / running-config).
+     The EPON CLI uses a stage-then-commit pattern; GPON V1.0.5 did not need it for DHCP,
+     but re-check for PPPoE.
+  3. MTU 1492 is accepted and the session negotiates (PPP LCP). The RB clamps TCP MSS.
+  4. The reported PPPoE user/pwd reach the RB unchanged (no truncation of long Codes/secrets);
+     keep both to one word, no spaces/?/! (OLT grammar).
+============================================================================
