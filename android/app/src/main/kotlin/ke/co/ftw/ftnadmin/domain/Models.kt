@@ -34,7 +34,16 @@ data class RouterState(
     val port: String = "",
     @SerialName("pending_task") val pendingTask: Boolean = false,
     @SerialName("last_error") val lastError: String = "",
-)
+    // pppoe (access_mode=pppoe): identity is the PPPoE username (= account code) and liveness is the live
+    // RADIUS session. ipoe accounts report access_mode "ipoe" and leave the ppp_* fields empty.
+    @SerialName("access_mode") val accessMode: String = "ipoe",
+    @SerialName("ppp_username") val pppUsername: String = "",
+    @SerialName("ppp_online") val pppOnline: Boolean = false,
+    @SerialName("ppp_last_seen") val pppLastSeen: String? = null,
+    @SerialName("ppp_framed_ip") val pppFramedIp: String = "",
+) {
+    val isPppoe: Boolean get() = accessMode == "pppoe"
+}
 
 /** The account's bound MAC with its maker, state and port (the "Devices on this account" card). */
 @Serializable
