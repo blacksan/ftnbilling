@@ -222,6 +222,19 @@ func (s *Server) routerStateJSON(ctx context.Context, a store.Account, rs billin
 	default:
 		out["state"], out["done"], out["text"] = "ok", true, "Provisioned on router"
 	}
+	// pppoe additions (mac/lease_status above stay for back-compat): the PPPoE username (= Code)
+	// and the live RADIUS session, so the API/app can show session identity instead of a lease.
+	if accessMode(st) == store.AccessPPPoE {
+		out["access_mode"], out["ppp_username"] = "pppoe", a.Code
+		if sess, err := s.st.PPPoESessions(ctx); err == nil {
+			if se, ok := sess[a.Code]; ok {
+				out["ppp_online"], out["ppp_framed_ip"] = se.Online, se.FramedIP
+				if !se.LastSeen.IsZero() {
+					out["ppp_last_seen"] = se.LastSeen.UTC().Format(time.RFC3339)
+				}
+			}
+		}
+	}
 	return out
 }
 
