@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/csv"
 	"encoding/json"
 	"net/http"
@@ -333,6 +334,16 @@ func (s *Server) accountCards(d map[string]any, a store.Account, sc scope) {
 	})
 	if dev, ok := s.svc.AccountDevice(a.ID); ok {
 		d["AcctDev"] = dev
+	}
+	// pppoe: the subscriber's identity is the PPPoE username (= Code) and its liveness comes from the
+	// RADIUS session (radacct), not the DHCP lease/MAC. The template then shows that instead.
+	if st, ok := s.siteByID(a.SiteID); ok && accessMode(st) == store.AccessPPPoE {
+		d["IsPPPoE"] = true
+		if sess, err := s.st.PPPoESessions(context.Background()); err == nil {
+			if se, ok := sess[a.Code]; ok {
+				d["PPPSession"] = se
+			}
+		}
 	}
 }
 
