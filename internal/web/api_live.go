@@ -45,6 +45,7 @@ type flatInfo struct {
 	rs      billing.AccountRouterState
 	live    metrics.LiveRate
 	hasLive bool
+	ppp     *store.PPPoESession // set for a pppoe account with a radacct session; online/last-seen come from here
 }
 
 // flatFacts returns a memoising lookup of flatInfo. It must not be called from
@@ -53,6 +54,20 @@ func (s *Server) flatFacts() func(store.Account) flatInfo {
 	snaps := map[string]map[string]metrics.LiveRate{}
 	memo := map[string]flatInfo{}
 	var mu sync.Mutex
+	// pppoe overlay: for buildings in pppoe mode, online / last-seen come from the RADIUS
+	// session (radacct), not the DHCP lease or the queue rate. Fetched once per lookup.
+	pppSites := map[string]bool{}
+	s.st.View(func(d *store.Data) {
+		for _, st := range d.Sites {
+			if accessMode(st) == store.AccessPPPoE {
+				pppSites[st.ID] = true
+			}
+		}
+	})
+	var sess map[string]store.PPPoESession
+	if len(pppSites) > 0 {
+		sess, _ = s.st.PPPoESessions(context.Background()) // best-effort; nil => treated as offline
+	}
 	return func(a store.Account) flatInfo {
 		mu.Lock()
 		defer mu.Unlock()
@@ -68,6 +83,11 @@ func (s *Server) flatFacts() func(store.Account) flatInfo {
 		}
 		fi := flatInfo{rs: s.svc.AccountRouterState(a.ID)}
 		fi.live, fi.hasLive = fl[a.Code]
+		if pppSites[a.SiteID] {
+			if se, ok := sess[a.Code]; ok {
+				fi.ppp = &se
+			}
+		}
 		memo[a.ID] = fi
 		return fi
 	}
@@ -80,6 +100,9 @@ func (s *Server) onlineFn(now time.Time) func(store.Account) bool {
 		fi := facts(a)
 		recent := func(t time.Time) bool {
 			return !t.IsZero() && now.Sub(t) <= sites.ClientOnlineWindow && !t.After(now.Add(time.Minute))
+		}
+		if fi.ppp != nil {
+			return fi.ppp.Online && recent(fi.ppp.LastSeen)
 		}
 		return (fi.hasLive && recent(fi.live.At)) || recent(fi.rs.LastSeen)
 	}
@@ -231,11 +254,25 @@ func (s *Server) buildClients(ctx context.Context, st store.Site, q, kind, onlin
 	accts := s.siteAccounts(st.ID)
 	anchors := s.serialMACAnchors(accts)
 	idents := s.newDevIdentIndex()
+	pppoe := accessMode(st) == store.AccessPPPoE
 	for _, a := range accts {
 		fi := facts(a)
 		ca := sites.ClientAccount{ID: a.ID, Code: a.Code, Flat: a.Flat, Tenant: a.Tenant, State: pkgState(a), MAC: a.MAC, IP: a.IP,
 			LeaseStatus: fi.rs.LeaseStatus, LastSeen: fi.rs.LastSeen, SuspendedOnRouter: fi.rs.SuspendedOnRouter, InSync: fi.rs.InSync}
 		ca.EquipmentID, ca.AnchorMACs, ca.Serial = anchors[a.ID].equipmentID, anchors[a.ID].macs, anchors[a.ID].serial
+		if pppoe { // identity + liveness come from the RADIUS session (radacct), not a DHCP lease/MAC
+			ca.MAC = ""
+			if fi.ppp != nil {
+				ca.IP, ca.LastSeen = fi.ppp.FramedIP, fi.ppp.LastSeen
+				if fi.ppp.Online {
+					ca.LeaseStatus = "bound"
+				} else {
+					ca.LeaseStatus = "none"
+				}
+			} else {
+				ca.LeaseStatus = "none"
+			}
+		}
 		if col != nil {
 			ca.UsageToday, ca.UsageMonth = col.FlatUsage(a.Code, now)
 		}
@@ -244,8 +281,10 @@ func (s *Server) buildClients(ctx context.Context, st store.Site, q, kind, onlin
 		}
 		in.Accounts = append(in.Accounts, ca)
 	}
-	for _, d := range s.svc.Unregistered(st.ID, false) {
-		in.Devices = append(in.Devices, sites.ClientDevice{MAC: d.MAC, IP: d.IP, HostName: "", Vendor: d.Vendor, Online: d.Online, LastSeen: d.LastSeen})
+	if !pppoe { // pppoe buildings have no DHCP leases, so no unregistered-device rows
+		for _, d := range s.svc.Unregistered(st.ID, false) {
+			in.Devices = append(in.Devices, sites.ClientDevice{MAC: d.MAC, IP: d.IP, HostName: "", Vendor: d.Vendor, Online: d.Online, LastSeen: d.LastSeen})
+		}
 	}
 	in.Dismissed = s.svc.DismissedMACs(st.ID)
 	in.SerialOf = s.serialOf(st.ID, idents)

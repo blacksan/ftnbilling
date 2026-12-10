@@ -238,17 +238,28 @@ private fun SummaryCard(a: Account) {
 @Composable
 private fun DeviceCard(a: Account) {
     SectionCard(stringResource(R.string.devices_on_account)) {
-        LabeledValue(stringResource(R.string.label_account_mac), a.mac, mono = true)
-        LabeledValue(stringResource(R.string.label_vendor), (a.device?.vendor ?: a.macVendor).ifBlank { stringResource(R.string.state_unknown) })
-        a.device?.let { d ->
-            LabeledValue(stringResource(R.string.label_state), stringResource(onlineStateRes(d.online)))
-            LabeledValue(stringResource(R.string.label_last_seen), ageText(d.lastSeen))
-            LabeledValue(stringResource(R.string.label_port), d.port.ifBlank { stringResource(R.string.state_unknown) })
+        val pppoe = a.router?.isPppoe == true
+        if (pppoe) {
+            val r = a.router!!
+            LabeledValue("PPPoE", r.pppUsername, mono = true)
+            LabeledValue(stringResource(R.string.label_state), stringResource(onlineStateRes(r.pppOnline)))
+            LabeledValue(stringResource(R.string.label_last_seen), ageText(r.pppLastSeen))
+            if (r.pppFramedIp.isNotBlank()) LabeledValue(stringResource(R.string.label_ip), r.pppFramedIp, mono = true)
+        } else {
+            LabeledValue(stringResource(R.string.label_account_mac), a.mac, mono = true)
+            LabeledValue(stringResource(R.string.label_vendor), (a.device?.vendor ?: a.macVendor).ifBlank { stringResource(R.string.state_unknown) })
+            a.device?.let { d ->
+                LabeledValue(stringResource(R.string.label_state), stringResource(onlineStateRes(d.online)))
+                LabeledValue(stringResource(R.string.label_last_seen), ageText(d.lastSeen))
+                LabeledValue(stringResource(R.string.label_port), d.port.ifBlank { stringResource(R.string.state_unknown) })
+            }
+            LabeledValue(stringResource(R.string.label_ip), a.ip, mono = true)
         }
-        LabeledValue(stringResource(R.string.label_ip), a.ip, mono = true)
         a.router?.let { r ->
-            LabeledValue(stringResource(R.string.label_lease), leaseLabel(r.leaseStatus))
-            if (a.device == null) LabeledValue(stringResource(R.string.label_last_seen), ageText(r.lastSeen))
+            if (!r.isPppoe) {
+                LabeledValue(stringResource(R.string.label_lease), leaseLabel(r.leaseStatus))
+                if (a.device == null) LabeledValue(stringResource(R.string.label_last_seen), ageText(r.lastSeen))
+            }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 StatusChip(stringResource(if (r.inSync) R.string.in_sync else R.string.out_of_sync), if (r.inSync) Tone.Good else Tone.Warn)
                 if (r.pendingTask) StatusChip(stringResource(R.string.update_queued), Tone.Neutral)

@@ -260,31 +260,31 @@ var sitesC = (&codec[store.Site]{
 		"join_hash", "join_expires_at", "join_created_at", "join_used_at", "join_used_from", "joined_at", "wan_interface", "wan_list",
 		"olt_interface", "vlan_id", "customer_subnet", "wan_cap_mbps", "olt_cap_mbps", "fup_tb", "bench_port",
 		"pkg_overrides", "address", "lat", "lng", "go_live", "access_mode", "created_at",
-		"wan_mode", "wan_address", "wan_gateway", "wan_dns", "pppoe_user", "pppoe_pass_enc", "lan_ports", "lan_subnet", "customer_ports", "disabled_ports", "ports_policy", "enabled_ports", "onu_mgmt_n", "onu_mgmt_vlan", "olt_mgmt_port", "olt_mgmt_net"},
+		"wan_mode", "wan_address", "wan_gateway", "wan_dns", "pppoe_user", "pppoe_pass_enc", "lan_ports", "lan_subnet", "customer_ports", "disabled_ports", "ports_policy", "enabled_ports", "onu_mgmt_n", "onu_mgmt_vlan", "olt_mgmt_port", "olt_mgmt_net", "radius_secret"},
 	args: func(v store.Site) []any {
 		return []any{v.ID, v.Name, v.Mode, v.Notes, v.SupportPhone, v.Disabled, v.Removed, v.TunnelIP, v.WGPublicKey, v.RESTUser, v.RESTPass, v.RESTPort,
 			v.Join.Hash, nt(v.Join.ExpiresAt), nt(v.Join.CreatedAt), nt(v.Join.UsedAt), v.Join.UsedFrom, nt(v.JoinedAt), v.WANInterface, v.WANList,
 			v.OLTInterface, v.VLANID, v.CustomerSubnet, v.WANCapMbps, v.OLTCapMbps, v.FUPTB, v.BenchPort,
 			overridesArg(v.PkgOverrides), v.Address, v.Lat, v.Lng, nt(v.GoLive), accessMode(v.AccessMode), tm(v.CreatedAt),
-			v.WANMode, v.WANAddress, v.WANGateway, v.WANDNS, v.PPPoEUser, v.PPPoEPassEnc, v.LANPorts, v.LANSubnet, v.CustomerPorts, v.DisabledPorts, v.PortsPolicy, v.EnabledPorts, v.ONUMgmtN, v.ONUMgmtVLAN, v.OLTMgmtPort, v.OLTMgmtNet}
+			v.WANMode, v.WANAddress, v.WANGateway, v.WANDNS, v.PPPoEUser, v.PPPoEPassEnc, v.LANPorts, v.LANSubnet, v.CustomerPorts, v.DisabledPorts, v.PortsPolicy, v.EnabledPorts, v.ONUMgmtN, v.ONUMgmtVLAN, v.OLTMgmtPort, v.OLTMgmtNet, v.RadiusSecret}
 	},
 	dst: func(v *store.Site) []any {
 		return []any{&v.ID, &v.Name, &v.Mode, &v.Notes, &v.SupportPhone, &v.Disabled, &v.Removed, &v.TunnelIP, &v.WGPublicKey, &v.RESTUser, &v.RESTPass, &v.RESTPort,
 			&v.Join.Hash, t_(&v.Join.ExpiresAt), t_(&v.Join.CreatedAt), t_(&v.Join.UsedAt), &v.Join.UsedFrom, t_(&v.JoinedAt), &v.WANInterface, &v.WANList,
 			&v.OLTInterface, &v.VLANID, &v.CustomerSubnet, &v.WANCapMbps, &v.OLTCapMbps, &v.FUPTB, &v.BenchPort,
 			overridesDst{&v.PkgOverrides}, &v.Address, &v.Lat, &v.Lng, t_(&v.GoLive), &v.AccessMode, t_(&v.CreatedAt),
-			&v.WANMode, &v.WANAddress, &v.WANGateway, &v.WANDNS, &v.PPPoEUser, &v.PPPoEPassEnc, &v.LANPorts, &v.LANSubnet, &v.CustomerPorts, &v.DisabledPorts, &v.PortsPolicy, &v.EnabledPorts, &v.ONUMgmtN, &v.ONUMgmtVLAN, &v.OLTMgmtPort, &v.OLTMgmtNet}
+			&v.WANMode, &v.WANAddress, &v.WANGateway, &v.WANDNS, &v.PPPoEUser, &v.PPPoEPassEnc, &v.LANPorts, &v.LANSubnet, &v.CustomerPorts, &v.DisabledPorts, &v.PortsPolicy, &v.EnabledPorts, &v.ONUMgmtN, &v.ONUMgmtVLAN, &v.OLTMgmtPort, &v.OLTMgmtNet, &v.RadiusSecret}
 	},
 }).build()
 
 var packagesC = (&codec[store.Package]{
 	name: "packages", pk: []string{"id"}, key: func(v store.Package) string { return v.ID },
-	cols: []string{"id", "name", "slug", "duration_min", "speed_mbps", "price_kes", "disabled", "deleted", "sort"},
+	cols: []string{"id", "name", "slug", "duration_min", "speed_mbps", "price_kes", "disabled", "deleted", "sort", "rate_down_kbps", "rate_up_kbps", "burst_down_kbps", "burst_up_kbps"},
 	args: func(v store.Package) []any {
-		return []any{v.ID, v.Name, v.Slug, v.DurationMin, v.SpeedMbps, v.PriceKES, v.Disabled, v.Deleted, v.Sort}
+		return []any{v.ID, v.Name, v.Slug, v.DurationMin, v.SpeedMbps, v.PriceKES, v.Disabled, v.Deleted, v.Sort, v.RateDownKbps, v.RateUpKbps, v.BurstDownKbps, v.BurstUpKbps}
 	},
 	dst: func(v *store.Package) []any {
-		return []any{&v.ID, &v.Name, &v.Slug, &v.DurationMin, &v.SpeedMbps, &v.PriceKES, &v.Disabled, &v.Deleted, &v.Sort}
+		return []any{&v.ID, &v.Name, &v.Slug, &v.DurationMin, &v.SpeedMbps, &v.PriceKES, &v.Disabled, &v.Deleted, &v.Sort, &v.RateDownKbps, &v.RateUpKbps, &v.BurstDownKbps, &v.BurstUpKbps}
 	},
 }).build()
 
@@ -323,16 +323,16 @@ var accountsC = (&codec[store.Account]{
 	name: "accounts", pk: []string{"id"}, key: func(v store.Account) string { return v.ID },
 	cols: []string{"id", "site_id", "code", "flat", "floor", "mac", "tenant", "phone", "notes", "whatsapp", "wa_opt_out", "customer_id", "package_id",
 		"expires_at", "suspended", "reminded_for", "expired_for", "odb", "splitter_id", "splitter_port", "created_at", "closed_at",
-		"mac_conflict", "ip", "apartment_id", "unit", "wa_same_phone", "home_wifi"},
+		"mac_conflict", "ip", "apartment_id", "unit", "wa_same_phone", "home_wifi", "ppp_secret"},
 	args: func(v store.Account) []any {
 		return []any{v.ID, v.SiteID, v.Code, v.Flat, v.Floor, v.MAC, v.Tenant, v.Phone, v.Notes, v.WhatsApp, v.WAOptOut, fk(v.CustomerID), fk(v.PackageID),
 			nt(v.ExpiresAt), v.Suspended, nt(v.RemindedFor), nt(v.ExpiredFor), v.ODB, fk(v.SplitterID), v.SplitterPort, tm(v.CreatedAt), nt(v.ClosedAt),
-			v.MACConflict, v.IP, fk(v.ApartmentID), v.Unit, v.WASamePhone, jsonArg(v.HomeWiFi, "{}")}
+			v.MACConflict, v.IP, fk(v.ApartmentID), v.Unit, v.WASamePhone, jsonArg(v.HomeWiFi, "{}"), v.PPPSecret}
 	},
 	dst: func(v *store.Account) []any {
 		return []any{&v.ID, &v.SiteID, &v.Code, &v.Flat, &v.Floor, &v.MAC, &v.Tenant, &v.Phone, &v.Notes, &v.WhatsApp, &v.WAOptOut, s_(&v.CustomerID), s_(&v.PackageID),
 			t_(&v.ExpiresAt), &v.Suspended, t_(&v.RemindedFor), t_(&v.ExpiredFor), &v.ODB, s_(&v.SplitterID), &v.SplitterPort, t_(&v.CreatedAt), t_(&v.ClosedAt),
-			&v.MACConflict, &v.IP, s_(&v.ApartmentID), &v.Unit, &v.WASamePhone, jsonScan[store.WiFiDesired]{&v.HomeWiFi}}
+			&v.MACConflict, &v.IP, s_(&v.ApartmentID), &v.Unit, &v.WASamePhone, jsonScan[store.WiFiDesired]{&v.HomeWiFi}, &v.PPPSecret}
 	},
 }).build()
 

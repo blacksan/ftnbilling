@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"sort"
@@ -27,6 +28,14 @@ type apiRouterState struct {
 	Port              string `json:"port"` // the router port the ONT's MAC sits on (bridge host table); "" = not known
 	PendingTask       bool   `json:"pending_task"`
 	LastError         string `json:"last_error"`
+	// pppoe additions (additive; ipoe accounts report access_mode "ipoe" and leave ppp_* empty, so older
+	// app builds that ignore unknown keys are unaffected). For access_mode=pppoe the identity is the
+	// PPPoE username (= Code) and liveness is the live RADIUS session (radacct), not the DHCP lease/MAC.
+	AccessMode  string `json:"access_mode"`
+	PPPUsername string `json:"ppp_username"`
+	PPPOnline   bool   `json:"ppp_online"`
+	PPPLastSeen any    `json:"ppp_last_seen"`
+	PPPFramedIP string `json:"ppp_framed_ip"`
 }
 
 type apiAptRef struct {
@@ -78,6 +87,7 @@ func (s *Server) accountsJSON(accts []store.Account) []apiAccount {
 	siteNames := map[string]string{}
 	pkgs := map[string]*apiPkg{}
 	aptRefs := map[string]*apiAptRef{}
+	pppSites := map[string]bool{}
 	s.st.View(func(d *store.Data) {
 		for _, a := range accts {
 			if apt, ok := d.Apartments[a.ApartmentID]; ok {
@@ -86,6 +96,9 @@ func (s *Server) accountsJSON(accts []store.Account) []apiAccount {
 			if _, ok := siteNames[a.SiteID]; !ok {
 				siteNames[a.SiteID] = d.Sites[a.SiteID].Name
 			}
+			if accessMode(d.Sites[a.SiteID]) == store.AccessPPPoE {
+				pppSites[a.SiteID] = true
+			}
 			if a.PackageID != "" {
 				if p, ok := d.EffectivePackage(a.SiteID, a.PackageID); ok {
 					pkgs[a.SiteID+"|"+a.PackageID] = &apiPkg{p.ID, p.Name, p.SpeedMbps, p.PriceKES}
@@ -93,16 +106,27 @@ func (s *Server) accountsJSON(accts []store.Account) []apiAccount {
 			}
 		}
 	})
+	var sess map[string]store.PPPoESession
+	if len(pppSites) > 0 {
+		sess, _ = s.st.PPPoESessions(context.Background())
+	}
 	out := make([]apiAccount, 0, len(accts))
 	for _, a := range accts {
 		rs := s.svc.AccountRouterState(a.ID)
+		router := apiRouterState{InSync: rs.InSync, SuspendedOnRouter: rs.SuspendedOnRouter, LeaseStatus: leaseStatus(rs.LeaseStatus),
+			LastSeen: tp(rs.LastSeen), Port: rs.Port, PendingTask: rs.PendingTask, LastError: rs.LastError, AccessMode: store.AccessIPoE}
+		if pppSites[a.SiteID] {
+			router.AccessMode, router.PPPUsername = store.AccessPPPoE, a.Code
+			if se, ok := sess[a.Code]; ok {
+				router.PPPOnline, router.PPPFramedIP, router.PPPLastSeen = se.Online, se.FramedIP, tp(se.LastSeen)
+			}
+		}
 		out = append(out, apiAccount{
 			ID: a.ID, Code: a.Code, SiteID: a.SiteID, SiteName: siteNames[a.SiteID], Flat: a.Flat, Floor: a.Floor,
 			Apartment: aptRefs[a.ApartmentID], Unit: a.Unit, Problem: s.svc.AccountProblem(a.ID),
 			MAC: a.MAC, MACConflict: a.MACConflict, MACVendor: oui.Vendor(a.MAC), IP: a.IP, Tenant: a.Tenant, Phone: a.Phone, WhatsApp: a.WhatsApp, WASamePhone: a.WASamePhone, Notes: a.Notes,
 			State: billing.AccountState(a, now), Suspended: a.Suspended, Package: pkgs[a.SiteID+"|"+a.PackageID], ExpiresAt: tp(a.ExpiresAt),
-			Router: apiRouterState{InSync: rs.InSync, SuspendedOnRouter: rs.SuspendedOnRouter, LeaseStatus: leaseStatus(rs.LeaseStatus),
-				LastSeen: tp(rs.LastSeen), Port: rs.Port, PendingTask: rs.PendingTask, LastError: rs.LastError},
+			Router:     router,
 			CustomerID: a.CustomerID, CreatedAt: a.CreatedAt.UTC().Format(time.RFC3339),
 		})
 	}

@@ -1,0 +1,93 @@
+# ftnbilling PPPoE virtual server (FreeRADIUS 3.x)
+#
+# Serves PPPoE auth/acct for every building's MikroTik RB (clients loaded from the nas table via sql).
+# Listens on the WireGuard interface only (set ipaddr at install). CoA/Disconnect is NOT handled here —
+# ftnbilling sends CoA directly to the RB (UDP 3799) on payment/suspend.
+
+server pppoe {
+    listen {
+        type = auth
+        ipaddr = *          # bind to the WireGuard address at install
+        port = 1812
+        clients = pppoe_nas
+    }
+    listen {
+        type = acct
+        ipaddr = *
+        port = 1813
+        clients = pppoe_nas
+    }
+
+    authorize {
+        preprocess
+
+        # Pull Cleartext-Password + reply attributes (rate limit / group) from Postgres.
+        # 'sql' here runs authorize_check_query + authorize_reply_query against the billing views.
+        sql
+
+        # If the subscriber was not found, sql set no Cleartext-Password -> reject.
+        if (!&control:Cleartext-Password) {
+            reject
+        }
+
+        # Choose auth type from what the NAS sent (PAP / CHAP / MS-CHAP).
+        pap
+        chap
+        mschap
+    }
+
+    authenticate {
+        Auth-Type PAP    { pap }
+        Auth-Type CHAP   { chap }
+        Auth-Type MS-CHAP { mschap }
+    }
+
+    preacct {
+        preprocess
+        acct_unique
+    }
+
+    accounting {
+        sql
+    }
+
+    post-auth {
+        sql
+        Post-Auth-Type REJECT {
+            sql
+        }
+    }
+}
+
+# -----------------------------------------------------------------------------
+# Dynamic clients: recognise a building (NAS) the first time it sends a packet,
+# by looking its source IP up in the radius_clients view (migration 0029). No
+# nas table, no sync, and no reload when a building is added. The RBs reach
+# FreeRADIUS over the WireGuard subnet, so only that subnet is eligible.
+# -----------------------------------------------------------------------------
+clients pppoe_nas {
+    client wireguard {
+        ipaddr          = 10.99.0.0/24     # the WireGuard subnet the RBs live on (set at install)
+        dynamic_clients = pppoe_dynamic
+        lifetime        = 600              # re-read the view every 10 min (picks up a rotated secret)
+    }
+}
+
+server pppoe_dynamic {
+    authorize {
+        update control {
+            &FreeRADIUS-Client-IP-Address = "%{Packet-Src-IP-Address}"
+        }
+        if ("%{sql:SELECT nasname FROM radius_clients WHERE nasname = '%{control:FreeRADIUS-Client-IP-Address}'}") {
+            update control {
+                &FreeRADIUS-Client-Shortname = "%{sql:SELECT shortname FROM radius_clients WHERE nasname = '%{control:FreeRADIUS-Client-IP-Address}'}"
+                &FreeRADIUS-Client-Secret    = "%{sql:SELECT secret FROM radius_clients WHERE nasname = '%{control:FreeRADIUS-Client-IP-Address}'}"
+            }
+            updated
+        }
+        else {
+            # Unknown source IP (not a live pppoe building): do not add it as a client.
+            reject
+        }
+    }
+}
