@@ -636,13 +636,30 @@ func shortErr(err error) string {
 	return s
 }
 
+// ipoeOnlyChecks are the checks about the IPoE customer plane (DHCP + the
+// IPoE walled garden). A pppoe building has none of that, so they are reported
+// not-applicable rather than evaluated: otherwise they fail, and CheckCustDNS
+// would auto-add an IPoE rule, fighting the PPPoE firewall.
+var ipoeOnlyChecks = map[string]bool{
+	CheckCustDNS:   true,
+	CheckDHCP:      true,
+	CheckWalled:    true,
+	CheckWalledDNS: true,
+}
+
 // buildChecks evaluates every check on a snapshot.
 func (e *evalCtx) buildChecks() []CheckItem {
+	pppoe := e.site.AccessMode == store.AccessPPPoE
 	items := make([]CheckItem, 0, len(checkDefs))
 	for _, d := range checkDefs {
 		it := CheckItem{ID: d.id, Group: d.group, Title: d.title, Blocks: d.blocks, Override: d.override,
 			Evidence: []string{}, Fix: CheckFix{Kind: FixNone}}
-		if !e.unknown(&it, d.id) {
+		switch {
+		case pppoe && ipoeOnlyChecks[d.id]:
+			it.Status = StatusOK
+			it.Detail = "Not applicable: this is a PPPoE building (customers authenticate by PPPoE/RADIUS; there is no IPoE DHCP or IPoE walled garden)."
+		case e.unknown(&it, d.id):
+		default:
 			d.eval(e, &it)
 		}
 		if it.Evidence == nil {
@@ -1285,6 +1302,12 @@ func evalCustomerIf(e *evalCtx, it *CheckItem) {
 		return
 	}
 	it.Evidence = append(it.Evidence, fmt.Sprintf("%s is on %s", c.addr, c.iface))
+	if e.site.AccessMode == store.AccessPPPoE {
+		// PPPoE building: no DHCP server; the PPPoE server hands out addresses from the gateway. The gateway
+		// address being on the customer interface is what this check needs; the PPPoE server itself is section 5.
+		okItem(it, fmt.Sprintf("Customers are served by PPPoE on %s.", c.iface))
+		return
+	}
 	if len(c.dhcps) == 0 {
 		it.Status = StatusFail
 		it.Detail = fmt.Sprintf("%s has the gateway address but no DHCP server runs on it, so customers get no address.", c.iface)

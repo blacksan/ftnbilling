@@ -174,7 +174,19 @@ func (m *Manager) consume(token, rosVersion, from string, noCheck bool) (script 
 			return err
 		}
 		site.Mode, site.WGPublicKey, site.RESTPass = store.SiteModeWG, pub, pass
-		site.AccessMode = store.AccessIPoE
+		// Keep a building already set to pppoe (the admin flips it); a fresh router defaults to ipoe.
+		if site.AccessMode == "" {
+			site.AccessMode = store.AccessIPoE
+		}
+		// A pppoe building is a RADIUS NAS: mint its shared secret with FreeRADIUS now if it has none, so the
+		// setup script carries it and radius_clients serves the same value to FreeRADIUS. Not in router JSON.
+		if site.AccessMode == store.AccessPPPoE && strings.TrimSpace(site.RadiusSecret) == "" {
+			secret, serr := randomAlnum(32)
+			if serr != nil {
+				return serr
+			}
+			site.RadiusSecret = secret
+		}
 		site.RESTUser, site.RESTPort = nonEmpty(site.RESTUser, DefaultUser), nonZeroInt(site.RESTPort, DefaultREST)
 		if site.RESTUser == LegacyDefaultUser { // set up before the rename: the new script makes the Odin-named user
 			site.RESTUser = DefaultUser

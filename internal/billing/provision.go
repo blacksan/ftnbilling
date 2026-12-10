@@ -310,6 +310,16 @@ func (s *Service) ReconcileSite(ctx context.Context, siteID string) (ProvisionRu
 	if !ok || !site.Runnable() {
 		return run, nil
 	}
+	// A PPPoE building has no per-account router state: FreeRADIUS decides each session live from the
+	// radius_authorize/reply views, so there are no DHCP leases or suspended address-list rows to write.
+	// The IPoE reconciler would only churn (the router has no customer DHCP server), so it is a no-op here.
+	if site.AccessMode == store.AccessPPPoE {
+		ps := s.prov(siteID)
+		ps.mu.Lock()
+		ps.status.LastRunAt, ps.status.LastError, ps.status.InSync = s.now(), "", true
+		ps.mu.Unlock()
+		return run, nil
+	}
 	ps := s.prov(siteID)
 	ps.run.Lock()
 	defer ps.run.Unlock()

@@ -108,18 +108,23 @@ type bootstrapData struct {
 	CustomerPorts                    []string
 	Plan                             SubnetPlan
 	DHCPServer, UnregList, UnregPool string
-	DNSServers                       string
-	ONU                              *ONUMgmtPlan
-	ONUSetup                         []string
-	Filter, NAT                      []string
-	AdminAllow                       []AdminAllowEntry
-	AdminList                        string
-	KeepUp                           string // RouterOS array literal of the ports that stay on: the uplink and the admin ports
-	NetflowPort                      int
-	NoCheck                          bool
-	Token                            string
-	ReportPost                       string
-	Brand                            string // the install's name, for the header and the refusal text
+	// AccessMode is the customer data plane: "ipoe" (DHCP, section 5) or "pppoe"
+	// (PPPoE server + RADIUS, PPPoELines). PPPoELines and Mangle are set only for pppoe.
+	AccessMode  string
+	PPPoELines  []string
+	Mangle      []string
+	DNSServers  string
+	ONU         *ONUMgmtPlan
+	ONUSetup    []string
+	Filter, NAT []string
+	AdminAllow  []AdminAllowEntry
+	AdminList   string
+	KeepUp      string // RouterOS array literal of the ports that stay on: the uplink and the admin ports
+	NetflowPort int
+	NoCheck     bool
+	Token       string
+	ReportPost  string
+	Brand       string // the install's name, for the header and the refusal text
 	// The earlier generation's names, removed before the build (see legacy.go).
 	LegacyComments []string
 	LegacyMenus    []string
@@ -177,16 +182,31 @@ func (r ipoeRule) line() string {
 // bootstrapFirewall is the whole firewall of the router, top to bottom. The
 // script owns the tables: nothing is opened on the WAN (the router dials the
 // tunnel itself) and there is no FastTrack, so the flats' queues see traffic.
-func bootstrapFirewall(plan SubnetPlan, lan LANPlan, serverIP, mgmt, publicIP string, restPort int, onu *ONUMgmtPlan) (filter, nat []string) {
-	w := walledRules(plan, publicIP, restPort)
+// For a pppoe building the customer-facing rules (walled garden, the customers'
+// forward accept, the customer DNS input) are keyed on source address rather
+// than the customer bridge, because PPPoE sessions are dynamic interfaces; the
+// MSS clamp of the PPPoE path is returned in mangle. The ipoe path is
+// unchanged.
+func bootstrapFirewall(accessMode string, plan SubnetPlan, lan LANPlan, serverIP, mgmt, publicIP string, restPort int, onu *ONUMgmtPlan) (filter, nat, mangle []string) {
+	pppoe := accessMode == store.AccessPPPoE
 	f := func(args, comment string) { filter = append(filter, ruleLine("filter", args, comment)) }
 	// Forward. The admin port rules come first of all: nothing above them can accept the admin LAN's traffic,
 	// and the established/related accept below cannot let it out (see adminfw.go).
 	for _, r := range adminRuleSet(lan.Network) {
 		filter = append(filter, r.line())
 	}
-	for _, r := range w.Forward {
-		filter = append(filter, r.line())
+	var w walled
+	var pppFwd, pppIn, pppNAT []ipoeRule
+	if pppoe {
+		pppFwd, pppIn, pppNAT = pppoeFirewall(plan, publicIP, restPort)
+		for _, r := range pppFwd {
+			filter = append(filter, r.line())
+		}
+	} else {
+		w = walledRules(plan, publicIP, restPort)
+		for _, r := range w.Forward {
+			filter = append(filter, r.line())
+		}
 	}
 	f("chain=forward action=accept connection-state=established,related", objname.Comment+"forward est/rel")
 	f("chain=forward action=drop connection-state=invalid", objname.Comment+"forward drop invalid")
@@ -202,8 +222,14 @@ func bootstrapFirewall(plan SubnetPlan, lan LANPlan, serverIP, mgmt, publicIP st
 	}
 	f("chain=forward action=drop in-interface="+WGInterface, wgNoFwdIn)
 	f("chain=forward action=drop out-interface="+WGInterface, objname.Comment+"wg no forward out")
-	f("chain=forward action=accept in-interface-list=LAN out-interface="+CustomerBridge, objname.Comment+"lan to customers")
-	f("chain=forward action=accept in-interface="+CustomerBridge+" out-interface-list=WAN", objname.Comment+"customers to wan")
+	if pppoe {
+		// Admin LAN to customers by destination address (PPPoE sessions are not on the customer bridge).
+		f("chain=forward action=accept in-interface-list=LAN dst-address="+plan.Network, objname.Comment+"lan to customers")
+		// The customers' own forward accept was added above (pppoe customers to wan).
+	} else {
+		f("chain=forward action=accept in-interface-list=LAN out-interface="+CustomerBridge, objname.Comment+"lan to customers")
+		f("chain=forward action=accept in-interface="+CustomerBridge+" out-interface-list=WAN", objname.Comment+"customers to wan")
+	}
 	f("chain=forward action=drop", objname.Comment+"forward drop rest")
 	// Input.
 	f("chain=input action=accept connection-state=established,related", objname.Comment+"input est/rel")
@@ -212,16 +238,26 @@ func bootstrapFirewall(plan SubnetPlan, lan LANPlan, serverIP, mgmt, publicIP st
 	f("chain=input action=drop protocol=tcp dst-port=53 in-interface-list=WAN", objname.Comment+"no WAN DNS")
 	f(fmt.Sprintf("chain=input action=accept protocol=tcp in-interface=%s src-address=%s dst-port=%d", WGInterface, serverIP, restPort), objname.Comment+"wg rest")
 	f(fmt.Sprintf("chain=input action=accept protocol=icmp in-interface=%s src-address=%s", WGInterface, serverIP), objname.Comment+"wg icmp")
+	if pppoe {
+		// RADIUS CoA/Disconnect from the billing server (udp 3799) over the tunnel; without this it would hit "wg drop other input".
+		f(fmt.Sprintf("chain=input action=accept protocol=udp dst-port=3799 in-interface=%s src-address=%s", WGInterface, serverIP), objname.Comment+"pppoe radius coa")
+	}
 	// Remote WinBox: admin devices of the server's wg-mgmt interface arrive through the tunnel with their own
 	// addresses (the server does not NAT them). Only WinBox (and ping) from that subnet; it sits before the drop.
 	f(fmt.Sprintf("chain=input action=accept protocol=tcp dst-port=8291 src-address=%s in-interface=%s", mgmt, WGInterface), MgmtWinboxComment)
 	f(fmt.Sprintf("chain=input action=accept protocol=icmp src-address=%s in-interface=%s", mgmt, WGInterface), MgmtICMPComment)
 	f("chain=input action=drop in-interface="+WGInterface, objname.Comment+"wg drop other input")
 	f("chain=input action=accept in-interface-list=LAN", objname.Comment+"lan input")
-	f("chain=input action=accept protocol=udp dst-port=53 in-interface="+CustomerBridge, custDNSComment)
-	f("chain=input action=accept protocol=tcp dst-port=53 in-interface="+CustomerBridge, custDNSComment)
-	f("chain=input action=accept protocol=udp dst-port=67 in-interface="+CustomerBridge, objname.Comment+"customer dhcp")
-	f("chain=input action=accept protocol=icmp in-interface="+CustomerBridge, objname.Comment+"customer icmp")
+	if pppoe {
+		for _, r := range pppIn {
+			filter = append(filter, r.line())
+		}
+	} else {
+		f("chain=input action=accept protocol=udp dst-port=53 in-interface="+CustomerBridge, custDNSComment)
+		f("chain=input action=accept protocol=tcp dst-port=53 in-interface="+CustomerBridge, custDNSComment)
+		f("chain=input action=accept protocol=udp dst-port=67 in-interface="+CustomerBridge, objname.Comment+"customer dhcp")
+		f("chain=input action=accept protocol=icmp in-interface="+CustomerBridge, objname.Comment+"customer icmp")
+	}
 	for _, r := range onuIn {
 		filter = append(filter, r.line())
 	}
@@ -234,10 +270,17 @@ func bootstrapFirewall(plan SubnetPlan, lan LANPlan, serverIP, mgmt, publicIP st
 	n("chain=srcnat action=masquerade out-interface-list=WAN src-address="+plan.Network, objname.Comment+"customer masquerade")
 	// Only what the admin accept lets through (the billing site) ever meets this rule; without it that traffic could not come back.
 	n("chain=srcnat action=masquerade out-interface-list=WAN src-address="+lan.Network, objname.Comment+"lan masquerade")
-	for _, r := range w.NAT {
-		nat = append(nat, r.line())
+	if pppoe {
+		for _, r := range pppNAT {
+			nat = append(nat, r.line())
+		}
+		mangle = pppoeMangle(plan)
+	} else {
+		for _, r := range w.NAT {
+			nat = append(nat, r.line())
+		}
 	}
-	return filter, nat
+	return filter, nat, mangle
 }
 
 var identityBad = regexp.MustCompile(`[^A-Za-z0-9-]+`)
@@ -298,6 +341,13 @@ func RenderBootstrap(in BootstrapInput) ([]byte, error) {
 	if HasControl(in.PPPoEPass) || HasControl(s.PPPoEUser) || HasControl(s.Name) {
 		return nil, errors.New("bootstrap script: a name or PPPoE value has a control character (line break or tab)")
 	}
+	accessMode := s.AccessMode
+	if accessMode == "" {
+		accessMode = store.AccessIPoE
+	}
+	if accessMode == store.AccessPPPoE && strings.TrimSpace(s.RadiusSecret) == "" {
+		return nil, errors.New("bootstrap script: a pppoe building needs a RADIUS secret (sites.radius_secret) before its router can be set up")
+	}
 	serverIP := ServerTunnelIP(in.WGSubnet)
 	d := bootstrapData{
 		SiteID: s.ID, SiteName: s.Name, Generated: in.Generated.UTC().Format("2006-01-02 15:04 UTC"), Identity: identityOf(s.Name), ROSVersion: in.ROSVersion,
@@ -309,6 +359,7 @@ func RenderBootstrap(in BootstrapInput) ([]byte, error) {
 		LANPorts: SplitPorts(s.LANPorts), LAN: lan, LANBridge: LANBridge, CustBridge: CustomerBridge,
 		OLTInterface: s.OLTInterface, CustIface: s.OLTInterface, VLANID: s.VLANID, CustomerPorts: SplitPorts(s.CustomerPorts),
 		Plan: plan, DHCPServer: billing.DHCPServerName, UnregList: listUnreg, UnregPool: listUnreg,
+		AccessMode:  accessMode,
 		NetflowPort: in.NetflowPort, NoCheck: in.NoCheck, Token: in.Token,
 		Files:          []string{SetupFile, ResetFile},
 		LegacyComments: LegacyComments(), LegacyMenus: legacyCommentMenus, Legacy: legacyObjectNames(), Brand: brandText(in.Brand),
@@ -362,7 +413,11 @@ func RenderBootstrap(in BootstrapInput) ([]byte, error) {
 		onu = &op
 		d.ONU, d.ONUSetup = onu, onu.SetupLines(ONUMgmtParent(s))
 	}
-	d.Filter, d.NAT = bootstrapFirewall(plan, lan, serverIP, mgmt.String(), in.PublicIP, s.RESTPort, onu)
+	if accessMode == store.AccessPPPoE {
+		// The PPPoE server binds to the customer bridge (the OLT port / VLAN is a bridge port of it).
+		d.PPPoELines = pppoeCustomerLines(plan, CustomerBridge, serverIP, s.TunnelIP, s.RadiusSecret)
+	}
+	d.Filter, d.NAT, d.Mangle = bootstrapFirewall(accessMode, plan, lan, serverIP, mgmt.String(), in.PublicIP, s.RESTPort, onu)
 	out, err := execScript(bootstrapTmpl, in.ROSVersion, d)
 	if err != nil {
 		return nil, err

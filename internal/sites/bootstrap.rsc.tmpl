@@ -189,6 +189,14 @@
 {{- end}}
 {{secClose 13 "ONU management" true}}
 {{end}}
+{{- if eq .AccessMode "pppoe"}}
+:put "{{tag}} 5/12: PPPoE server + RADIUS for the customers (FreeRADIUS decides each session over the tunnel)"
+{{secOpen 5 "PPPoE" true}}
+{{- range .PPPoELines}}
+{{.}}
+{{- end}}
+{{secClose 5 "PPPoE" true}}
+{{- else}}
 :put "{{tag}} 5/12: DHCP for the customers (unregistered .10-.59, flats get fixed addresses from the server)"
 {{secOpen 5 "DHCP" true}}
   /ip/dhcp-server/network remove [find where comment="{{tag}}: customer DHCP network"]
@@ -199,6 +207,7 @@
   /ip/dhcp-server/network add address={{.Plan.Network}} gateway={{.Plan.Gateway}} dns-server={{.Plan.Gateway}} comment="{{tag}}: customer DHCP network"
   /ip/firewall/address-list add list={{.UnregList}} address={{.Plan.UnregFrom}}-{{.Plan.UnregTo}} comment="{{tag}}: unregistered range"
 {{secClose 5 "DHCP" true}}
+{{- end}}
 
 :put "{{tag}} 6/12: firewall (nothing is opened on the WAN), then the WAN is switched on"
 {{secOpen 6 "firewall" true}}
@@ -223,6 +232,12 @@
 {{- end}}
 {{- range .NAT}}
 {{.}}
+{{- end}}
+{{- if .Mangle}}
+  /ip/firewall/mangle remove [find where comment~"^{{tag}}:"]
+{{- range .Mangle}}
+{{.}}
+{{- end}}
 {{- end}}
 {{template "enableWAN" .}}
   /ip/firewall/filter remove [find where comment="{{tag}}: hold"]

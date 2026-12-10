@@ -51,6 +51,14 @@ func TestBootstrapGolden(t *testing.T) {
 			s.WANMode, s.PPPoEUser, s.PPPoEPassEnc, s.VLANID, s.CustomerPorts = WANPPPoE, "user1", "sealed", 0, ""
 			in.PPPoEPass = tPPP
 		},
+		// PPPoE access building: the router is a PPPoE server + RADIUS client, so section 5 and the
+		// walled-garden firewall differ from IPoE. With a customer VLAN+port, and without.
+		"access_pppoe": func(s *store.Site, _ *BootstrapInput) {
+			s.AccessMode, s.RadiusSecret = store.AccessPPPoE, "radius-secret-xyz"
+		},
+		"access_pppoe_novlan": func(s *store.Site, _ *BootstrapInput) {
+			s.AccessMode, s.RadiusSecret, s.VLANID, s.CustomerPorts = store.AccessPPPoE, "radius-secret-xyz", 0, ""
+		},
 		"old_ros": func(_ *store.Site, in *BootstrapInput) { in.ROSVersion = "7.12" },
 		// ONU management (TR-069): the VLAN, DHCP and firewall of section 4b, with and without a customer VLAN.
 		"onu_mgmt_vlan": func(s *store.Site, in *BootstrapInput) {

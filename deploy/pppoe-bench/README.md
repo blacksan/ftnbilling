@@ -51,23 +51,37 @@ freeradius -XC          # config check: must print "Configuration appears to be 
 freeradius -X           # run in the foreground for the first ONU test (verbose); then: systemctl enable --now freeradius
 ```
 
-### 3. Seed a bench subscriber
-Edit and run `seed-test-subscriber.sql` (pick a real site + account): set `sites.access_mode='pppoe'`,
-`sites.radius_secret`, `sites.tunnel_ip` (= the RB's WG IP), and one `accounts.ppp_secret`. Verify with the
-`SELECT ... FROM radius_clients/radius_authorize/radius_reply` lines at the bottom of that file.
+### 3. Make the building PPPoE + seed a subscriber
+Flip the bench building to PPPoE and give one account a password:
+```
+UPDATE sites    SET access_mode = 'pppoe' WHERE id = '<bench site id>';
+UPDATE accounts SET ppp_secret  = 'testpass123' WHERE code = '<test code>';
+```
+`radius_secret` is **minted automatically** when the router is onboarded (step 4) and written to both the
+router and `sites.radius_secret`, so FreeRADIUS and the RB always match — no need to set it by hand. (You may
+still set it explicitly if you want a known value.) `tunnel_ip` is the WG address onboarding assigns. Verify
+with the `SELECT ... FROM radius_clients/radius_authorize/radius_reply` lines at the bottom of
+`seed-test-subscriber.sql`.
 
-### 4. MikroTik RB
-Reset the router (`/system/reset-configuration no-defaults=yes keep-users=yes`), then **build the WireGuard
-tunnel to the VPS first** — the bench script does NOT create it, and without it RADIUS to `10.99.0.1` just
-times out (there is no route to the tunnel address). Onboard the RB the normal way: in the billing admin go to
-**Admin → Routers**, add (or re-open) this bench router, and apply the setup command / `odin-setup.rsc` it
-gives you. That builds the `wg0` interface with this router's keys + the VPS endpoint, and registers the VPS
-peer, so `/interface/wireguard print` shows `wg0` and `/ping 10.99.0.1` succeeds. The tunnel IP that onboarding
-assigns is this router's `sites.tunnel_ip` → it must equal `$nasSrc` in the bench script and step 3's seed.
+### 4. MikroTik RB — onboard, and odin builds the PPPoE plane for you
+Once the building is `access_mode = pppoe` (step 3), **the setup line builds the whole PPPoE data plane** — the
+WireGuard tunnel, the PPPoE server on `br-customers`, the `default`/`walled` profiles, the RADIUS client (to
+`10.99.0.1` over the tunnel, source = this router's tunnel IP, secret minted in step 4), CoA, the walled garden
+and the MSS clamp. You do **not** paste `mikrotik-bench.rsc` for an onboarded router.
 
-Then edit the vars in `mikrotik-bench.rsc` (`$radiusSecret`, `$nasSrc`, `$radiusIP`, `$ifOLT`, pool, `$payIP`)
-and paste the whole script. `$radiusSecret` and `$nasSrc` must match step 3. (The masquerade rule keys on the
-PPPoE client subnet, so it needs no `WAN` interface-list.)
+Reset the router (`/system/reset-configuration no-defaults=yes keep-users=yes`), then in the billing admin go
+to **Admin → Routers**, open this bench router, **Make line**, and paste it on the RB. Confirm:
+```
+/interface/wireguard print     ;# wg0 (wg-odin) is up
+/ping 10.99.0.1 count=3        ;# the FreeRADIUS/VPS tunnel address replies
+/interface/pppoe-server/server print
+/radius print                  ;# ppp -> 10.99.0.1, src = this router's tunnel IP
+```
+
+`mikrotik-bench.rsc` is now only a **fallback** for a router you cannot onboard (no billing server, or a tunnel
+built by hand): it layers the PPPoE server + RADIUS client onto a router that already has a WireGuard path to
+the VPS. For the normal bench, skip it. Its vars (`$radiusSecret`, `$nasSrc`) must then match step 3/4, and its
+masquerade keys on the PPPoE client subnet so it needs no `WAN` interface-list.
 
 ### 5. OLT
 Provision the test ONU with `olt-onu-pppoe.txt`, using `user=<the account code>` and `pwd=<its ppp_secret>`
@@ -93,7 +107,12 @@ from step 3. Reboot the ONU if it was authorised before its WAN was set.
 - **FreeRADIUS**: dynamic-client lookup finds the building by source IP (`radius_clients`); PAP/CHAP/MS-CHAP all
   authenticate against the cleartext `radius_authorize`.
 
-## Not yet built (next Go stages, not needed for this bench test)
-- The admin action to flip a building to PPPoE + mint `radius_secret`/`ppp_secret` (step 3 is done by SQL here).
+## Built now vs still to come
+Done: the setup line provisions the PPPoE router (PPPoE server + RADIUS client + walled garden + MSS clamp),
+`radius_secret` is minted on onboarding, the health checks no longer fight a PPPoE router (the IPoE DHCP/walled
+checks read "not applicable"), and the per-account IPoE reconciler is a no-op for PPPoE buildings.
+
+Not yet built (next Go stages, not needed for this bench test):
+- An admin **UI toggle** to flip a building to PPPoE (today step 3 is a one-line SQL `UPDATE sites`).
 - ftnbilling sending CoA/Disconnect on payment/suspend (step 5 — for now, reconnect to re-read entitlement).
 - Retiring the IPoE reconciler rows for pppoe buildings.
