@@ -57,10 +57,17 @@ Edit and run `seed-test-subscriber.sql` (pick a real site + account): set `sites
 `SELECT ... FROM radius_clients/radius_authorize/radius_reply` lines at the bottom of that file.
 
 ### 4. MikroTik RB
-Reset the router (`/system/reset-configuration no-defaults=yes keep-users=yes`), bring up its WireGuard tunnel
-to the VPS (so it can reach FreeRADIUS), then edit the vars in `mikrotik-bench.rsc` (`$radiusSecret`,
-`$nasSrc`, `$radiusIP`, `$ifOLT`, pool, `$payIP`) and paste the whole script. `$radiusSecret` and `$nasSrc`
-must match step 3.
+Reset the router (`/system/reset-configuration no-defaults=yes keep-users=yes`), then **build the WireGuard
+tunnel to the VPS first** — the bench script does NOT create it, and without it RADIUS to `10.99.0.1` just
+times out (there is no route to the tunnel address). Onboard the RB the normal way: in the billing admin go to
+**Admin → Routers**, add (or re-open) this bench router, and apply the setup command / `odin-setup.rsc` it
+gives you. That builds the `wg0` interface with this router's keys + the VPS endpoint, and registers the VPS
+peer, so `/interface/wireguard print` shows `wg0` and `/ping 10.99.0.1` succeeds. The tunnel IP that onboarding
+assigns is this router's `sites.tunnel_ip` → it must equal `$nasSrc` in the bench script and step 3's seed.
+
+Then edit the vars in `mikrotik-bench.rsc` (`$radiusSecret`, `$nasSrc`, `$radiusIP`, `$ifOLT`, pool, `$payIP`)
+and paste the whole script. `$radiusSecret` and `$nasSrc` must match step 3. (The masquerade rule keys on the
+PPPoE client subnet, so it needs no `WAN` interface-list.)
 
 ### 5. OLT
 Provision the test ONU with `olt-onu-pppoe.txt`, using `user=<the account code>` and `pwd=<its ppp_secret>`

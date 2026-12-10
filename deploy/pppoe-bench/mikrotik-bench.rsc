@@ -60,8 +60,9 @@
 /ppp/aaa set use-radius=yes accounting=yes interim-update=5m
 
 :put "odin bench: firewall -- walled garden + NAT + MSS clamp"
-# Masquerade PPPoE clients out of the WAN.
-/ip/firewall/nat add chain=srcnat out-interface-list=WAN action=masquerade comment="odin: PPPoE out"
+# Masquerade PPPoE clients out of the WAN. Keyed on the PPPoE client subnet so it
+# does not depend on a WAN interface-list (a fresh router has none).
+/ip/firewall/nat add chain=srcnat src-address=($poolFrom . "-" . $poolTo) action=masquerade comment="odin: PPPoE out"
 # Clamp TCP MSS for the PPPoE path (header overhead -> MTU 1492).
 /ip/firewall/mangle add chain=forward protocol=tcp tcp-flags=syn action=change-mss \
     new-mss=clamp-to-pmtu passthrough=yes comment="odin: clamp MSS"
