@@ -60,17 +60,17 @@ func (c Class) Title() string {
 func (c Class) Help() string {
 	switch c {
 	case ClassLinked:
-		return "Inventory, the OLT and the ACS agree."
+		return "The register, the OLT and the ACS agree."
 	case ClassAuthorisedNotContacted:
-		return "In inventory, but the ACS has never heard from the box."
+		return "In the register, but the ACS has never heard from the box."
 	case ClassContactedNotLinked:
-		return "The box reached the ACS but is not bound to its inventory item."
+		return "The box reached the ACS but is not bound to its register item."
 	case ClassUnknown:
-		return "A box reached the ACS and its serial is not in inventory."
+		return "A box reached the ACS and its serial is not in the register."
 	case ClassPlacementMismatch:
-		return "The OLT reports the serial on a different PON port or ONU id than the inventory stores."
+		return "The OLT reports the serial on a different PON port or ONU id than the register stores."
 	case ClassSerialMismatch:
-		return "The serial is in inventory but the box's OUI or product class (or the item it is bound to) conflicts."
+		return "The serial is in the register but the box's OUI or product class (or the item it is bound to) conflicts."
 	}
 	return ""
 }
@@ -372,7 +372,7 @@ func classify(d *store.Data, e store.Equipment, o store.ONU, haveONU bool, row *
 		if !row.OLT.Seen {
 			row.Reasons = append(row.Reasons, "no OLT poll has covered this serial, so its placement is not verified")
 		}
-		row.Reasons = append(row.Reasons, "inventory, ACS and placement agree")
+		row.Reasons = append(row.Reasons, "register, ACS and placement agree")
 		return ClassLinked
 	case haveONU && contacted(o):
 		row.Reasons = append(row.Reasons, fmt.Sprintf("the ACS has heard from it (state %q) but it is not bound to the item", o.IdentState))

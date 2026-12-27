@@ -3,7 +3,7 @@
 {{define "head"}}{{template "top" .}}</head><body><main>{{end}}
 {{define "foot"}}</main></body></html>{{end}}
 {{define "contacts"}}{{if or .Phone .Email .WAHref}}<section class="contacts" aria-label="Contact support"><h2>Need help?</h2><div class="cbtns">
-{{if .Phone}}<a class="btn alt" href="{{.PhoneHref}}">Call {{.Phone}}</a>{{end}}
+{{if .Phone}}<a class="btn alt" href="{{.PhoneHref}}">Call {{phone .Phone}}</a>{{end}}
 {{if .WAHref}}<a class="btn" href="{{.WAHref}}" rel="noopener noreferrer" target="_blank">WhatsApp us</a>{{end}}
 {{if .Email}}<a class="btn alt" href="mailto:{{.Email}}">Email {{.Email}}</a>{{end}}</div></section>{{end}}{{end}}
 {{/* brandlogo: the stacked Odin Connect logo, inline so tokens.css can theme and animate its parts (.al-*).

@@ -30,6 +30,8 @@ func navKey(active string) string {
 		return "payments"
 	case "network", "map":
 		return "network"
+	case "ident": // the Problems tab of TR-069
+		return "tr069"
 	case "equipment", "sites", "fleet", "onus":
 		return "equipment"
 	case "security", "audit":
@@ -62,6 +64,11 @@ func (p *adminPage) tabsFor(hasOps bool) {
 		tabs = []mTab{{Key: "live", Label: "Live", Href: "/admin/performance?tab=live"}, {Key: "usage", Label: "Usage", Href: "/admin/performance?tab=usage"}}
 		if hasOps { // the uptime pages need the fleet monitor, as the sidebar item always did
 			tabs = append(tabs, mTab{Key: "uptime", Label: "Uptime", Href: "/admin/performance?tab=uptime"})
+		}
+	case "tr069", "ident": // Problems is the owner's; everybody else has only the check-ins, so no strip
+		label, cur = "TR-069", p.Active
+		if p.IsOwner {
+			tabs = []mTab{{Key: "tr069", Label: "Check-ins", Href: "/admin/tr069"}, {Key: "ident", Label: "Problems", Href: "/admin/ident"}}
 		}
 	case "payments", "unmatched", "orders", "vouchers":
 		label, cur = "Money", p.Active

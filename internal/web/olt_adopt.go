@@ -185,9 +185,11 @@ type lastView struct {
 	OK                                                 bool
 	Sent, Remaining                                    int
 	Verified                                           bool
-	Refused, RefusedOut                                string
-	Failed, Skipped                                    []string
-	Backup                                             string
+	// Incomplete: an apply that ran but read back with lines still missing, so it is not "Done".
+	Incomplete          bool
+	Refused, RefusedOut string
+	Failed, Skipped     []string
+	Backup              string
 }
 
 func lastViewOf(l store.OLTLastJob) *lastView {
@@ -199,6 +201,7 @@ func lastViewOf(l store.OLTLastJob) *lastView {
 		Refused: l.Refused, RefusedOut: l.RefusedOut, Failed: l.Failed, Skipped: l.Skipped, Backup: l.Backup,
 		Started: l.Started.In(billing.EAT).Format("2 Jan 15:04"), Finished: l.Finished.In(billing.EAT).Format("2 Jan 15:04")}
 	v.Message = lastMessage(l)
+	v.Incomplete = l.OK && olt.JobKind(l.Kind) == olt.JobApply && l.Sent > 0 && !l.Verified
 	return v
 }
 

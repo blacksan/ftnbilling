@@ -53,6 +53,15 @@ func (s *Server) adminTR069(w http.ResponseWriter, r *http.Request) {
 	}
 	sum.Unknown = len(unknown)
 	sort.SliceStable(informed, func(i, j int) bool { return informed[i].LastInform.After(informed[j].LastInform) })
+	names := map[string]string{}
+	s.st.View(func(d *store.Data) {
+		for _, v := range informed {
+			if e, ok := d.Equipment[v.InventoryID]; ok {
+				names[v.InventoryID] = itemName(e)
+			}
+		}
+	})
+	p.Data["ItemName"] = names
 	p.Data["Sum"], p.Data["ONUs"], p.Data["OnuIdent"], p.Data["Unknown"] = sum, informed, idm, unknown
 	s.render(w, "admin_tr069", p)
 }

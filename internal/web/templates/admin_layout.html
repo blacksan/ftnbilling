@@ -39,12 +39,12 @@
 <div class="pop acct-pop" id="acct-menu" popover><p>Signed in as <b>{{.User}}</b> ({{.Role}})<br>{{.Now}}</p><a href="/admin/security">Security</a><button type="button" class="pop-theme" data-theme-btn><span data-theme-text>Theme: light, dark or system</span></button><form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="{{.CSRF}}"><button type="submit">Sign out</button></form></div>
 <div class="scrim" data-nav-close></div>
 <div class="col u-shrink">
-<span class="top-sentinel" data-top-sentinel aria-hidden="true"></span>
 <header class="top">
 <button type="button" class="ibtn menu-btn" data-nav-open aria-label="Open menu" aria-controls="side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
 <div class="ttl"><nav class="crumbs" aria-label="Breadcrumb">{{if .Group}}<span>{{.Group}}</span><i>/</i>{{end}}{{if .Detail}}<a href="{{.Href}}">{{.Label}}</a><i>/</i><b aria-current="page">{{.Detail}}</b>{{else}}<b aria-current="page">{{.Label}}</b>{{end}}</nav>{{if not .Group}}<span class="tsub">{{.Now}} EAT &middot; {{if .AllSites}}all routers{{else if .SiteName}}{{.SiteName}}{{else}}this router{{end}}</span>{{end}}</div>
+<button type="button" class="pname" data-to-top title="Back to top">{{if .Detail}}{{.Detail}}{{else}}{{.Label}}{{end}}</button>
 <span class="sp"></span>
-<button type="button" class="kbtn" data-open-search aria-label="Search" title="Search" aria-keyshortcuts="Control+K Meta+K"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg><span>Search customers, routers, payments</span><kbd>Ctrl K</kbd></button>
+<button type="button" class="kbtn" data-open-search aria-label="Search" title="Search" aria-keyshortcuts="Control+K Meta+K" data-alerts="{{if .HasOps}}{{.OpenAlerts}}{{end}}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg><span>Search customers, routers, payments</span><kbd>Ctrl K</kbd>{{if and .HasOps .OpenAlerts}}<i class="dot" aria-hidden="true"></i>{{end}}</button>
 {{if .Multi}}<label class="rsw"><svg class="di" viewBox="0 0 24 24" aria-hidden="true">{{template "picon" "sites"}}</svg><select class="rsel" id="router-switch" aria-label="Router" title="Router" data-next="{{.Next}}"><option value="all"{{if .AllSites}} selected{{end}}>All routers</option>{{$cur := .Site}}{{range .Sites}}<option value="{{.ID}}"{{if eq .ID $cur}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>{{end}}
 {{if .HasOps}}<a class="ibtn bell" href="/admin/settings/alerts" aria-label="Alerts{{if .OpenAlerts}}, {{.OpenAlerts}} open{{end}}" title="Alerts"><svg class="di" viewBox="0 0 24 24" aria-hidden="true">{{template "picon" "alerts"}}</svg>{{if .OpenAlerts}}<i class="dot"></i>{{end}}</a>{{end}}
 </header>

@@ -29,7 +29,7 @@
 
 <section class="panel"><h2>Signed-in browsers</h2>
 <div class="tw u-flat"><table><tr><th>Since</th><th>Last active</th><th>Address</th><th>Browser</th><th></th></tr>
-{{range .Data.Sessions}}<tr><td>{{eat .CreatedAt}}</td><td>{{eat .LastSeenAt}}</td><td>{{.IP}}</td><td class="nw">{{.UserAgent}}</td>
+{{range .Data.Sessions}}<tr><td>{{eat .CreatedAt}}</td><td>{{eat .LastSeenAt}}</td><td>{{.IP}}</td><td title="{{.UserAgent}}">{{browser .UserAgent}}</td>
 <td>{{if .Current}}<span class="pill applied">This one</span>{{else}}<form class="i" method="post" action="/admin/security/sessions/revoke"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button class="lnk">Sign out</button></form>{{end}}</td></tr>{{end}}</table></div>
 <form class="f mt-2" method="post" action="/admin/security/sessions/revoke"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="all" value="1"><button class="ghost">Sign out everywhere else</button></form></section>
 

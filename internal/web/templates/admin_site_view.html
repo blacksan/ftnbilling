@@ -13,7 +13,7 @@
 {{template "stat" (dict "K" "CPU" "V" $X.CPU "S" (printf "memory %s %s" $X.Mem $X.MemSub) "Icon" "sites")}}
 {{template "stat" (dict "K" "Uptime" "V" $X.Uptime "S" "since last boot" "Icon" "clock")}}
 </div>
-<div class="deck">
+<div class="deck trio">
 <section class="panel"><h2>Connection</h2><dl class="kv">
 {{with .Data.CustPort}}{{if .Text}}<dt>Customer port</dt><dd data-cport="{{.State}}">{{.Text}}</dd>{{end}}{{end}}
 <dt>Router API</dt><dd>{{if .Data.Status.RESTOK}}<span class="ok">reachable</span>{{else}}<span class="bad">not reachable</span> <span class="muted">{{.Data.Status.RESTErr}}</span>{{end}}</dd>
@@ -26,11 +26,11 @@
 {{if $X.UnregOnline}}<dt>Devices not registered</dt><dd><a href="/admin/routers/view?id={{$s.ID}}&amp;tab=clients">{{$X.UnregOnline}} online now</a></dd>{{end}}
 {{if $X.OpenAlerts}}<dt>Open alerts</dt><dd><a href="/admin/settings/alerts">{{$X.OpenAlerts}}</a></dd>{{end}}</dl></section>
 {{with .Data.Rep}}<section class="panel"><h2>Houses and money</h2><dl class="kv">
-<dt>Houses</dt><dd>{{.Flats}} <span class="muted">{{.Occupied}} with a customer record, {{.Vacant}} without</span></dd>
-<dt>Active</dt><dd>{{.Active}} <span class="muted">{{.Expired}} expired, {{.Suspended}} suspended, {{.New}} new</span></dd>
+<dt>Houses</dt><dd>{{.Flats}}<br><span class="muted">{{.Occupied}} with a customer record, {{.Vacant}} without</span></dd>
+<dt>Active</dt><dd>{{.Active}}<br><span class="muted">{{.Expired}} expired, {{.Suspended}} suspended, {{.New}} new</span></dd>
 <dt>Revenue this month</dt><dd><span class="money">{{kes .ThisMonth}}</span> <span class="muted">last month {{kes .LastMonth}}</span></dd>
 </dl></section>{{end}}
-{{with .Data.Rep}}<section class="panel nospan"><h2>Revenue by month</h2>{{if .Months}}<div class="tw u-flat"><table class="rs"><thead><tr><th>Month</th><th class="n">Payments</th><th class="n">KES</th></tr></thead><tbody>{{range .Months}}<tr><td data-label="Month">{{month .Month}}</td><td class="n" data-label="Payments">{{.Payments}}</td><td class="n money" data-label="KES">{{num .KES}}</td></tr>{{end}}</tbody></table></div>{{else}}<p class="muted nil">No payments through this router yet.</p>{{end}}</section>{{end}}
+{{with .Data.Rep}}<section class="panel nospan"><h2>Revenue by month</h2>{{$paid := false}}{{range .Months}}{{if .KES}}{{$paid = true}}{{end}}{{end}}{{if $paid}}<div class="tw u-flat"><table class="rs"><thead><tr><th>Month</th><th class="n">Payments</th><th class="n">KES</th></tr></thead><tbody>{{range .Months}}{{if .KES}}<tr><td data-label="Month">{{month .Month}}</td><td class="n" data-label="Payments">{{.Payments}}</td><td class="n money" data-label="KES">{{num .KES}}</td></tr>{{end}}{{end}}</tbody></table></div>{{else}}<p class="muted">No revenue yet</p>{{end}}</section>{{end}}
 </div>
 </div>
 {{with .Data.Avail}}{{template "availpanel" .}}{{end}}

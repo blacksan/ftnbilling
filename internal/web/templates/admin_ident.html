@@ -1,11 +1,14 @@
-{{define "admin_ident"}}{{template "ahead" .}}
-<p class="muted">Read only. For each ONU this sets what the equipment register, the last OLT poll and the ACS each say. Nothing here changes anything.{{if not .Data.HasACS}} The ACS is off on this server, so no box can show as contacted.{{end}}</p>
+{{define "admin_ident"}}{{template "ahead" .}}{{template "m_tabs" .}}
+{{if not .Data.HasACS}}<p class="muted">The ACS is off on this server, so no box can show as contacted.</p>{{end}}
 {{range .Data.Sections}}
-<h2 class="ttl-h" id="ident-{{.Key}}">{{.Title}} <span class="pill unknown">{{.N}}</span></h2>
-<p class="muted">{{.Help}}</p>
-{{if .Rows}}<div class="tw"><table class="rs"><thead><tr><th>Serial</th><th>Inventory</th><th>OLT poll</th><th>ACS</th><th>Why</th></tr></thead><tbody>
-{{range .Rows}}<tr><td class="who" data-label="Serial"><b>{{.Serial}}</b>{{if .Site}}<br><span class="muted">{{.Site}}</span>{{end}}</td><td class="wrap" data-label="Inventory">{{.Inventory}}</td><td class="wrap" data-label="OLT poll">{{.OLT}}</td><td class="wrap" data-label="ACS">{{.ACS}}</td><td class="wrap muted" data-label="Why">{{range .Reasons}}{{.}}<br>{{end}}</td></tr>
-{{end}}</tbody></table></div>
-{{else}}<p class="muted">None.</p>{{end}}
-{{end}}
+<section class="panel" id="ident-{{.Key}}"><h2>{{.Title}} <span class="n">{{.N}}</span></h2>
+<p class="muted">{{.Help}}</p>{{template "ident_rows" .Rows}}</section>
+{{else}}<section class="panel"><p class="muted nil">No problems found</p></section>{{end}}
+{{with .Data.Linked}}{{if .Rows}}<section class="panel" id="ident-{{.Key}}"><details><summary>{{.Title}} ({{.N}}): {{.Help}}</summary>{{template "ident_rows" .Rows}}</details></section>{{end}}{{end}}
 {{template "afoot" .}}{{end}}
+
+{{define "ident_parts"}}{{range $i, $p := .}}{{if $i}} &middot; {{end}}{{if $p.Href}}<a href="{{$p.Href}}">{{$p.Text}}</a>{{else}}{{$p.Text}}{{end}}{{end}}{{end}}
+
+{{define "ident_rows"}}<div class="tw u-flat"><table class="rs"><thead><tr><th>Serial</th><th>Register</th><th>OLT poll</th><th>ACS</th><th>Why</th></tr></thead><tbody>
+{{range .}}<tr><td class="who" data-label="Serial">{{if .Href}}<a href="{{.Href}}"><b>{{.Serial}}</b></a>{{else}}<b>{{.Serial}}</b>{{end}}{{if .Site}}<br><span class="muted">{{.Site}}</span>{{end}}</td><td class="wrap" data-label="Register">{{template "ident_parts" .Register}}</td><td class="wrap" data-label="OLT poll">{{template "ident_parts" .OLT}}</td><td class="wrap" data-label="ACS">{{template "ident_parts" .ACS}}</td><td class="wrap muted" data-label="Why">{{range .Reasons}}{{.}}<br>{{end}}</td></tr>
+{{end}}</tbody></table></div>{{end}}

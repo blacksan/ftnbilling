@@ -223,7 +223,7 @@ type eqONURow struct {
 
 func (s *Server) eqONUs(w http.ResponseWriter, r *http.Request) {
 	p := s.eqPage(r, "equipment", eqTabONU)
-	p.H1a, p.H1b, p.Lead = "Your", "ONUs.", "The ONU register: each ONU by its TR-069 serial (DeviceID), its identity state, where it hangs, which house has it and when it last checked in. The MAC is a physical / stock-take detail."
+	p.H1a, p.H1b, p.Lead = "Your", "ONUs.", "Every ONU you own and the house it is in."
 	if p.CanWrite {
 		p.Acts = []heroAct{{Label: "Add ONU", Href: "#add"}, {Label: "Import a list", Href: "#import", Ghost: true}, {Label: "TR-069 check-ins", Href: "/admin/onus", Ghost: true}}
 	} else {

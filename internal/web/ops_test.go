@@ -264,7 +264,7 @@ func TestMessagesPage(t *testing.T) {
 	m1, _ := box.Enqueue(notify.Message{Channel: notify.ChanEmail, To: "ops@ftn.example", Kind: notify.KindAdminAlert, Text: "x", Priority: 1})
 	m2, _ := box.Enqueue(notify.Message{Channel: notify.ChanEmail, To: "ops@ftn.example", Kind: notify.KindAdminAlert, Text: "y", NotBefore: time.Now().Add(time.Hour)})
 	page := r.adminGet(t, "/admin/messages")
-	for _, want := range []string{"Waiting", "admin_alert", m1.ID, "held until", "Cancel"} {
+	for _, want := range []string{"Waiting", "Owner alert", m1.ID, "held until", "Cancel"} {
 		if want != m1.ID && !strings.Contains(page, want) {
 			t.Fatalf("messages page lacks %q", want)
 		}

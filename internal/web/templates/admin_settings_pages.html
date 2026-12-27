@@ -21,8 +21,8 @@
 {{if not .Data.Setup}}{{range .Data.Groups}}{{template "set_dlg" (dict "G" . "P" $d "Action" "/admin/settings/whatsapp")}}{{end}}{{end}}
 {{if .Data.Configured}}<dialog class="modal dlg" id="d-watest" aria-labelledby="d-watest-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-watest" "T" "Send a test message" "S" "Tests go to admin numbers only.")}}
 <form method="post" action="/admin/settings/whatsapp/test" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}">
-<label>Template<select name="template">{{range .Data.Templates}}<option>{{.}}</option>{{end}}</select></label>
-<label>To<select name="to">{{range .Data.Numbers}}<option>{{.}}</option>{{end}}</select></label>{{template "dlg_foot" (dict "B" "Send test")}}</form></div></dialog>{{end}}
+<label>Template<select name="template">{{range .Data.Templates}}<option value="{{.}}" title="{{.}}">{{tplName .}}</option>{{end}}</select></label>
+<label>To<select name="to">{{range .Data.Numbers}}<option value="{{.}}">{{phone .}}</option>{{end}}</select></label>{{template "dlg_foot" (dict "B" "Send test")}}</form></div></dialog>{{end}}
 {{if .Data.HasAlerts}}<dialog class="modal dlg" id="d-outage" aria-labelledby="d-outage-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-outage" "T" "Outage notices to tenants" "S" "Manual: send from the alert. Auto: send after the outage lasts that long.")}}
 <form method="post" action="/admin/settings/whatsapp" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="_partial" value="1">
 <label>Mode<select name="notice">{{$m := .Data.Notice.OutageNotice}}<option{{if eq $m "off"}} selected{{end}}>off</option><option{{if eq $m "manual"}} selected{{end}}>manual</option><option{{if eq $m "auto"}} selected{{end}}>auto</option></select></label>
@@ -55,7 +55,8 @@
 <form method="post" action="/admin/settings/mpesa/stk-test" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><label>Your phone<input name="phone" placeholder="0712 345 678" autocomplete="off"></label>{{template "dlg_foot" (dict "B" "Send KES 1 prompt")}}</form></div></dialog>
 <dialog class="modal dlg" id="d-receipt" aria-labelledby="d-receipt-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-receipt" "T" "Test receipt confirmation" "S" (printf "Receipt confirmation is %s." (cond .Data.ConfirmOn "on" "off")))}}
 <form method="post" action="/admin/settings/mpesa/receipt-test" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><label>A real M-Pesa receipt<input name="receipt" placeholder="e.g. QGH7XXXXXX" autocomplete="off" maxlength="12"></label>
-<p class="muted">{{if .Data.ConfirmOn}}Each C2B confirmation and STK success is checked with Daraja before it is credited.{{else}}{{.Data.ConfirmWhy}}{{end}} To turn it on: save the receipt check login under Payment rules, test it here with a receipt from your M-Pesa statement and see that Daraja confirms it, then set confirmation to auto or on. A wrong credential would hold every payment for 15 minutes and then list it under Unmatched, so test first.</p>
+<p class="muted">{{if .Data.ConfirmOn}}Each C2B confirmation and STK success is checked with Daraja before it is credited.{{else}}{{.Data.ConfirmWhy}}{{end}} A wrong credential would hold every payment for 15 minutes and then list it under Unmatched, so test first.</p>
+<details class="muted"><summary>How to turn it on</summary><p>Save the receipt check login under Payment rules, test it here with a receipt from your M-Pesa statement and see that Daraja confirms it, then set confirmation to auto or on.</p></details>
 {{template "dlg_foot" (dict "B" "Test receipt confirmation" "Disabled" (not .Data.HasInitiator))}}</form></div></dialog>
 {{if not .Data.Revealed}}<dialog class="modal dlg" id="d-reveal" aria-labelledby="d-reveal-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-reveal" "T" "Show the addresses with the token" "S" "The token is part of each address. Your password shows it once, on this page.")}}
 <form method="post" action="/admin/settings/mpesa/urls" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><label>Admin password<input type="password" name="current_password" autocomplete="current-password"></label>{{template "dlg_foot" (dict "B" "Show with token")}}</form></div></dialog>{{end}}
@@ -72,7 +73,8 @@
 {{else}}{{template "rf_todo" (dict "L" .Data.Todo "W" "before KCB Buni collects")}}
 <div class="deck">{{range .Data.Groups}}{{template "set_card" .}}{{end}}
 <section class="panel rc" aria-labelledby="how-h"><header class="ch">{{template "chic" "check"}}<h2 id="how-h">How it works</h2></header>
-<p class="muted rc-note">The customer enters their phone on the portal and approves the prompt, exactly as with Daraja. KCB posts the result back automatically — the same STK callback Daraja uses, nothing to register. Confirm your short code and invoice-number format with KCB at onboarding; production access needs a signed request letter to buni@kcbgroup.com. A restart finishes switching the collection provider.</p></section></div>{{end}}
+<p class="muted rc-note">The customer approves a prompt on their phone, as with Daraja. A restart finishes switching the collection provider.</p>
+<details class="muted rc-note"><summary>KCB setup notes</summary><p>KCB posts the result back automatically — the same STK callback Daraja uses, nothing to register. Confirm your short code and invoice-number format with KCB at onboarding; production access needs a signed request letter to buni@kcbgroup.com.</p></details></section></div>{{end}}
 {{if not .Data.Setup}}{{range .Data.Groups}}{{template "set_dlg" (dict "G" . "P" $d "Action" "/admin/settings/kcbbuni")}}{{end}}{{end}}
 {{template "afoot" .}}{{end}}
 
@@ -111,19 +113,19 @@
 {{if .Err}}<p class="note bad">{{.Err}}</p>{{end}}
 {{if .Hops}}<div class="mt-2 tw"><table class="rs"><tr><th class="n">Hop</th><th>Address</th><th class="n">Loss</th><th class="n">Sent</th><th class="n">Last</th><th class="n">Avg</th><th class="n">Best</th><th class="n">Worst</th></tr>{{range .Hops}}<tr><td class="n" data-label="Hop">{{.N}}</td><td data-label="Address">{{.Address}}</td><td class="n" data-label="Loss">{{.Loss}}</td><td class="n" data-label="Sent">{{.Sent}}</td><td class="n" data-label="Last">{{.Last}}</td><td class="n" data-label="Avg">{{.Avg}}</td><td class="n" data-label="Best">{{.Best}}</td><td class="n" data-label="Worst">{{.Worst}}</td></tr>{{end}}</table></div>{{end}}
 {{if .Output}}<pre class="out">{{.Output}}</pre>{{end}}</div>{{end}}
-<div class="card" id="console"><b>Router console</b><p class="muted">One plain RouterOS command, e.g. <code>/ip address print where interface=ether1</code>. No scripting: <code>; [ ] { } $ :</code> are refused. Read-only commands (print, get, monitor ... once, export, ping, tool traceroute) run at once, secrets hidden. add, set, remove, enable, disable and reset-counters need the router name and your password. reboot and shutdown: use the router's Danger tab. Users, scripts, scheduler, services, certificates, WireGuard, files and secrets are never run. Every submission is logged with secrets masked, never the output.</p>
-<p class="termrow"><button type="button" class="btn sm" data-term-open="router" data-term-from="#console select[name=site]" aria-haspopup="dialog">{{template "si" "term"}}Open live terminal</button><span class="muted">Type commands and see the answers at once, with no page reload. Not a shell: each line is one <code>/rest/execute</code> call. The limits above do not apply in it — a line is sent as typed, so it can do whatever this router lets the server's API user do. Recorded; asks for your password and code.</span></p>
+<div class="card" id="console"><b>Router console</b><p class="muted">One RouterOS command. Changes need the router name and your password. Every run is logged.</p>
+<p class="termrow"><button type="button" class="btn sm" data-term-open="router" data-term-from="#console select[name=site]" aria-haspopup="dialog">{{template "si" "term"}}Open live terminal</button><span class="muted">The limits above do not apply here: it can change or erase anything on the router. Recorded; needs your password and code.</span></p>
 <form method="post" action="/admin/tools/console" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}">
 <div class="row"><label>Router<select name="site">{{range .Data.Sites}}<option value="{{.ID}}"{{if eq .ID $.Data.SiteID}} selected{{end}}>{{.Name}}</option>{{end}}</select></label><label>Command<input name="cmd" value="{{.Data.Cmd}}" class="mono" placeholder="/ip/dhcp-server/lease/print" autocomplete="off"></label></div>
 <div class="row"><label>Router name (needed to change something)<input name="confirm_site" autocomplete="off"></label><label>Admin password<input type="password" name="current_password" autocomplete="current-password"></label><button>Run</button></div></form></div>
-{{if .Data.OLTs}}<div class="card" id="olt-console"><b>OLT console</b><p class="muted">Runs commands on the OLT over SSH using the stored login and enable passwords — you don't enter them. It starts at the privileged prompt; include <code>configure terminal</code> and <code>end</code> to change config. One command per line. This is a live OLT: a wrong command can disrupt customers, and enabling DHCP snooping without trusting the uplink first breaks DHCP for every flat. Every run is logged.</p>
-<p class="termrow"><button type="button" class="btn sm" data-term-open="olt" data-term-from="#olt-console select[name=olt]" aria-haspopup="dialog">{{template "si" "term"}}Open live terminal</button><span class="muted">A real SSH session with the OLT, as if you were connected to it. Recorded; asks for your password and code.</span></p>
+{{if .Data.OLTs}}<div class="card" id="olt-console"><b>OLT console</b><p class="muted">This is the live OLT: a wrong command can cut customers off. Trust the uplink before turning on DHCP snooping, or every house loses its connection. Every run is logged.</p>
+<p class="termrow"><button type="button" class="btn sm" data-term-open="olt" data-term-from="#olt-console select[name=olt]" aria-haspopup="dialog">{{template "si" "term"}}Open live terminal</button><span class="muted">Recorded. Needs your password and code.</span></p>
 <form method="post" action="/admin/tools/olt-console" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}">
 <label>OLT<select name="olt">{{range .Data.OLTs}}<option value="{{.ID}}"{{if eq .ID $.Data.OLTID}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
 <label>Commands (one per line)<textarea name="cmd" rows="6" class="mono" placeholder="show dhcp-snooping configuration" autocomplete="off">{{.Data.OLTCmd}}</textarea></label>
 <div class="row"><button>Run</button></div></form>
 {{with .Data.OLTResult}}<div class="mt-2">{{range .}}<div class="mono"><b>{{.Cmd}}</b>{{if .Err}} <span class="bad">{{.Err}}</span>{{end}}</div>{{if .Out}}<pre class="out">{{.Out}}</pre>{{end}}{{end}}</div>{{end}}</div>{{end}}
-{{if .IsOwner}}<div class="card" id="term-sessions"><b>Live terminal sessions</b><p class="muted">Every terminal open right now. Close one that was left open: the person at it is told who closed it, and it is recorded in the audit log. An open OLT terminal stops that OLT from updating and from authorising new ONUs.</p>
+{{if .IsOwner}}<div class="card" id="term-sessions"><b>Live terminal sessions</b><p class="muted">Closing one is logged. An open OLT terminal pauses that OLT's updates and new ONUs.</p>
 {{with termSessions}}<div class="tw"><table class="rs"><thead><tr><th>Device</th><th>Opened by</th><th>Started</th><th>Idle</th><th></th></tr></thead><tbody>
 {{range .}}<tr><td data-label="Device"><b>{{.Label}}</b> <span class="muted">{{.Kind}}</span></td><td data-label="Opened by">{{.User}}</td><td data-label="Started">{{.Started}}</td><td data-label="Idle">{{.Idle}}</td>
 <td><form method="post" action="/admin/tools/term/close"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button class="ghost danger sm">Close</button></form></td></tr>{{end}}</tbody></table></div>
@@ -142,9 +144,9 @@
 <div class="ptl">{{template "rf_title" (dict "T" "Support contacts" "Crumb" "Support contacts" "Sub" "shown on the pages a walled device sees")}}</div>
 <div class="deck">{{range .Data.Groups}}{{template "set_card" .}}{{end}}
 <section class="panel rc" aria-labelledby="see-h"><header class="ch">{{template "chic" "search"}}<h2 id="see-h">What visitors see</h2></header>
-<dl class="kv"><div><dt>Call</dt><dd>{{if .Data.Phone}}{{.Data.Phone}}{{else}}<span class="muted">hidden</span>{{end}}</dd></div>
+<dl class="kv"><div><dt>Call</dt><dd>{{if .Data.Phone}}{{phone .Data.Phone}}{{else}}<span class="muted">hidden</span>{{end}}</dd></div>
 <div><dt>Email</dt><dd>{{if .Data.Email}}{{.Data.Email}}{{else}}<span class="muted">hidden</span>{{end}}</dd></div>
-<div><dt>WhatsApp us</dt><dd>{{if .Data.WhatsApp}}wa.me/{{.Data.WhatsApp}}{{else}}<span class="muted">hidden</span>{{end}}</dd></div></dl>
+<div><dt>WhatsApp us</dt><dd>{{if .Data.WhatsApp}}{{phone .Data.WhatsApp}}{{else}}<span class="muted">hidden</span>{{end}}</dd></div></dl>
 <p class="muted rc-note">Applies at once. A router can have its own phone number (Routers, settings).</p></section></div>
 {{range .Data.Groups}}{{template "set_dlg" (dict "G" . "P" $d "Action" "/admin/settings/support")}}{{end}}
 {{template "afoot" .}}{{end}}

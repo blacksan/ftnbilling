@@ -123,6 +123,7 @@ func (s *Server) adminOLTManage(w http.ResponseWriter, r *http.Request) {
 	p.Data["E"], p.Data["S"], p.Data["Set"] = e, st, st.Settings
 	p.Data["Rows"], p.Data["Unknown"], p.Data["Held"], p.Data["Backups"] = rows, unknown, held, backups
 	p.Data["Online"], p.Data["Total"] = online, len(st.Status.ONUs)
+	p.Data["SNMP"], p.Data["Telnet"], p.Data["Findings"] = splitFindings(st.Status.Findings)
 	p.Data["Proto"], p.Data["Port"] = st.Settings.ProtoOrDefault(), st.Settings.PortOrDefault()
 	p.Data["MgmtVLAN"], p.Data["Uplink"] = st.Settings.MgmtVLANOrDefault(), st.Settings.UplinkOrDefault()
 	p.Data["HasEnable"], p.Data["Configured"] = st.Settings.EnablePass != "", pw

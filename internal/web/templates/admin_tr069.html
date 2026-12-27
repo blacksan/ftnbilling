@@ -1,5 +1,4 @@
-{{define "admin_tr069"}}{{template "ahead" .}}
-<p class="muted">Read only. What the ACS has heard from the ONUs. Nothing here changes a box, the OLT or the register.</p>
+{{define "admin_tr069"}}{{template "ahead" .}}{{template "m_tabs" .}}
 {{if not .Data.On}}<section class="panel" aria-labelledby="t69-h"><h2 id="t69-h">ACS</h2><p class="muted" data-acs-state="off">ACS not configured. ONU management is off on this server (ACS_LISTEN=off, or no DATA_KEY), so no ONU can check in.</p></section>
 {{else}}{{$d := .}}
 <div class="deck">
@@ -11,16 +10,15 @@
 <div><dt>Unknown</dt><dd data-n="unknown">{{.Data.Sum.Unknown}}</dd></div>
 <div><dt>Awaiting first check-in</dt><dd data-n="awaiting">{{.Data.Sum.Awaiting}}</dd></div></dl></section>
 <section class="panel rc" aria-labelledby="t69-boot"><header class="ch">{{template "chic" "devices"}}<h2 id="t69-boot">How an ONU finds the ACS</h2></header>
-<p class="muted rc-note">On the management VLAN (VLAN {{.Data.VLAN}} unless a router says otherwise) the router's DHCP hands each ONU the ACS address in option 43. The ONU then informs the ACS, and the ACS binds it by serial.</p>
-{{if .IsOwner}}<p class="rc-note"><a href="/admin/ident">Serial identity</a>: what the register, the OLT and the ACS each say about every ONU.</p>{{end}}</section>
+<p class="muted rc-note">The router gives each ONU the ACS address on VLAN {{.Data.VLAN}} (option 43), unless the router says otherwise.</p></section>
 </div>
 <section class="panel" aria-labelledby="t69-inf"><h2 id="t69-inf">ONUs that have contacted the ACS</h2>
 {{if .Data.ONUs}}<div class="tw u-flat"><table class="rs"><thead><tr><th>DeviceID</th><th>Last inform</th><th>Ident state</th><th>Register item</th><th>House</th></tr></thead><tbody>
 {{range .Data.ONUs}}{{$c := identFor $d.Data.OnuIdent .ID}}<tr>
 <td class="who" data-label="DeviceID"><code data-primary-serial>{{.Serial}}</code><br><span class="muted mono" data-device-id title="DeviceID: OUI / ProductClass / Serial">{{$c.DeviceID}}</span></td>
 <td class="wrap" data-label="Last inform">{{eats .LastInform}} <span class="pill {{if .Online}}active{{else}}suspended{{end}}">{{if .Online}}Online{{else}}Silent{{end}}</span></td>
-<td class="wrap" data-label="Ident state">{{if $c.IdentState}}<span data-ident-state="{{$c.IdentState}}">{{label $c.IdentState}}</span>{{else}}<span class="muted">not tracked</span>{{end}}{{if $c.ReconClass}}<br><span class="pill {{if eq $c.ReconClass "linked"}}active{{else}}suspended{{end}}" data-ident-class="{{$c.ReconClass}}">{{$c.ReconTitle}}</span>{{end}}</td>
-<td class="wrap" data-label="Register item">{{if .InInventory}}<a href="/admin/equipment/view?id={{.InventoryID}}">{{.InventoryID}}</a>{{if .InvStatus}} <span class="muted">{{label .InvStatus}}</span>{{end}}{{else}}<span class="muted">not in the register</span>{{end}}</td>
+<td class="wrap" data-label="Ident state">{{if $c.IdentState}}<span data-ident-state="{{$c.IdentState}}">{{identWord $c.IdentState}}</span>{{else}}<span class="muted">not tracked</span>{{end}}{{if $c.ReconClass}}<br><span class="pill {{if eq $c.ReconClass "linked"}}active{{else}}suspended{{end}}" data-ident-class="{{$c.ReconClass}}">{{identTitle $c.ReconClass $c.ReconTitle}}</span>{{end}}</td>
+<td class="wrap" data-label="Register item">{{if .InInventory}}<a href="/admin/equipment/view?id={{.InventoryID}}">{{with index $d.Data.ItemName .InventoryID}}{{.}}{{else}}Open the item{{end}}</a>{{if .InvStatus}} <span class="muted">{{label .InvStatus}}</span>{{end}}{{else}}<span class="muted">not in the register</span>{{end}}</td>
 <td class="wrap" data-label="House">{{if .AccountID}}<a href="/admin/accounts/view?code={{.AccountCode}}">{{.Unit}} ({{.AccountCode}})</a>{{else}}<span class="muted">not at a house</span>{{end}}</td></tr>
 {{end}}</tbody></table></div>
 {{else}}<p class="muted">No ONU has contacted the ACS yet.</p>{{end}}</section>

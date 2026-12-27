@@ -28,8 +28,8 @@ func TestIdentPanelShowsClassesAndEvidence(t *testing.T) {
 	a.st.View(func(d *store.Data) { before = len(d.Equipment) + len(d.ONUs) })
 
 	page := mainOf(a.adminGet(t, "/admin/ident"))
-	for _, want := range []string{"Serial mismatch", "Placement mismatch", "Contacted, not in inventory", "Authorised, not contacted", "Linked",
-		"IDENTWAIT01", "IDENTGOOD02", "IDENTSTRANGE03", "never heard", "10.6.5.77", "inventory, ACS and placement agree"} {
+	for _, want := range []string{"Contacted, not in the register", "Authorised, not contacted", "Linked",
+		"IDENTWAIT01", "IDENTGOOD02", "IDENTSTRANGE03", "never heard", "10.6.5.77", "register, ACS and placement agree"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("panel lacks %q", want)
 		}

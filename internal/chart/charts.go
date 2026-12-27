@@ -57,12 +57,19 @@ type LineOpts struct {
 	Empty    string // text when there is no data
 	Ticks    int    // when set, the y axis runs from 0 in Ticks to Ticks+1 round steps; 0 = the default scale
 	YFixed   bool   // with YMax and Ticks: the axis is exactly 0..YMax in Ticks equal steps (percentages)
+	Width    int    // drawn width; 0 = 560 (half a page)
 }
 
 // UptimeChart is the availability chart: percent up per bucket as a stepped line in the success
 // colour over a soft fill, on a fixed 0-100 % axis.
 func UptimeChart(t []time.Time, pct []float64, xLayout, name, empty string) template.HTML {
 	return LineChart(LineOpts{T: t, XLayout: xLayout, Unit: "% up", YMax: 100, Ticks: 4, YFixed: true, Height: 220, Empty: empty,
+		Series: []LineSeries{{Name: name, Color: ColOK, Vals: pct, Area: true, Step: true}}})
+}
+
+// UptimeChartWide is UptimeChart drawn for a card as wide as the page.
+func UptimeChartWide(t []time.Time, pct []float64, xLayout, name, empty string) template.HTML {
+	return LineChart(LineOpts{T: t, XLayout: xLayout, Unit: "% up", YMax: 100, Ticks: 4, YFixed: true, Height: 220, Width: 1200, Empty: empty,
 		Series: []LineSeries{{Name: name, Color: ColOK, Vals: pct, Area: true, Step: true}}})
 }
 
@@ -202,7 +209,10 @@ func emptyChart(w, h int, label, msg string) template.HTML {
 // LineChart draws a time series chart as inline SVG. It never panics on empty
 // or all-NaN data.
 func LineChart(o LineOpts) template.HTML {
-	const W = 560
+	W := 560
+	if o.Width > 0 {
+		W = o.Width
+	}
 	H := o.Height
 	if H == 0 {
 		H = 250
@@ -359,7 +369,7 @@ type BarRow struct {
 // BarsH draws horizontal bars with the label on the left and the value text
 // on the right. Rows keep the order given.
 func BarsH(rows []BarRow, color, empty string) template.HTML {
-	const W, rowH, labW, valW = 560, 28, 150, 92
+	const W, rowH, labW, valW = 560, 28, 172, 92
 	if empty == "" {
 		empty = "No data yet"
 	}
@@ -377,8 +387,8 @@ func BarsH(rows []BarRow, color, empty string) template.HTML {
 	for i, r := range rows {
 		y := 8 + i*rowH
 		lab := r.Label
-		if rs := []rune(lab); len(rs) > 24 {
-			lab = string(rs[:23]) + "…"
+		if rs := []rune(lab); len(rs) > 28 {
+			lab = string(rs[:27]) + "…"
 		}
 		txt := fmt.Sprintf(`<text x="%d" y="%d" text-anchor="end" font-size="12.5" class="ci" fill="%s">%s</text>`, labW, y+15, colInk, esc(lab))
 		if r.Href != "" {

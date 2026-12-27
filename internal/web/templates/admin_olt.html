@@ -55,7 +55,7 @@
 <div><dt>Model</dt><dd>{{if $E.Model}}{{$E.Model}}{{else}}<span class="muted">not recorded</span>{{end}}</dd></div>
 <div><dt>Serial</dt><dd>{{if $E.Serial}}<span class="mono">{{$E.Serial}}</span>{{else}}<span class="muted">not recorded</span>{{end}}</dd></div>
 <div><dt>MAC address</dt><dd class="mono">{{$E.MAC}}</dd></div>
-<div><dt>Firmware</dt><dd>{{if $E.Firmware}}{{$E.Firmware}}{{else}}<span class="muted">not recorded</span>{{end}}</dd></div>
+<div><dt>Firmware</dt><dd>{{if $E.Firmware}}{{$E.Firmware}}{{else if .Data.ReadFirmware}}{{.Data.ReadFirmware}} <span class="muted">read from the OLT</span>{{else}}<span class="muted">not recorded</span>{{end}}</dd></div>
 <div><dt>Status</dt><dd><span class="pill {{$E.Status}}">{{label (eqStat $E.Status)}}</span></dd></div></dl></section>
 <section class="panel rc" aria-labelledby="olt-rt-h">{{template "set_ch" (dict "ID" "olt-rt" "I" "sites" "T" "Router" "E" "d-olt-edit")}}
 <dl class="kv"><div><dt>Router</dt><dd>{{if $E.SiteID}}<a href="/admin/routers/view?id={{$E.SiteID}}&amp;tab=equipment">{{.Data.RouterName}}</a>{{else}}<span class="muted">none (in stock)</span>{{end}}</dd></div>
@@ -67,7 +67,7 @@
 <div><dt>Login password</dt><dd>{{if .Data.HasPass}}<span class="dots" aria-hidden="true">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</span> stored{{else}}<span class="unset">not stored</span>{{end}}</dd></div></dl>
 {{if and .Data.HasPass .IsOwner}}<p class="muted rc-note">An owner can show it from More.</p>{{end}}</section>
 <section class="panel rc" aria-labelledby="olt-pon-h">{{template "set_ch" (dict "ID" "olt-pon" "I" "apartments" "T" "PON ports and apartments" "E" "d-olt-edit")}}
-{{if .Data.HasApts}}<dl class="kv">{{range .Data.PONRows}}<div><dt>PON {{.Port}}</dt><dd>{{$n := 0}}{{range .Apts}}{{if .Serves}}{{if $n}}, {{end}}{{.Name}}{{$n = inc $n}}{{end}}{{end}}{{if not $n}}<span class="muted">serves no apartment</span>{{end}}{{if .ONUs}}<br><span class="muted">{{len .ONUs}} ONU{{if ne (len .ONUs) 1}}s{{end}}{{range .ONUs}} &middot; <a href="/admin/equipment/view?id={{.ID}}">{{.Serial}}</a>{{end}}</span>{{end}}</dd></div>{{end}}</dl>
+{{if .Data.HasApts}}<dl class="kv">{{range .Data.PONRows}}{{if .Show}}<div><dt>PON {{.Port}}</dt><dd>{{$n := 0}}{{range .Apts}}{{if .Serves}}{{if $n}}, {{end}}{{.Name}}{{$n = inc $n}}{{end}}{{end}}{{if not $n}}<span class="muted">serves no apartment</span>{{end}}{{if .ONUs}}<br><span class="muted">{{len .ONUs}} ONU{{if ne (len .ONUs) 1}}s{{end}}{{range .ONUs}} &middot; <a href="/admin/equipment/view?id={{.ID}}">{{.Serial}}</a>{{end}}</span>{{end}}</dd></div>{{end}}{{end}}</dl>
 {{else}}<p class="muted rc-note">{{if $E.SiteID}}This router serves no apartment yet, so PON ports cannot be mapped.{{else}}Choose a router and save to map PON ports to its apartments.{{end}}</p>{{end}}</section>
 <section class="panel rc" aria-labelledby="olt-nt-h">{{template "set_ch" (dict "ID" "olt-nt" "I" "messages" "T" "Notes" "E" "d-olt-edit")}}
 {{if $E.Notes}}<p class="rc-note pre">{{$E.Notes}}</p>{{else}}<p class="muted rc-note">No notes.</p>{{end}}</section>

@@ -319,7 +319,7 @@ func (s *Server) adminONULinkUnknown(w http.ResponseWriter, r *http.Request) {
 	}
 	to := s.onuBack(r, "/admin/onus")
 	if u, _ := userOf(r); u.Role != store.RoleOwner {
-		s.back(w, r, to, "Error: only an owner can link an unknown ONU to an inventory item")
+		s.back(w, r, to, "Error: only an owner can link an unknown ONU to a register item")
 		return
 	}
 	if !s.reauth(w, r, to) {

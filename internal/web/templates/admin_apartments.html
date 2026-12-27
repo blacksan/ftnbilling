@@ -10,7 +10,7 @@
 {{range .Data.Rows}}<tr><td class="who"><b><a href="/admin/apartments/view?id={{.ID}}">{{.Name}}</a></b><span>{{.Address}}</span>{{with .MapURL}}<a class="maplink" href="{{.}}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>View on map</a>{{end}}</td>
 <td data-label="Routers" class="wrap">{{range $i, $r := .Routers}}{{if $i}}, {{end}}<a href="/admin/routers/view?id={{$r.ID}}">{{$r.Name}}</a>{{else}}<span class="pill drift">No router</span>{{end}}</td>
 <td class="n" data-label="Houses">{{.Active}} / {{.Total}}</td><td class="n" data-label="Online">{{.Online}}</td>
-<td data-label="Caretaker">{{if .Caretaker.Name}}{{.Caretaker.Name}}{{if .Caretaker.Phone}} <a href="tel:{{.Caretaker.Phone}}">{{.Caretaker.Phone}}</a>{{end}}{{else}}<span class="muted">none</span>{{end}}</td></tr>{{end}}</tbody></table></div>
+<td data-label="Caretaker">{{if .Caretaker.Name}}{{.Caretaker.Name}}{{if .Caretaker.Phone}} <a href="tel:{{.Caretaker.Phone}}">{{phone .Caretaker.Phone}}</a>{{end}}{{else}}<span class="muted">none</span>{{end}}</td></tr>{{end}}</tbody></table></div>
 {{else}}{{template "empty" (dict "Title" "No apartments yet." "Text" "Add an apartment, link the routers that serve it, then add customers to it with their house numbers." "Acts" (acts "New apartment|/admin/apartments/new"))}}{{end}}
 {{template "afoot" .}}{{end}}
 

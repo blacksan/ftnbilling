@@ -54,6 +54,7 @@ func (s *Server) adminOLTView(w http.ResponseWriter, r *http.Request) {
 
 // ponRow is one PON port row of the OLT form: the port, the apartments of the router and which ones it serves.
 type ponRow struct {
+	Show bool
 	Port int
 	Apts []ponApt
 	ONUs []store.Equipment
@@ -74,6 +75,7 @@ func (s *Server) oltForm(w http.ResponseWriter, r *http.Request, e store.Equipme
 	var rows []ponRow
 	var apts []store.Apartment
 	var onus int
+	var fw string
 	var hist []eqEvRow
 	s.st.View(func(d *store.Data) {
 		for _, id := range d.SiteApartmentIDs(e.SiteID) {
@@ -90,6 +92,8 @@ func (s *Server) oltForm(w http.ResponseWriter, r *http.Request, e store.Equipme
 		}
 		for port := 1; port <= n && port <= billing.MaxPONPorts; port++ {
 			row := ponRow{Port: port, ONUs: d.ONUsOfOLT(e.ID, port)}
+			// the card lists the recorded ports, and any port beyond them that something is on; the form keeps all
+			row.Show = port <= e.PONPorts || len(row.ONUs) > 0 || len(e.PONApartmentIDs(port)) > 0
 			serves := map[string]bool{}
 			for _, id := range e.PONApartmentIDs(port) {
 				serves[id] = true
@@ -99,6 +103,9 @@ func (s *Server) oltForm(w http.ResponseWriter, r *http.Request, e store.Equipme
 			}
 			onus += len(row.ONUs)
 			rows = append(rows, row)
+		}
+		if e.Firmware == "" && existing { // the version the last read of the OLT stored; no new call to the device
+			fw = d.OLTStates[e.ID].Status.SWVersion
 		}
 		if existing {
 			for _, ev := range d.EquipmentEvents {
@@ -127,6 +134,7 @@ func (s *Server) oltForm(w http.ResponseWriter, r *http.Request, e store.Equipme
 	p.Data["HasPass"], p.Data["Statuses"], p.Data["Sites"] = billing.HasOLTPassword(e), billing.OLTStatuses, sc.Sites
 	p.Data["RouterName"] = p.Data["SiteNames"].(map[string]string)[e.SiteID]
 	p.Data["HasApts"] = len(apts) > 0
+	p.Data["ReadFirmware"] = fw
 	p.Data["ONUCount"] = onus
 	if len(rejected) > 0 {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")

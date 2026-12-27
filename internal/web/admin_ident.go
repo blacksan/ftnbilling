@@ -17,11 +17,14 @@ func (s *Server) identRoutes(get func(string, http.HandlerFunc)) {
 	get("/admin/ident", s.adminIdent)
 }
 
+// identPart is one fact of a channel; Href, when set, links the name in it.
+type identPart struct{ Text, Href string }
+
 // identRow is one serial of the panel, its three channels already worded.
 type identRow struct {
-	Serial, Site        string
-	Inventory, OLT, ACS string
-	Reasons             []string
+	Serial, Href, Site string
+	Register, OLT, ACS []identPart
+	Reasons            []string
 }
 
 // identSection is one class of the panel.
@@ -29,6 +32,45 @@ type identSection struct {
 	Key, Title, Help string
 	N                int
 	Rows             []identRow
+}
+
+// identNames resolves the ids the reconciler speaks in to the serials and names the team knows.
+type identNames map[string]store.Equipment
+
+func (n identNames) item(id string) identPart {
+	if e, ok := n[id]; ok {
+		return identPart{itemName(e), "/admin/equipment/view?id=" + id}
+	}
+	return identPart{Text: "an item no longer in the register"}
+}
+
+func (n identNames) olt(id string) identPart {
+	if e, ok := n[id]; ok {
+		return identPart{store.OLTLabel(e), "/admin/olts/view?id=" + id}
+	}
+	return identPart{Text: "OLT not known"}
+}
+
+// itemName is how a register item is called: its serial, else its MAC.
+func itemName(e store.Equipment) string {
+	if n := firstNonEmptyStr(primarySerial(e), e.MAC); n != "" {
+		return n
+	}
+	return "item with no serial"
+}
+
+// plain puts names where a generated reason carries an item or OLT id.
+func (n identNames) plain(t string) string {
+	for id, e := range n {
+		if id != "" && strings.Contains(t, id) {
+			if e.Kind == store.KindOLT {
+				t = strings.ReplaceAll(t, id, store.OLTLabel(e))
+			} else {
+				t = strings.ReplaceAll(t, id, itemName(e))
+			}
+		}
+	}
+	return t
 }
 
 func (s *Server) adminIdent(w http.ResponseWriter, r *http.Request) {
@@ -41,9 +83,15 @@ func (s *Server) adminIdent(w http.ResponseWriter, r *http.Request) {
 		unknown = s.acs.UnknownONUs("")
 	}
 	var rep ident.Report
-	s.st.View(func(d *store.Data) { rep = ident.Reconcile(d, unknown) })
+	names := identNames{}
+	s.st.View(func(d *store.Data) {
+		rep = ident.Reconcile(d, unknown)
+		for id, e := range d.Equipment {
+			names[id] = e
+		}
+	})
 	sc := s.scopeOf(r)
-	names, _ := p.Data["SiteNames"].(map[string]string)
+	sites, _ := p.Data["SiteNames"].(map[string]string)
 	var kept ident.Report
 	for _, x := range rep.Rows {
 		if x.SiteID == "" || sc.Has(x.SiteID) {
@@ -51,84 +99,95 @@ func (s *Server) adminIdent(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	var secs []identSection
+	var linked identSection
 	for _, c := range ident.Classes {
-		sec := identSection{Key: string(c), Title: c.Title(), Help: c.Help()}
+		sec := identSection{Key: string(c), Title: identTitle(string(c), c.Title()), Help: c.Help()}
 		for _, x := range kept.ByClass(c) {
-			sec.Rows = append(sec.Rows, identRow{Serial: x.Serial, Site: names[x.SiteID], Inventory: invText(x.Inventory), OLT: oltText(x.OLT),
-				ACS: acsText(x.ACS), Reasons: x.Reasons})
+			row := identRow{Serial: x.Serial, Site: sites[x.SiteID], Register: names.register(x.Inventory), OLT: names.poll(x.OLT), ACS: names.acs(x.ACS)}
+			if x.Inventory.Found && x.Inventory.EquipmentID != "" {
+				row.Href = "/admin/equipment/view?id=" + x.Inventory.EquipmentID
+			}
+			for _, why := range x.Reasons {
+				row.Reasons = append(row.Reasons, names.plain(why))
+			}
+			sec.Rows = append(sec.Rows, row)
 		}
 		sec.N = len(sec.Rows)
-		secs = append(secs, sec)
+		switch {
+		case c == ident.ClassLinked:
+			linked = sec
+		case sec.N > 0:
+			secs = append(secs, sec)
+		}
 	}
-	p.Data["Sections"], p.Data["Total"], p.Data["HasACS"] = secs, len(kept.Rows), s.acs != nil
+	p.Data["Sections"], p.Data["Linked"], p.Data["HasACS"] = secs, linked, s.acs != nil
 	s.render(w, "admin_ident", p)
 }
 
-func invText(v ident.InventoryEvidence) string {
+func (n identNames) register(v ident.InventoryEvidence) []identPart {
 	if !v.Found {
-		return "not in the register"
+		return []identPart{{Text: "not in the register"}}
 	}
-	var b []string
-	b = append(b, fmt.Sprintf("item %s (%s)", v.EquipmentID, v.Status))
+	it := n.item(v.EquipmentID)
+	b := []identPart{it, {Text: statusLabel(v.Status)}}
 	if v.OLTID != "" || v.PON > 0 || v.OnuID > 0 {
-		b = append(b, fmt.Sprintf("OLT %s, PON %d, ONU id %d", orDash(v.OLTID), v.PON, v.OnuID))
+		b = append(b, n.olt(v.OLTID), identPart{Text: fmt.Sprintf("PON %d, ONU %d", v.PON, v.OnuID)})
 	} else {
-		b = append(b, "no placement stored")
+		b = append(b, identPart{Text: "no place on an OLT stored"})
 	}
 	if v.DeviceOUI != "" || v.DeviceClass != "" {
-		b = append(b, fmt.Sprintf("device %s / %s", orDash(v.DeviceOUI), orDash(v.DeviceClass)))
+		b = append(b, identPart{Text: fmt.Sprintf("device %s / %s", orDash(v.DeviceOUI), orDash(v.DeviceClass))})
 	}
-	if v.BoundBy != "" {
-		b = append(b, "bound "+v.BoundBy)
-	}
-	return strings.Join(b, "; ")
+	return b
 }
 
-func oltText(v ident.OLTEvidence) string {
+func (n identNames) poll(v ident.OLTEvidence) []identPart {
 	if !v.Seen {
-		return "not listed by the OLT poll"
+		return []identPart{{Text: "not listed by the OLT"}}
 	}
 	st := v.State
 	if st == "" {
 		st = map[bool]string{true: "online", false: "offline"}[v.Online]
 	}
-	t := fmt.Sprintf("OLT %s, PON %d, ONU id %d, %s", v.OLTID, v.PON, v.OnuID, st)
+	b := []identPart{n.olt(v.OLTID), {Text: fmt.Sprintf("PON %d, ONU %d", v.PON, v.OnuID)}, {Text: statusLabel(st)}}
 	if !v.PolledAt.IsZero() {
-		t += ", polled " + nowEAT(v.PolledAt)
+		b = append(b, identPart{Text: "read " + whenEAT(v.PolledAt)})
 	}
-	return t
+	return b
 }
 
-func acsText(v ident.ACSEvidence) string {
+func (n identNames) acs(v ident.ACSEvidence) []identPart {
 	if !v.Contacted && v.ONUID == "" {
-		return "never contacted"
+		return []identPart{{Text: "never contacted"}}
 	}
-	var b []string
+	var b []identPart
+	add := func(t string) { b = append(b, identPart{Text: t}) }
 	if !v.Contacted {
-		b = append(b, "row exists, no check-in")
+		add("known, no check-in yet")
 	}
 	if v.IdentState != "" {
-		b = append(b, "state "+v.IdentState)
+		add(identWord(v.IdentState))
 	}
 	if v.EquipmentID != "" {
-		b = append(b, "bound to "+v.EquipmentID)
+		it := n.item(v.EquipmentID)
+		b = append(b, identPart{"linked to " + it.Text, it.Href})
 	}
 	if v.OUI != "" || v.ProductClass != "" {
-		b = append(b, fmt.Sprintf("device %s / %s", orDash(v.OUI), orDash(v.ProductClass)))
+		add(fmt.Sprintf("device %s / %s", orDash(v.OUI), orDash(v.ProductClass)))
 	}
 	if v.IP != "" {
-		b = append(b, "from "+v.IP)
+		add("from " + v.IP)
 	}
 	if v.Count > 0 {
-		b = append(b, fmt.Sprintf("seen %d time(s)", v.Count))
+		add(fmt.Sprintf("seen %d time%s", v.Count, plural(v.Count)))
 	}
 	if !v.LastInform.IsZero() {
-		b = append(b, "last "+nowEAT(v.LastInform))
+		add("last " + whenEAT(v.LastInform))
 	}
 	if len(b) == 0 {
-		return "contacted"
+		add("contacted")
 	}
-	return strings.Join(b, "; ")
+	return b
 }
 
 func orDash(s string) string {

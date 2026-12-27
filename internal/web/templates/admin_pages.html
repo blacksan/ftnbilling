@@ -32,9 +32,9 @@
 <section class="bc c-today" aria-labelledby="b-today"><div class="bh"><span class="bi gold"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">{{template "picon" "cash"}}</svg></span><h2 id="b-today">Today</h2><span class="bmeta">{{$b.PayCount}} payment{{plural $b.PayCount}} &middot; <span class="money">{{kes $o.Today}}</span></span></div>
 {{if $b.Rows}}<ul class="brows">{{range $b.Rows}}<li>{{if .Href}}<a href="{{.Href}}">{{else}}<div>{{end}}<span class="t"><b>{{.Title}}</b><small>{{.Sub}}</small></span>{{if .Amt}}<span class="money amt">{{.Amt}}</span>{{end}}{{if .Pill}}<span class="pill {{.Pill}}">{{label .Pill}}</span>{{end}}{{if .Href}}</a>{{else}}</div>{{end}}</li>{{end}}</ul>
 {{else}}<p class="muted nil">Quiet so far. Payments and plan changes show here as they happen.</p>{{end}}
-<a class="ball" href="/admin/payments?from={{$b.Day}}&amp;to={{$b.Day}}">See all {{$b.PayCount}} payment{{plural $b.PayCount}} today<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+<a class="ball" href="/admin/payments?from={{$b.Day}}&amp;to={{$b.Day}}">{{if $b.PayCount}}See all {{$b.PayCount}} payment{{plural $b.PayCount}} today{{else}}See payments{{end}}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
 </section>
-<section class="bc c-lat half" aria-labelledby="b-lat"><div class="bh"><span class="bi"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">{{template "picon" "packages"}}</svg></span><h2 id="b-lat">Latency</h2></div>
+<section class="bc c-lat half" aria-labelledby="b-lat"><div class="bh"><span class="bi"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">{{template "picon" "uptime"}}</svg></span><h2 id="b-lat">Latency</h2></div>
 {{if $b.HasLatency}}<span class="big">{{$b.LatAvg}}<small>ms average</small></span><div class="lspark full">{{$b.LatSpark}}</div><p class="bsub mini">today, from the routers</p>
 {{else}}<p class="muted nil">No ping replies today yet.</p>{{end}}
 </section>
@@ -43,7 +43,7 @@
 <span class="big mini">{{len $o.Next}}<small>to do</small></span><p class="bsub mini">{{(index $o.Next 0).Text}}</p>
 {{else}}<p class="muted nil">All clear. Nothing needs you right now.</p>{{end}}
 </section>
-<section class="bc c-mix" aria-labelledby="b-mix"><div class="bh"><span class="bi"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">{{template "picon" "packages"}}</svg></span><h2 id="b-mix">Revenue by plan, 30 days</h2></div>
+<section class="bc c-mix" aria-labelledby="b-mix"><div class="bh"><span class="bi"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">{{template "picon" "metrics"}}</svg></span><h2 id="b-mix">Revenue by plan, 30 days</h2></div>
 {{if $b.Mix}}<div class="bmixw">{{$b.MixBar}}<ul class="bmix">{{range $b.Mix}}<li><i class="sw s{{.Tone}}" aria-hidden="true"></i><span class="n">{{.Name}}</span><span class="muted num">{{.Pct}}%</span><span class="money">{{.KES}}</span></li>{{end}}</ul></div>
 {{else}}<p class="muted nil">No payments in the last 30 days.</p>{{end}}
 </section>
@@ -51,7 +51,7 @@
 <section class="ovview bento" id="ov-money" data-ov="money" aria-label="Money"{{if ne $b.View "money"}} hidden{{end}}>
 {{range $o.Money}}<section class="bc c-chart"><div class="bh"><h2>{{.Title}}</h2><span class="bmeta">{{.Sub}}</span></div>{{.Chart}}</section>{{else}}<section class="bc c-chart"><div class="bh"><h2>Money</h2></div><p class="muted nil">No payments yet. Revenue charts show here once money comes in.</p></section>{{end}}
 <section class="bc c-chart" aria-labelledby="h-exp"><div class="bh"><h2 id="h-exp">Plans ending, next 14 days</h2></div>{{$o.Expiries}}</section>
-<section class="bc c-chart" aria-labelledby="h-renew"><div class="bh"><h2 id="h-renew">Renewals in 48 hours</h2><a class="bmeta" href="/admin/accounts?tab=active">Subscribers</a></div>
+<section class="bc c-chart wide" aria-labelledby="h-renew"><div class="bh"><h2 id="h-renew">Renewals in 48 hours</h2><a class="bmeta" href="/admin/accounts?tab=active">Subscribers</a></div>
 {{if $o.Renewals}}<div class="tw u-flat"><table class="rs"><thead><tr><th>House number</th><th>Plan</th><th>Router</th><th>Ends</th><th class="n">Left</th></tr></thead><tbody>
 {{range $o.Renewals}}<tr><td class="who" data-label="House number"><b><a href="/admin/accounts/view?code={{.Code}}">{{.Flat}}</a></b><span>{{.Tenant}}</span></td><td data-label="Plan" class="wrap">{{.Package}}</td><td data-label="Router">{{.Router}}</td><td data-label="Ends">{{.Expires}}</td><td class="n" data-label="Left">{{.Left}}</td></tr>{{end}}</tbody></table></div>
 {{else}}<p class="muted nil">Nobody's plan ends in the next two days.</p>{{end}}</section>
@@ -214,7 +214,7 @@
 {{else}}<button type="button" class="sm" disabled title="This ONU is not in stock">Add a subscriber with this ONU</button>{{end}}
 {{else}}<a class="btn sm" href="/admin/equipment?tab=onu&amp;add_mac={{$r.MAC}}&amp;add_site={{$r.SiteID}}{{with $r.Vendor}}&amp;add_vendor={{.}}{{end}}#add">Add to the register</a>{{end}}{{end}}
 <form class="i" method="post" action="/admin/devices/dismiss"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="site" value="{{$r.SiteID}}"><input type="hidden" name="mac" value="{{$r.MAC}}"><button class="ghost sm">Dismiss</button></form></div>{{end}}</td></tr>{{end}}</tbody></table></div>
-<p class="muted">Every house's device is an ONU of the register. A device the register does not know is added to it first (Add to the register); then Add a subscriber with this ONU, or Give to a house to replace a house's ONU. Dismiss hides a device that is not a customer; it comes back if it opens the portal.</p>
+<p class="muted">Add a device to the register before giving it to a house. Dismiss hides a device until it opens the portal again.</p>
 {{else}}{{template "empty" (dict "Title" "Nothing new on the network." "Text" "Every device the routers can see already belongs to a house. New ONTs show up here the moment they connect.")}}{{end}}
 {{template "afoot" .}}{{end}}
 
@@ -300,9 +300,10 @@
 {{template "afoot" .}}{{end}}
 
 {{define "admin_orders"}}{{template "ahead" .}}{{template "m_tabs" .}}{{$d := .}}
-<p class="muted u-measure">Checkouts started from the payment page. A pending or failed order can be marked paid by hand if you saw the money; it is then recorded as MANUAL-&lt;order&gt;; when the real M-Pesa confirmation of that money arrives it is listed as an ignored duplicate of it and is not credited a second time. Prefer Record payment so the real code is kept. Pending orders expire after 15 minutes; a late payment still completes them.</p>
-{{if .Data.Orders}}<div class="tw tall"><table class="rs"><thead><tr>{{if .Data.ShowSite}}<th>Router</th>{{end}}<th>Time</th><th>Order</th><th>House number</th><th>Payer</th><th>Plan</th><th class="n">KES</th><th>Method</th><th>Status</th><th>Receipt</th><th></th></tr></thead><tbody>
-{{range .Data.Orders}}<tr>{{if $d.Data.ShowSite}}<td data-label="Router">{{index $d.Data.SiteNames .SiteID}}</td>{{end}}<td data-label="Time">{{eat .CreatedAt}}</td><td data-label="Order" class="mono">{{.ID}}</td><td data-label="House number" class="wrap">{{acctWhere (acctOf $d.Data.AcctMap .AccountID)}}</td><td data-label="Payer">{{phone .Phone}}</td><td data-label="Plan" class="wrap">{{(pkgOf $d.Data.PkgMap .PackageID).Name}}</td><td class="n money" data-label="KES">{{num .AmountKES}}</td><td data-label="Method">{{method .Method}}</td><td data-label="Status"><span class="pill {{.Status}}">{{label .Status}}</span>{{if .Reason}} <span class="muted">{{.Reason}}</span>{{end}}</td><td data-label="Receipt" class="mono">{{.Receipt}}</td>
+<p class="muted u-measure">Mark an order paid only if you have seen the money. Record payment is better: it keeps the real code.</p>
+<details class="muted"><summary>Expiry and duplicates</summary><p>Pending orders expire after 15 minutes; a late payment still completes them. An order marked paid by hand is recorded as MANUAL-&lt;order&gt;; the later M-Pesa confirmation of that money is listed as an ignored duplicate and is not credited a second time.</p></details>
+{{if .Data.Orders}}<div class="tw tall"><table class="rs"><thead><tr>{{if .Data.ShowSite}}<th>Router</th>{{end}}<th>Time</th><th>Order</th><th>House number</th><th>Payer</th><th>Plan</th><th class="n">KES</th><th>Method</th><th>Status</th><th></th></tr></thead><tbody>
+{{range .Data.Orders}}<tr>{{if $d.Data.ShowSite}}<td data-label="Router">{{index $d.Data.SiteNames .SiteID}}</td>{{end}}<td data-label="Time">{{eat .CreatedAt}}</td><td data-label="Order" class="mono">{{.ID}}</td><td data-label="House number" class="wrap">{{acctWhere (acctOf $d.Data.AcctMap .AccountID)}}</td><td data-label="Payer">{{phone .Phone}}</td><td data-label="Plan" class="wrap">{{(pkgOf $d.Data.PkgMap .PackageID).Name}}</td><td class="n money" data-label="KES">{{num .AmountKES}}</td><td data-label="Method">{{method .Method}}</td><td data-label="Status" class="wrap why"><span class="pill {{.Status}}">{{label .Status}}</span>{{if .Reason}}<br><span class="muted">{{.Reason}}</span>{{end}}{{if .Receipt}}<br><span class="muted mono">{{.Receipt}}</span>{{end}}</td>
 <td>{{if ne .Status "paid"}}<form class="i" method="post" action="/admin/orders/markpaid"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button class="ghost sm">Mark paid</button></form>{{end}}</td></tr>{{end}}</tbody></table></div>
 {{else}}{{template "empty" (dict "Title" "No orders yet" "Text" "When a tenant starts a checkout on the portal, it shows here with its status.")}}{{end}}
 {{template "afoot" .}}{{end}}
@@ -315,7 +316,7 @@
 {{template "stat" (dict "K" "Subscribers" "V" .Data.PSubs "S" "on a plan now" "Icon" "accounts" "Tone" "info")}}
 </div>
 <nav class="tabs" aria-label="Plan filter">{{range $t := (seq "all|All" "quick|Quick passes" "monthly|Monthly" "disabled|Disabled")}}{{$k := index (split $t "|") 0}}{{$l := index (split $t "|") 1}}<a class="tab" href="/admin/packages?tab={{$k}}"{{if eq $k $d.Data.Tab}} aria-current="page"{{end}}>{{$l}} <span class="n">{{index $d.Data.Cnt $k}}</span></a>{{end}}</nav>
-<p class="muted u-measure76">Disabled plans are hidden from the payment page; houses on one keep it. Delete only when no house has time left and no unused voucher exists.</p>
+<p class="muted u-measure76">Houses already on a disabled plan keep it. A plan can be deleted only when no house has time left and no unused voucher exists.</p>
 {{/* read first: the catalogue as a table; each plan's form is a dialog opened by its row's edit button, and a new
      plan is the dialog behind the header's New plan (#new) */}}
 <div class="tw"><table class="rs"><thead><tr><th>Name</th><th>Lasts</th><th class="n">Mbps</th><th class="n">Price KES</th><th class="n">Subscribers</th><th>State</th><th></th></tr></thead><tbody>
@@ -351,7 +352,7 @@
 {{define "admin_settings"}}{{template "ahead" .}}{{template "set_banners" .}}
 <div class="ptl">{{template "rf_title" (dict "T" "General" "Crumb" "General" "Sub" "lifecycle rules, payments, backups and access")}}</div>
 <div class="deck">
-<section class="panel"><h2>Sign-in</h2><p class="muted u-mt2">Passwords, the authenticator, signed-in browsers and phones, and users are managed on <a href="/admin/security">Security</a>. Locked out? On the server run <code>sudo ftnbilling-admin-reset</code> (add <code>--generate</code> for a new random password).</p></section>
+<section class="panel"><h2>Sign-in</h2><p class="u-mt2"><a href="/admin/security">Security</a></p><details><summary>Locked out?</summary><p class="muted">On the server run <code>sudo ftnbilling-admin-reset</code> (add <code>--generate</code> for a new random password).</p></details></section>
 <section class="panel"><h2>Lifecycle rules</h2><table class="mt-2 kvt">
 <tr><td>Reminder before expiry</td><td>{{if .Data.Policy.ReminderDays}}{{.Data.Policy.ReminderDays}} days before (plans longer than that){{else}}off{{end}} <code>REMINDER_DAYS</code></td></tr>
 <tr><td>Reminder on expiry</td><td>{{if .Data.Policy.ReminderOnExpiry}}on{{else}}off{{end}} <code>REMINDER_ON_EXPIRY</code></td></tr>

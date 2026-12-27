@@ -120,7 +120,7 @@ func (s *Server) adminPrintVouchers(w http.ResponseWriter, r *http.Request) {
 	if u, ok := userOf(r); ok {
 		s.authn.AuditNow(u.Username, realIP(r), fmt.Sprintf("voucher sheet printed: batch %s, %d unused codes", batch, len(list)))
 	}
-	s.render(w, "admin_print", map[string]any{"Brand": s.cfg.BrandName, "Vouchers": list, "Pkgs": pkgs, "Batch": batch, "Support": s.cfg.SupportPhone})
+	s.render(w, "admin_print", map[string]any{"Brand": s.cfg.BrandName, "Vouchers": list, "Pkgs": pkgs, "Batch": batch, "Support": s.live().SupportPhone})
 }
 
 func (s *Server) adminDeletePackage(w http.ResponseWriter, r *http.Request) {

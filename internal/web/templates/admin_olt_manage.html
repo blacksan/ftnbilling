@@ -13,15 +13,14 @@
 {{if or .Data.MgmtPort $st.Status.ONUs}}<hr>{{end}}
 {{if .Data.MgmtPort}}<form method="post" action="/admin/olts/manage/mgmt-port"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><input type="hidden" name="action" value="clear"><button role="menuitem" class="danger">Remove role and router rules</button></form>{{end}}
 {{if $st.Status.ONUs}}<a role="menuitem" class="danger" href="#d-om-rmonu" data-open="d-om-rmonu" aria-haspopup="dialog">Remove an ONU from the OLT</a>{{end}}{{end}}</div>{{end}}</div></div>
-<div class="deck">
 {{template "olt_held_note" (dict "ID" $E.ID "Owner" .IsOwner)}}
-{{with .Data.Job}}{{if or .Running .UnfinishedSecure .UnfinishedApply}}<section class="panel mt-3" role="status"{{if .Running}} {{if $.IsOwner}}data-job-poll="/admin/olts/manage/job-status?id={{$E.ID}}" data-running="1"{{else}}data-reload="5"{{end}}{{end}}>
+{{with .Data.Job}}{{if or .Running .UnfinishedSecure .UnfinishedApply}}<section class="panel" role="status"{{if .Running}} {{if $.IsOwner}}data-job-poll="/admin/olts/manage/job-status?id={{$E.ID}}" data-running="1"{{else}}data-reload="5"{{end}}{{end}}>
 {{if .Running}}<p><b>{{.Label}}&hellip;</b> started {{.Started}}. <span data-job-stage>{{.Stage}}</span></p><p class="muted">Takes a few minutes. Nothing else can start on this OLT meanwhile.</p>{{end}}
 {{if .UnfinishedSecure}}<p><span class="pill suspended">Unfinished</span> Secure did not finish (server stopped or failed part way). The new login is kept encrypted and tried at the next check.</p>{{end}}
 {{if .UnfinishedApply}}<p><span class="pill suspended">Unfinished</span> {{.ApplyNote}}</p>{{end}}</section>{{end}}{{end}}
 
-{{with .Data.Last}}<section class="panel mt-3" data-last-change><div class="panel-h"><h2>Last change</h2><span class="muted">{{.Label}} by {{.By}}, {{.Started}} &ndash; {{.Finished}}</span></div>
-<p>{{if .OK}}<span class="pill active">Done</span>{{else}}<span class="pill suspended">Failed</span>{{end}} {{.Message}}</p>
+{{with .Data.Last}}<section class="panel" data-last-change><div class="panel-h"><h2>Last change</h2><span class="muted">{{.Label}} by {{.By}}, {{.Started}} &ndash; {{.Finished}}</span></div>
+<p>{{if .Incomplete}}<span class="pill pending">Incomplete</span>{{else if .OK}}<span class="pill active">Done</span>{{else}}<span class="pill suspended">Failed</span>{{end}} {{.Message}}{{if and .Incomplete $.IsOwner}} <a href="#om-prov-h">Go to the plan</a>{{end}}</p>
 {{if .Error}}<p><span class="eqwarn" role="note">{{.Error}}</span></p>{{end}}
 {{if eq .Kind "apply"}}<p class="muted">{{.Sent}} line{{if ne .Sent 1}}s{{end}} sent{{if .OK}}; read back: {{if .Verified}}all there{{else}}{{.Remaining}} still missing{{end}}{{end}}.{{if .Backup}} The configuration was saved first (backup {{.Backup}}).{{end}}</p>{{end}}
 {{if .Refused}}<p>The OLT refused (or did not answer) <span class="mono">{{.Refused}}</span>:</p><pre class="mono">{{.RefusedOut}}</pre>{{end}}
@@ -29,63 +28,48 @@
 {{if .Skipped}}<p>Skipped steps:</p><ul>{{range .Skipped}}<li>{{.}}</li>{{end}}</ul>{{end}}
 <p class="muted">Shown until the next Apply, Secure or Check.</p></section>{{end}}
 
-{{if .Data.Audit}}<section class="panel mt-3"><h2>Recent audit entries for this OLT</h2><div class="tw"><table class="rs"><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>
-{{range .Data.Audit}}<tr><td data-label="When">{{.At}}</td><td data-label="Who">{{.By}}</td><td data-label="What" class="wrap">{{.Msg}}</td></tr>{{end}}</tbody></table></div><p class="muted">The last 10, owners only; secrets are hidden.</p></section>{{end}}
-
-{{with .Data.Adopt}}<section class="panel mt-3"><div class="panel-h"><h2>Adoption</h2>
-<span class="muted">{{if not .CheckedAt.IsZero}}checked {{eats .CheckedAt}}{{else}}not checked yet{{end}}</span></div>
-<p><b>Next:</b> {{.Note}}</p>
-{{if .Error}}<p><span class="eqwarn" role="note">{{.Error}}</span></p>{{end}}
-{{if .Steps}}<div class="tw"><table class="rs"><thead><tr><th>Step</th><th>State</th><th>Detail</th></tr></thead><tbody>
-{{range .Steps}}<tr><td data-label="Step">{{.Label}}</td><td data-label="State"><span class="pill {{if eq .State "ok"}}live{{else if eq .State "fail"}}suspended{{else}}unknown{{end}}">{{if eq .State "ok"}}Done{{else if eq .State "fail"}}Problem{{else if eq .State "off"}}Skipped{{else}}To do{{end}}</span></td><td data-label="Detail">{{.Detail}}</td></tr>{{end}}</tbody></table></div>{{end}}
-{{if .ACLRules}}<h3 class="mt-2">Login access list on the OLT</h3><ul class="mono">{{range .ACLRules}}<li>{{.}}</li>{{end}}</ul>{{end}}
-{{if .ACLDone}}<p class="muted">SSH limited to the router. Check from another PC that SSH is refused.</p>{{end}}
-{{if .ACLFinding}}<p><span class="eqwarn" role="note">{{.ACLFinding}}</span></p>{{end}}
-{{if and $.CanWrite (not .OneCable)}}<div class="btns mt-2"><form method="post" action="/admin/olts/manage/adopt-check"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><button>Check now</button></form></div>{{end}}
-</section>{{end}}
-
-
-<section class="panel mt-3"><div class="panel-h"><h2>Status</h2>
+<section class="panel"><div class="panel-h"><h2>Status</h2>
 <span class="muted">read {{.Data.PolledAt}}</span></div>
 {{if not .Data.Configured}}<p class="muted">Set the OLT's management IP, login name and password on the <a href="/admin/olts/view?id={{$E.ID}}">OLT details</a> page first, then give it an address with <a href="/admin/olts/adopt?id={{$E.ID}}">Adopt this OLT</a>.</p>
 {{else if $st.Status.At.IsZero}}<p class="muted">The server has not read this OLT yet. Use Test connection.</p>
-{{else if $st.Status.OK}}<p><span class="pill live">Connected</span> <span class="muted">{{$st.Status.Version}}</span></p>
-{{if .Data.Note}}<p><span class="eqwarn" role="note">{{.Data.Note}}</span></p>{{end}}
-{{range $st.Status.Findings}}<p><span class="eqwarn" role="note">{{.}}</span></p>{{end}}
-<p><b>{{.Data.Online}}</b> of {{.Data.Total}} ONU{{if ne .Data.Total 1}}s{{end}} online</p>
+{{else if $st.Status.OK}}<dl class="kv"><div><dt>State</dt><dd><span class="pill live">Connected</span></dd></div>
+<div><dt>Model and software</dt><dd>{{if or $st.Status.Model $st.Status.SWVersion}}{{$st.Status.Model}} {{$st.Status.SWVersion}}{{else}}{{$st.Status.Version}}{{end}}</dd></div>
+{{range .Data.SNMP}}<div><dt>SNMP</dt><dd>{{.}}</dd></div>{{end}}{{range .Data.Telnet}}<div><dt>Telnet</dt><dd>{{.}}</dd></div>{{end}}
+<div><dt>ONUs online</dt><dd><b>{{.Data.Online}}</b> of {{.Data.Total}}</dd></div></dl>
+{{if .Data.Note}}<div class="flag warn compact" role="note">{{.Data.Note}}</div>{{end}}
+{{range .Data.Findings}}<div class="flag warn compact" role="note">{{.}}</div>{{end}}
 {{else}}<p><span class="pill suspended">Not reachable</span> <span class="muted">{{$st.Status.Error}}</span></p>{{end}}
 </section>
-{{if .IsOwner}}<section class="panel rc" aria-labelledby="om-port-h">{{template "set_ch" (dict "ID" "om-port" "I" "sites" "T" "Management port" "E" "d-om-port")}}
+{{if $st.Status.ONUs}}<section class="panel"><h2>ONUs on the OLT</h2><div class="tw"><table class="rs"><thead><tr><th>PON</th><th class="n">ID</th><th>Serial</th><th>State</th><th class="n">Rx dBm</th><th class="n">Tx dBm</th><th class="n">Distance m</th><th>Last down</th></tr></thead><tbody>
+{{range $st.Status.ONUs}}<tr><td data-label="PON">{{.PON}}</td><td class="n" data-label="ID">{{.ID}}</td><td class="mono" data-label="Serial">{{.Serial}}</td><td data-label="State"><span class="pill {{if .Online}}online{{else}}offline{{end}}">{{label .State}}</span></td><td class="n" data-label="Rx">{{.RxPower}}</td><td class="n" data-label="Tx">{{.TxPower}}</td><td class="n" data-label="Distance">{{.Distance}}</td><td data-label="Last down">{{.LastDown}}</td></tr>{{end}}</tbody></table></div></section>{{end}}
+{{if $st.Status.Raw}}<section class="panel"><h2>Not understood</h2><p class="muted">The server could not read this OLT output.</p><pre class="mono">{{$st.Status.Raw}}</pre>{{if and $.IsOwner $st.Status.RawDebug}}<details><summary>Raw terminal text, control characters made visible</summary><pre class="mono">{{$st.Status.RawDebug}}</pre></details>{{end}}</section>{{end}}
+
+<section class="panel"><h2>Found on the PON ports</h2>
+{{if .Data.Unknown}}<h3>Found on the PON, not in the register</h3><p class="muted">These serials are plugged into the OLT but are not in the register. The server did <b>not</b> add them.</p>
+<div class="tw"><table class="rs"><thead><tr><th>PON</th><th>Serial</th><th>First seen</th><th></th></tr></thead><tbody>
+{{range .Data.Unknown}}<tr><td data-label="PON">{{.PON}}</td><td class="mono" data-label="Serial">{{.Serial}}</td><td data-label="First seen">{{eats .FirstSeen}}</td><td>{{if $.CanWrite}}<a class="btn ghost sm" href="{{.AddURL}}">Add to the register</a>{{end}}</td></tr>{{end}}</tbody></table></div>{{end}}
+{{if .Data.Rows}}<h3>In the register</h3><div class="tw"><table class="rs"><thead><tr><th>PON</th><th>Serial</th><th>Result</th><th>Why</th></tr></thead><tbody>
+{{range .Data.Rows}}<tr><td data-label="PON">{{.PON}}</td><td class="mono" data-label="Serial">{{.Serial}}</td><td data-label="Result"><span class="pill {{if eq .Verdict "added"}}live{{else if eq .Verdict "ready"}}unknown{{else}}suspended{{end}}">{{label .Verdict}}</span></td><td class="u-wrap" data-label="Why">{{.Detail}}</td></tr>{{end}}</tbody></table></div>{{end}}
+{{if and (not .Data.Unknown) (not .Data.Rows)}}<p class="muted">Nothing is waiting on the PON ports.</p>{{end}}</section>
+{{if .IsOwner}}<div class="deck">
+<section class="panel rc" aria-labelledby="om-port-h">{{template "set_ch" (dict "ID" "om-port" "I" "sites" "T" "Management port" "E" "d-om-port")}}
 {{if and .Data.Adopt .Data.Adopt.OneCable}}<dl class="kv"><div><dt>OLT port</dt><dd><span class="mono">GE{{$S.UplinkOrDefault}}</span> traffic and management</dd></div>
 <div><dt>Management VLAN</dt><dd><span class="mono">{{.Data.Adopt.VLAN}}</span></dd></div></dl>
 <p class="muted rc-note">One cable carries everything. No second port is needed{{if .Data.MgmtPort}}: {{.Data.MgmtPort}} on the router can be freed with Remove role in More{{end}}.</p>{{else}}<dl class="kv"><div><dt>Router port</dt><dd>{{if .Data.MgmtPort}}<span class="mono">{{.Data.MgmtPort}}</span>{{else}}<span class="unset">not set</span>{{end}}</dd></div>
 <div><dt>Router address</dt><dd>{{if .Data.MgmtNet}}<span class="mono">{{.Data.MgmtNet}}</span>{{else}}<span class="muted">not set</span>{{end}}</dd></div></dl>
-<p class="muted rc-note">Cable the OLT management port (GE0/2, factory address 192.168.8.200) to a spare router port. Only a new OLT needs this: with an address in the router's OLT network, one cable carries traffic and management. Adopted only when its MAC is on that port and its serial matches the inventory.</p>{{end}}</section>
+<p class="muted rc-note">New OLT only: cable its management port to a spare router port.</p><details class="rc-note"><summary>More</summary><p class="muted">The port is GE0/2, factory address 192.168.8.200. With an address in the router's OLT network, one cable carries traffic and management. The OLT is adopted only when its MAC is on that port and its serial matches the register.</p></details>{{end}}</section>
 {{with .Data.Adopt}}<section class="panel rc" aria-labelledby="om-login-h">{{template "set_ch" (dict "ID" "om-login" "I" "security" "T" "The OLT's login" "E" "d-om-login")}}
 <dl class="kv"><div><dt>Login</dt><dd>{{if .NeedLogin}}<span class="pill suspended">Needed</span> login failed{{else if .HasLogin}}<span class="dots" aria-hidden="true">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</span> stored{{else}}<span class="unset">not stored</span>{{end}}</dd></div></dl>
 <p class="muted rc-note">{{if .NeedLogin}}Enter the OLT's current login. {{end}}An owner can reveal it from More.</p>
-{{if .CanSecure}}<div class="rc-acts"><a class="btn" href="#d-om-secure" data-open="d-om-secure" aria-haspopup="dialog">Secure this OLT</a></div>{{end}}</section>{{end}}{{end}}
-{{if $st.Status.ONUs}}<section class="panel mt-3"><h2>ONUs on the OLT</h2><div class="tw"><table class="rs"><thead><tr><th>PON</th><th class="n">ID</th><th>Serial</th><th>State</th><th class="n">Rx dBm</th><th class="n">Tx dBm</th><th class="n">Distance m</th><th>Last down</th></tr></thead><tbody>
-{{range $st.Status.ONUs}}<tr><td data-label="PON">{{.PON}}</td><td class="n" data-label="ID">{{.ID}}</td><td class="mono" data-label="Serial">{{.Serial}}</td><td data-label="State"><span class="pill {{if .Online}}online{{else}}offline{{end}}">{{label .State}}</span></td><td class="n" data-label="Rx">{{.RxPower}}</td><td class="n" data-label="Tx">{{.TxPower}}</td><td class="n" data-label="Distance">{{.Distance}}</td><td data-label="Last down">{{.LastDown}}</td></tr>{{end}}</tbody></table></div></section>{{end}}
-{{if $st.Status.Raw}}<section class="panel mt-3"><h2>Not understood</h2><p class="muted">The server could not read this OLT output.</p><pre class="mono">{{$st.Status.Raw}}</pre>{{if and $.IsOwner $st.Status.RawDebug}}<details><summary>Raw terminal text, control characters made visible</summary><pre class="mono">{{$st.Status.RawDebug}}</pre></details>{{end}}</section>{{end}}
-
-<section class="panel mt-3"><h2>Found on the PON ports</h2>
-{{if .Data.Unknown}}<h3>Found on the PON, not in inventory</h3><p class="muted">These serials are plugged into the OLT but are not in the register. The server did <b>not</b> add them.</p>
-<div class="tw"><table class="rs"><thead><tr><th>PON</th><th>Serial</th><th>First seen</th><th></th></tr></thead><tbody>
-{{range .Data.Unknown}}<tr><td data-label="PON">{{.PON}}</td><td class="mono" data-label="Serial">{{.Serial}}</td><td data-label="First seen">{{eats .FirstSeen}}</td><td>{{if $.CanWrite}}<a class="btn ghost sm" href="{{.AddURL}}">Add to inventory</a>{{end}}</td></tr>{{end}}</tbody></table></div>{{end}}
-{{if .Data.Rows}}<h3>In the inventory</h3><div class="tw"><table class="rs"><thead><tr><th>PON</th><th>Serial</th><th>Result</th><th>Why</th></tr></thead><tbody>
-{{range .Data.Rows}}<tr><td data-label="PON">{{.PON}}</td><td class="mono" data-label="Serial">{{.Serial}}</td><td data-label="Result"><span class="pill {{if eq .Verdict "added"}}live{{else if eq .Verdict "ready"}}unknown{{else}}suspended{{end}}">{{label .Verdict}}</span></td><td class="u-wrap" data-label="Why">{{.Detail}}</td></tr>{{end}}</tbody></table></div>{{end}}
-{{if and (not .Data.Unknown) (not .Data.Rows)}}<p class="muted">Nothing is waiting on the PON ports.</p>{{end}}</section>
-
-{{if .IsOwner}}
+{{if .CanSecure}}<div class="rc-acts"><a class="btn" href="#d-om-secure" data-open="d-om-secure" aria-haspopup="dialog">Secure this OLT</a></div>{{end}}</section>{{end}}
 <section class="panel rc" aria-labelledby="om-prov-h"><header class="ch">{{template "chic" "check"}}<h2 id="om-prov-h">Let the server configure this OLT</h2></header>
 <dl class="kv"><div><dt>Provisioning</dt><dd>{{if $S.Provisioning}}<span class="pill live">On</span>{{else}}<span class="pill unknown">Off</span>{{end}}{{if $S.ProvisioningBy}} <span class="muted">{{$S.ProvisioningBy}}, {{eats $S.ProvisioningAt}}</span>{{end}}</dd></div>
 <div><dt>Command syntax checked</dt><dd>{{if $S.DialectChecked}}yes{{else}}no{{end}}{{if $S.CheckedBy}} <span class="muted">{{$S.CheckedBy}}, {{eats $S.CheckedAt}}</span>{{end}}</dd></div></dl>
-<p class="muted rc-note">Off by default. When on, the server backs up the configuration, then authorises inventory ONUs given to a house on the right PON. It never removes anything or adds a serial outside the inventory. {{.Data.Note}}</p>
+<p class="muted rc-note">Off by default. It backs up first, then adds only register ONUs and never removes any.</p>{{if .Data.Note}}<p class="muted rc-note">{{.Data.Note}}</p>{{end}}
 <div class="rc-acts"><form method="post" action="/admin/olts/manage/plan"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><button>Preview the plan</button></form>
 <a class="btn ghost" href="#d-om-dialect" data-open="d-om-dialect" aria-haspopup="dialog">{{if $S.DialectChecked}}Mark syntax unchecked{{else}}Mark syntax checked{{end}}</a>
 <a class="btn ghost" href="#d-om-prov" data-open="d-om-prov" aria-haspopup="dialog">{{if $S.Provisioning}}Stop provisioning{{else}}Start provisioning{{end}}</a></div>
-{{if .Data.Held}}<h3>Held</h3><p class="muted">These ONUs are in the inventory but were not added. The owners were told.</p>{{end}}
+{{if .Data.Held}}<h3>Held</h3><p class="muted">These ONUs are in the register but were not added. The owners were told.</p>{{end}}
 </section>
 <section class="panel rc" aria-labelledby="om-conn-h">{{template "set_ch" (dict "ID" "om-conn" "I" "network" "T" "Connection" "E" "d-om-conn")}}
 <dl class="kv"><div><dt>Protocol</dt><dd>{{if eq .Data.Proto "telnet"}}Telnet{{else}}SSH{{end}}</dd></div>
@@ -96,14 +80,25 @@
 <div><dt>Internet VLAN</dt><dd>{{if $S.InternetVLAN}}{{$S.InternetVLAN}}{{else}}<span class="muted">from the router</span>{{end}}</dd></div>
 <div><dt>SSH host key</dt><dd>{{if $S.HostKey}}<span class="mono">{{$S.HostKey}}</span>{{else}}<span class="muted">pinned on first connect</span>{{end}}</dd></div></dl>
 <p class="muted rc-note">Login is on the <a href="/admin/olts/view?id={{$E.ID}}">OLT details</a> page.</p></section>
-</div>
-{{/* the saved configurations span the page: their own deck, so they keep the gap under the cards above */}}<div class="deck">
-<section class="panel rc wide" aria-labelledby="om-bk-h"><header class="ch">{{template "chic" "record"}}<h2 id="om-bk-h">Saved configurations</h2></header>
+</div>{{end}}
+{{with .Data.Adopt}}<section class="panel"><div class="panel-h"><h2>Adoption</h2>
+<span class="muted">{{if not .CheckedAt.IsZero}}checked {{eats .CheckedAt}}{{else}}not checked yet{{end}}</span></div>
+<p><b>Next:</b> {{.Note}}</p>
+{{if .Error}}<p><span class="eqwarn" role="note">{{.Error}}</span></p>{{end}}
+{{if .Steps}}<div class="tw"><table class="rs"><thead><tr><th>Step</th><th>State</th><th>Detail</th></tr></thead><tbody>
+{{range .Steps}}<tr><td data-label="Step">{{.Label}}</td><td data-label="State"><span class="pill {{if eq .State "ok"}}live{{else if eq .State "fail"}}suspended{{else}}unknown{{end}}">{{if eq .State "ok"}}Done{{else if eq .State "fail"}}Problem{{else if eq .State "off"}}Skipped{{else}}To do{{end}}</span></td><td data-label="Detail">{{.Detail}}</td></tr>{{end}}</tbody></table></div>{{end}}
+{{if .ACLRules}}<h3 class="mt-2">Login access list on the OLT</h3><ul class="mono">{{range .ACLRules}}<li>{{.}}</li>{{end}}</ul>{{end}}
+{{if .ACLDone}}<p class="muted">SSH limited to the router. Check from another PC that SSH is refused.</p>{{end}}
+{{if .ACLFinding}}<p><span class="eqwarn" role="note">{{.ACLFinding}}</span></p>{{end}}
+{{if and $.CanWrite (not .OneCable)}}<div class="btns mt-2"><form method="post" action="/admin/olts/manage/adopt-check"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><button>Check now</button></form></div>{{end}}
+</section>{{end}}
+{{if .IsOwner}}<section class="panel rc wide" aria-labelledby="om-bk-h"><header class="ch">{{template "chic" "record"}}<h2 id="om-bk-h">Saved configurations</h2></header>
 <p class="muted rc-note">Last {{len .Data.Backups}} copies (max 20), one before each server change. Secrets are hidden.</p>
 {{if .Data.Backups}}<div class="tw u-flat"><table class="rs"><thead><tr><th>When</th><th>Why</th><th>By</th><th class="n">Size</th><th></th></tr></thead><tbody>
 {{range .Data.Backups}}<tr><td data-label="When">{{.At}}</td><td data-label="Why">{{.Why}}</td><td data-label="By">{{.By}}</td><td class="n" data-label="Size">{{.Size}}</td><td><a class="btn ghost sm" href="/admin/olts/backup?id={{$E.ID}}&amp;b={{.ID}}">View</a> <a class="btn ghost sm" href="/admin/olts/backup?id={{$E.ID}}&amp;b={{.ID}}&amp;dl=1">Download</a></td></tr>{{end}}</tbody></table></div>{{else}}<p class="muted rc-note">None yet.</p>{{end}}</section>
 {{end}}
-</div>
+{{if .Data.Audit}}<section class="panel"><details><summary>Recent audit entries for this OLT</summary><div class="tw"><table class="rs"><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>
+{{range .Data.Audit}}<tr><td data-label="When">{{.At}}</td><td data-label="Who">{{.By}}</td><td data-label="What" class="wrap">{{.Msg}}</td></tr>{{end}}</tbody></table></div><p class="muted">The last 10, owners only; secrets are hidden.</p></details></section>{{end}}
 {{if .IsOwner}}
 <dialog class="modal dlg" id="d-om-port" aria-labelledby="d-om-port-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-om-port" "T" "Management port" "S" "The router port the OLT management port is cabled to.")}}
 <form method="post" action="/admin/olts/manage/mgmt-port" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><input type="hidden" name="action" value="set">
@@ -124,7 +119,7 @@
 <dialog class="modal dlg" id="d-om-dialect" aria-labelledby="d-om-dialect-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-om-dialect" "T" (cond $S.DialectChecked "Mark the command syntax unchecked" "Mark the command syntax checked") "S" "Only after reading a plan: the server sends those lines to this OLT.")}}
 <form method="post" action="/admin/olts/manage/dialect" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><input type="hidden" name="on" value="{{if $S.DialectChecked}}0{{else}}1{{end}}">
 <label class="field">Your password<input name="current_password" type="password" autocomplete="current-password" required></label>{{template "dlg_foot" (dict "B" (cond $S.DialectChecked "Mark syntax unchecked" "Mark syntax checked"))}}</form></div></dialog>
-<dialog class="modal dlg" id="d-om-prov" aria-labelledby="d-om-prov-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-om-prov" "T" (cond $S.Provisioning "Stop provisioning" "Start provisioning") "S" (cond $S.Provisioning "The server stops changing this OLT." "The server backs up the configuration, then authorises inventory ONUs given to a house on the right PON."))}}
+<dialog class="modal dlg" id="d-om-prov" aria-labelledby="d-om-prov-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-om-prov" "T" (cond $S.Provisioning "Stop provisioning" "Start provisioning") "S" (cond $S.Provisioning "The server stops changing this OLT." "The server backs up the configuration, then authorises register ONUs given to a house on the right PON."))}}
 <form method="post" action="/admin/olts/manage/provisioning" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><input type="hidden" name="on" value="{{if $S.Provisioning}}0{{else}}1{{end}}">
 <label class="field">Your password<input name="current_password" type="password" autocomplete="current-password" required></label><div class="dfoot"><a class="btn ghost" href="#main" data-close>Cancel</a><button{{if $S.Provisioning}} class="ghost"{{end}}>{{if $S.Provisioning}}Stop provisioning{{else}}Start provisioning{{end}}</button></div></form></div></dialog>
 <dialog class="modal dlg" id="d-om-conn" aria-labelledby="d-om-conn-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-om-conn" "T" "Connection" "S" "How the server reaches the OLT's console.")}}

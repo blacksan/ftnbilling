@@ -93,7 +93,7 @@ func TestEquipmentTabsRenderTheirLists(t *testing.T) {
 		t.Error("OLT tab shows foreign items or the password")
 	}
 	onu := mainOf(a.adminGet(t, "/admin/equipment?tab=onu"))
-	for _, want := range []string{"ZTEGTAB1", tONUMAC, "F601", "Block A OLT", "PON 1", "TR-069 last check-in", "Add ONU", "Import a list (CSV)", `name="router"`, `name="olt"`, `name="status"`, `name="q"`, "in stock", "deployed"} {
+	for _, want := range []string{"ZTEGTAB1", tONUMAC, "F601", "Block A OLT", "PON 1", "TR-069 last check-in", "Add ONU", "Import a list (CSV)", `name="router"`, `name="olt"`, `name="status"`, `name="q"`, "in stock", "installed"} {
 		if !strings.Contains(onu, want) {
 			t.Errorf("ONU tab lacks %q", want)
 		}
