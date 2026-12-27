@@ -16,6 +16,7 @@ import (
 type heroAct struct {
 	Label, Href, Modal string
 	Ghost              bool
+	Plus               bool // an add button that is a link: draw the plus icon (a dialog button that is not Ghost has it already)
 }
 
 type pageMeta struct {
@@ -82,15 +83,15 @@ func (p *adminPage) setHero(active string, now time.Time) {
 	case "sites", "fleet":
 		p.Acts = []heroAct{{Label: "Add router", Modal: "addrouter"}}
 	case "apartments":
-		p.Acts = []heroAct{{Label: "New apartment", Href: "/admin/apartments/new"}}
+		p.Acts = []heroAct{{Label: "New apartment", Href: "/admin/apartments/new", Plus: true}}
 	case "devices":
 		p.Acts = []heroAct{{Label: "Refresh", Href: "/admin/devices", Ghost: true}}
 	case "payments":
-		p.Acts = []heroAct{{Label: "Record payment", Href: "/admin/payments/record"}, {Label: "Export CSV", Href: "/admin/payments.csv", Ghost: true}}
+		p.Acts = []heroAct{{Label: "Record payment", Href: "/admin/payments/record", Plus: true}, {Label: "Export CSV", Href: "/admin/payments.csv", Ghost: true}}
 	case "packages":
-		p.Acts = []heroAct{{Label: "New plan", Href: "#new"}}
+		p.Acts = []heroAct{{Label: "New plan", Href: "#new", Plus: true}}
 	case "vouchers":
-		p.Acts = []heroAct{{Label: "Make vouchers", Href: "#d-vouchers"}}
+		p.Acts = []heroAct{{Label: "Make vouchers", Href: "#d-vouchers", Plus: true}}
 	case "metrics":
 		p.Acts = []heroAct{{Label: "Usage CSV", Href: "/admin/metrics.csv", Ghost: true}}
 	}

@@ -164,6 +164,8 @@ func (s *Server) adminAudit(w http.ResponseWriter, r *http.Request) {
 			rows = append(rows, auditRow{Time: nowEAT(e.Time), Kind: e.Kind, Actor: e.Actor, Msg: e.Msg, Router: names[e.SiteID], Href: href})
 		}
 	})
-	p.Data["Rows"], p.Data["Today"], p.Data["Week"] = rows, today, week
+	p.Data["Rows"] = rows
+	p.Data["Figs"] = []listFig{{K: "Last 24 hours", V: today, S: "changes by people"}, {K: "Last 7 days", V: week, S: "changes by people"}}
+	p.Data["Empty"] = listEmpty{None: "Nothing recorded yet"}
 	s.render(w, "admin_audit", p)
 }

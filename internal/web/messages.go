@@ -1,6 +1,7 @@
 package web
 
 import (
+	"fmt"
 	"net/http"
 	"time"
 
@@ -56,14 +57,40 @@ func (s *Server) adminMessages(w http.ResponseWriter, r *http.Request) {
 		}
 		rows = append(rows, msgRow{M: m, Created: whenEAT(m.CreatedAt), Building: names[m.SiteID], Who: who, Info: info})
 	}
-	p.Data["Rows"], p.Data["Counts"] = rows, s.ops.Box.Counts()
-	p.Data["Status"], p.Data["Channel"] = f.Status, f.Channel
+	p.Data["Rows"] = rows
+	s.messageList(&p, f)
 	p.Data["Pauses"] = s.ops.Box.Paused()
-	p.Data["WAToday"], p.Data["WALimit"] = s.ops.Box.WASentToday(), s.live().WADailyLimit
-	p.Data["Statuses"] = []string{"", notify.StatusQueued, notify.StatusSent, notify.StatusFailed, notify.StatusSkipped, notify.StatusCancelled}
-	p.Data["Channels"] = []string{"", notify.ChanWhatsApp, notify.ChanEmail}
 	p.Data["Now"] = time.Now()
 	s.render(w, "admin_messages", p)
+}
+
+// messageList is the Messages page's figures, filter row and empty state: status is the chips, channel the popover.
+func (s *Server) messageList(p *adminPage, f notify.Filter) {
+	c := s.ops.Box.Counts()
+	p.Data["Figs"] = []listFig{
+		{K: "Waiting", V: c[notify.StatusQueued], Tone: "warn", AlertAt: 1},
+		{K: "Sent", V: c[notify.StatusSent], S: "kept 60 days"},
+		{K: "Failed", V: c[notify.StatusFailed], S: "failed for good", Tone: "bad", AlertAt: 1},
+		{K: "Skipped / cancelled", V: fmt.Sprintf("%d / %d", c[notify.StatusSkipped], c[notify.StatusCancelled])},
+		{K: "WhatsApp today", V: s.ops.Box.WASentToday(), S: fmt.Sprintf("of %d, admin alerts not counted", s.live().WADailyLimit)},
+	}
+	const path = "/admin/messages"
+	href := func(status string) string {
+		return listHref(path, listParam{"status", status}, listParam{"channel", f.Channel})
+	}
+	bar := listBar{Action: path, NoSearch: true, Keep: []listParam{{"status", f.Status}}, ChipsLabel: "Filter by status",
+		Chips:        []listChip{{Label: "All", Href: href(""), On: f.Status == ""}},
+		ClearSelects: listHref(path, listParam{"status", f.Status}),
+		Selects: []listSelect{{Name: "channel", Label: "Channel", Value: f.Channel,
+			Options: []listOption{{notify.ChanWhatsApp, "WhatsApp"}, {notify.ChanEmail, "Email"}}}}}
+	for _, st := range []string{notify.StatusQueued, notify.StatusSent, notify.StatusFailed, notify.StatusSkipped, notify.StatusCancelled} {
+		bar.Chips = append(bar.Chips, listChip{Label: statusLabel(st), Href: href(st), On: f.Status == st})
+	}
+	empty := listEmpty{None: "No messages yet"}
+	if f.Status != "" || f.Channel != "" {
+		empty.Clear = path
+	}
+	p.Data["Bar"], p.Data["Empty"] = bar, empty
 }
 
 func (s *Server) adminMessageRetry(w http.ResponseWriter, r *http.Request) {

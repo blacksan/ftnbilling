@@ -112,6 +112,7 @@ func (s *Server) securityShowTab(w http.ResponseWriter, r *http.Request, tab, fl
 	s.securityData(r, &p, reveal)
 	if tab == "users" {
 		p.Data["MTab"] = "users"
+		p.Acts = []heroAct{{Label: "Add a user", Href: "#d-user-add", Plus: true}}
 		s.render(w, "admin_security_users", p)
 		return
 	}

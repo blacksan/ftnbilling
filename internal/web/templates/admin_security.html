@@ -42,7 +42,6 @@
 
 {{/* the Users tab (owners): the people who can sign in; each change is a dialog and needs your password and a code */}}
 {{define "admin_security_users"}}{{template "ahead" .}}{{template "m_tabs" .}}{{template "sec_reveal" .}}
-<div class="sechead"><h2 class="ttl-h">Users</h2><a class="btn" href="#d-user-add" data-open="d-user-add" aria-haspopup="dialog">Add a user</a></div>
 <div class="tw"><table><tr><th>Name</th><th>Role</th><th>Authenticator</th><th>State</th><th></th></tr>
 {{range .Data.Users}}<tr><td>{{.Username}}</td><td><span class="pill applied">{{label .Role}}</span></td><td>{{if .Enrolled}}set up{{else}}<span class="bad">not yet</span>{{end}}</td><td>{{if .Disabled}}<span class="pill refunded">Disabled</span>{{else}}<span class="pill applied">Active</span>{{end}}</td>
 <td>{{if not .Self}}<a class="btn ghost sm" href="#d-user-{{.ID}}" data-open="d-user-{{.ID}}" aria-haspopup="dialog">Manage</a>{{else}}<span class="muted">you</span>{{end}}</td></tr>{{end}}</table></div>

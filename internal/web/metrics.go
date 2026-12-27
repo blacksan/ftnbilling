@@ -4,6 +4,7 @@ import (
 	"encoding/csv"
 	"fmt"
 	"html/template"
+	"math"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -169,7 +170,7 @@ func (s *Server) adminMetrics(w http.ResponseWriter, r *http.Request, col *metri
 		"FUPTBUsed": rep.MonthGB / 1000, "FUPBar": clampPct(rep.FUPPct),
 		"C": map[string]any{"WANUtil": metrics.QoEWANUtilPct, "WANHours": metrics.QoEWANHours, "CapShare": metrics.QoECapSharePct,
 			"MinOnline": metrics.QoEMinOnlineMin, "Loss": metrics.QoELossPct, "FUPWarn": metrics.FUPWarnPct},
-		"Now": s.svc.Now(),
+		"Now": s.svc.Now(), "Figs": usageFigs(rep, cfg.FUPTB),
 	}
 	if pick { // "All routers" is selected: say which router this is, and let the reader change it
 		type opt struct{ ID, Name string }
@@ -185,6 +186,47 @@ func (s *Server) adminMetrics(w http.ResponseWriter, r *http.Request, col *metri
 		pg.Data["UsagePick"], pg.Data["UsageRouter"], pg.Data["UsageOpts"] = true, site, opts
 	}
 	s.render(w, "admin_metrics", pg)
+}
+
+// usageFigs is the figures strip of the Usage tab.
+func usageFigs(r metrics.Report, fupTB float64) []listFig {
+	const none = "no data yet"
+	wan := listFig{K: "WAN this month", V: none, S: fmt.Sprintf("of %.0f TB", fupTB)}
+	if r.MonthGB > 0 {
+		wan.V, wan.S = fmt.Sprintf("%.2f TB", r.MonthGB/1000), fmt.Sprintf("of %.0f TB, %.1f%%", fupTB, r.FUPPct)
+	}
+	now := listFig{K: "WAN now, down / up", V: none, S: fmt.Sprintf("capacity %.0f Mbps", r.WANCapMbps)}
+	if r.WANLive {
+		now.V = fmt.Sprintf("%.1f / %.1f", r.WANDownMbps, r.WANUpMbps)
+		now.S = fmt.Sprintf("of %.0f Mbps, using %.1f%%", r.WANCapMbps, 100*r.WANDownMbps/math.Max(r.WANCapMbps, 1))
+	}
+	peak := listFig{K: "Peak WAN use", V: none, S: "highest 30 s"}
+	if len(r.WAN.T) > 0 {
+		peak.V = fmt.Sprintf("%.1f%%", r.PeakUtilPct)
+	}
+	lat := listFig{K: "Latency", V: none}
+	if r.HasPing {
+		lat.V, lat.S = fmt.Sprintf("%.1f ms", r.AvgLatencyMs), fmt.Sprintf("loss %.1f%%", r.AvgLossPct)
+	}
+	cpu := listFig{K: "Router CPU", V: none}
+	if r.HasSys {
+		cpu.V = fmt.Sprintf("%d%%", r.CPU)
+		if r.HasTemp {
+			cpu.S = fmt.Sprintf("%.1f \u00b0C", r.TempC)
+		} else {
+			cpu.S = "no temperature sensor"
+		}
+	}
+	if r.FUPWarn {
+		wan.Tone = "warn"
+	}
+	if r.PeakUtilPct > 85 {
+		peak.Tone = "warn"
+	}
+	if r.AvgLossPct > 1 {
+		lat.Tone = "warn"
+	}
+	return []listFig{wan, now, peak, lat, cpu, {K: "Active houses", V: r.ActiveFlats, S: fmt.Sprintf("of %d", r.TotalFlats)}}
 }
 
 func sortStrings(a []string) {

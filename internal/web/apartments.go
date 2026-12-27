@@ -33,7 +33,8 @@ func (s *Server) adminApartments(w http.ResponseWriter, r *http.Request) {
 	p := s.page(r, "apartments")
 	q := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
 	var rows []billing.ApartmentSummary
-	for _, a := range s.svc.Apartments() {
+	all := s.svc.Apartments()
+	for _, a := range all {
 		if q == "" || apartmentMatches(a.Apartment, q) {
 			rows = append(rows, a)
 		}
@@ -44,8 +45,18 @@ func (s *Server) adminApartments(w http.ResponseWriter, r *http.Request) {
 		active += a.Active
 		online += a.Online
 	}
-	p.Data["Rows"], p.Data["Q"] = rows, r.URL.Query().Get("q")
-	p.Data["Flats"], p.Data["ActiveN"], p.Data["OnlineN"], p.Data["Count"] = flats, active, online, len(rows)
+	p.Data["Rows"] = rows
+	p.Data["Figs"] = []listFig{{K: "Apartments", V: len(rows)}, {K: "Houses", V: flats}, {K: "Active", V: active, S: "with paid time"}, {K: "Online now", V: online}}
+	const path = "/admin/apartments"
+	p.Data["Bar"] = listBar{Action: path, Q: r.URL.Query().Get("q"), Placeholder: "Search apartment or contact", Label: "Search apartments", ClearSearch: path}
+	empty := listEmpty{None: "No apartments yet"}
+	if q != "" && len(all) > 0 {
+		empty.Clear = path
+	}
+	if p.CanWrite {
+		empty.Add = &heroAct{Label: "New apartment", Href: "/admin/apartments/new"}
+	}
+	p.Data["Empty"] = empty
 	s.render(w, "admin_apartments", p)
 }
 

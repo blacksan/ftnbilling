@@ -323,8 +323,12 @@ func (s *Server) adminUptime(w http.ResponseWriter, r *http.Request) {
 	if overall >= 0 {
 		pct = fmt.Sprintf("%.2f%%", overall)
 	}
-	p.Data["Cur"], p.Data["Strip"], p.Data["Pct"], p.Data["Chart"] = cur, strip, pct, rttChart
-	p.Data["Outages"], p.Data["DownTotal"], p.Data["All"] = rows, ago(downTotal), all
+	p.Data["Cur"], p.Data["Strip"], p.Data["Chart"] = cur, strip, rttChart
+	p.Data["Outages"], p.Data["All"] = rows, all
+	p.Data["Figs"] = []listFig{
+		{K: fmt.Sprintf("Availability, last %d days", days), V: pct, S: "checks answered"},
+		{K: "Outages", V: len(rows), S: ago(downTotal) + " down in total"},
+	}
 	p.Data["QS"] = "site=" + url.QueryEscape(cur.ID)
 	p.Data["Days30"], p.Data["Days90"] = strconv.Itoa(30), strconv.Itoa(90)
 	s.render(w, "admin_uptime", p)

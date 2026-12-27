@@ -133,7 +133,7 @@
   var rs = $("#router-switch");
   if (rs) rs.addEventListener("change", function () { location.href = "/admin/site/select?site=" + enc(rs.value) + "&next=" + enc(rs.getAttribute("data-next") || "/admin"); });
   /* tab strips: bring the current tab into view and fade the edge that has more */
-  $$(".tabs").forEach(function (t) {
+  $$(".tabs,.chips").forEach(function (t) {
     function edges() { t.classList.toggle("more-l", t.scrollLeft > 4); t.classList.toggle("more-r", t.scrollLeft + t.clientWidth < t.scrollWidth - 4); }
     var cur = t.querySelector("[aria-current],[aria-selected=true],.on");
     if (cur && t.scrollWidth > t.clientWidth) t.scrollLeft = Math.max(0, cur.offsetLeft - (t.clientWidth - cur.offsetWidth) / 2);
@@ -264,6 +264,29 @@
     }
   })();
 
+  /* a popover goes under its button, its right edge on the button's; above it when there is no room below */
+  function placeUnder(m, btn) {
+    var r = btn.getBoundingClientRect(), w = m.offsetWidth, vw = doc.documentElement.clientWidth, vh = window.innerHeight;
+    var left = Math.max(8, Math.min(r.right - w, vw - w - 8)), top = r.bottom + 6;
+    if (top + m.offsetHeight > vh - 8) top = Math.max(8, r.top - m.offsetHeight - 6);
+    m.style.left = left + "px"; m.style.top = top + "px"; m.classList.add("placed");
+  }
+  /* the filter popover of a list page */
+  $$(".fpop[popover]").forEach(function (m) {
+    var btn = $('[popovertarget="' + m.id + '"]');
+    if (!btn) return;
+    m.addEventListener("toggle", function (e) {
+      var open = e.newState === "open";
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      if (!open) return;
+      placeUnder(m, btn);
+      var f = $("select,input", m); if (f) f.focus();
+    });
+    window.addEventListener("scroll", function () { if (m.matches(":popover-open")) placeUnder(m, btn); }, { passive: true });
+    /* Tab past its last field closes it; its own button is left to toggle it */
+    doc.addEventListener("focusin", function (e) { if (e.target !== btn && !m.contains(e.target) && m.matches(":popover-open")) m.hidePopover(); });
+  });
+
   /* More menus: a native popover under its button. Arrow keys, Home and End move between the items; Escape and a
      click outside close it (the browser does that). */
   $$(".rmenu[popover]").forEach(function (m) {
@@ -273,10 +296,7 @@
       var open = e.newState === "open";
       if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
       if (!open || !btn) return;
-      var r = btn.getBoundingClientRect(), w = m.offsetWidth, vw = doc.documentElement.clientWidth, vh = window.innerHeight;
-      var left = Math.max(8, Math.min(r.right - w, vw - w - 8)), top = r.bottom + 6;
-      if (top + m.offsetHeight > vh - 8) top = Math.max(8, r.top - m.offsetHeight - 6);
-      m.style.left = left + "px"; m.style.top = top + "px"; m.classList.add("placed");
+      placeUnder(m, btn);
       var first = items()[0]; if (first) first.focus();
     });
     m.addEventListener("keydown", function (e) {

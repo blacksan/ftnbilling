@@ -180,7 +180,25 @@ func (s *Server) adminSites(w http.ResponseWriter, r *http.Request) {
 	}
 	cnt["online"], cnt["offline"], cnt["setting"] = online, offline, setting
 	p.Data["Rows"], p.Data["Tab"], p.Data["Cnt"], p.Data["All"] = rows, tab, cnt, len(all)
-	p.Data["Online"], p.Data["Offline"], p.Data["FlatsOn"], p.Data["Attn"] = online, offline, flatsOn, attn
+	p.Data["Figs"] = []listFig{
+		{K: "Routers", V: len(all)},
+		{K: "Routers online", V: online},
+		{K: "Offline", V: offline, Tone: "bad", AlertAt: 1},
+		{K: "Houses online", V: flatsOn, Href: "/admin/performance?tab=live"},
+		{K: "Need a look", V: attn, S: "down or out of sync", Tone: "warn", AlertAt: 1},
+	}
+	bar := listBar{Action: "/admin/equipment", NoSearch: true, ChipsLabel: "Filter routers"}
+	for _, c := range [][2]string{{"all", "All"}, {"online", "Online"}, {"offline", "Offline"}, {"setting", "Setting up"}} {
+		bar.Chips = append(bar.Chips, listChip{Label: c[1], Href: listHref("/admin/equipment", listParam{"tab", eqTabRouters}, listParam{"state", c[0]}), N: cnt[c[0]], HasN: true, On: c[0] == tab})
+	}
+	empty := listEmpty{None: "No routers linked yet"}
+	if len(all) > 0 {
+		empty.Clear = eqHref(eqTabRouters)
+	}
+	if p.CanWrite {
+		empty.Add = &heroAct{Label: "Add router", Modal: "addrouter"}
+	}
+	p.Data["Bar"], p.Data["Empty"] = bar, empty
 	p.Data["AutoOpen"] = r.URL.Query().Get("add") == "1" && p.CanWrite
 	var notices []fleetTile
 	if p.CanWrite && p.HasOps {

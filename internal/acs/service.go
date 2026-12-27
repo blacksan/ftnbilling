@@ -514,7 +514,7 @@ func (s *Service) inventoryView(d *store.Data, o store.ONU, v *ONUView) {
 	}
 	v.InInventory, v.InventoryID, v.InvStatus, v.InvMAC = true, inv.ID, inv.Status, inv.MAC
 	if m, ok := store.CanonMAC(inv.MAC); ok && len(o.MACs) > 0 && !reportsLabel(d, inv, m, o.MACs) {
-		v.Warnings = append(v.Warnings, "The MACs this ONU reports ("+strings.Join(o.MACs, ", ")+") are not the one in the register ("+m+"), nor one of the two after it. Check the label.")
+		v.Warnings = append(v.Warnings, MACWarnPrefix+" ("+strings.Join(o.MACs, ", ")+") are not the one in the register ("+m+"), nor one of the two after it. Check the label.")
 		if inv.AccountID != "" && verifiedReports(o, s.now()) {
 			v.UseMACs = append(v.UseMACs, o.MACs...)
 		}
@@ -530,6 +530,9 @@ func (s *Service) inventoryView(d *store.Data, o store.ONU, v *ONUView) {
 		v.Warnings = append(v.Warnings, "This ONU is online but the register says it is "+strings.ReplaceAll(inv.Status, "_", " ")+".")
 	}
 }
+
+// MACWarnPrefix starts the "MAC is not the register's" warning; the pages show that one as a short line with a dialog.
+const MACWarnPrefix = "The MACs this ONU reports"
 
 // reportsLabel: one of the MACs an ONU reports is the register's (the label), or the one or two after it, which is what its
 // WANs use. A MAC that is another ONU's label is that ONU's.

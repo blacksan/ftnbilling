@@ -2,6 +2,7 @@ package web
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -103,17 +104,8 @@ func (s *Server) adminPayments(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			pc["all"]++
-			switch {
-			case pay.Status == store.PayUnmatched:
+			if pay.Status == store.PayUnmatched {
 				pc["unmatched"]++
-			case pay.Status == store.PayRefunded:
-				pc["refunded"]++
-			}
-			switch {
-			case billing.MethodMatches("mpesa", pay.Method):
-				pc["mpesa"]++
-			case pay.Method == "cash" || pay.Method == "voucher":
-				pc[pay.Method]++
 			}
 		}
 	})
@@ -129,11 +121,101 @@ func (s *Server) adminPayments(w http.ResponseWriter, r *http.Request) {
 	case form.Method == "mpesa" || form.Method == "cash" || form.Method == "voucher":
 		ptab = form.Method
 	}
-	p.Data["PToday"], p.Data["PWeek"], p.Data["PMonth"], p.Data["PShare"], p.Data["PCnt"], p.Data["PTab"] = pToday, pWeek, pMonth, share, pc, ptab
-	p.Data["Rows"], p.Data["Status"], p.Data["F"], p.Data["Tot"] = out, form.Status, form, tot
-	p.Data["Methods"], p.Data["Total"], p.Data["Limit"] = s.paymentMethods(), len(rows), limit
-	p.Data["Query"] = r.URL.RawQuery
+	money := func(n int) string { return "KES " + groupInt(n) }
+	p.Data["Figs"] = []listFig{
+		{K: "Today", V: money(pToday)},
+		{K: "Last 7 days", V: money(pWeek)},
+		{K: "This month", V: money(pMonth)},
+		{K: "M-Pesa share", V: fmt.Sprintf("%d%%", share), S: "of this month"},
+		{K: "Unmatched", V: pc["unmatched"], S: "need a house", Href: "/admin/payments?tab=unmatched", Tone: "warn", AlertAt: 1},
+	}
+	p.Data["Bar"] = s.paymentBar(f, form, ptab)
+	empty := listEmpty{None: "No payments yet"}
+	if pc["all"] > 0 && form != (payFilterForm{}) {
+		empty.Clear = "/admin/payments"
+	}
+	if p.CanWrite {
+		empty.Add = &heroAct{Label: "Record payment", Href: "/admin/payments/record"}
+	}
+	p.Data["Empty"], p.Data["PTab"] = empty, ptab
+	// Export CSV takes the filters of the view it is pressed on, and says so when there are any.
+	if r.URL.RawQuery != "" {
+		for i := range p.Acts {
+			if p.Acts[i].Href == "/admin/payments.csv" {
+				p.Acts[i].Href += "?" + r.URL.RawQuery
+				if paymentsFiltered(f) {
+					p.Acts[i].Label = "Export filtered CSV"
+				}
+			}
+		}
+	}
+	p.Data["Rows"], p.Data["F"], p.Data["Tot"] = out, form, tot
+	p.Data["Total"], p.Data["Limit"] = len(rows), limit
 	s.render(w, "admin_payments", p)
+}
+
+// paymentBar is the ledger's filter row. The chips are the common methods and "refunded"; the popover has the dates
+// and the full method and status selects, so a chip's value shows there too (and a search keeps it).
+func (s *Server) paymentBar(f billing.PaymentFilter, form payFilterForm, ptab string) listBar {
+	const path = "/admin/payments"
+	href := func(from, to, method, status, q string) string {
+		return listHref(path, listParam{"from", from}, listParam{"to", to}, listParam{"method", method}, listParam{"status", status}, listParam{"q", q})
+	}
+	// what of the current method and status a chip does not stand for, and so survives a click on one
+	method, status := form.Method, form.Status
+	chipMethod := method == "mpesa" || method == "cash" || method == "voucher"
+	chipStatus := status == "refunded"
+	if chipMethod {
+		method = ""
+	}
+	if chipStatus {
+		status = ""
+	}
+	bar := listBar{Action: path, ChipsLabel: "Payment filter", Q: form.Q, Placeholder: "Search code, phone, name, house", Label: "Search payments",
+		ClearSearch:  href(form.From, form.To, form.Method, form.Status, ""),
+		ClearSelects: href("", "", cond(chipMethod, form.Method), cond(chipStatus, form.Status), form.Q)}
+	for _, c := range [][2]string{{"all", "All"}, {"mpesa", "M-Pesa"}, {"cash", "Cash"}, {"voucher", "Voucher"}, {"refunded", "Refunded"}} {
+		m, st := method, status
+		switch c[0] {
+		case "mpesa", "cash", "voucher":
+			m = c[0]
+		case "refunded":
+			st = c[0]
+		}
+		// the number is what the click shows: the same filter as the chip's address
+		cf := f
+		cf.Method, cf.Status = m, st
+		rows, _ := s.svc.FilterPayments(cf)
+		bar.Chips = append(bar.Chips, listChip{Label: c[1], Href: href(form.From, form.To, m, st, form.Q), N: len(rows), HasN: true, On: c[0] == ptab})
+	}
+	methods := listSelect{Name: "method", Label: "Method", Value: form.Method, Chip: chipMethod}
+	listed := form.Method == ""
+	for _, m := range s.paymentMethods() {
+		methods.Options = append(methods.Options, listOption{m, payMethodName(m)})
+		listed = listed || m == form.Method
+	}
+	if !listed {
+		methods.Options = append(methods.Options, listOption{form.Method, payMethodName(form.Method)})
+	}
+	statuses := listSelect{Name: "status", Label: "Status", Value: form.Status, Chip: chipStatus}
+	for _, st := range []string{"applied", "unmatched", "refunded", "ignored"} {
+		statuses.Options = append(statuses.Options, listOption{st, statusLabel(st)})
+	}
+	bar.Selects = []listSelect{{Name: "from", Label: "From", Value: form.From, Date: true}, {Name: "to", Label: "To", Value: form.To, Date: true}, methods, statuses}
+	return bar
+}
+
+// paymentsFiltered is whether the ledger's filter narrows anything (the router switch is not one of its filters).
+func paymentsFiltered(f billing.PaymentFilter) bool {
+	return f.Method != "" || f.Status != "" || f.Q != "" || !f.From.IsZero() || !f.To.IsZero()
+}
+
+// cond is v when c holds, else nothing.
+func cond(c bool, v string) string {
+	if c {
+		return v
+	}
+	return ""
 }
 
 func csvSafe(v string) string {
@@ -145,8 +227,12 @@ func csvSafe(v string) string {
 
 func (s *Server) adminPaymentsCSV(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	w.Header().Set("Content-Disposition", `attachment; filename="payments-ledger.csv"`)
 	f, _ := s.payFilter(r)
+	name := "payments-ledger.csv"
+	if paymentsFiltered(f) {
+		name = "payments-ledger-filtered.csv"
+	}
+	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
 	rows, _ := s.svc.FilterPayments(f)
 	names := map[string]string{}
 	for _, st := range s.scopeOf(r).Sites {
@@ -244,6 +330,8 @@ func (s *Server) adminUnmatched(w http.ResponseWriter, r *http.Request) {
 	}
 	// A payment also counts as handled once assigned; show those with "applied" only in the ledger.
 	p.Data["Open"], p.Data["Done"], p.Data["Accounts"], p.Data["Pkgs"] = open, done, accts, pkgs
+	p.Data["Figs"] = []listFig{{K: "Waiting", V: len(open), S: "payments to decide", Tone: "warn", AlertAt: 1}, {K: "Decided", V: len(done), S: "refunded or ignored"}}
+	p.Data["Empty"] = listEmpty{None: "Nothing waiting: every payment found its house"}
 	s.render(w, "admin_unmatched", p)
 }
 
@@ -304,6 +392,7 @@ func (s *Server) adminOrders(w http.ResponseWriter, r *http.Request) {
 		p.Data["PkgMap"] = d.Packages
 		p.Data["AcctMap"] = d.Accounts
 	})
+	p.Data["Empty"] = listEmpty{None: "No orders yet"}
 	s.render(w, "admin_orders", p)
 }
 

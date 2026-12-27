@@ -43,7 +43,7 @@
   ],
   "equipment olt tab": [
    "status 200",
-   "GET /admin/equipment [] q:search, router:select options=|\u003cid\u003e, status:select options=|in_stock|installed|faulty|returned, tab:hidden value=olt",
+   "GET /admin/equipment [] q:search, router:select options=|\u003cid\u003e, tab:hidden value=olt",
    "POST /admin/accounts/create [data-ajax=customer] _csrf:hidden, activate:checkbox value=1, apartment_id:select required= options=|\u003cid\u003e, equipment_id:select required= options=|\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, phone:text, site:select options=|\u003cid\u003e, tenant:text, unit:text required=",
    "POST /admin/routers/create [data-ajax=router] _csrf:hidden, apartment:checkbox value=\u003cid\u003e, customerports:text, fup:text, lanports:text, lansubnet:text, name:text required= maxlength=60, olt:text, oltcap:text, pppoepass:password, pppoeuser:text, subnet:text, support:text, vlan:number min=0 max=4094, wan:text, wanaddr:text, wancap:text, wandns:text, wangw:text, wanmode:select options=dhcp|static|pppoe"
   ],
@@ -66,7 +66,7 @@
   ],
   "equipment onu tab": [
    "status 200",
-   "GET /admin/equipment [] olt:select options=|\u003cid\u003e, q:search, router:select options=|\u003cid\u003e, status:select options=|in_stock|installed|faulty|returned|retired, tab:hidden value=onu",
+   "GET /admin/equipment [] olt:select options=|\u003cid\u003e, q:search, router:select options=|\u003cid\u003e, tab:hidden value=onu",
    "POST /admin/accounts/create [data-ajax=customer] _csrf:hidden, activate:checkbox value=1, apartment_id:select required= options=|\u003cid\u003e, equipment_id:select required= options=|\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, phone:text, site:select options=|\u003cid\u003e, tenant:text, unit:text required=",
    "POST /admin/equipment/import [] _csrf:hidden, lines:textarea, next:hidden value=/admin/equipment?tab=onu",
    "POST /admin/equipment/save [] _csrf:hidden, gpon_serial:text, kind:hidden value=ont, mac:text, model:text, next:hidden value=/admin/equipment?tab=onu, serial:text, site:hidden value=\u003cid\u003e",
@@ -74,7 +74,7 @@
   ],
   "equipment other tab": [
    "status 200",
-   "GET /admin/equipment [] kind:select options=|router|splitter|switch|other, q:search, status:select options=|in_stock|installed|faulty|returned|retired, tab:hidden value=other",
+   "GET /admin/equipment [] kind:select options=|router|splitter|switch|other, q:search, tab:hidden value=other",
    "POST /admin/accounts/create [data-ajax=customer] _csrf:hidden, activate:checkbox value=1, apartment_id:select required= options=|\u003cid\u003e, equipment_id:select required= options=|\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, phone:text, site:select options=|\u003cid\u003e, tenant:text, unit:text required=",
    "POST /admin/equipment/save [] _csrf:hidden, kind:select options=router|splitter|switch|other, mac:text, model:text, next:hidden value=/admin/equipment?tab=other, serial:text, site:hidden value=\u003cid\u003e",
    "POST /admin/routers/create [data-ajax=router] _csrf:hidden, apartment:checkbox value=\u003cid\u003e, customerports:text, fup:text, lanports:text, lansubnet:text, name:text required= maxlength=60, olt:text, oltcap:text, pppoepass:password, pppoeuser:text, subnet:text, support:text, vlan:number min=0 max=4094, wan:text, wanaddr:text, wancap:text, wandns:text, wangw:text, wanmode:select options=dhcp|static|pppoe"
@@ -254,7 +254,7 @@
   ],
   "equipment olt tab": [
    "status 200",
-   "GET /admin/equipment [] q:search, router:select options=|\u003cid\u003e, status:select options=|in_stock|installed|faulty|returned, tab:hidden value=olt",
+   "GET /admin/equipment [] q:search, router:select options=|\u003cid\u003e, tab:hidden value=olt",
    "POST /admin/accounts/create [data-ajax=customer] _csrf:hidden, activate:checkbox value=1, apartment_id:select required= options=|\u003cid\u003e, equipment_id:select required= options=|\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, phone:text, site:select options=|\u003cid\u003e, tenant:text, unit:text required=",
    "POST /admin/routers/create [data-ajax=router] _csrf:hidden, apartment:checkbox value=\u003cid\u003e, customerports:text, fup:text, lanports:text, lansubnet:text, name:text required= maxlength=60, olt:text, oltcap:text, pppoepass:password, pppoeuser:text, subnet:text, support:text, vlan:number min=0 max=4094, wan:text, wanaddr:text, wancap:text, wandns:text, wangw:text, wanmode:select options=dhcp|static|pppoe"
   ],
@@ -279,7 +279,7 @@
   ],
   "equipment onu tab": [
    "status 200",
-   "GET /admin/equipment [] olt:select options=|\u003cid\u003e, q:search, router:select options=|\u003cid\u003e, status:select options=|in_stock|installed|faulty|returned|retired, tab:hidden value=onu",
+   "GET /admin/equipment [] olt:select options=|\u003cid\u003e, q:search, router:select options=|\u003cid\u003e, tab:hidden value=onu",
    "POST /admin/accounts/create [data-ajax=customer] _csrf:hidden, activate:checkbox value=1, apartment_id:select required= options=|\u003cid\u003e, equipment_id:select required= options=|\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, phone:text, site:select options=|\u003cid\u003e, tenant:text, unit:text required=",
    "POST /admin/equipment/import [] _csrf:hidden, lines:textarea, next:hidden value=/admin/equipment?tab=onu",
    "POST /admin/equipment/save [] _csrf:hidden, gpon_serial:text, kind:hidden value=ont, mac:text, model:text, next:hidden value=/admin/equipment?tab=onu, serial:text, site:hidden value=\u003cid\u003e",
@@ -287,7 +287,7 @@
   ],
   "equipment other tab": [
    "status 200",
-   "GET /admin/equipment [] kind:select options=|router|splitter|switch|other, q:search, status:select options=|in_stock|installed|faulty|returned|retired, tab:hidden value=other",
+   "GET /admin/equipment [] kind:select options=|router|splitter|switch|other, q:search, tab:hidden value=other",
    "POST /admin/accounts/create [data-ajax=customer] _csrf:hidden, activate:checkbox value=1, apartment_id:select required= options=|\u003cid\u003e, equipment_id:select required= options=|\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, phone:text, site:select options=|\u003cid\u003e, tenant:text, unit:text required=",
    "POST /admin/equipment/save [] _csrf:hidden, kind:select options=router|splitter|switch|other, mac:text, model:text, next:hidden value=/admin/equipment?tab=other, serial:text, site:hidden value=\u003cid\u003e",
    "POST /admin/routers/create [data-ajax=router] _csrf:hidden, apartment:checkbox value=\u003cid\u003e, customerports:text, fup:text, lanports:text, lansubnet:text, name:text required= maxlength=60, olt:text, oltcap:text, pppoepass:password, pppoeuser:text, subnet:text, support:text, vlan:number min=0 max=4094, wan:text, wanaddr:text, wancap:text, wandns:text, wangw:text, wanmode:select options=dhcp|static|pppoe"
@@ -476,7 +476,7 @@
   ],
   "equipment olt tab": [
    "status 200",
-   "GET /admin/equipment [] q:search, router:select options=|\u003cid\u003e, status:select options=|in_stock|installed|faulty|returned, tab:hidden value=olt"
+   "GET /admin/equipment [] q:search, router:select options=|\u003cid\u003e, tab:hidden value=olt"
   ],
   "equipment onu at a house": [
    "status 200",
@@ -493,11 +493,11 @@
   ],
   "equipment onu tab": [
    "status 200",
-   "GET /admin/equipment [] olt:select options=|\u003cid\u003e, q:search, router:select options=|\u003cid\u003e, status:select options=|in_stock|installed|faulty|returned|retired, tab:hidden value=onu"
+   "GET /admin/equipment [] olt:select options=|\u003cid\u003e, q:search, router:select options=|\u003cid\u003e, tab:hidden value=onu"
   ],
   "equipment other tab": [
    "status 200",
-   "GET /admin/equipment [] kind:select options=|router|splitter|switch|other, q:search, status:select options=|in_stock|installed|faulty|returned|retired, tab:hidden value=other"
+   "GET /admin/equipment [] kind:select options=|router|splitter|switch|other, q:search, tab:hidden value=other"
   ],
   "equipment switch": [
    "status 200",
