@@ -261,7 +261,7 @@ Changing the ACS password breaks every ONU's login until the profile has the new
 
 ### The ONU register
 
-Every customer has an ONU you supply, in routing mode. Register each ONU **before** it goes out: serial, WAN MAC, model (Equipment, or the ONUs list). **The MAC printed on the label is often the base or LAN MAC, not the WAN MAC the router sees.** Confirm the WAN MAC on the bench: it is what appears under New devices (or in the lease) when the ONU first connects, and TR-069 also reports it. Then save the pair. Adding a customer from a register ONU, or "Swap ONU" on a house, sets the house MAC from the pair: you no longer type it. Older houses with a typed MAC keep working and link by MAC; use "Add to the register" in the ONUs list for them.
+Every customer has an ONU you supply, in routing mode. Register each ONU **before** it goes out: serial, the MAC printed on the label, model (Equipment, or the ONUs list). **The router sees another MAC than the label's**: a V-SOL ONU uses the label MAC plus one for internet and plus two for TR-069. The server knows this and counts the label MAC and the two after it as the same ONU; for a model that differs more, enter the MAC that appears under New devices (or in the lease) when it first connects. Adding a customer from a register ONU, or "Swap ONU" on a house, sets the house MAC from the pair: you no longer type it. Older houses with a typed MAC keep working and link by MAC; use "Add to the register" in the ONUs list for them.
 
 ### What you see
 
