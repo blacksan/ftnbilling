@@ -513,8 +513,8 @@ func (s *Service) inventoryView(d *store.Data, o store.ONU, v *ONUView) {
 		return
 	}
 	v.InInventory, v.InventoryID, v.InvStatus, v.InvMAC = true, inv.ID, inv.Status, inv.MAC
-	if m, ok := store.CanonMAC(inv.MAC); ok && len(o.MACs) > 0 && !containsMAC(o.MACs, m) {
-		v.Warnings = append(v.Warnings, "The WAN MAC this ONU reports ("+strings.Join(o.MACs, ", ")+") is not the one in the register ("+m+"). The label's MAC is often the LAN MAC: check which one the router sees.")
+	if m, ok := store.CanonMAC(inv.MAC); ok && len(o.MACs) > 0 && !reportsLabel(d, inv, m, o.MACs) {
+		v.Warnings = append(v.Warnings, "The MACs this ONU reports ("+strings.Join(o.MACs, ", ")+") do not belong to the one in the register ("+m+"): neither that MAC nor the next two. Check the label.")
 		if inv.AccountID != "" && verifiedReports(o, s.now()) {
 			v.UseMACs = append(v.UseMACs, o.MACs...)
 		}
@@ -529,6 +529,17 @@ func (s *Service) inventoryView(d *store.Data, o store.ONU, v *ONUView) {
 	if inv.Status != store.EqInstalled && v.Online {
 		v.Warnings = append(v.Warnings, "This ONU is online but the register says it is "+strings.ReplaceAll(inv.Status, "_", " ")+".")
 	}
+}
+
+// reportsLabel: one of the MACs an ONU reports is the register's (the label), or the one or two after it, which is what its
+// WANs use. A MAC that is another ONU's label is that ONU's.
+func reportsLabel(d *store.Data, inv store.Equipment, label string, macs []string) bool {
+	for _, m := range macs {
+		if other, ok := d.ONTByMAC(m); store.IsWANMACOf(label, m) && (!ok || other.ID == inv.ID) {
+			return true
+		}
+	}
+	return false
 }
 
 // verifiedReports: what the ONU reports (its WAN MACs) comes from a box that is not quarantined, is bound to a management

@@ -2,6 +2,7 @@ package store
 
 import (
 	"errors"
+	"strconv"
 	"strings"
 )
 
@@ -86,3 +87,18 @@ var (
 	// ErrBadApartmentLink: an apartment router link points at an apartment or router that does not exist.
 	ErrBadApartmentLink = errors.New("an apartment link points at an apartment or router that does not exist")
 )
+
+// WANMACWindow is how far past its label MAC an ONU's WAN MACs go: a V-SOL ONU uses label+1 and label+2, one per WAN.
+const WANMACWindow = 2
+
+// IsWANMACOf reports whether mac is the label MAC of an ONU or one its WANs use (label+1, label+2).
+func IsWANMACOf(label, mac string) bool {
+	l, ok1 := CanonMAC(label)
+	m, ok2 := CanonMAC(mac)
+	if !ok1 || !ok2 {
+		return false
+	}
+	a, err1 := strconv.ParseUint(strings.ReplaceAll(l, ":", ""), 16, 64)
+	b, err2 := strconv.ParseUint(strings.ReplaceAll(m, ":", ""), 16, 64)
+	return err1 == nil && err2 == nil && b >= a && b-a <= WANMACWindow
+}

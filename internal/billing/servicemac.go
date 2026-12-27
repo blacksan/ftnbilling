@@ -19,8 +19,8 @@ import (
 // house's label MAC (ONULabelMAC), from a MAC next to that label. A MAC that is merely near a label says nothing, because
 // the labels of two ONUs can be close to each other.
 
-// serviceMACWindow is how far past the label an ONU's WAN MACs go: label+1 and label+2, one per WAN.
-const serviceMACWindow = 2
+// serviceMACWindow is how far past the label an ONU's WAN MACs go.
+const serviceMACWindow = store.WANMACWindow
 
 // macValue is the 48-bit value of a MAC; ok is false for a bad one.
 func macValue(mac string) (v uint64, ok bool) {
