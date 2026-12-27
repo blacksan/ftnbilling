@@ -594,7 +594,7 @@ func (s *Server) apiEquipmentAdd(w http.ResponseWriter, r *http.Request, c *apiC
 		fields["serial"] = "the serial number is required"
 	}
 	if req.Kind == store.KindONT && strings.TrimSpace(req.MAC) == "" {
-		fields["mac"] = "an ONU needs its WAN MAC (the one the router sees)"
+		fields["mac"] = "an ONU needs its MAC (the one on its label)"
 	}
 	if len(fields) > 0 {
 		validationErr(w, fields)

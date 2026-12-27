@@ -1272,6 +1272,34 @@ dialog.dlg .f>p.muted{font-size:var(--fs-13);text-align:center}
 .f>.dfoot{grid-column:1/-1;margin-top:var(--sp-2)}
 .dfoot>:is(.btn,button){min-width:8rem;justify-self:auto;width:auto}
 .dlg-alt{margin:var(--sp-4) 0 0;text-align:center;font-size:var(--fs-13)}
+/* add dialogs: the close cross at the top right, Back (from the Add equipment choices) at the top left, the title centred
+   between them */
+.mcard>header.dh.ah{display:grid;grid-template-columns:minmax(4.5rem,1fr) auto minmax(4.5rem,1fr);align-items:center;column-gap:var(--sp-2)}
+.ah>h2{grid-column:2;grid-row:1}
+.ah>.dback{grid-column:1;grid-row:1;justify-self:start}
+.ah>.dx{grid-column:3;grid-row:1;justify-self:end}
+.ah>p{grid-column:1/-1;margin-top:var(--sp-1)}
+.mcard>header.dh.ah{margin-bottom:var(--sp-3)}
+.mcard details>summary{min-height:var(--ctl-sm);align-content:center;cursor:pointer}
+.ah .dx svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+/* the Add equipment choices: four large links, two by two */
+.addch{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-3)}
+.addch li{display:grid}
+.addch a{display:flex;flex-direction:column;align-items:center;gap:var(--sp-2);padding:var(--sp-4);border-radius:var(--r-card);background:var(--surface-2);color:var(--ink);text-align:center;text-decoration:none}
+.addch a:hover{background:var(--surface-3);text-decoration:none}
+.addch a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.addch b{font-weight:600}
+.addch a>span:last-child{color:var(--muted);font-size:var(--fs-13);line-height:1.4}
+@media(max-width:420px){.addch{grid-template-columns:minmax(0,1fr)}}
+/* "More details" of an add form: closed, its fields laid out like the form's own */
+.f details.more{min-width:0}
+.f details.more>summary{display:flex;justify-content:center;align-items:center;min-height:var(--ctl-h);cursor:pointer;font:600 var(--fs-13) var(--f-sans)}
+.f details.more[open]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-3)}
+.f details.more[open]::details-content{display:contents}
+.f details.more>*{grid-column:1/-1;min-width:0;margin:0}
+.f details.more>.half{grid-column:span 1}
+.f .dlg-note{text-align:center;font-size:var(--fs-13)}
+.dlg-note a{display:inline-flex;align-items:center;min-height:var(--ctl-sm);padding:0 var(--sp-2)}
 .mcard.danger{background:var(--bad-soft)}
 dialog.dlg details{text-align:center}
 /* without script: the dialog an opener links to shows as the page's :target */
@@ -1475,6 +1503,10 @@ main#main.termmain>.termui{flex:1;min-height:0}
 .sprog .next-action{margin:var(--sp-3) 0 0;padding-block:var(--sp-2)}
 .sprog .next-action.ok{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .sprog .steps{margin:0}
+.sprog .next-action+.steps{margin-top:var(--sp-3)}
+/* the same four steps in the paste-line dialog: the numbered names only, one centred row */
+dialog.dlg .sprog .steps{justify-content:center;gap:var(--sp-2) var(--sp-3);margin-bottom:var(--sp-3)}
+dialog.dlg .sprog .steps li span:not(.dot){display:none}
 .allchecks{margin:var(--sp-3) 0 0}
 .allchecks>summary{min-height:var(--ctl-sm);display:flex;align-items:center;font-size:var(--fs-13)}
 .allchecks>.checks{margin-top:var(--sp-2)}

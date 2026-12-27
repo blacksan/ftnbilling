@@ -149,6 +149,7 @@ func shortAge(d time.Duration) string {
 
 func (s *Server) adminSites(w http.ResponseWriter, r *http.Request) {
 	p := s.eqPage(r, "sites", eqTabRouters)
+	s.addEquipment(r, &p, eqTabRouters)
 	sc := scope{All: true, Sites: s.scopeOf(r).Sites} // the router list always shows every router
 	ctx, cancel := context.WithTimeout(r.Context(), routeros.DefaultTimeout)
 	defer cancel()

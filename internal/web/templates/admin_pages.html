@@ -293,7 +293,7 @@
 <label class="ck"><input type="checkbox" name="disabled" value="1"{{if .Disabled}} checked{{end}} aria-label="Disabled"> Disabled: hidden from the payment page</label>
 {{template "dlg_foot" (dict "B" "Save")}}</form>
 <form method="post" action="/admin/packages/delete" class="dlg-alt" data-confirm="Delete {{.Name}}?"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button class="lnk danger-text">Delete this plan</button></form></div></dialog>{{end}}
-<dialog class="modal dlg" id="new" aria-labelledby="new-t"><div class="mcard">{{template "dlg_head" (dict "ID" "new" "T" "New plan" "S" "A name, how long it lasts, its speed and its price.")}}
+<dialog class="modal dlg" id="new" aria-labelledby="new-t"><div class="mcard">{{template "add_head" (dict "ID" "new" "T" "New plan" "S" "A name, how long it lasts, its speed and its price.")}}
 <form method="post" action="/admin/packages/save" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}">
 <label class="field">Name<input name="name" placeholder="e.g. Monthly 10 Mbps" required></label><label class="field half">Minutes<input name="duration" type="number" min="1" placeholder="e.g. 43200" required></label>
 <label class="field half">Mbps<input name="speed" type="number" min="1" placeholder="e.g. 10" required></label><label class="field half">Price (KES)<input name="price" type="number" min="0" placeholder="e.g. 2500" required></label>{{template "dlg_foot" (dict "B" "Add plan")}}</form></div></dialog>
@@ -301,7 +301,7 @@
 
 {{define "admin_vouchers"}}{{template "ahead" .}}{{template "m_tabs" .}}{{$d := .}}
 {{/* making vouchers is a dialog, opened from the header's Make vouchers (#d-vouchers) */}}
-<dialog class="modal dlg" id="d-vouchers" aria-labelledby="d-vouchers-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-vouchers" "T" "Make vouchers" "S" "The codes print on a sheet you can cut up.")}}
+<dialog class="modal dlg" id="d-vouchers" aria-labelledby="d-vouchers-t"><div class="mcard">{{template "add_head" (dict "ID" "d-vouchers" "T" "Make vouchers" "S" "The codes print on a sheet you can cut up.")}}
 <form method="post" action="/admin/vouchers/generate" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}">{{if .Site}}<input type="hidden" name="site" value="{{.Site}}">{{else}}<label class="field">Router<select name="site"><option value="">Any router</option>{{range .Sites}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>{{end}}
 <label class="field">Plan<select name="package">{{range .Data.Pkgs}}<option value="{{.ID}}">{{.Name}} ({{kes .PriceKES}})</option>{{end}}</select></label>
 <label class="field half">How many<input name="count" type="number" min="1" max="500" value="10"></label>{{template "dlg_foot" (dict "B" "Generate and print")}}</form></div></dialog>

@@ -69,7 +69,7 @@
 <form method="post" action="/admin/customers/moveout" class="f"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="account" value="{{.AccountID}}"><input type="hidden" name="next" value="/admin/customers/view?id={{$C.ID}}"><label class="field">Move-out date<input type="date" name="move_out" aria-label="move-out date"></label>{{template "dlg_foot" (dict "B" "Move out")}}</form></div></dialog>{{end}}{{end}}
 {{template "afoot" .}}{{end}}
 
-{{define "admin_equipment_tree"}}{{template "ahead" .}}{{template "eq_tabs" .}}{{template "equip_tree" .}}{{template "afoot" .}}{{end}}
+{{define "admin_equipment_tree"}}{{template "ahead" .}}{{template "eq_tabs" .}}{{template "equip_tree" .}}{{template "addeq" .}}{{template "afoot" .}}{{end}}
 
 {{define "admin_equipment_olts"}}{{template "ahead" .}}{{template "eq_tabs" .}}{{$d := .}}
 {{template "list_figs" .Data.Figs}}
@@ -82,7 +82,7 @@
 <td class="n" data-label="ONUs">{{.Online}} / {{.ONUs}}{{if .Warnings}} <span class="pill suspended" title="ONUs with a placement warning">{{label .Warnings}}</span>{{end}}</td>
 <td data-label="Status"><span class="pill {{.E.Status}}">{{label (eqStat .E.Status)}}</span></td></tr>{{end}}</tbody></table></div>
 {{else}}<div class="tw">{{template "list_empty" .Data.Empty}}</div>{{end}}
-{{template "afoot" .}}{{end}}
+{{template "addeq" .}}{{template "afoot" .}}{{end}}
 
 {{define "admin_equipment_onus"}}{{template "ahead" .}}{{template "eq_tabs" .}}{{$d := .}}
 {{template "list_figs" .Data.Figs}}
@@ -91,18 +91,16 @@
 {{template "list_bar" .Data.Bar}}
 {{if .Data.Rows}}<div class="tw"><table class="rs"><thead><tr><th>Serial</th><th>Identity</th><th>Model</th><th>OLT and PON</th><th>House and customer</th><th>Status</th><th>TR-069 last check-in</th></tr></thead><tbody>
 {{range .Data.Rows}}<tr><td class="who"><a href="/admin/equipment/view?id={{.E.ID}}" data-primary-serial><b>{{if .Id.Serial}}{{.Id.Serial}}{{else}}(no serial){{end}}</b></a>{{if .Found}}<span class="muted" data-found-serial>{{.FoundAs}} <span class="mono">{{.Found}}</span></span>{{else if .E.MAC}}<span class="muted" data-physical-mac>MAC <span class="mono">{{.E.MAC}}</span></span>{{end}}</td>
-<td data-label="Identity" class="wrap" data-ident>{{if .Id.ReconClass}}<span class="pill {{if eq .Id.ReconClass "linked"}}active{{else}}suspended{{end}}" data-ident-class="{{.Id.ReconClass}}">{{identTitle .Id.ReconClass .Id.ReconTitle}}</span>{{else}}<span class="muted">not checked</span>{{end}}{{if .Id.IdentState}} <span class="muted" data-ident-state="{{.Id.IdentState}}" title="{{identWord .Id.IdentState}}">{{if ne .Id.ReconClass "linked"}}{{identWord .Id.IdentState}}{{end}}</span>{{end}}{{if .Id.BoundBy}}<span class="muted idline" data-bound-by="{{.Id.BoundBy}}">{{boundWord .Id.BoundBy}}{{if not .Id.BoundAt.IsZero}}, since {{eats .Id.BoundAt}}{{end}}</span>{{end}}</td>
+<td data-label="Identity" class="wrap" data-ident>{{$unused := and (eq .E.Status "in_stock") (eq .Id.ReconClass "authorised_not_contacted")}}{{if $unused}}<span class="pill unknown" data-ident-class="{{.Id.ReconClass}}">Not used yet</span>{{else if .Id.ReconClass}}<span class="pill {{if eq .Id.ReconClass "linked"}}active{{else}}suspended{{end}}" data-ident-class="{{.Id.ReconClass}}">{{identTitle .Id.ReconClass .Id.ReconTitle}}</span>{{else}}<span class="muted">not checked</span>{{end}}{{if and .Id.IdentState (not $unused)}} <span class="muted" data-ident-state="{{.Id.IdentState}}" title="{{identWord .Id.IdentState}}">{{if ne .Id.ReconClass "linked"}}{{identWord .Id.IdentState}}{{end}}</span>{{end}}{{if .Id.BoundBy}}<span class="muted idline" data-bound-by="{{.Id.BoundBy}}">{{boundWord .Id.BoundBy}}{{if not .Id.BoundAt.IsZero}}, since {{eats .Id.BoundAt}}{{end}}</span>{{end}}</td>
 <td data-label="Model" class="wrap">{{.E.Model}}</td>
 <td data-label="OLT">{{if .OLTLabel}}<a href="/admin/olts/view?id={{.OLTID}}">{{.OLTLabel}}</a>{{if .E.PONPort}} <span class="muted">PON {{.E.PONPort}}</span>{{end}}{{if .Router}}<span class="muted"> &middot; {{.Router}}</span>{{end}}{{else if eq .E.Status "installed"}}<span class="muted">PON not known yet</span>{{else}}<span class="muted">not placed</span>{{end}}</td>
 <td data-label="House" class="wrap">{{if .Code}}<a href="/admin/accounts/view?code={{.Code}}">{{if .Apartment}}{{.Apartment}} &middot; {{end}}{{house .House}}</a>{{if .Customer}} <span class="muted">{{.Customer}}</span>{{end}}{{else}}<span class="muted">no house</span>{{end}}</td>
 <td data-label="Status"><span class="pill {{.E.Status}}">{{label (eqStat .E.Status)}}</span></td>
 <td data-label="TR-069">{{if .TR069}}{{if .CheckIn.IsZero}}never{{else}}{{eat .CheckIn}}{{end}}{{if .Held}} <span class="pill suspended">Held back</span>{{end}}{{else}}<span class="muted">not reporting</span>{{end}}</td></tr>{{end}}</tbody></table></div>
 {{else}}<div class="tw">{{template "list_empty" .Data.Empty}}</div>{{end}}
-{{if .CanWrite}}{{/* adding and importing are dialogs, opened from the header's Add ONU and Import a list (#add, #import) */}}
-<dialog class="modal dlg" id="add" aria-labelledby="add-t"><div class="mcard">{{template "dlg_head" (dict "ID" "add" "T" "Add an ONU" "S" "Starts in stock. Use the WAN MAC the router sees; the label MAC is often the LAN MAC. Open the ONU to set its OLT and PON port.")}}
-<form method="post" action="/admin/equipment/save" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="next" value="/admin/equipment?tab=onu"><input type="hidden" name="kind" value="ont">{{template "sitepick" .}}
-<label class="half">Serial<input name="serial" value="{{.Data.AddSerial}}"></label><label class="half">GPON serial<input name="gpon_serial" placeholder="if different"></label><label class="half">WAN MAC<input name="mac" value="{{.Data.AddMAC}}" placeholder="AA:BB:CC:DD:EE:FF" class="mono"></label><label class="half">Model<input name="model" value="{{.Data.AddModel}}"{{with .Data.AddVendor}} placeholder="{{.}} (vendor guess)"{{end}}></label>{{if .Data.AddMAC}}<p class="hint u-m0">Seen on a router{{with .Data.AddVendor}}; vendor guess {{.}}{{end}}. After saving, Add a subscriber with this ONU from its page.</p>{{end}}{{template "dlg_foot" (dict "B" "Add ONU")}}</form></div></dialog>
-<dialog class="modal dlg" id="import" aria-labelledby="import-t"><div class="mcard">{{template "dlg_head" (dict "ID" "import" "T" "Import a list (CSV)" "S" "")}}
+{{template "addeq" .}}
+{{if .CanWrite}}{{/* importing is a dialog, opened from the header's Import a list (#import); adding is in "addeq" (#add) */}}
+<dialog class="modal dlg" id="import" aria-labelledby="import-t"><div class="mcard">{{template "add_head" (dict "ID" "import" "T" "Import a list (CSV)" "S" "")}}
 <p class="muted u-my1">One item per line: <code>kind,serial,mac,model[,gpon serial]</code>, with kind onu, switch, ap, splitter, ups ... A serial already in the register is skipped.</p>
 <form method="post" action="/admin/equipment/import" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="next" value="/admin/equipment?tab=onu"><textarea name="lines" rows="4" placeholder="e.g. onu,ZTEG12345678,AA:BB:CC:DD:EE:01,F601"></textarea>{{template "dlg_foot" (dict "B" "Import")}}</form></div></dialog>
 {{if .Data.AddSerial}}<span hidden data-autoopen="add"></span>{{end}}{{end}}
@@ -115,10 +113,7 @@
 {{range .Data.Rows}}<tr>{{if $d.Data.ShowSite}}<td data-label="Router">{{.Site}}</td>{{end}}<td data-label="Kind">{{kindName .E.Kind}}</td><td class="who"><a href="/admin/equipment/view?id={{.E.ID}}"><b>{{if .E.Serial}}{{.E.Serial}}{{else}}(no serial){{end}}</b></a></td><td class="mono" data-label="MAC">{{.E.MAC}}</td><td data-label="Model">{{.E.Model}}</td><td data-label="Status"><span class="pill {{.E.Status}}">{{label (eqStat .E.Status)}}</span></td>
 <td data-label="Installed at" class="wrap">{{if .A.Code}}<a href="/admin/accounts/view?code={{.A.Code}}">{{acctWhere .A}}</a>{{else if .Site}}{{.Site}}{{end}}</td></tr>{{end}}</tbody></table></div>
 {{else}}<div class="tw">{{template "list_empty" .Data.Empty}}</div>{{end}}
-{{if .CanWrite}}{{/* adding is a dialog, opened from the header's Add item (#add); lists are imported on the ONU tab */}}
-<dialog class="modal dlg" id="add" aria-labelledby="add-t"><div class="mcard">{{template "dlg_head" (dict "ID" "add" "T" "Add an item" "S" "A router, switch or splitter added to a router is installed there. OLTs and ONUs have their own tabs.")}}
-<form method="post" action="/admin/equipment/save" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="next" value="/admin/equipment?tab=other">{{template "sitepick" .}}
-<label class="half">Kind<select name="kind">{{range .Data.Kinds}}<option>{{.}}</option>{{end}}</select></label><label class="half">Serial<input name="serial"></label><label class="half">MAC<input name="mac" placeholder="AA:BB:CC:DD:EE:FF"></label><label class="half">Model<input name="model"></label>{{template "dlg_foot" (dict "B" "Add item")}}</form></div></dialog>{{end}}
+{{template "addeq" .}}
 {{template "afoot" .}}{{end}}
 
 {{define "admin_equipment_view"}}{{template "ahead" .}}{{$E := .Data.E}}{{$d := .}}
@@ -237,7 +232,7 @@
 <form class="f" method="post" action="/admin/accounts/endplan" data-confirm="End the current plan now? The house goes offline."><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$A.ID}}">{{template "dlg_foot" (dict "B" "End plan now" "Danger" true)}}</form></div></dialog>
 <dialog class="modal dlg" id="d-delete" aria-labelledby="d-delete-t"><div class="mcard danger">{{template "dlg_head" (dict "ID" "d-delete" "T" "Delete account" "S" "Removes the house and its router entries. Payments stay in the ledger.")}}
 <form method="post" action="/admin/accounts/delete" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$A.ID}}"><label>Type the account code <b>{{$A.Code}}</b> to confirm<input class="upper" name="confirm" placeholder="type code" required autocomplete="off" aria-label="Account code"></label>{{template "dlg_foot" (dict "B" "Delete account" "Danger" true)}}</form></div></dialog>
-{{if and .CanWrite .Data.ONUIssue}}{{if eq .Data.ONUIssue.Kind "missing"}}<dialog class="modal dlg" id="d-addonu" aria-labelledby="d-addonu-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-addonu" "T" "Add this house's ONU to the register" "S" "Its WAN MAC is the house's MAC. Once saved it is installed at this house; nothing changes on the router.")}}
+{{if and .CanWrite .Data.ONUIssue}}{{if eq .Data.ONUIssue.Kind "missing"}}<dialog class="modal dlg" id="d-addonu" aria-labelledby="d-addonu-t"><div class="mcard">{{template "add_head" (dict "ID" "d-addonu" "T" "Add this house's ONU to the register" "S" "Its WAN MAC is the house's MAC. Once saved it is installed at this house; nothing changes on the router.")}}
 <form method="post" action="/admin/equipment/save" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="kind" value="ont"><input type="hidden" name="site" value="{{$A.SiteID}}"><input type="hidden" name="next" value="{{.Next}}"><input type="hidden" name="done" value="{{.Next}}">
 <label class="half">Serial<input name="serial" required autocomplete="off" placeholder="from the ONU's label"></label><label class="half">GPON serial<input name="gpon_serial" placeholder="if different"></label>
 <label class="half">WAN MAC<input name="mac" value="{{$A.MAC}}" readonly class="mono" aria-describedby="d-addonu-mac"></label><label class="half">Model<input name="model" autocomplete="off"></label>

@@ -5,6 +5,7 @@ import (
 
 	"ispbill/internal/ident"
 	"ispbill/internal/notify"
+	"ispbill/internal/sites"
 	"ispbill/internal/store"
 )
 
@@ -133,4 +134,19 @@ func boundWord(b string) string {
 		return "linked by the owner"
 	}
 	return statusLabel(b)
+}
+
+// stepName is a router set-up step in the words of the progress row (the API keeps the longer titles).
+func stepName(key, title string) string {
+	switch key {
+	case sites.StepFetched:
+		return "Paste the line"
+	case sites.StepTunnel:
+		return "Tunnel up"
+	case sites.StepLogin:
+		return "Server logs in"
+	case sites.StepChecks:
+		return "Checks green"
+	}
+	return title
 }

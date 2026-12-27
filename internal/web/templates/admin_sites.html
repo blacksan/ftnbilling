@@ -35,4 +35,5 @@
 {{range .Data.Notices}}<form method="post" action="/admin/sites/outage-notice" class="f" data-confirm="Send a WhatsApp outage notice to every tenant of {{.S.Name}} who has a WhatsApp number?"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="site" value="{{.S.ID}}"><span><b>{{.S.Name}}</b> <span class="muted">{{.Cause}}{{if .Notified}} &middot; {{.Notified}} notices already sent{{end}}</span></span><button>Tell tenants about the outage</button></form>{{end}}</section>{{end}}
 <p class="muted">House numbers are unique per apartment, ONU MACs per house, account codes everywhere.</p>
 {{if .Data.AutoOpen}}<span hidden data-autoopen="addrouter"></span>{{end}}
+{{template "addeq" .}}
 {{template "afoot" .}}{{end}}
