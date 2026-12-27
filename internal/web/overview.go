@@ -81,7 +81,10 @@ func (s *Server) adminDashboard(w http.ResponseWriter, r *http.Request) {
 		Active: ov.Active, Online: ov.OnlineNow, RoutersTotal: ov.Routers.Total, RoutersOnline: ov.Routers.Online,
 		AtRisk: ov.Health.AtRisk, Churned: ov.Health.Churned, Expiring7: ov.Health.Expiring7d,
 		Done: ov.Setup.Done, Total: ov.Setup.Total, Pct: ov.Setup.Pct}
-	modal := map[string]string{"router_joined": "addrouter", "first_customer": "addcustomer"}
+	modal := map[string]string{"first_customer": "addcustomer"}
+	if p.IsOwner { // only an owner adds a router
+		modal["router_joined"] = "addrouter"
+	}
 	for _, st := range ov.Setup.Steps {
 		o.Steps = append(o.Steps, ovStep{Key: st.Key, Title: st.Title, Href: st.Href, Modal: modal[st.Key], Done: st.Done})
 	}

@@ -22,6 +22,10 @@
 {{/* dlg_head: a dialog's heading (it labels the dialog) and its short line */}}
 {{define "dlg_head"}}<header class="dh"><h2 id="{{.ID}}-t">{{.T}}</h2>{{if .S}}<p>{{.S}}</p>{{end}}</header>{{end}}
 
+{{/* add_head: the heading of every "add" dialog: centred title and short line, a close cross at the top right, and Back to
+     the Add equipment choices at the top left when the form was chosen there. */}}
+{{define "add_head"}}<header class="dh ah">{{if .Back}}<a class="btn ghost sm dback" href="#addeq" data-open="addeq">Back</a>{{end}}<h2 id="{{.ID}}-t">{{.T}}</h2><a class="ibtn dx" href="#main" data-close aria-label="Close">{{template "si" "close"}}</a>{{if .S}}<p>{{.S}}</p>{{end}}</header>{{end}}
+
 {{/* dlg_foot: Cancel and the form's own submit button */}}
 {{define "dlg_foot"}}<div class="dfoot"><a class="btn ghost" href="#main" data-close>Cancel</a><button{{if .Danger}} class="danger"{{end}}{{if .Disabled}} disabled{{end}}>{{.B}}</button></div>{{end}}
 

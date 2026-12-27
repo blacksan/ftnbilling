@@ -29,6 +29,11 @@ func mainOf(h string) string {
 	return h[i:j]
 }
 
+var reAnyDialog = regexp.MustCompile(`(?s)<dialog\b.*?</dialog>`)
+
+// noDialogs is the page without its dialogs (the add forms carry example names and MACs as placeholders).
+func noDialogs(h string) string { return reAnyDialog.ReplaceAllString(h, "") }
+
 func navOf(h string) string {
 	i := strings.Index(h, `aria-label="Main"`)
 	if i < 0 {
@@ -84,7 +89,7 @@ func TestEquipmentTabsRenderTheirLists(t *testing.T) {
 		t.Error("router row does not open the router page")
 	}
 	olt := mainOf(a.adminGet(t, "/admin/equipment?tab=olt"))
-	for _, want := range []string{"Block A OLT", "V1600GS-R", tOLTMAC, "ether3", "4 ports", "Block A", "0 / 1", "Add OLT", "/admin/olts/new"} {
+	for _, want := range []string{"Block A OLT", "V1600GS-R", tOLTMAC, "ether3", "4 ports", "Block A", "0 / 1", "Add equipment", `href="#addeq"`} {
 		if !strings.Contains(olt, want) {
 			t.Errorf("OLT tab lacks %q", want)
 		}
@@ -101,8 +106,8 @@ func TestEquipmentTabsRenderTheirLists(t *testing.T) {
 	if strings.Contains(onu, "SWTAB001") || strings.Contains(onu, "VS0001") {
 		t.Error("ONU tab shows other kinds")
 	}
-	oth := mainOf(a.adminGet(t, "/admin/equipment?tab=other"))
-	for _, want := range []string{"SWTAB001", "SPTAB001", "CRS326", "Add item"} {
+	oth := noDialogs(mainOf(a.adminGet(t, "/admin/equipment?tab=other")))
+	for _, want := range []string{"SWTAB001", "SPTAB001", "CRS326", "Add equipment"} {
 		if !strings.Contains(oth, want) {
 			t.Errorf("Other tab lacks %q", want)
 		}
@@ -115,7 +120,7 @@ func TestEquipmentTabsRenderTheirLists(t *testing.T) {
 
 func TestEquipmentOtherExcludesOLTAndONU(t *testing.T) {
 	a := eqRig(t)
-	oth := mainOf(a.adminGet(t, "/admin/equipment?tab=other"))
+	oth := noDialogs(mainOf(a.adminGet(t, "/admin/equipment?tab=other")))
 	for _, no := range []string{"ZTEGTAB1", "VS0001", "Block A OLT", tOLTMAC, tONUMAC, ">ont<", ">olt<"} {
 		if strings.Contains(oth, no) {
 			t.Errorf("Other tab lists %q", no)

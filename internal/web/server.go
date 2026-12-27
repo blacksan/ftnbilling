@@ -150,6 +150,7 @@ func New(cfg config.Config, st *store.Store, au *authn.Service, svc *billing.Ser
 		"macWarn":    func(w string) bool { return strings.HasPrefix(w, acs.MACWarnPrefix) },
 		"identWord":  identWord,
 		"identTitle": identTitle,
+		"stepName":   stepName,
 		"boundWord":  boundWord,
 		"browser":    browserName,
 		"msgKind":    msgKindName,

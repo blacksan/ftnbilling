@@ -3,6 +3,7 @@ package web
 import (
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -64,19 +65,9 @@ type ponApt struct {
 	Serves   bool
 }
 
-// oltForm renders the OLT form. With rejected set (a save that was refused) it shows that error over the values the
-// operator typed, with status 422; the password is never put back.
-func (s *Server) oltForm(w http.ResponseWriter, r *http.Request, e store.Equipment, existing bool, rejected ...string) {
-	p := s.eqPage(r, "equipment", eqTabOLT)
-	if len(rejected) > 0 {
-		p.Flash, p.FlashBad = "Error: "+rejected[0], true
-	}
-	sc := s.scopeOf(r)
-	var rows []ponRow
-	var apts []store.Apartment
-	var onus int
-	var fw string
-	var hist []eqEvRow
+// oltFormData is what the OLT form reads besides the OLT itself: its PON rows, the router's apartments, and for a saved
+// OLT the firmware last read and its history.
+func (s *Server) oltFormData(e store.Equipment, existing bool) (rows []ponRow, apts []store.Apartment, onus int, fw string, hist []eqEvRow) {
 	s.st.View(func(d *store.Data) {
 		for _, id := range d.SiteApartmentIDs(e.SiteID) {
 			apts = append(apts, d.Apartments[id])
@@ -119,6 +110,45 @@ func (s *Server) oltForm(w http.ResponseWriter, r *http.Request, e store.Equipme
 		for j := i; j > 0 && hist[j].Ev.Time.After(hist[j-1].Ev.Time); j-- {
 			hist[j], hist[j-1] = hist[j-1], hist[j]
 		}
+	}
+	return rows, apts, onus, fw, hist
+}
+
+// oltNewForm is what the Add OLT fields (the dialog on the Equipment tabs and /admin/olts/new) show for a new OLT. err
+// is the message of a refused save: More details is open when the field it is about sits inside.
+func (s *Server) oltNewForm(sc scope, e store.Equipment, err string) map[string]any {
+	if err == "" { // a blank form: the only router is chosen; without a router the OLT is in stock
+		if e.SiteID == "" && len(sc.Sites) == 1 {
+			e.SiteID = sc.Sites[0].ID
+		}
+		if e.Status == store.EqInstalled && e.SiteID == "" {
+			e.Status = store.EqInStock
+		}
+	}
+	rows, apts, _, _, _ := s.oltFormData(e, false)
+	return map[string]any{"E": e, "PONRows": rows, "HasApts": len(apts) > 0, "Statuses": billing.OLTStatuses, "Sites": sc.Sites,
+		"Open": reOLTMore.MatchString(err), "Err": err}
+}
+
+// reOLTMore matches the refusals of billing.SaveOLT about a field under More details (serial, status, PON ports,
+// management address).
+var reOLTMore = regexp.MustCompile(`serial number|management address|PON|choose in stock`)
+
+// oltForm renders the OLT form. With rejected set (a save that was refused) it shows that error over the values the
+// operator typed, with status 422; the password is never put back.
+func (s *Server) oltForm(w http.ResponseWriter, r *http.Request, e store.Equipment, existing bool, rejected ...string) {
+	p := s.eqPage(r, "equipment", eqTabOLT)
+	if len(rejected) > 0 {
+		p.Flash, p.FlashBad = "Error: "+rejected[0], true
+	}
+	sc := s.scopeOf(r)
+	rows, apts, onus, fw, hist := s.oltFormData(e, existing)
+	if !existing {
+		msg := ""
+		if len(rejected) > 0 {
+			msg = rejected[0]
+		}
+		p.Data["Add"] = s.oltNewForm(sc, e, msg)
 	}
 	title := "Add an OLT"
 	if existing {
@@ -194,7 +224,11 @@ func (s *Server) adminOLTSave(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		}
-		s.oltForm(w, r, cur, id != "", err.Error())
+		if id == "" {
+			s.eqOLTsPage(w, r, &oltRefused{cur, err.Error()})
+			return
+		}
+		s.oltForm(w, r, cur, true, err.Error())
 		return
 	}
 	s.nameOLTPorts(was, e.SiteID)

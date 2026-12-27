@@ -173,6 +173,9 @@
     if (!d) return;
     /* focus goes back to what opened the dialog; an item of a closed More menu hands it to the menu's button */
     var from = opener || doc.activeElement;
+    /* the Add equipment chooser and its forms take each other's place; focus still goes back to the page's button */
+    var host = from && from.closest && from.closest("dialog[data-swap]");
+    if (host && host !== d && host.open) { from = host.__from; host.close(); }
     var pop = from && from.closest && from.closest("[popover]");
     if (pop) { from = $('[popovertarget="' + pop.id + '"]') || from; try { pop.hidePopover(); } catch (err) {} }
     d.__from = from;
@@ -254,7 +257,7 @@
     var here = memo && (memo.p === location.pathname + location.search || (memo.a && memo.a === location.pathname));
     if (memo && fl && fl.classList.contains("bad") && here && Date.now() - (memo.t || 0) < 60000) {
       var dl = $("#" + memo.id);
-      if (dl && dl.tagName === "DIALOG") {
+      if (dl && dl.tagName === "DIALOG" && !dl.hasAttribute("data-now")) { /* data-now: the server put the error in it */
         var box = $(".mcard", dl) || dl, note = el("div", "flash bad", fl.textContent);
         note.setAttribute("role", "alert");
         var head = $("header", box);
@@ -627,6 +630,7 @@
             var first = $("[data-step=form]", form); first.insertBefore(er, first.firstChild); return;
           }
           if (kind === "customer") {
+            onuUsed(body.get("equipment_id"));
             step(form, "status");
             var box = $(".prov", form); box.textContent = "";
             provRow(box, "pv-acct", "Account " + (j.flat || "") + " created (" + (j.code || "") + ")", "ok");
@@ -635,6 +639,11 @@
             if (j.warning) provRow(box, "pv-warn", j.warning, "bad");
             var v = $("[data-view-account]", form); if (v && j.url) v.href = j.url;
             if (!rt.done) pollAccount(form, j.id);
+          } else if (j.command && !j.warning) {
+            /* on to the new router's Setup tab, which asks for the paste line itself (below). Only the router's id is
+               kept for that one page load: never the line. */
+            try { sessionStorage.setItem("ftn-line", j.id); } catch (err) {}
+            location.assign(j.url);
           } else {
             step(form, "status");
             $("[data-join-cmd]", form).value = j.command || ""; $("[data-join-cmd2]", form).value = j.command_nocheck || "";
@@ -646,12 +655,79 @@
         }).catch(function () { if (btn) btn.disabled = false; toast("Could not reach the server", true); });
     });
   }
+  /* An ONU just given to a house is no longer in stock: every chooser on the page drops it ("Add another"). */
+  function onuUsed(id) {
+    if (!id) return;
+    $$("select[data-onu-select]").forEach(function (s) {
+      Array.prototype.slice.call(s.options).forEach(function (o) { if (o.value === id) s.removeChild(o); });
+      s.dispatchEvent(new Event("ftn:sync"));
+      var hint = $(".hint", s.parentNode);
+      if (s.options.length === 1 && hint) {
+        var a = el("a", "", "Add it to the register"); a.href = "/admin/equipment?tab=onu#add";
+        hint.textContent = "No ONU in stock. "; hint.appendChild(a); hint.appendChild(doc.createTextNode(" first."));
+      }
+    });
+  }
   $$("form[data-ajax=customer]").forEach(function (f) {
     ajaxForm(f, "customer");
     var again = $("[data-again]", f);
-    if (again) again.addEventListener("click", function () { f.reset(); step(f, "form"); f._devs = null; devsFor(f); });
+    if (again) again.addEventListener("click", function () { f.reset(); step(f, "form"); aptsFor(f, ""); aptRouters(f); f._devs = null; devsFor(f); });
   });
   $$("form[data-ajax=router]").forEach(function (f) { ajaxForm(f, "router"); });
+
+  /* ---- the paste line (router Setup tab) -------------------------------------------------------------------- */
+  /* Make the line by script and put the answer's dialog and card into this page, so the address stays the Setup tab
+     and a reload never posts again (a new line would cancel the one already copied). The line stays in the page only. */
+  function makeLine(form) {
+    var btn = $("button:not([type=button])", form); if (btn) btn.disabled = true;
+    fetch(form.getAttribute("action"), { method: "POST", credentials: "same-origin", body: new URLSearchParams(new FormData(form)) })
+      .then(function (r) {
+        return r.text().then(function (t) {
+          var page = new DOMParser().parseFromString(t, "text/html"), got = page.getElementById("d-join");
+          if (!got || !got.hasAttribute("data-now")) { location.assign(r.url.indexOf("/join") < 0 ? r.url : location.href); return; }
+          var old = $("#d-join"), dlg = doc.importNode(got, true);
+          $$("noscript", dlg).forEach(function (n) { n.remove(); }); /* parsed without script, it would show */
+          if (old.open) old.close();
+          old.parentNode.replaceChild(dlg, old);
+          var card = $('[aria-labelledby="su-join-h"]'), fresh = page.querySelector('[aria-labelledby="su-join-h"]');
+          if (card && fresh) card.parentNode.replaceChild(doc.importNode(fresh, true), card);
+          openDlg(dlg, $('[data-open="d-join"]'));
+        });
+      })
+      .catch(function () { if (btn) btn.disabled = false; toast("Could not reach the server", true); });
+  }
+  doc.addEventListener("submit", function (e) {
+    var f = e.target;
+    if (e.defaultPrevented || !window.fetch || f.getAttribute("action") !== "/admin/routers/join" || !$("#d-join")) return;
+    e.preventDefault(); makeLine(f);
+  });
+  (function () {
+    var want = null;
+    try { want = sessionStorage.getItem("ftn-line"); sessionStorage.removeItem("ftn-line"); } catch (err) {}
+    var s = $("[data-setup]"), f = $('#d-join form[action="/admin/routers/join"]');
+    if (want && s && f && s.getAttribute("data-setup") === want) makeLine(f);
+  })();
+
+  /* A field the browser refuses inside a closed "More details" (or any disclosure): open it, so the message shows. */
+  doc.addEventListener("invalid", function (e) {
+    var t = e.target, d = t.closest && t.closest("details:not([open])");
+    if (!d) return;
+    for (; d; d = d.parentElement.closest("details:not([open])")) d.open = true;
+    setTimeout(function () {
+      if (t.form && t.form.querySelector("input:invalid,select:invalid,textarea:invalid") !== t) return;
+      t.focus(); t.reportValidity();
+    }, 0);
+  }, true);
+
+  /* Add OLT: in stock without a router, installed with one, until the status is chosen by hand. */
+  $$("select[data-olt-status]").forEach(function (st) {
+    var site = $("[data-olt-site]", st.form);
+    if (!site) return;
+    function auto() { return site.value ? "installed" : "in_stock"; }
+    var hand = st.value !== auto();
+    st.addEventListener("change", function () { hand = true; });
+    site.addEventListener("change", function () { if (!hand) st.value = auto(); });
+  });
 
   /* ---- join progress (Add router, router page) ------------------------------------------------ */
   // The wording of the derived setup state (GET /admin/routers/setup.json). done: the router is ready.
@@ -914,24 +990,26 @@
     var view = $("[data-setup-view]", setup), stateEl = $("[data-setup-state]", setup);
     var MARKS = { failed: "\u00d7" }; // ok: a check drawn in CSS (.steps .dot.ok)
     var STATE_LABEL = { not_started: "Not started", waiting_router: "Waiting for the router", stalled: "Stalled", online: "Online, checks pending", ready: "Ready" };
+    var STEP_NAME = { script_fetched: "Paste the line", tunnel_up: "Tunnel up", server_login: "Server logs in", checks_green: "Checks green" };
     var drawSetup = function (j) {
       if (!view || !j || !j.steps) return;
-      view.textContent = "";
+      var views = $$("[data-setup-view]", setup); /* the paste-line dialog may have been swapped in since */
+      views.forEach(function (v) { v.textContent = ""; });
       var na = j.next_action || {}, ready = j.state === "ready";
       var tone = ready ? "ok" : j.last_error ? "bad" : "";
       var nx = el("div", "next-action" + (tone ? " " + tone : "")); nx.setAttribute("role", "status"); nx.setAttribute("data-next-kind", na.kind || "none");
       nx.appendChild(el("b", "", ready ? "Ready" : (na.text || "")));
       if (j.last_error) nx.appendChild(el("span", "", j.last_error));
-      view.appendChild(nx);
+      if (!view.hasAttribute("data-steps-only")) view.appendChild(nx);
       var ol = el("ol", "steps");
       j.steps.forEach(function (st) {
         var cls = st.status === "ok" ? "done" : st.status === "running" ? "now" : st.status === "failed" ? "fail" : "";
         var li = el("li", cls); li.setAttribute("data-step-key", st.key || "");
         li.appendChild(el("span", "dot" + (st.status === "ok" ? " ok" : ""), st.status === "ok" ? "" : (MARKS[st.status] || String(st.n))));
         if (st.status === "ok") li.lastChild.appendChild(el("span", "sr-only", "done"));
-        var d = el("div"); d.appendChild(el("b", "", st.title || st.key || "")); if (st.detail) d.appendChild(el("span", "", st.detail)); li.appendChild(d); ol.appendChild(li);
+        var d = el("div"); d.appendChild(el("b", "", STEP_NAME[st.key] || st.title || st.key || "")); if (st.detail) d.appendChild(el("span", "", st.detail)); li.appendChild(d); ol.appendChild(li);
       });
-      view.appendChild(ol);
+      views.forEach(function (v) { v.appendChild(v === view ? ol : ol.cloneNode(true)); });
       if (stateEl) { stateEl.textContent = STATE_LABEL[j.state] || cap(j.state); stateEl.className = "pill " + (ready ? "live" : "waiting"); }
       return ready;
     };

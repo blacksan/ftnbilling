@@ -58,10 +58,12 @@
 {{if or .Data.Cmd .CanWrite}}<dialog class="modal dlg" id="d-join" aria-labelledby="d-join-t"{{if .Data.Cmd}} data-now{{end}}><div class="mcard">
 {{if .Data.Cmd}}{{template "dlg_head" (dict "ID" "d-join" "T" "Paste this line on the router" "S" (printf "In WinBox, New Terminal. One use, expires in %v minutes. The router builds itself." .Data.TTL))}}
 <p class="note bad" data-ports-notice><strong>{{.Data.PortsNotice}}</strong></p><p class="muted">{{.Data.PasteHint}}</p>
+{{if not .Data.Status.Joined}}{{with .Data.SetupView}}<div class="sprog" data-setup-view data-steps-only>{{template "setup_row" .}}</div>{{end}}{{end}}
 <div class="cmdbox"><textarea id="joincmd" readonly rows="3" aria-label="Bootstrap line">{{.Data.Cmd}}</textarea><button type="button" class="btn" data-copy-from="#joincmd">Copy line</button></div>
 <details><summary>If the line fails with a certificate error</summary><p class="muted">Usually a wrong router clock. Fix the clock first, or use this line without the certificate check.</p>
 <div class="cmdbox"><textarea id="joincmd2" readonly rows="3" aria-label="Bootstrap line without certificate check">{{.Data.CmdNoCheck}}</textarea><button type="button" class="btn ghost" data-copy-from="#joincmd2">Copy line</button></div></details>
 <p class="muted">Shown only now. Expires {{eat .Data.CmdExpires}}. Do not paste it into chat.</p>
+<noscript><p class="muted">Reloading this page makes a new line and cancels this one.</p></noscript>
 <form method="post" action="/admin/routers/join/revoke" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id" value="{{$s.ID}}"><div class="dfoot"><a class="btn ghost" href="#main" data-close>Close</a><button class="ghost">Cancel this line</button></div></form>
 {{else}}{{template "dlg_head" (dict "ID" "d-join" "T" "Set up the router" "S" "Needs RouterOS 7 and a correct clock. The line erases and rebuilds the router: use a new one, or one you mean to rebuild. If it asks for the reset button (fetch off in device mode), press it and paste the line again.")}}
 {{if and .Data.Insecure (not .Data.AllowInsecure)}}<p class="note bad">PUBLIC_BASE_URL must start with https:// before a line can be made.</p>{{end}}
@@ -196,4 +198,5 @@
 
 {{define "setup_steps"}}{{$tone := ""}}{{if eq .State "ready"}}{{$tone = "ok"}}{{else if .LastError}}{{$tone = "bad"}}{{end}}
 <div class="next-action{{if $tone}} {{$tone}}{{end}}" role="status" data-next-kind="{{.NextAction.Kind}}"><b>{{if eq .State "ready"}}Ready{{else}}{{.NextAction.Text}}{{end}}</b>{{if .LastError}}<span>{{.LastError}}</span>{{end}}</div>
-<ol class="steps">{{range .Steps}}<li class="{{if eq .Status "ok"}}done{{else if eq .Status "running"}}now{{else if eq .Status "failed"}}fail{{end}}" data-step-key="{{.Key}}"><span class="dot{{if eq .Status "ok"}} ok{{end}}">{{if eq .Status "ok"}}<span class="sr-only">done</span>{{else if eq .Status "failed"}}&times;{{else}}{{.N}}{{end}}</span><div><b>{{.Title}}</b>{{if .Detail}}<span>{{.Detail}}</span>{{end}}</div></li>{{end}}</ol>{{end}}
+{{template "setup_row" .}}{{end}}
+{{define "setup_row"}}<ol class="steps">{{range .Steps}}<li class="{{if eq .Status "ok"}}done{{else if eq .Status "running"}}now{{else if eq .Status "failed"}}fail{{end}}" data-step-key="{{.Key}}"><span class="dot{{if eq .Status "ok"}} ok{{end}}">{{if eq .Status "ok"}}<span class="sr-only">done</span>{{else if eq .Status "failed"}}&times;{{else}}{{.N}}{{end}}</span><div><b>{{stepName .Key .Title}}</b>{{if .Detail}}<span>{{.Detail}}</span>{{end}}</div></li>{{end}}</ol>{{end}}

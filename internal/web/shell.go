@@ -77,10 +77,13 @@ func (p *adminPage) setHero(active string, now time.Time) {
 	switch active {
 	case "dashboard", "accounts":
 		p.Acts = []heroAct{{Label: "Add customer", Modal: "addcustomer"}}
-		if active == "dashboard" {
+		if active == "dashboard" && p.IsOwner {
 			p.Acts = append(p.Acts, heroAct{Label: "Add router", Modal: "addrouter", Ghost: true})
 		}
 	case "sites", "fleet":
+		if !p.IsOwner {
+			return
+		}
 		p.Acts = []heroAct{{Label: "Add router", Modal: "addrouter"}}
 	case "apartments":
 		p.Acts = []heroAct{{Label: "New apartment", Href: "/admin/apartments/new", Plus: true}}

@@ -124,9 +124,86 @@ func (s *Server) adminEquipment(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) eqTree(w http.ResponseWriter, r *http.Request) {
 	p := s.eqPage(r, "equipment", eqTabTree)
+	s.addEquipment(r, &p, eqTabTree)
 	p.H1a, p.H1b, p.Lead = "Equipment", "tree.", "Router, OLT, PON port and ONU: what hangs off what."
 	p.Data["Tree"] = s.treeFor(s.scopeOf(r))
 	s.render(w, "admin_equipment_tree", p)
+}
+
+// ---- Add equipment ------------------------------------------------------------------------------
+
+// eqChoice is one of the four things Add equipment offers. ID is the dialog with its form.
+type eqChoice struct{ Tab, Icon, Name, Line, ID string }
+
+// addEq is what the shared Add equipment dialogs of an Equipment tab need. The ONU and Other forms are "#add" on their
+// own tab (old links keep working); elsewhere "#add" is the ONU form.
+type addEq struct {
+	Choices        []eqChoice
+	ONUID, OtherID string
+	Next           string
+	Kinds          []string
+	OLT            map[string]any
+	OLTOpen        bool // a refused Add OLT: the server shows its dialog
+}
+
+// addEquipment puts the one Add equipment button (and any secondary ones) in the lead row of an Equipment tab, with the
+// dialogs behind it. Only what the role may add is offered: a router needs an owner, the rest an operator.
+func (s *Server) addEquipment(r *http.Request, p *adminPage, tab string, extra ...heroAct) {
+	p.Acts = extra
+	if !p.CanWrite {
+		return
+	}
+	a := addEq{ONUID: "add", OtherID: "add-other", Next: eqHref(tab), Kinds: addKinds()}
+	if tab == eqTabOther {
+		a.ONUID, a.OtherID = "add-onu", "add"
+	}
+	all := []eqChoice{
+		{eqTabRouters, "sites", "Router", "Builds a MikroTik from one pasted line", "addrouter"},
+		{eqTabOLT, "map", "OLT", "The box that feeds the PON ports", "add-olt"},
+		{eqTabONU, "dashboard", "ONU", "The box in a house. Starts in stock", a.ONUID},
+		{eqTabOther, "devices", "Other", "Switch, splitter or anything else", a.OtherID},
+	}
+	if !p.IsOwner {
+		all = all[1:]
+	}
+	for _, c := range all { // the current tab's choice is first
+		if c.Tab == tab {
+			a.Choices = append([]eqChoice{c}, a.Choices...)
+		} else {
+			a.Choices = append(a.Choices, c)
+		}
+	}
+	sc := s.scopeOf(r)
+	a.OLT = s.oltNewForm(sc, store.Equipment{Kind: store.KindOLT, SiteID: sc.ID, PONPorts: 4, Status: store.EqInstalled}, "")
+	to := "addeq"
+	if len(a.Choices) == 1 {
+		to = a.Choices[0].ID
+	}
+	p.Acts = append([]heroAct{{Label: "Add equipment", Href: "#" + to, Plus: true}}, extra...)
+	p.Data["AddEq"] = &a
+}
+
+// addKinds are the Other kinds in the order the Add form offers them: a router comes last, so it is never the default
+// (a router that bills is added with its own choice).
+func addKinds() (kinds []string) {
+	for _, k := range otherKinds() {
+		if k != store.KindRouter {
+			kinds = append(kinds, k)
+		}
+	}
+	rank := map[string]int{store.KindSwitch: 1, store.KindSplitter: 2, store.KindOther: 3}
+	sort.SliceStable(kinds, func(i, j int) bool { return rank[kinds[i]] < rank[kinds[j]] })
+	return append(kinds, store.KindRouter)
+}
+
+// otherKinds are the register kinds of the Other tab.
+func otherKinds() (kinds []string) {
+	for _, k := range billing.EquipmentKinds {
+		if eqIsOther(k) {
+			kinds = append(kinds, k)
+		}
+	}
+	return kinds
 }
 
 // ---- OLT tab ------------------------------------------------------------------------------------
@@ -141,12 +218,19 @@ type eqOLTRow struct {
 	Warnings   int
 }
 
-func (s *Server) eqOLTs(w http.ResponseWriter, r *http.Request) {
+func (s *Server) eqOLTs(w http.ResponseWriter, r *http.Request) { s.eqOLTsPage(w, r, nil) }
+
+// oltRefused is a new OLT the server did not take: the values typed (never the password) and why.
+type oltRefused struct {
+	E   store.Equipment
+	Msg string
+}
+
+// eqOLTsPage is the OLT tab; with refused set it shows the Add OLT dialog again, with status 422.
+func (s *Server) eqOLTsPage(w http.ResponseWriter, r *http.Request, refused *oltRefused) {
 	p := s.eqPage(r, "equipment", eqTabOLT)
 	p.H1a, p.H1b, p.Lead = "Your", "OLTs.", "Each OLT, the router port it hangs off, the apartments its PON ports serve and how many ONUs are online."
-	if p.CanWrite {
-		p.Acts = []heroAct{{Label: "Add OLT", Href: "/admin/olts/new", Plus: true}}
-	}
+	s.addEquipment(r, &p, eqTabOLT)
 	sc := s.scopeOf(r)
 	qv := r.URL.Query()
 	status, rtr, q := qv.Get("status"), qv.Get("router"), strings.TrimSpace(qv.Get("q"))
@@ -204,7 +288,15 @@ func (s *Server) eqOLTs(w http.ResponseWriter, r *http.Request) {
 	}
 	s.eqList(&p, sc, eqListArgs{Tab: eqTabOLT, Statuses: billing.OLTStatuses, Counts: counts, Status: status, Q: q,
 		Select: routers, Placeholder: "Search name, model, MAC", Label: "Search OLTs", None: "No OLTs yet",
-		Add: heroAct{Label: "Add OLT", Href: "/admin/olts/new"}})
+		Add: heroAct{Label: "Add OLT", Href: "#add-olt"}})
+	if refused != nil {
+		if a, ok := p.Data["AddEq"].(*addEq); ok {
+			p.Flash = "" // said once, in the dialog
+			a.OLT, a.OLTOpen = s.oltNewForm(sc, refused.E, refused.Msg), true
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.WriteHeader(http.StatusUnprocessableEntity)
+		}
+	}
 	s.render(w, "admin_equipment_olts", p)
 }
 
@@ -232,10 +324,11 @@ type eqONURow struct {
 func (s *Server) eqONUs(w http.ResponseWriter, r *http.Request) {
 	p := s.eqPage(r, "equipment", eqTabONU)
 	p.H1a, p.H1b, p.Lead = "Your", "ONUs.", "Every ONU you own and the house it is in."
+	checkins := heroAct{Label: "TR-069 check-ins", Href: "/admin/onus", Ghost: true}
 	if p.CanWrite {
-		p.Acts = []heroAct{{Label: "Add ONU", Href: "#add", Plus: true}, {Label: "Import a list", Href: "#import", Ghost: true}, {Label: "TR-069 check-ins", Href: "/admin/onus", Ghost: true}}
+		s.addEquipment(r, &p, eqTabONU, heroAct{Label: "Import a list", Href: "#import", Ghost: true}, checkins)
 	} else {
-		p.Acts = []heroAct{{Label: "TR-069 check-ins", Href: "/admin/onus", Ghost: true}}
+		p.Acts = []heroAct{checkins}
 	}
 	sc := s.scopeOf(r)
 	qv := r.URL.Query()
@@ -428,7 +521,7 @@ func (s *Server) eqOther(w http.ResponseWriter, r *http.Request) {
 	p := s.eqPage(r, "equipment", eqTabOther)
 	p.H1a, p.H1b, p.Lead = "Other", "equipment.", "Switches, access points, splitters, UPS and every other item of the register that is not an OLT or an ONU."
 	if p.CanWrite {
-		p.Acts = []heroAct{{Label: "Add item", Href: "#add", Plus: true}, {Label: "Import a list", Href: "/admin/equipment?tab=onu#import", Ghost: true}}
+		s.addEquipment(r, &p, eqTabOther, heroAct{Label: "Import a list", Href: "/admin/equipment?tab=onu#import", Ghost: true})
 	}
 	sc := s.scopeOf(r)
 	qv := r.URL.Query()
@@ -463,12 +556,7 @@ func (s *Server) eqOther(w http.ResponseWriter, r *http.Request) {
 		}
 		return a.Serial < b.Serial
 	})
-	var kinds []string
-	for _, k := range billing.EquipmentKinds {
-		if eqIsOther(k) {
-			kinds = append(kinds, k)
-		}
-	}
+	kinds := otherKinds()
 	p.Data["Rows"], p.Data["Kinds"] = rows, kinds
 	pick := listSelect{Name: "kind", Label: "Kind", Value: kind}
 	for _, k := range kinds {
