@@ -47,6 +47,7 @@ type SeenMAC struct{ MAC, IP, Status string }
 var (
 	ErrNoPort        = errors.New("the router has no OLT management port")
 	ErrNotIdentified = errors.New("the server has not identified this OLT yet: it must be seen on the OLT management port and its serial must match the inventory")
+	ErrOneCable      = errors.New("this OLT is managed over its uplink, so there is no management port to check: use Test connection")
 	ErrAdoptOff      = errors.New("adoption through the OLT management port is not set up on this server")
 )
 
@@ -388,7 +389,13 @@ func (s *Service) checkSite(id string) (string, error) {
 		return "", ErrNoRouter
 	}
 	var port string
-	s.o.Store.View(func(d *store.Data) { port = d.Sites[e.SiteID].OLTMgmtPort })
+	var oneCable bool
+	s.o.Store.View(func(d *store.Data) {
+		port, oneCable = d.Sites[e.SiteID].OLTMgmtPort, inOLTNet(d.Sites[e.SiteID], e.MgmtIP)
+	})
+	if oneCable {
+		return "", ErrOneCable
+	}
 	if port == "" {
 		s.markAdopt(id, store.AdoptNoPort, "Give a spare router port the role OLT management, then cable the OLT's management port to it.", "")
 		return "", ErrNoPort
@@ -680,7 +687,16 @@ func (s *Service) AdoptView(id string) (AdoptView, bool) {
 	default:
 		step("Cable and port", "ok", "Router port "+site.OLTMgmtPort+" ("+st.Settings.Adopt.Port+")")
 	}
-	if site.OLTMgmtPort != "" && !v.OneCable {
+	if v.OneCable {
+		switch {
+		case st.Status.At.IsZero():
+			step("Reached", "todo", "The server has not read this OLT yet. Use Test connection.")
+		case st.Status.OK:
+			step("Reached", "ok", "The server logs in to the OLT over the uplink.")
+		default:
+			step("Reached", "fail", firstNonEmpty(st.Status.Error, "The OLT does not answer."))
+		}
+	} else if site.OLTMgmtPort != "" {
 		step("OLT seen on the port", yn(a.MACSeen), map[bool]string{true: "The OLT's MAC " + e.MAC + " is on " + site.OLTMgmtPort + ".", false: "The OLT's MAC " + e.MAC + " is not seen on " + site.OLTMgmtPort + "."}[a.MACSeen])
 		sshState := yn(a.SSHOK)
 		if a.Stage == store.AdoptNoSSH {
@@ -696,6 +712,8 @@ func (s *Service) AdoptView(id string) (AdoptView, bool) {
 			serial, detail = "fail", "The device is not this OLT. Nothing was configured."
 		}
 		step("Serial and model", serial, detail)
+	}
+	if v.OneCable || site.OLTMgmtPort != "" {
 		cs := "todo"
 		cd := "No login yet."
 		switch {

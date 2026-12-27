@@ -63,3 +63,27 @@ func TestPasteHintTellsToAnswerTheResetQuestion(t *testing.T) {
 		t.Fatal(h)
 	}
 }
+
+// A wrong OLT setting leaves the OLT network out; it never stops the router from being built.
+func TestAWrongOLTSettingDoesNotStopTheScript(t *testing.T) {
+	f := newFixture(t, nil)
+	for name, c := range map[string]struct {
+		vlan int
+		cust string
+		ok   bool
+	}{"good": {98, "10.5.50.0/24", true}, "the customer VLAN": {100, "10.5.50.0/24", false}, "the ONU VLAN": {99, "10.5.50.0/24", false}, "overlap": {98, "10.7.1.0/24", false}} {
+		s := benchSite()
+		s.ONUMgmtN, s.CustomerSubnet = 1, c.cust
+		d := &store.Data{Sites: map[string]store.Site{s.ID: s}, OLTStates: map[string]store.OLTState{"a": {Settings: store.OLTSettings{MgmtVLAN: c.vlan}}},
+			Equipment: map[string]store.Equipment{"a": {ID: "a", Kind: store.KindOLT, SiteID: s.ID, MgmtIP: "10.7.1.2"}}}
+		in := benchInput(s)
+		var err error
+		in.OLTs, in.OLTVLAN, err = f.m.scriptOLTs(d, in.Site)
+		if (err == nil) != c.ok || (len(in.OLTs) == 1) != c.ok {
+			t.Errorf("%s: %+v %v", name, in.OLTs, err)
+		}
+		if _, err := RenderBootstrap(in); err != nil {
+			t.Errorf("%s: no script: %v", name, err)
+		}
+	}
+}

@@ -19,8 +19,7 @@ import (
 // house's label MAC (ONULabelMAC), from a MAC next to that label. A MAC that is merely near a label says nothing, because
 // the labels of two ONUs can be close to each other.
 
-// serviceMACWindow is how far past the label the MAC of a remembered row may be (label+1, label+2), when no live lease
-// says what the ONU uses now (it is switched off, or the router restarted).
+// serviceMACWindow is how far past the label an ONU's WAN MACs go: label+1 and label+2, one per WAN.
 const serviceMACWindow = 2
 
 // macValue is the 48-bit value of a MAC; ok is false for a bad one.
@@ -89,46 +88,50 @@ func resolveServiceMACs(wants []wantAcct, leases []routeros.Row, labels map[stri
 	}
 }
 
+// pickServiceMAC chooses by a fixed order, never by the order of the router's rows or by what was written before: the MAC
+// after the label (the internet WAN of a V-SOL ONU), then the one after that, then the label itself. So a device that
+// borrowed a MAC while the ONU was off loses the house as soon as the ONU is back, and a clone of the label MAC cannot take
+// a house whose ONU is online. With nothing live the row stays on the MAC it has.
 func pickServiceMAC(label string, live []string, rows []routeros.Row, labels map[string]bool) string {
 	base, ok := macValue(label)
 	if !ok {
 		return ""
 	}
-	kept := ""
+	// offset is how far past the label mac is; ok is false for one that cannot be this ONU's.
+	offset := func(mac string) (uint64, bool) {
+		if mac == label {
+			return 0, true
+		}
+		v, ok := macValue(mac)
+		return v - base, ok && !labels[mac] && v > base && v-base <= serviceMACWindow
+	}
+	seen := map[uint64]string{}
+	for _, mac := range live {
+		if off, ok := offset(mac); ok {
+			seen[off] = mac
+		}
+	}
+	for off := uint64(1); off <= serviceMACWindow; off++ {
+		if seen[off] != "" {
+			return seen[off]
+		}
+	}
+	if seen[0] != "" {
+		return label
+	}
 	for _, r := range rows {
 		mac, ok := store.CanonMAC(r["mac-address"])
-		if !ok || mac == label || labels[mac] {
+		if !ok || mac == label {
 			continue
 		}
 		if l := ONULabelMAC(r["host-name"]); l != "" && l != label {
-			continue // the row is used by another ONU now
+			continue // the row was last used by another ONU
 		}
-		if v, _ := macValue(mac); v > base && v-base <= serviceMACWindow {
-			kept = mac
-			break
-		}
-	}
-	best, bestOff := "", uint64(0)
-	for _, mac := range live {
-		if mac == label {
-			return label
-		}
-		if labels[mac] || !macNear24(mac, label) {
-			continue
-		}
-		if mac == kept {
-			return kept // still in use: a row that works is not moved
-		}
-		v, _ := macValue(mac)
-		off := v - base
-		if v < base {
-			off = base - v
-		}
-		if best == "" || off < bestOff || (off == bestOff && mac < best) {
-			best, bestOff = mac, off
+		if _, ok := offset(mac); ok {
+			return mac
 		}
 	}
-	return firstNonEmpty(best, kept)
+	return ""
 }
 
 // onRouter are the wants as the router's rows are written: with the MAC each ONU presents.

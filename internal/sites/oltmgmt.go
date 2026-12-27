@@ -116,6 +116,27 @@ func PlanOLTMgmt(s store.Site, vlan int, serverIP string, targets []OLTTarget) (
 	return p, nil
 }
 
+// scriptOLTs is what a build script makes of the router's OLT network: its OLTs and VLAN, or why it is left out. A wrong OLT
+// setting must never stop a router from being built.
+func (m *Manager) scriptOLTs(d *store.Data, eff store.Site) (targets []OLTTarget, vlan int, problem error) {
+	targets, vlan = oltTargets(d, eff)
+	if len(targets) == 0 {
+		return nil, 0, nil
+	}
+	p, err := PlanOLTMgmt(eff, vlan, ServerTunnelIP(m.pfx), targets)
+	if err != nil {
+		return nil, 0, err
+	}
+	net := netip.MustParsePrefix(p.Subnet)
+	for name, cidr := range map[string]string{"customer network": eff.CustomerSubnet, "admin LAN": eff.LANSubnet, "WAN network": eff.WANAddress,
+		"tunnel network": m.pfx.String(), "remote-WinBox network": m.mgmt.String()} {
+		if np, err := netip.ParsePrefix(strings.TrimSpace(cidr)); err == nil && np.Masked().Overlaps(net) {
+			return nil, 0, fmt.Errorf("the %s %s overlaps the OLT network %s", name, np.Masked(), p.Subnet)
+		}
+	}
+	return targets, vlan, nil
+}
+
 // oltTargets are the router's OLTs with an address in its OLT management network, and the VLAN they are managed on. One
 // router has one such VLAN: the first OLT's, and an OLT set to another VLAN is left out.
 func oltTargets(d *store.Data, s store.Site) ([]OLTTarget, int) {

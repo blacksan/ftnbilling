@@ -1,6 +1,7 @@
 package olt
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -109,8 +110,56 @@ func TestAdoptViewOfAOneCableOLT(t *testing.T) {
 			t.Fatal(err)
 		}
 		v, ok := e.svc.AdoptView(oltID)
-		if !ok || !v.OneCable || v.VLAN != 98 || len(v.Steps) != 1 || v.Steps[0].State != "ok" {
+		if !ok || !v.OneCable || v.VLAN != 98 || len(v.Steps) < 5 || v.Steps[0].State != "ok" {
 			t.Errorf("port %q: %+v", port, v)
 		}
+		for _, st := range v.Steps {
+			if st.Label != "Cable and port" && st.Label != "Credentials" && st.State == "ok" {
+				t.Errorf("port %q: %s says done and nothing was checked", port, st.Label)
+			}
+		}
+		if err := e.svc.StartCheck(oltID, "owner"); !errors.Is(err, ErrOneCable) {
+			t.Errorf("port %q: check now: %v", port, err)
+		}
+	}
+}
+
+// An ONU the OLT refuses does not keep its neighbour from getting its line, and is tried less and less often.
+func TestARefusedONUDoesNotBlockTheOthers(t *testing.T) {
+	two := house1 + strings.ReplaceAll(strings.ReplaceAll(strings.TrimPrefix(house1, "interface gpon 0/1\n"), "VSOL00000001", "VSOL00000002"), "onu 1 ", "onu 2 ")
+	two = strings.ReplaceAll(two, "onu add 1 profile default sn VSOL00000002", "onu add 2 profile default sn VSOL00000002")
+	e := bootEnv(t, base+two)
+	e.placeONT1(t)
+	if err := e.st.Update(func(d *store.Data) error {
+		x := d.Equipment["ont2"]
+		x.OLTID, x.PONPort, x.OnuID = oltID, 1, 2
+		d.Equipment["ont2"] = x
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	e.f.FailOn = "onu 1 pri tr069_mng"
+	e.poll(t)
+	sent := func(id string) (n int) {
+		for _, l := range e.writes() {
+			if strings.HasPrefix(l, "onu "+id+" pri tr069_mng") {
+				n++
+			}
+		}
+		return n
+	}
+	if sent("2") != 1 {
+		t.Fatalf("ONU 2 did not get its line:\n%s", Redact(strings.Join(e.writes(), "\n")))
+	}
+	k := bootKey(oltID, 1, "VSOL00000001")
+	first := e.svc.bootTried[k]
+	e.svc.backOffTopups(oltID, []DesiredONU{{PON: 1, Serial: "VSOL00000001"}})
+	if !e.svc.bootTried[k].After(first.Add(bootstrapRetry / 2)) {
+		t.Errorf("the wait did not grow: %v then %v", first, e.svc.bootTried[k])
+	}
+	e.f.Reset()
+	e.poll(t)
+	if w := e.writes(); len(w) != 0 {
+		t.Errorf("wrote again before the wait was over: %v", len(w))
 	}
 }

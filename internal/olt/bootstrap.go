@@ -192,6 +192,36 @@ func (s *Service) markBootTried(oltID string, tops []DesiredONU) {
 	}
 }
 
+// topupBackoffMax bounds how long an ONU whose TR-069 lines keep being refused is left alone.
+const topupBackoffMax = 24 * time.Hour
+
+// backOffTopups doubles the wait of ONUs at each failed try in a row (30 min, 1 h, 2 h ... a day): each try writes to the
+// OLT, takes a backup and alerts the owner. "Provision now" tries at once.
+func (s *Service) backOffTopups(oltID string, tops []DesiredONU) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, t := range tops {
+		k := bootKey(oltID, t.PON, t.Serial)
+		s.topupFails[k]++
+		wait := bootstrapRetry
+		for i := 1; i < s.topupFails[k] && wait < topupBackoffMax; i++ {
+			wait *= 2
+		}
+		if wait > topupBackoffMax {
+			wait = topupBackoffMax
+		}
+		s.bootTried[k] = s.now().Add(wait - bootstrapRetry) // the passes wait bootstrapRetry from this time
+	}
+}
+
+func (s *Service) clearTopupFails(oltID string, tops []DesiredONU) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, t := range tops {
+		delete(s.topupFails, bootKey(oltID, t.PON, t.Serial))
+	}
+}
+
 func (s *Service) clearBootTried(oltID string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

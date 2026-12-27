@@ -956,7 +956,7 @@ func MergeClients(in ClientInput) []Client {
 				c.LeaseStatus = l.Status
 			}
 			c.CircuitID = l.CircuitID
-			if l.Status == "bound" && l.IP != "" && a.IP != "" && l.IP != a.IP {
+			if l.Server == billing.DHCPServerName && l.Status == "bound" && l.IP != "" && a.IP != "" && l.IP != a.IP {
 				c.InSync = false // the ONU holds another address than the house's (the walled range): the house is not served
 			}
 		}

@@ -417,7 +417,16 @@ func (s *Service) autoProvision(ctx context.Context, o *opened) {
 		// Nothing but TR-069 lines: the plan and its check hold those only.
 		tw := want
 		tw.ONUs = append(append([]DesiredONU(nil), topups...), housed...)
-		p = dl.BuildPlan(tw, run)
+		// One step per ONU: an ONU the OLT refuses must not keep the others on its PON port from getting theirs.
+		p = Plan{}
+		for _, o := range tw.ONUs {
+			one := tw
+			one.ONUs = []DesiredONU{o}
+			for _, st := range dl.BuildPlan(one, run).Steps {
+				st.Title = fmt.Sprintf("%s (ONU %d)", st.Title, o.ID)
+				p.Steps = append(p.Steps, st)
+			}
+		}
 		verify = func(_ *store.Data, now *Running) []string { return dl.BuildPlan(tw, now).Commands() }
 	}
 	// One try per retry wait, whatever comes of it: an OLT that accepts the line but does not show it is not written to at
@@ -427,8 +436,10 @@ func (s *Service) autoProvision(ctx context.Context, o *opened) {
 	if err != nil {
 		s.markFound(o.e.ID, append(append([]DesiredONU(nil), ready...), boot...), store.OLTFoundFailed, errText(err))
 		s.markBootTried(o.e.ID, topups)
+		s.backOffTopups(o.e.ID, append(append([]DesiredONU(nil), topups...), housed...))
 		return
 	}
+	s.clearTopupFails(o.e.ID, append(append([]DesiredONU(nil), topups...), housed...))
 	if !res.Verified && s.o.Alert != nil {
 		s.o.Alert("OLT "+store.OLTLabel(o.e)+": check the ONUs", fmt.Sprintf("%d ONU(s) were authorised or topped up, but the OLT's configuration does not show every line.", len(p.Adds)+len(topups)+len(housed)))
 	}

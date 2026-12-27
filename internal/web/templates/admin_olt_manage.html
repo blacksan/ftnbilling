@@ -41,7 +41,7 @@
 {{if .ACLRules}}<h3 class="mt-2">Login access list on the OLT</h3><ul class="mono">{{range .ACLRules}}<li>{{.}}</li>{{end}}</ul>{{end}}
 {{if .ACLDone}}<p class="muted">SSH limited to the router. Check from another PC that SSH is refused.</p>{{end}}
 {{if .ACLFinding}}<p><span class="eqwarn" role="note">{{.ACLFinding}}</span></p>{{end}}
-{{if $.CanWrite}}<div class="btns mt-2"><form method="post" action="/admin/olts/manage/adopt-check"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><button>Check now</button></form></div>{{end}}
+{{if and $.CanWrite (not .OneCable)}}<div class="btns mt-2"><form method="post" action="/admin/olts/manage/adopt-check"><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{$E.ID}}"><button>Check now</button></form></div>{{end}}
 </section>{{end}}
 
 

@@ -137,3 +137,58 @@ func TestHouseLeaseNeverTakesAnotherONUsLabel(t *testing.T) {
 		t.Errorf("908 got %s", got)
 	}
 }
+
+// A device that borrowed the ONU's next MAC and its host-name while it was off loses the house when the ONU is back.
+func TestHouseLeaseComesBackToTheONU(t *testing.T) {
+	e := newEnv(t)
+	a := e.flat(t, "907", lab907)
+	e.payAt(t, a, "1 Day")
+	dynLease(e, wan907, "10.5.50.59", host907, DHCPServerName)
+	e.reconcile(t)
+	dropLease(t, e, wan907)
+	dynLease(e, mng907, "10.5.50.57", host907, DHCPServerName)
+	e.reconcile(t)
+	dynLease(e, wan907, "10.5.50.59", host907, DHCPServerName)
+	e.reconcile(t)
+	if got := e.staticLease(t, e.get(a))["mac-address"]; got != wan907 {
+		t.Errorf("the house stays on %s", got)
+	}
+}
+
+// The choice does not depend on the order of the router's rows, and a clone of the label MAC does not take a house online.
+func TestServiceMACDoesNotDependOnRowOrder(t *testing.T) {
+	labels := map[string]bool{lab907: true, lab909: true}
+	for _, c := range []struct {
+		live []string
+		want string
+	}{
+		{[]string{lab907, wan907}, wan907}, {[]string{wan907, lab907}, wan907},
+		{[]string{mng907, wan907}, wan907}, {[]string{wan907, mng907}, wan907},
+		{[]string{lab907}, lab907}, {[]string{mng907}, mng907},
+		{[]string{"68:22:9F:12:7C:8A"}, ""}, {[]string{"68:22:9F:12:7C:86"}, ""}, {nil, ""},
+	} {
+		if got := pickServiceMAC(lab907, c.live, nil, labels); got != c.want {
+			t.Errorf("%v: %q, want %q", c.live, got, c.want)
+		}
+	}
+}
+
+// The bench order: the ONU was seen (and listed as a new device) before the house was made.
+func TestHouseONULeavesTheNewDevices(t *testing.T) {
+	e := newEnv(t)
+	dynLease(e, wan907, "10.5.50.59", host907, DHCPServerName)
+	e.reconcile(t)
+	listed := func() (ok bool) {
+		e.st.View(func(d *store.Data) { _, ok = d.Devices[store.DeviceKey(e.site, wan907)] })
+		return ok
+	}
+	if !listed() {
+		t.Fatal("the ONU is not listed before it has a house")
+	}
+	a := e.flat(t, "907", lab907)
+	e.payAt(t, a, "1 Day")
+	e.reconcile(t)
+	if listed() {
+		t.Error("a house's own ONU is still offered as a new device")
+	}
+}
