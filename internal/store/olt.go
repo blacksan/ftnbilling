@@ -16,10 +16,7 @@ type OLTState struct {
 	Status   OLTStatus   `json:"status"`
 	Found    []OLTFound  `json:"found,omitempty"`
 	Backups  []OLTBackup `json:"backups,omitempty"`
-	// Pending are the GPON serials of ONUs the server authorised whose connections the OLT does not hold yet (the ONU was not
-	// online): a later poll sends them. Only for these does it do so by itself when the OLT shows no WAN at all.
-	Pending []string  `json:"pending,omitempty"`
-	Updated time.Time `json:"updated"`
+	Updated  time.Time   `json:"updated"`
 }
 
 // OLT connection protocols.
@@ -64,6 +61,9 @@ type OLTSettings struct {
 	Job OLTJobMark `json:"job,omitempty"`
 	// Last is the outcome of the latest background job (job.go).
 	Last OLTLastJob `json:"last_job,omitempty"`
+	// Pending are the GPON serials of ONUs the server authorised whose connections the OLT does not hold in full yet (the ONU
+	// was not online): a later poll sends them. Only for these does it do so by itself when the OLT shows no WAN at all.
+	Pending []string `json:"pending_onus,omitempty"`
 }
 
 // OLTLastJob is the outcome of the latest background job (Secure, Apply, Check) of an OLT, kept until the next one ends:
@@ -245,8 +245,8 @@ func (x OLTState) norm() OLTState {
 	if len(x.Found) == 0 {
 		x.Found = nil
 	}
-	if len(x.Pending) == 0 {
-		x.Pending = nil
+	if len(x.Settings.Pending) == 0 {
+		x.Settings.Pending = nil
 	}
 	if len(x.Backups) == 0 {
 		x.Backups = nil
@@ -267,7 +267,7 @@ func cloneOLTState(x OLTState) OLTState {
 	x.Settings.Adopt.OtherMACs = append([]string(nil), x.Settings.Adopt.OtherMACs...)
 	x.Found = append([]OLTFound(nil), x.Found...)
 	x.Backups = append([]OLTBackup(nil), x.Backups...)
-	x.Pending = append([]string(nil), x.Pending...)
+	x.Settings.Pending = append([]string(nil), x.Settings.Pending...)
 	x.Status.ONUs = append([]OLTONU(nil), x.Status.ONUs...)
 	x.Settings.Last.Failed = append([]string(nil), x.Settings.Last.Failed...)
 	x.Settings.Last.Skipped = append([]string(nil), x.Settings.Last.Skipped...)

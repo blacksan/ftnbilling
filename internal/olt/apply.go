@@ -204,6 +204,15 @@ func (s *Service) applyPlan(ctx context.Context, o *opened, p Plan, why, by stri
 				continue
 			}
 		}
+		if st.NewONUs > 0 {
+			var on []PlanAdd
+			for _, x := range p.Adds {
+				if x.PON == st.NewONUs {
+					on = append(on, x)
+				}
+			}
+			s.notePending(o.e.ID, on)
+		}
 		n, err := o.sess.ConfigN(wctx, st.Lines)
 		res.Sent = append(res.Sent, redactAll(st.Lines[:n])...)
 		if err != nil {
@@ -226,13 +235,6 @@ func (s *Service) applyPlan(ctx context.Context, o *opened, p Plan, why, by stri
 		}
 		if st.NewONUs > 0 {
 			donePON[st.NewONUs] = true
-			var on []PlanAdd
-			for _, a := range p.Adds {
-				if a.PON == st.NewONUs {
-					on = append(on, a)
-				}
-			}
-			s.notePending(o.e.ID, on)
 		}
 	}
 	if (cerr == nil || okAfterFail) && (saved == 0 || len(res.Done) > saved) {
@@ -267,7 +269,6 @@ func (s *Service) applyPlan(ctx context.Context, o *opened, p Plan, why, by stri
 	text, err := s.readRunning(wctx, o.sess)
 	if err == nil {
 		run := ParseRunning(text)
-		s.settlePending(o.e.ID, run)
 		s.o.Store.View(func(d *store.Data) { res.Remaining = redactAll(verify(d, run, res.Offline)) })
 		res.Verified = len(res.Remaining) == 0
 	}
@@ -459,7 +460,7 @@ func (s *Service) autoProvision(ctx context.Context, o *opened) {
 	s.o.Store.View(func(d *store.Data) {
 		olt, st := d.Equipment[o.e.ID], d.OLTStateOf(o.e.ID)
 		ready = readyAdds(d, olt, st, 30*time.Minute, s.now())
-		pending = len(st.Pending) > 0
+		pending = len(st.Settings.Pending) > 0
 		if s.bootstrapOn() {
 			boot = bootstrapAdds(d, olt, st, bootstrapRetry, s.now())
 		}
@@ -482,7 +483,6 @@ func (s *Service) autoProvision(ctx context.Context, o *opened) {
 	}
 	run := ParseRunning(text)
 	dl := s.o.Dialect
-	s.settlePending(o.e.ID, run)
 	if len(ready)+len(boot) > 0 && (!run.HasBlock("profile line name "+dl.DefaultLine) || !run.HasBlock("profile srv name "+dl.DefaultSrv)) {
 		s.markFound(o.e.ID, append(append([]DesiredONU(nil), ready...), boot...), store.OLTFoundHeld, "the base configuration (profiles) is not on the OLT yet: open Plan and apply it first")
 		return
@@ -502,6 +502,17 @@ func (s *Service) autoProvision(ctx context.Context, o *opened) {
 		} else {
 			boot = nil
 		}
+	})
+	if want.InternetVLAN > 0 { // (a desired state that could not be built says nothing about them)
+		s.settlePending(o.e.ID, run, want)
+	}
+	// One ONU is topped up once, whichever list it is on.
+	seen := map[string]bool{}
+	topups = slices.DeleteFunc(topups, func(t DesiredONU) bool {
+		k := NormSerial(t.Serial)
+		was := seen[k]
+		seen[k] = true
+		return was
 	})
 	// The pass holds the ONUs it adds and the top-ups, and no other: an ONU in service that somebody set up by hand is never
 	// changed because its neighbour was plugged in.

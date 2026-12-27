@@ -142,9 +142,9 @@ func hasOwnWAN(ro RunONU) bool {
 func (d *Dialect) pendingTopups(st store.OLTState, run *Running, want Desired, tried map[string]time.Time, retryAfter time.Duration, now time.Time) []DesiredONU {
 	var out []DesiredONU
 	off := offlineONUs(st)
-	for _, serial := range st.Pending {
+	for _, serial := range st.Settings.Pending {
 		pon, ro, ok := run.ONUBySerial(serial)
-		if !ok || off[serial] || hasOwnWAN(ro) || !ownProfiles(ro, want) || want.InternetVLAN <= 0 {
+		if !ok || off[serial] || d.settled(ro, want) {
 			continue
 		}
 		if t, ok := tried[bootKey(st.ID, pon, serial)]; ok && now.Sub(t) < retryAfter {
@@ -157,32 +157,37 @@ func (d *Dialect) pendingTopups(st store.OLTState, run *Running, want Desired, t
 	return out
 }
 
-// notePending keeps the serials of ONUs just authorised until settlePending sees their connections on the OLT.
+// settled: the server has nothing left to send to an ONU it authorised (its set is complete, or somebody changed it).
+func (d *Dialect) settled(ro RunONU, want Desired) bool {
+	return !ownProfiles(ro, want) || !d.plainWANs(ro, want) || len(d.missingWANs(ro, want)) == 0
+}
+
+// notePending keeps the serials of ONUs about to be authorised (before: a step may fail after some of its ONUs) until settlePending sees their connections on the OLT.
 func (s *Service) notePending(id string, adds []PlanAdd) {
 	_ = s.upd(id, func(d *store.Data, e store.Equipment, st *store.OLTState) {
 		for _, a := range adds {
-			if n := NormSerial(a.Serial); !slices.Contains(st.Pending, n) {
-				st.Pending = append(st.Pending, n)
+			if n := NormSerial(a.Serial); !slices.Contains(st.Settings.Pending, n) {
+				st.Settings.Pending = append(st.Settings.Pending, n)
 			}
 		}
 	})
 }
 
-// settlePending drops the ONUs that have a WAN on the OLT now, or are no longer on it.
-func (s *Service) settlePending(id string, run *Running) {
+// settlePending drops the ONUs that are complete, or are not on the OLT.
+func (s *Service) settlePending(id string, run *Running, want Desired) {
 	left := func(st store.OLTState) []string {
 		var l []string
-		for _, serial := range st.Pending {
-			if _, ro, ok := run.ONUBySerial(serial); ok && !hasOwnWAN(ro) {
+		for _, serial := range st.Settings.Pending {
+			if _, ro, ok := run.ONUBySerial(serial); ok && !s.o.Dialect.settled(ro, want) {
 				l = append(l, serial)
 			}
 		}
 		return l
 	}
 	var changed bool
-	s.o.Store.View(func(d *store.Data) { st := d.OLTStateOf(id); changed = len(left(st)) != len(st.Pending) })
+	s.o.Store.View(func(d *store.Data) { st := d.OLTStateOf(id); changed = len(left(st)) != len(st.Settings.Pending) })
 	if changed {
-		_ = s.upd(id, func(d *store.Data, e store.Equipment, st *store.OLTState) { st.Pending = left(*st) })
+		_ = s.upd(id, func(d *store.Data, e store.Equipment, st *store.OLTState) { st.Settings.Pending = left(*st) })
 	}
 }
 

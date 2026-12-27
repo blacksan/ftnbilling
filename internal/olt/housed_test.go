@@ -36,9 +36,9 @@ func TestAHousesONUGetsItsMissingTR069Line(t *testing.T) {
 			onu = append(onu, l)
 		}
 	}
-	// Exactly that line: no profile bind on an ONU that is in service.
-	if len(onu) != 1 || !strings.HasPrefix(onu[0], "onu 1 pri "+mngLineStart) {
-		t.Fatalf("want exactly the tr069_mng line, got:\n%s", Redact(strings.Join(onu, "\n")))
+	// The commit of the WANs that are there and that line: no profile bind on an ONU that is in service.
+	if len(onu) != 2 || onu[0] != "onu 1 pri wan_adv commit" || !strings.HasPrefix(onu[1], "onu 1 pri "+mngLineStart) {
+		t.Fatalf("want exactly the commit and the tr069_mng line, got:\n%s", Redact(strings.Join(onu, "\n")))
 	}
 	e.f.Reset()
 	e.poll(t)

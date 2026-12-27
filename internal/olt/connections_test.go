@@ -82,7 +82,8 @@ func laterONU(t *testing.T, boot bool) {
 	if run := e.f.Running(); !strings.Contains(run, "onu 1 pri wan_adv index 1 route mode internet") || !strings.Contains(run, "onu 1 pri tr069_mng enable") {
 		t.Fatalf("its connections were not sent once it was online:\n%s", Redact(run))
 	}
-	if p := e.state().Pending; len(p) != 0 {
+	e.poll(t)
+	if p := e.state().Settings.Pending; len(p) != 0 {
 		t.Fatalf("still pending: %v", p)
 	}
 }
@@ -238,7 +239,7 @@ func TestTopUpsThatDoNotStickBackOff(t *testing.T) {
 
 func (e *env) pend(t *testing.T, serials ...string) {
 	t.Helper()
-	if err := e.svc.upd(oltID, func(_ *store.Data, _ store.Equipment, st *store.OLTState) { st.Pending = serials }); err != nil {
+	if err := e.svc.upd(oltID, func(_ *store.Data, _ store.Equipment, st *store.OLTState) { st.Settings.Pending = serials }); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -268,5 +269,27 @@ func TestACutShortTR069WANIsFinished(t *testing.T) {
 	l := priLines(e.writes())
 	if len(l) != 4 || l[1] != "onu 1 pri wan_adv index 2 vlan tag wan_vlan 99 0" || l[2] != "onu 1 pri wan_adv commit" || !strings.Contains(l[3], "tr069_mng") {
 		t.Fatalf("got:\n%s", Redact(strings.Join(l, "\n")))
+	}
+}
+
+// ONUs of a step that is refused half way are finished later too, also when their set was cut short.
+func TestONUsOfAFailedStepAreFinished(t *testing.T) {
+	e := bootEnv(t, base)
+	e.svc.o.TR069Bootstrap = false
+	e.f.AutoFind = [][2]string{{"1", "VSOL00000001"}}
+	e.f.FailOn = "onu 1 desc"
+	e.poll(t)
+	e.f.AutoFind, e.f.FailOn = nil, "index 2 route mode"
+	e.poll(t) // cut short
+	if run := e.f.Running(); !strings.Contains(run, "onu 1 pri wan_adv index 1 bind ssid") || strings.Contains(run, "index 2 vlan") {
+		t.Fatalf("want a set cut short after WAN 1:\n%s", Redact(run))
+	}
+	e.f.FailOn = ""
+	e.svc.mu.Lock()
+	clear(e.svc.bootTried)
+	e.svc.mu.Unlock()
+	e.poll(t)
+	if run := e.f.Running(); !strings.Contains(run, "onu 1 pri wan_adv index 2 vlan tag wan_vlan 99 0") || !strings.Contains(run, "tr069_mng enable") {
+		t.Fatalf("not finished:\n%s", Redact(run))
 	}
 }

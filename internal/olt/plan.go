@@ -506,6 +506,16 @@ func hasVLAN(lines []string, id, idx int) bool {
 	return false
 }
 
+// hasOtherWAN: the ONU has a WAN with a mode besides WAN idx.
+func hasOtherWAN(lines []string, id, idx int) bool {
+	for _, l := range lines {
+		if m := wanIdxRE.FindStringSubmatch(l); m != nil && m[1] != strconv.Itoa(idx) && strings.Contains(l, " route mode ") {
+			return true
+		}
+	}
+	return false
+}
+
 // existingONUTR069 is what an ONU that is already on the OLT lacks for TR-069: a TR-069 WAN and the OMCI TR-069 login.
 func (d *Dialect) existingONUTR069(id int, run *Running, pon int, want Desired) []string {
 	var lines []string
@@ -543,7 +553,11 @@ func (d *Dialect) existingONUTR069(id int, run *Running, pon int, want Desired) 
 		return nil
 	case hasWAN && !hasVLAN(lines, id, tr): // it was cut short: the VLAN is the WAN's last line
 		return d.ONUWANLines(id, tr, want.TR069VLAN, *want.ACS)[2:]
-	case hasWAN: // the WAN is there, the login is not: the last line
+	case hasWAN && hasOtherWAN(lines, id, tr):
+		return all[len(all)-2:] // the WANs are there, the login is not; nothing shows whether they were committed
+	case hasWAN:
+		// The OLT shows the TR-069 WAN and no other: the internet WAN may be set on the box itself, and a commit would replace
+		// it. The login only.
 		return all[len(all)-1:]
 	case adds > top:
 		// A WAN was added but never given an index line (a batch that stopped right after "wan_adv add"): that WAN is
