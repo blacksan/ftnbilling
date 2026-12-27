@@ -59,11 +59,8 @@ func itemName(e store.Equipment) string {
 	return "item with no serial"
 }
 
-// plain says "the register" where the reconciler says "inventory" and drops the ids.
+// plain puts names where a generated reason carries an item or OLT id.
 func (n identNames) plain(t string) string {
-	t = strings.NewReplacer("Contacted, not in inventory", "Contacted, not in the register", "In inventory", "In the register",
-		"in inventory", "in the register", "its inventory item", "its register item", "the inventory", "the register",
-		"Inventory,", "The register,", "inventory,", "register,", "inventory", "register").Replace(t)
 	for id, e := range n {
 		if id != "" && strings.Contains(t, id) {
 			if e.Kind == store.KindOLT {
@@ -104,7 +101,7 @@ func (s *Server) adminIdent(w http.ResponseWriter, r *http.Request) {
 	var secs []identSection
 	var linked identSection
 	for _, c := range ident.Classes {
-		sec := identSection{Key: string(c), Title: names.plain(c.Title()), Help: names.plain(c.Help())}
+		sec := identSection{Key: string(c), Title: identTitle(string(c), c.Title()), Help: c.Help()}
 		for _, x := range kept.ByClass(c) {
 			row := identRow{Serial: x.Serial, Site: sites[x.SiteID], Register: names.register(x.Inventory), OLT: names.poll(x.OLT), ACS: names.acs(x.ACS)}
 			if x.Inventory.Found && x.Inventory.EquipmentID != "" {

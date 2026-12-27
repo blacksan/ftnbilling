@@ -145,22 +145,22 @@ func New(cfg config.Config, st *store.Store, au *authn.Service, svc *billing.Ser
 		"month":        monthText,
 		"label":        statusLabel,
 		// money: the value is an amount in KES (it reads in gold, app.css .money)
-		"money":     func(v any) bool { return strings.HasPrefix(fmt.Sprint(v), "KES ") },
-		"eqStat":    func(v string) string { return strings.ReplaceAll(v, "_", " ") }, // an installed item is "installed" everywhere
-		"macWarn":   func(w string) bool { return strings.HasPrefix(w, "The WAN MAC this ONU reports") },
-		"identWord": identWord,
-		"reg":       func(v any) string { return identNames(nil).plain(fmt.Sprint(v)) },
-		"boundWord": boundWord,
-		"browser":   browserName,
-		"msgKind":   msgKindName,
-		"tplName":   templateName,
-		"phones":    phoneList,
-		"identFor":  identFor, // the serial-first identity cell of an ONU (ident_view.go)
-		"oltLabel":  store.OLTLabel,
-		"vendorTip": oui.VendorFull,
-		"deref":     func(b *bool) bool { return b != nil && *b },
-		"last4":     lastFour,
-		"maskCode":  maskCode,
+		"money":      func(v any) bool { return strings.HasPrefix(fmt.Sprint(v), "KES ") },
+		"eqStat":     func(v string) string { return strings.ReplaceAll(v, "_", " ") }, // an installed item is "installed" everywhere
+		"macWarn":    func(w string) bool { return strings.HasPrefix(w, "The WAN MAC this ONU reports") },
+		"identWord":  identWord,
+		"identTitle": identTitle,
+		"boundWord":  boundWord,
+		"browser":    browserName,
+		"msgKind":    msgKindName,
+		"tplName":    templateName,
+		"phones":     phoneList,
+		"identFor":   identFor, // the serial-first identity cell of an ONU (ident_view.go)
+		"oltLabel":   store.OLTLabel,
+		"vendorTip":  oui.VendorFull,
+		"deref":      func(b *bool) bool { return b != nil && *b },
+		"last4":      lastFour,
+		"maskCode":   maskCode,
 		"pct": func(a, b float64) float64 {
 			if b <= 0 {
 				return 0

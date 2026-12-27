@@ -3,7 +3,7 @@
 {{range .Data.Channels}}{{if .Paused}}<div class="banner"><b>{{.Label}} is paused.</b> The provider refused the credentials: <code>{{.Paused}}</code>. Fix the setting on the server, then press the test button.</div>{{end}}{{end}}
 <h2 class="ttl-h">Open alerts</h2>
 {{if .Data.Active}}<div class="tw"><table class="rs"><thead><tr><th>Router</th><th>Alert</th><th>State</th><th>For</th><th>Detail</th><th>Message</th></tr></thead><tbody>
-{{range .Data.Active}}<tr><td class="who" data-label="Router"><b>{{.Building}}</b></td><td data-label="Alert">{{.Label}}</td><td data-label="State"><span class="pill {{.A.State}}">{{label .A.State}}</span></td><td data-label="For">{{.For}}</td><td class="nw" data-label="Detail">{{reg .A.Detail}}</td>
+{{range .Data.Active}}<tr><td class="who" data-label="Router"><b>{{.Building}}</b></td><td data-label="Alert">{{.Label}}</td><td data-label="State"><span class="pill {{.A.State}}">{{label .A.State}}</span></td><td data-label="For">{{.For}}</td><td class="nw" data-label="Detail">{{.A.Detail}}</td>
 <td data-label="Message">{{if .Muted}}muted{{else if .A.Group}}sent as one group message{{else if .A.NotifiedAt.IsZero}}{{if eq .A.State "firing"}}held back (cooldown){{else}}waiting for the hold time{{end}}{{else}}sent {{eat .A.NotifiedAt}}{{end}}</td></tr>
 {{end}}</tbody></table></div>
 {{else}}{{template "empty" (dict "Title" "Nothing is wrong right now." "Text" "Open alerts show here when a router, a payment or a message needs you.")}}{{end}}
@@ -20,7 +20,7 @@
 <dl class="kv"><div><dt>Cooldown</dt><dd>{{.Data.Set.CooldownMin}} minutes</dd></div>
 <div><dt>Repeat while firing</dt><dd>{{if .Data.Set.RepeatEnabled}}every {{.Data.Set.RepeatHours}} hours{{else}}off{{end}}</dd></div>
 <div><dt>Tell tenants about an outage</dt><dd>{{if eq .Data.Set.OutageNotice "auto"}}automatically, after {{.Data.Set.AutoMin}} minutes{{else if eq .Data.Set.OutageNotice "manual"}}when I press the button{{else}}never{{end}}</dd></div></dl>
-<p class="muted rc-note">{{if .Data.Tenant}}Tenants need a WhatsApp number on their account.{{else}}Tenant messages need WhatsApp set up on the server.{{end}}</p><details class="rc-note"><summary>How alerts are grouped</summary><details class="muted"><summary>An offline router pauses its other alerts.</summary><p>If over half the routers (at least 3) go offline within 2 minutes, you get one message. Recovery is sent only if the problem message was.</p></details></section>
+<p class="muted rc-note">{{if .Data.Tenant}}Tenants need a WhatsApp number on their account.{{else}}Tenant messages need WhatsApp set up on the server.{{end}}</p><details class="rc-note"><summary>How alerts are grouped</summary><p class="muted">An offline router pauses its other alerts. If over half the routers (at least 3) go offline within 2 minutes, you get one message. Recovery is sent only if the problem message was.</p></details></section>
 </div>
 {{/* the rules table spans the page: its own deck, so it keeps the gap under the cards above */}}<div class="deck">
 <section class="panel rc wide" aria-labelledby="al-ru-h">{{template "set_ch" (dict "ID" "al-ru" "I" "alerts" "T" "Rules" "E" "d-al-settings")}}
@@ -49,7 +49,7 @@
 <label>Tell tenants about an outage<select name="notice"><option value="off"{{if eq .Data.Set.OutageNotice "off"}} selected{{end}}>never</option><option value="manual"{{if eq .Data.Set.OutageNotice "manual"}} selected{{end}}>when I press the button</option><option value="auto"{{if eq .Data.Set.OutageNotice "auto"}} selected{{end}}>automatically</option></select></label>
 <label class="half">Auto notice after (minutes)<input name="auto_min" value="{{.Data.Set.AutoMin}}" size="5"></label>
 <span class="muted">{{if .Data.Tenant}}Tenants need a WhatsApp number on their account.{{else}}Tenant messages need WhatsApp set up on the server.{{end}}</span>
-<p class="muted">An offline router pauses its other alerts. If over half the routers (at least 3) go offline within 2 minutes, you get one message. Recovery is sent only if the problem message was.</p></details>
+<details class="muted"><summary>How alerts are grouped</summary><p class="muted">An offline router pauses its other alerts. If over half the routers (at least 3) go offline within 2 minutes, you get one message. Recovery is sent only if the problem message was.</p></details>
 </div>
 <div class="dfoot sheet-foot"><a class="btn ghost" href="#main" data-close>Cancel</a><button>Save settings</button></div></form></div></dialog>
 <dialog class="modal dlg" id="d-al-mute" aria-labelledby="d-al-mute-t"><div class="mcard">{{template "dlg_head" (dict "ID" "d-al-mute" "T" "Mute a router" "S" "For planned work. Alerts still show; no messages go out.")}}
@@ -58,6 +58,6 @@
 
 <h2 class="ttl-h">History</h2>
 <div class="tw"><table><tr><th>Router</th><th>Alert</th><th>Started (EAT)</th><th>Lasted</th><th>Detail</th><th>Told you</th></tr>
-{{range .Data.History}}<tr><td><b>{{.Building}}</b></td><td>{{.Label}}</td><td>{{.Start}}</td><td>{{.Dur}}</td><td class="nw">{{reg .E.Detail}}</td><td>{{if .E.Notified}}yes{{else}}no{{end}}</td></tr>
+{{range .Data.History}}<tr><td><b>{{.Building}}</b></td><td>{{.Label}}</td><td>{{.Start}}</td><td>{{.Dur}}</td><td class="nw">{{.E.Detail}}</td><td>{{if .E.Notified}}yes{{else}}no{{end}}</td></tr>
 {{else}}<tr><td colspan="6">No resolved alerts yet.</td></tr>{{end}}</table></div>
 {{template "afoot" .}}{{end}}

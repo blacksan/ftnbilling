@@ -1429,4 +1429,6 @@ dialog.dlg pre.code{margin-bottom:var(--sp-4)}
 .cellstack{display:block;min-width:0}
 @media(max-width:640px){table.rs .cellstack{text-align:right}}
 /* the router ONU table fits a desktop: the long DeviceID wraps and the pick list beside Add to the register stays narrow */
-@media(min-width:901px){[data-device-id]{display:inline-block;max-width:200px;white-space:normal;overflow-wrap:anywhere}.tw td code[data-primary-serial]{display:inline-block;max-width:200px;white-space:normal;overflow-wrap:anywhere}.tw td.pnote select{max-width:150px}}
+@media(min-width:901px){[data-device-id]{display:inline-block;max-width:200px;white-space:normal;overflow-wrap:anywhere}.tw td code[data-primary-serial]{display:inline-block;max-width:200px;white-space:normal;overflow-wrap:anywhere}.tw td.pnote>form select{max-width:150px}}
+/* the small flag keeps room for its "!" mark */
+.flag.compact{padding:var(--sp-3) var(--sp-4) var(--sp-3) 52px}

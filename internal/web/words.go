@@ -3,11 +3,20 @@ package web
 import (
 	"strings"
 
+	"ispbill/internal/ident"
 	"ispbill/internal/notify"
 	"ispbill/internal/store"
 )
 
 // Plain words for internal codes the admin pages would otherwise print.
+
+// identTitle is the heading of an identity class as the web pages say it; the API keeps the reconciler's own.
+func identTitle(class, title string) string {
+	if class == string(ident.ClassUnknown) {
+		return "Contacted, not in the register"
+	}
+	return title
+}
 
 // identWord says an ONU's identity progress (store.Ident*) in words.
 func identWord(s string) string {
@@ -26,6 +35,22 @@ func identWord(s string) string {
 		return "Confirmed"
 	}
 	return statusLabel(s)
+}
+
+// splitFindings puts what the last read said about SNMP and Telnet in their own rows of the OLT status card; the rest
+// stay warnings.
+func splitFindings(all []string) (snmp, telnet, rest []string) {
+	for _, f := range all {
+		switch {
+		case strings.HasPrefix(f, "SNMP"):
+			snmp = append(snmp, f)
+		case strings.HasPrefix(f, "Telnet"):
+			telnet = append(telnet, f)
+		default:
+			rest = append(rest, f)
+		}
+	}
+	return snmp, telnet, rest
 }
 
 // msgKindName names a message kind.

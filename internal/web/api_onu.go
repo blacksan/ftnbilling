@@ -336,7 +336,7 @@ func (s *Server) apiLinkUnknownONU(w http.ResponseWriter, r *http.Request, c *ap
 		fields["serial"] = "the serial the ONU reported is required"
 	}
 	if strings.TrimSpace(req.EquipmentID) == "" {
-		fields["equipment_id"] = "choose the register item"
+		fields["equipment_id"] = "choose the inventory item"
 	}
 	if len(fields) > 0 {
 		validationErr(w, fields)
@@ -350,7 +350,7 @@ func (s *Server) apiLinkUnknownONU(w http.ResponseWriter, r *http.Request, c *ap
 		s.acsErr(w, err)
 		return
 	}
-	c.audit(s, "unknown ONU "+e.TR069Serial+" linked to register item "+e.ID)
+	c.audit(s, "unknown ONU "+e.TR069Serial+" linked to inventory item "+e.ID)
 	writeJSON(w, http.StatusOK, s.equipDTO(e))
 }
 

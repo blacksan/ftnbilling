@@ -369,7 +369,7 @@ type BarRow struct {
 // BarsH draws horizontal bars with the label on the left and the value text
 // on the right. Rows keep the order given.
 func BarsH(rows []BarRow, color, empty string) template.HTML {
-	const W, rowH, labW, valW = 560, 28, 150, 92
+	const W, rowH, labW, valW = 560, 28, 172, 92
 	if empty == "" {
 		empty = "No data yet"
 	}
@@ -387,8 +387,8 @@ func BarsH(rows []BarRow, color, empty string) template.HTML {
 	for i, r := range rows {
 		y := 8 + i*rowH
 		lab := r.Label
-		if rs := []rune(lab); len(rs) > 24 {
-			lab = string(rs[:23]) + "…"
+		if rs := []rune(lab); len(rs) > 28 {
+			lab = string(rs[:27]) + "…"
 		}
 		txt := fmt.Sprintf(`<text x="%d" y="%d" text-anchor="end" font-size="12.5" class="ci" fill="%s">%s</text>`, labW, y+15, colInk, esc(lab))
 		if r.Href != "" {

@@ -208,13 +208,13 @@
 {{else}}<div class="row u-gap2">{{if $d.CanWrite}}{{if eq $r.Class.Class "onu"}}{{if $r.Class.Creatable}}<button type="button" class="sm" data-open="addcustomer" data-site="{{$r.SiteID}}" data-equipment="{{$r.Class.EquipmentID}}" data-apts="{{range $i, $a := $r.Class.ApartmentIDs}}{{if $i}},{{end}}{{$a}}{{end}}">Add a subscriber with this ONU</button>
 <details class="u-rel"><summary class="btn ghost sm u-inflex">Give to a house</summary><div class="card u-pop">
 {{if $r.Suggested}}<form class="mb-2" method="post" action="/admin/devices/attach"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="site" value="{{$r.SiteID}}"><input type="hidden" name="mac" value="{{$r.MAC}}"><input type="hidden" name="acct" value="{{$r.Suggested.Code}}">
-<p class="bad u-mb2">Possible ONU swap: {{$r.Suggested.Flat}}</p><p class="muted u-mb2">{{reg $r.Suggested.Reason}}</p><button class="sm">Replace the ONU of {{$r.Suggested.Flat}}</button></form>{{end}}
+<p class="bad u-mb2">Possible ONU swap: {{$r.Suggested.Flat}}</p><p class="muted u-mb2">{{$r.Suggested.Reason}}</p><button class="sm">Replace the ONU of {{$r.Suggested.Flat}}</button></form>{{end}}
 <form class="f" method="post" action="/admin/devices/attach"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="site" value="{{$r.SiteID}}"><input type="hidden" name="mac" value="{{$r.MAC}}">
 <input name="acct" list="pk{{$i}}" placeholder="search house number or code" required autocomplete="off" aria-label="House that gets this ONU"><datalist id="pk{{$i}}">{{range $r.Pick}}<option value="{{.Code}}">{{.Flat}}{{if .Stale}} (MAC not seen lately){{end}}</option>{{end}}</datalist><button>Replace its ONU</button></form></div></details>
 {{else}}<button type="button" class="sm" disabled title="This ONU is not in stock">Add a subscriber with this ONU</button>{{end}}
 {{else}}<a class="btn sm" href="/admin/equipment?tab=onu&amp;add_mac={{$r.MAC}}&amp;add_site={{$r.SiteID}}{{with $r.Vendor}}&amp;add_vendor={{.}}{{end}}#add">Add to the register</a>{{end}}{{end}}
 <form class="i" method="post" action="/admin/devices/dismiss"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="site" value="{{$r.SiteID}}"><input type="hidden" name="mac" value="{{$r.MAC}}"><button class="ghost sm">Dismiss</button></form></div>{{end}}</td></tr>{{end}}</tbody></table></div>
-<p class="muted">Add a device to the register before giving it to a house.</p>
+<p class="muted">Add a device to the register before giving it to a house. Dismiss hides a device until it opens the portal again.</p>
 {{else}}{{template "empty" (dict "Title" "Nothing new on the network." "Text" "Every device the routers can see already belongs to a house. New ONTs show up here the moment they connect.")}}{{end}}
 {{template "afoot" .}}{{end}}
 
@@ -301,6 +301,7 @@
 
 {{define "admin_orders"}}{{template "ahead" .}}{{template "m_tabs" .}}{{$d := .}}
 <p class="muted u-measure">Mark an order paid only if you have seen the money. Record payment is better: it keeps the real code.</p>
+<details class="muted"><summary>Expiry and duplicates</summary><p>Pending orders expire after 15 minutes; a late payment still completes them. An order marked paid by hand is recorded as MANUAL-&lt;order&gt;; the later M-Pesa confirmation of that money is listed as an ignored duplicate and is not credited a second time.</p></details>
 {{if .Data.Orders}}<div class="tw tall"><table class="rs"><thead><tr>{{if .Data.ShowSite}}<th>Router</th>{{end}}<th>Time</th><th>Order</th><th>House number</th><th>Payer</th><th>Plan</th><th class="n">KES</th><th>Method</th><th>Status</th><th></th></tr></thead><tbody>
 {{range .Data.Orders}}<tr>{{if $d.Data.ShowSite}}<td data-label="Router">{{index $d.Data.SiteNames .SiteID}}</td>{{end}}<td data-label="Time">{{eat .CreatedAt}}</td><td data-label="Order" class="mono">{{.ID}}</td><td data-label="House number" class="wrap">{{acctWhere (acctOf $d.Data.AcctMap .AccountID)}}</td><td data-label="Payer">{{phone .Phone}}</td><td data-label="Plan" class="wrap">{{(pkgOf $d.Data.PkgMap .PackageID).Name}}</td><td class="n money" data-label="KES">{{num .AmountKES}}</td><td data-label="Method">{{method .Method}}</td><td data-label="Status" class="wrap why"><span class="pill {{.Status}}">{{label .Status}}</span>{{if .Reason}}<br><span class="muted">{{.Reason}}</span>{{end}}{{if .Receipt}}<br><span class="muted mono">{{.Receipt}}</span>{{end}}</td>
 <td>{{if ne .Status "paid"}}<form class="i" method="post" action="/admin/orders/markpaid"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button class="ghost sm">Mark paid</button></form>{{end}}</td></tr>{{end}}</tbody></table></div>
@@ -315,7 +316,7 @@
 {{template "stat" (dict "K" "Subscribers" "V" .Data.PSubs "S" "on a plan now" "Icon" "accounts" "Tone" "info")}}
 </div>
 <nav class="tabs" aria-label="Plan filter">{{range $t := (seq "all|All" "quick|Quick passes" "monthly|Monthly" "disabled|Disabled")}}{{$k := index (split $t "|") 0}}{{$l := index (split $t "|") 1}}<a class="tab" href="/admin/packages?tab={{$k}}"{{if eq $k $d.Data.Tab}} aria-current="page"{{end}}>{{$l}} <span class="n">{{index $d.Data.Cnt $k}}</span></a>{{end}}</nav>
-<p class="muted u-measure76">Houses already on a disabled plan keep it.</p>
+<p class="muted u-measure76">Houses already on a disabled plan keep it. A plan can be deleted only when no house has time left and no unused voucher exists.</p>
 {{/* read first: the catalogue as a table; each plan's form is a dialog opened by its row's edit button, and a new
      plan is the dialog behind the header's New plan (#new) */}}
 <div class="tw"><table class="rs"><thead><tr><th>Name</th><th>Lasts</th><th class="n">Mbps</th><th class="n">Price KES</th><th class="n">Subscribers</th><th>State</th><th></th></tr></thead><tbody>
