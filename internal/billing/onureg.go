@@ -189,6 +189,10 @@ func houseONUIssueLocked(d *store.Data, a store.Account) (HouseONUIssue, bool) {
 	// An ONU the register has at this house under another WAN MAC (a MAC typed on the house after the ONU was
 	// installed, before the register rule): which one is right is the owner's call, nothing is changed for it.
 	if e, ok := ONTOfAccount(d, a.ID); ok {
+		// The house was saved with the MAC the router saw, which is the label's plus one or two: the same ONU.
+		if _, other := d.ONTByMAC(a.MAC); !other && store.IsWANMACOf(e.MAC, a.MAC) {
+			return HouseONUIssue{}, false
+		}
 		return HouseONUIssue{Kind: HouseONUMismatch, Account: a, ONU: e}, true
 	}
 	var at store.Equipment
