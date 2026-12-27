@@ -436,7 +436,17 @@ func (s *Service) autoProvision(ctx context.Context, o *opened) {
 	if err != nil {
 		s.markFound(o.e.ID, append(append([]DesiredONU(nil), ready...), boot...), store.OLTFoundFailed, errText(err))
 		s.markBootTried(o.e.ID, topups)
-		s.backOffTopups(o.e.ID, append(append([]DesiredONU(nil), topups...), housed...))
+		if isRefusal(err) { // a session or save fault says nothing about an ONU
+			var refused []DesiredONU
+			for _, t := range append(append([]DesiredONU(nil), topups...), housed...) {
+				for _, f := range res.Failed {
+					if strings.HasPrefix(f, fmt.Sprintf("PON %d:", t.PON)) && strings.Contains(f, fmt.Sprintf("(ONU %d): ", t.ID)) {
+						refused = append(refused, t)
+					}
+				}
+			}
+			s.backOffTopups(o.e.ID, refused)
+		}
 		return
 	}
 	s.clearTopupFails(o.e.ID, append(append([]DesiredONU(nil), topups...), housed...))

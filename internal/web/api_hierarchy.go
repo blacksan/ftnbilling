@@ -282,6 +282,7 @@ func (s *Server) apiOLTSave(w http.ResponseWriter, r *http.Request, c *apiCtx) {
 		validationErr(w, fields)
 		return
 	}
+	was := s.siteOfEquipment(id)
 	e, err := s.svc.SaveOLT(billing.OLTInput{ID: id, Name: req.Name, Model: req.Model, Serial: req.Serial, MAC: req.MAC, Firmware: req.Firmware, Notes: req.Notes,
 		SiteID: req.SiteID, RouterPort: req.RouterPort, PONPorts: req.PONPorts, PONApartments: req.PONApartments, MgmtIP: req.MgmtIP, MgmtUser: req.MgmtUser,
 		MgmtPass: req.MgmtPass, ClearMgmtPass: req.ClearMgmtPass, Status: req.Status})
@@ -291,6 +292,7 @@ func (s *Server) apiOLTSave(w http.ResponseWriter, r *http.Request, c *apiCtx) {
 	}
 	s.st.View(func(d *store.Data) { e = d.Equipment[e.ID] }) // SaveOLT hides the sealed value; the DTO shows only that one exists
 	c.audit(s, "OLT "+store.OLTLabel(e)+" saved")
+	s.nameOLTPorts(was, e.SiteID)
 	st := http.StatusOK
 	if id == "" {
 		st = http.StatusCreated

@@ -727,6 +727,9 @@ func (s *Service) AdoptView(id string) (AdoptView, bool) {
 		step("Credentials", cs, cd)
 		sec := "todo"
 		secd := "The login and enable password are not replaced yet."
+		if v.OneCable && a.SerialOK == "" { // Secure needs the identity check of an adoption over the management port
+			sec, secd = "off", "The server did not set this login. Change it on the OLT itself, then save it here."
+		}
 		if a.Secured {
 			sec, secd = "ok", "The login and enable password were replaced by generated ones, tested with a new session and saved."
 		}

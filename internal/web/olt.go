@@ -158,6 +158,7 @@ func (s *Server) adminOLTSave(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	was := s.siteOfEquipment(in.ID)
 	e, err := s.svc.SaveOLT(in)
 	if err != nil {
 		// A refused save keeps what was typed (never the password).
@@ -188,7 +189,28 @@ func (s *Server) adminOLTSave(w http.ResponseWriter, r *http.Request) {
 		s.oltForm(w, r, cur, id != "", err.Error())
 		return
 	}
+	s.nameOLTPorts(was, e.SiteID)
 	s.back(w, r, "/admin/olts/view?id="+url.QueryEscape(e.ID), "Saved")
+}
+
+func (s *Server) siteOfEquipment(id string) (site string) {
+	s.st.View(func(d *store.Data) { site = d.Equipment[id].SiteID })
+	return site
+}
+
+// nameOLTPorts has the routers (the one the OLT was on, the one it is on) show the OLT's name on its port right away; the
+// port sweep keeps it so.
+func (s *Server) nameOLTPorts(siteIDs ...string) {
+	if s.mgr == nil {
+		return
+	}
+	done := map[string]bool{"": true}
+	for _, id := range siteIDs {
+		if !done[id] {
+			done[id] = true
+			s.mgr.NameOLTPorts(id)
+		}
+	}
 }
 
 // adminOLTReveal shows the stored login password once, to an owner who typed their own password again. It is never
