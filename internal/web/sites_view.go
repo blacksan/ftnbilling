@@ -196,11 +196,11 @@ func (s *Server) adminSites(w http.ResponseWriter, r *http.Request) {
 	if len(all) > 0 {
 		empty.Clear = eqHref(eqTabRouters)
 	}
-	if p.CanWrite {
+	if p.IsOwner {
 		empty.Add = &heroAct{Label: "Add router", Modal: "addrouter"}
 	}
 	p.Data["Bar"], p.Data["Empty"] = bar, empty
-	p.Data["AutoOpen"] = r.URL.Query().Get("add") == "1" && p.CanWrite
+	p.Data["AutoOpen"] = r.URL.Query().Get("add") == "1" && p.IsOwner
 	var notices []fleetTile
 	if p.CanWrite && p.HasOps {
 		tiles, _ := s.fleetTiles(sc)

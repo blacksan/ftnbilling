@@ -12,8 +12,8 @@
 
 <dialog class="modal dlg" id="{{.ONUID}}" data-swap aria-labelledby="{{.ONUID}}-t"><div class="mcard">{{template "add_head" (dict "ID" .ONUID "T" "Add an ONU" "S" "Starts in stock. Open it later to set its OLT and PON port." "Back" true)}}
 <form method="post" action="/admin/equipment/save" class="f"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="next" value="{{.Next}}"><input type="hidden" name="kind" value="ont">{{template "sitepick" $d}}
-<label class="half">Serial<input name="serial" value="{{$d.Data.AddSerial}}"></label><label class="half">MAC (on the label)<input name="mac" value="{{$d.Data.AddMAC}}" placeholder="AA:BB:CC:DD:EE:FF" class="mono" aria-describedby="{{.ONUID}}-mac"></label>
-<p class="hint u-m0" id="{{.ONUID}}-mac">The MAC printed on the ONU's label.</p>
+<label class="half">Serial<input name="serial" value="{{$d.Data.AddSerial}}"></label><label class="half">MAC<input name="mac" value="{{$d.Data.AddMAC}}" placeholder="AA:BB:CC:DD:EE:FF" class="mono" aria-describedby="{{.ONUID}}-mac"></label>
+<p class="hint u-m0" id="{{.ONUID}}-mac">{{template "mac_hint"}}</p>
 <label>Model<input name="model" value="{{$d.Data.AddModel}}"{{with $d.Data.AddVendor}} placeholder="{{.}} (vendor guess)"{{end}}></label>
 {{if $d.Data.AddMAC}}<p class="hint u-m0">Seen on a router{{with $d.Data.AddVendor}}; vendor guess {{.}}{{end}}. After saving, Add a subscriber with this ONU from its page.</p>{{end}}
 <details class="more"><summary>More details</summary><label>GPON serial, if different<input name="gpon_serial"></label></details>
@@ -23,16 +23,20 @@
 <form method="post" action="/admin/equipment/save" class="f"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="next" value="{{.Next}}">{{template "sitepick" $d}}
 <label class="half">Kind<select name="kind">{{range .Kinds}}<option>{{.}}</option>{{end}}</select></label><label class="half">Serial<input name="serial"></label><label class="half">MAC<input name="mac" placeholder="AA:BB:CC:DD:EE:FF"></label><label class="half">Model<input name="model"></label>{{template "dlg_foot" (dict "B" "Add item")}}</form></div></dialog>{{end}}{{end}}
 
+{{/* mac_hint: which MAC to enter. Only V-SOL ONUs are known to use the label MAC and the two after it (store.IsWANMACOf). */}}
+{{define "mac_hint"}}V-SOL: the MAC on the label. Other makes: the MAC the router sees.{{end}}
+
 {{/* olt_add_fields: the fields of a new OLT, in the dialog and on /admin/olts/new. What the server needs (name, MAC, a
      router while it is deployed) and the login stay in sight; the rest is under More details with its defaults. */}}
 {{define "olt_add_fields"}}{{$E := .E}}
 <label class="field">Name<input name="name" value="{{$E.Name}}" required maxlength="60" placeholder="e.g. Block A OLT"></label>
 <label class="field">MAC address<input name="mac" value="{{$E.MAC}}" required class="mono" placeholder="e.g. 48:21:B8:10:D7:72" autocomplete="off" spellcheck="false"></label>
-<label class="field half">Router<select name="site"><option value="">none (in stock)</option>{{range .Sites}}<option value="{{.ID}}"{{if eq .ID $E.SiteID}} selected{{end}}>{{.Name}}</option>{{end}}</select></label><label class="field half">Router port<input name="router_port" value="{{$E.RouterPort}}" maxlength="30" placeholder="e.g. ether3" autocomplete="off"></label>
+<label class="field half">Router<select name="site" data-olt-site><option value="">none (in stock)</option>{{range .Sites}}<option value="{{.ID}}"{{if eq .ID $E.SiteID}} selected{{end}}>{{.Name}}</option>{{end}}</select></label><label class="field half">Router port<input name="router_port" value="{{$E.RouterPort}}" maxlength="30" placeholder="e.g. ether3" autocomplete="off"></label>
+<noscript><p class="hint u-m0">Set Status under More details to match: installed on a router, in stock without one.</p></noscript>
 <label class="field half">Login name<input name="mgmt_user" value="{{$E.MgmtUser}}" maxlength="60" autocomplete="off"></label><label class="field half">Login password<input name="mgmt_pass" type="password" autocomplete="new-password" placeholder="optional"></label>
 <details class="more"{{if .Open}} open{{end}}><summary>More details</summary>
 <label class="field half">Model<input name="model" value="{{$E.Model}}" maxlength="60" placeholder="e.g. V1600GS-R"></label><label class="field half">Serial<input name="serial" value="{{$E.Serial}}" maxlength="60"></label>
-<label class="field half">Firmware<input name="firmware" value="{{$E.Firmware}}" maxlength="40"></label><label class="field half">Status<select name="status">{{range .Statuses}}<option value="{{.}}"{{if eq . $E.Status}} selected{{end}}>{{eqStat .}}</option>{{end}}</select></label>
+<label class="field half">Firmware<input name="firmware" value="{{$E.Firmware}}" maxlength="40"></label><label class="field half">Status<select name="status" data-olt-status>{{range .Statuses}}<option value="{{.}}"{{if eq . $E.Status}} selected{{end}}>{{eqStat .}}</option>{{end}}</select></label>
 <label class="field half">PON ports<input name="pon_ports" type="number" min="0" max="64" value="{{$E.PONPorts}}"></label><label class="field half">Management IP<input name="mgmt_ip" value="{{$E.MgmtIP}}" placeholder="e.g. 192.168.1.10" class="mono"></label>
 {{if .HasApts}}<fieldset class="panel"><legend>PON ports and the apartments they serve</legend><input type="hidden" name="pon_form" value="1">
 {{range .PONRows}}{{$port := .Port}}<fieldset class="mt-2 u-mb0"><legend>PON {{.Port}}</legend><div class="chk-list">{{range .Apts}}<label><input type="checkbox" name="pon_apt_{{$port}}" value="{{.ID}}"{{if .Serves}} checked{{end}}> {{.Name}}</label>{{end}}</div></fieldset>{{end}}</fieldset>

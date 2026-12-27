@@ -640,10 +640,10 @@
             var v = $("[data-view-account]", form); if (v && j.url) v.href = j.url;
             if (!rt.done) pollAccount(form, j.id);
           } else if (j.command && !j.warning) {
-            /* on to the new router's Setup tab, which shows the paste line and the progress */
-            var go = el("form"); go.method = "post"; go.action = "/admin/routers/join"; go.hidden = true;
-            [["_csrf", body.get("_csrf")], ["id", j.id]].forEach(function (p) { var i = el("input"); i.type = "hidden"; i.name = p[0]; i.value = p[1]; go.appendChild(i); });
-            doc.body.appendChild(go); go.submit();
+            /* on to the new router's Setup tab, which asks for the paste line itself (below). Only the router's id is
+               kept for that one page load: never the line. */
+            try { sessionStorage.setItem("ftn-line", j.id); } catch (err) {}
+            location.assign(j.url);
           } else {
             step(form, "status");
             $("[data-join-cmd]", form).value = j.command || ""; $("[data-join-cmd2]", form).value = j.command_nocheck || "";
@@ -674,6 +674,60 @@
     if (again) again.addEventListener("click", function () { f.reset(); step(f, "form"); aptsFor(f, ""); aptRouters(f); f._devs = null; devsFor(f); });
   });
   $$("form[data-ajax=router]").forEach(function (f) { ajaxForm(f, "router"); });
+
+  /* ---- the paste line (router Setup tab) -------------------------------------------------------------------- */
+  /* Make the line by script and put the answer's dialog and card into this page, so the address stays the Setup tab
+     and a reload never posts again (a new line would cancel the one already copied). The line stays in the page only. */
+  function makeLine(form) {
+    var btn = $("button:not([type=button])", form); if (btn) btn.disabled = true;
+    fetch(form.getAttribute("action"), { method: "POST", credentials: "same-origin", body: new URLSearchParams(new FormData(form)) })
+      .then(function (r) {
+        return r.text().then(function (t) {
+          var page = new DOMParser().parseFromString(t, "text/html"), got = page.getElementById("d-join");
+          if (!got || !got.hasAttribute("data-now")) { location.assign(r.url.indexOf("/join") < 0 ? r.url : location.href); return; }
+          var old = $("#d-join"), dlg = doc.importNode(got, true);
+          $$("noscript", dlg).forEach(function (n) { n.remove(); }); /* parsed without script, it would show */
+          if (old.open) old.close();
+          old.parentNode.replaceChild(dlg, old);
+          var card = $('[aria-labelledby="su-join-h"]'), fresh = page.querySelector('[aria-labelledby="su-join-h"]');
+          if (card && fresh) card.parentNode.replaceChild(doc.importNode(fresh, true), card);
+          openDlg(dlg, $('[data-open="d-join"]'));
+        });
+      })
+      .catch(function () { if (btn) btn.disabled = false; toast("Could not reach the server", true); });
+  }
+  doc.addEventListener("submit", function (e) {
+    var f = e.target;
+    if (e.defaultPrevented || !window.fetch || f.getAttribute("action") !== "/admin/routers/join" || !$("#d-join")) return;
+    e.preventDefault(); makeLine(f);
+  });
+  (function () {
+    var want = null;
+    try { want = sessionStorage.getItem("ftn-line"); sessionStorage.removeItem("ftn-line"); } catch (err) {}
+    var s = $("[data-setup]"), f = $('#d-join form[action="/admin/routers/join"]');
+    if (want && s && f && s.getAttribute("data-setup") === want) makeLine(f);
+  })();
+
+  /* A field the browser refuses inside a closed "More details" (or any disclosure): open it, so the message shows. */
+  doc.addEventListener("invalid", function (e) {
+    var t = e.target, d = t.closest && t.closest("details:not([open])");
+    if (!d) return;
+    for (; d; d = d.parentElement.closest("details:not([open])")) d.open = true;
+    setTimeout(function () {
+      if (t.form && t.form.querySelector("input:invalid,select:invalid,textarea:invalid") !== t) return;
+      t.focus(); t.reportValidity();
+    }, 0);
+  }, true);
+
+  /* Add OLT: in stock without a router, installed with one, until the status is chosen by hand. */
+  $$("select[data-olt-status]").forEach(function (st) {
+    var site = $("[data-olt-site]", st.form);
+    if (!site) return;
+    function auto() { return site.value ? "installed" : "in_stock"; }
+    var hand = st.value !== auto();
+    st.addEventListener("change", function () { hand = true; });
+    site.addEventListener("change", function () { if (!hand) st.value = auto(); });
+  });
 
   /* ---- join progress (Add router, router page) ------------------------------------------------ */
   // The wording of the derived setup state (GET /admin/routers/setup.json). done: the router is ready.
@@ -933,12 +987,13 @@
     // fetched the script, the tunnel is up, the server can log in, the checks are green. The view
     // is drawn on the server too; this keeps it fresh every few seconds until the router is ready.
     var rname = setup.getAttribute("data-name") || "";
-    var views = $$("[data-setup-view]", setup), view = views[0], stateEl = $("[data-setup-state]", setup);
+    var view = $("[data-setup-view]", setup), stateEl = $("[data-setup-state]", setup);
     var MARKS = { failed: "\u00d7" }; // ok: a check drawn in CSS (.steps .dot.ok)
     var STATE_LABEL = { not_started: "Not started", waiting_router: "Waiting for the router", stalled: "Stalled", online: "Online, checks pending", ready: "Ready" };
     var STEP_NAME = { script_fetched: "Paste the line", tunnel_up: "Tunnel up", server_login: "Server logs in", checks_green: "Checks green" };
     var drawSetup = function (j) {
       if (!view || !j || !j.steps) return;
+      var views = $$("[data-setup-view]", setup); /* the paste-line dialog may have been swapped in since */
       views.forEach(function (v) { v.textContent = ""; });
       var na = j.next_action || {}, ready = j.state === "ready";
       var tone = ready ? "ok" : j.last_error ? "bad" : "";

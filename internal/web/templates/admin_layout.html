@@ -68,7 +68,7 @@
 {{define "empty"}}<div class="empty"><svg viewBox="0 0 96 96" aria-hidden="true"><rect x="8" y="30" width="80" height="44" rx="14" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="2"/><circle cx="26" cy="52" r="4" fill="var(--brand)"/><circle cx="40" cy="52" r="4" fill="var(--line-strong)"/><path d="M56 52h24" stroke="var(--line-strong)" stroke-width="4" stroke-linecap="round"/><path d="M30 24c10-10 26-10 36 0" fill="none" stroke="var(--brand)" stroke-width="4" stroke-linecap="round"/><path d="M38 30c6-5 14-5 20 0" fill="none" stroke="var(--brand)" stroke-width="4" stroke-linecap="round" opacity=".55"/></svg><h3>{{.Title}}</h3><p>{{.Text}}</p>{{if .Acts}}<div class="act">{{range .Acts}}{{if .Modal}}<button type="button" class="btn{{if .Ghost}} ghost{{end}}" data-open="{{.Modal}}">{{.Label}}</button>{{else}}<a class="btn{{if .Ghost}} ghost{{end}}" href="{{.Href}}">{{.Label}}</a>{{end}}{{end}}</div>{{end}}</div>{{end}}
 
 {{define "afoot"}}</main></div></div>
-{{if .CanWrite}}{{template "m_addcustomer" .}}{{template "m_addrouter" .}}{{end}}
+{{if .CanWrite}}{{template "m_addcustomer" .}}{{if .IsOwner}}{{template "m_addrouter" .}}{{end}}{{end}}
 <dialog id="cmdk" aria-label="Search"><div class="mcard"><input id="cmdk-q" type="search" placeholder="Search a customer, house number, MAC, router or receipt" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="cmdk-list" aria-label="Search"><ul id="cmdk-list" role="listbox"></ul></div></dialog>
 <div id="toasts" role="status" aria-live="polite"></div>
 </body></html>{{end}}
@@ -76,7 +76,7 @@
 {{define "m_addcustomer"}}<dialog class="modal" id="addcustomer" aria-labelledby="ac-t"><form method="post" action="/admin/accounts/create" class="mcard" data-ajax="customer"><input type="hidden" name="_csrf" value="{{.CSRF}}">
 {{template "add_head" (dict "ID" "ac" "T" "Add customer" "S" "Give a house its ONU and plan.")}}
 <div class="f" data-step="form">
-{{template "onu_choose" (dict "ID" "ac-onu" "Name" "equipment_id" "Label" "ONU from the register" "Stock" .Data.ONUStock "Sel" "" "Hint" "Search by serial or MAC. Its MAC becomes the house MAC.")}}
+{{template "onu_choose" (dict "ID" "ac-onu" "Name" "equipment_id" "Label" "ONU from the register" "Stock" .Data.ONUStock "Sel" "" "Hint" "V-SOL: the MAC on the label. Other makes: the MAC the router sees.")}}
 <div class="two"><label class="field half">Name<input name="tenant" autocomplete="off" placeholder="e.g. Jane Wanjiru"></label><label class="field half">Phone<input name="phone" inputmode="tel" autocomplete="off" placeholder="e.g. 0712 345 678"></label></div>
 <div class="two"><label class="field half">Apartment<select name="apartment_id" required data-apt-select><option value="">Choose an apartment</option>{{range .Data.AptOpts}}<option value="{{.ID}}" data-routers="{{range $i, $r := .Routers}}{{if $i}},{{end}}{{$r}}{{end}}" data-address="{{.Address}}" data-subs="{{.Subscribers}}" data-router-names="{{range $i, $r := .RouterNames}}{{if $i}}, {{end}}{{$r}}{{end}}">{{.Name}}</option>{{end}}</select></label>
 <label class="field half">House number<input name="unit" required autocomplete="off" placeholder="e.g. B4"></label></div>

@@ -1499,14 +1499,14 @@ main#main.termmain>.termui{flex:1;min-height:0}
 .sprog .steps .dot{width:24px;height:24px}
 .sprog .steps b{display:inline;font-weight:600;font-size:var(--fs-13)}
 .sprog .steps li>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--sp-2)}
-.sprog .steps li.done span:not(.dot){display:none}
+.sprog .steps li.done span:not(.dot):not(.sr-only){display:none}
 .sprog .next-action{margin:var(--sp-3) 0 0;padding-block:var(--sp-2)}
 .sprog .next-action.ok{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .sprog .steps{margin:0}
 .sprog .next-action+.steps{margin-top:var(--sp-3)}
 /* the same four steps in the paste-line dialog: the numbered names only, one centred row */
 dialog.dlg .sprog .steps{justify-content:center;gap:var(--sp-2) var(--sp-3);margin-bottom:var(--sp-3)}
-dialog.dlg .sprog .steps li span:not(.dot){display:none}
+dialog.dlg .sprog .steps li span:not(.dot):not(.sr-only){display:none}
 .allchecks{margin:var(--sp-3) 0 0}
 .allchecks>summary{min-height:var(--ctl-sm);display:flex;align-items:center;font-size:var(--fs-13)}
 .allchecks>.checks{margin-top:var(--sp-2)}

@@ -153,7 +153,7 @@ func (s *Server) addEquipment(r *http.Request, p *adminPage, tab string, extra .
 	if !p.CanWrite {
 		return
 	}
-	a := addEq{ONUID: "add", OtherID: "add-other", Next: eqHref(tab), Kinds: otherKinds()}
+	a := addEq{ONUID: "add", OtherID: "add-other", Next: eqHref(tab), Kinds: addKinds()}
 	if tab == eqTabOther {
 		a.ONUID, a.OtherID = "add-onu", "add"
 	}
@@ -181,6 +181,19 @@ func (s *Server) addEquipment(r *http.Request, p *adminPage, tab string, extra .
 	}
 	p.Acts = append([]heroAct{{Label: "Add equipment", Href: "#" + to, Plus: true}}, extra...)
 	p.Data["AddEq"] = &a
+}
+
+// addKinds are the Other kinds in the order the Add form offers them: a router comes last, so it is never the default
+// (a router that bills is added with its own choice).
+func addKinds() (kinds []string) {
+	for _, k := range otherKinds() {
+		if k != store.KindRouter {
+			kinds = append(kinds, k)
+		}
+	}
+	rank := map[string]int{store.KindSwitch: 1, store.KindSplitter: 2, store.KindOther: 3}
+	sort.SliceStable(kinds, func(i, j int) bool { return rank[kinds[i]] < rank[kinds[j]] })
+	return append(kinds, store.KindRouter)
 }
 
 // otherKinds are the register kinds of the Other tab.
@@ -278,7 +291,7 @@ func (s *Server) eqOLTsPage(w http.ResponseWriter, r *http.Request, refused *olt
 		Add: heroAct{Label: "Add OLT", Href: "#add-olt"}})
 	if refused != nil {
 		if a, ok := p.Data["AddEq"].(*addEq); ok {
-			p.Flash, p.FlashBad = "Error: "+refused.Msg, true
+			p.Flash = "" // said once, in the dialog
 			a.OLT, a.OLTOpen = s.oltNewForm(sc, refused.E, refused.Msg), true
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.WriteHeader(http.StatusUnprocessableEntity)

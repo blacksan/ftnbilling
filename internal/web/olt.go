@@ -117,6 +117,14 @@ func (s *Server) oltFormData(e store.Equipment, existing bool) (rows []ponRow, a
 // oltNewForm is what the Add OLT fields (the dialog on the Equipment tabs and /admin/olts/new) show for a new OLT. err
 // is the message of a refused save: More details is open when the field it is about sits inside.
 func (s *Server) oltNewForm(sc scope, e store.Equipment, err string) map[string]any {
+	if err == "" { // a blank form: the only router is chosen; without a router the OLT is in stock
+		if e.SiteID == "" && len(sc.Sites) == 1 {
+			e.SiteID = sc.Sites[0].ID
+		}
+		if e.Status == store.EqInstalled && e.SiteID == "" {
+			e.Status = store.EqInStock
+		}
+	}
 	rows, apts, _, _, _ := s.oltFormData(e, false)
 	return map[string]any{"E": e, "PONRows": rows, "HasApts": len(apts) > 0, "Statuses": billing.OLTStatuses, "Sites": sc.Sites,
 		"Open": reOLTMore.MatchString(err), "Err": err}

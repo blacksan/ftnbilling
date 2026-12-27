@@ -132,6 +132,9 @@ func TestAddOLTRefusedReopensDialog(t *testing.T) {
 	if r.StatusCode != 422 || !strings.Contains(d, "data-now") || !strings.Contains(d, "management address") {
 		t.Fatalf("refused save: %d, dialog %q", r.StatusCode, d)
 	}
+	if n := strings.Count(h, "management address must"); n != 1 {
+		t.Errorf("the error is said %d times", n)
+	}
 	for _, want := range []string{`value="Block B OLT"`, `value="48:21:B8:00:00:09"`, `value="V1600D"`, `value="adm"`, `value="nonsense"`, `<details class="more" open>`} {
 		if !strings.Contains(d, want) {
 			t.Errorf("reopened dialog lacks %q", want)
@@ -153,7 +156,7 @@ func TestAddEquipmentDeepLinks(t *testing.T) {
 	a := eqRig(t)
 	h := a.adminGet(t, "/admin/equipment?tab=onu&add_mac=68:22:9F:00:00:44&add_serial=DEEP1&add_model=F660")
 	d := addDlg(h, "add")
-	for _, want := range []string{`value="68:22:9F:00:00:44"`, `value="DEEP1"`, `value="F660"`, "MAC (on the label)", "The MAC printed on the ONU"} {
+	for _, want := range []string{`value="68:22:9F:00:00:44"`, `value="DEEP1"`, `value="F660"`, ">MAC<input", "V-SOL: the MAC on the label. Other makes: the MAC the router sees."} {
 		if !strings.Contains(d, want) {
 			t.Errorf("prefilled ONU form lacks %q", want)
 		}
@@ -198,5 +201,72 @@ func TestUnusedONUIsNotAnAlarm(t *testing.T) {
 	list := noDialogs(mainOf(a.adminGet(t, "/admin/equipment?tab=onu&q=ZTEGIDLE1")))
 	if !strings.Contains(list, ">Not used yet</span>") || strings.Contains(list, "Authorised, not contacted") {
 		t.Error("an unused ONU in stock should read Not used yet")
+	}
+}
+
+const macHint = "V-SOL: the MAC on the label. Other makes: the MAC the router sees."
+
+func TestMACWordingNamesVSOL(t *testing.T) {
+	a := eqRig(t)
+	h := a.adminGet(t, "/admin/equipment?tab=onu")
+	for name, d := range map[string]string{"add ONU": addDlg(h, "add"), "add customer": addDlg(h, "addcustomer")} {
+		if !strings.Contains(d, macHint) || strings.Contains(d, "MAC (on the label)") {
+			t.Errorf("%s: wrong MAC wording", name)
+		}
+	}
+}
+
+func TestOtherKindDefaultsToSwitch(t *testing.T) {
+	a := eqRig(t)
+	d := addDlg(a.adminGet(t, "/admin/equipment?tab=other"), "add")
+	if !strings.Contains(d, "<select name=\"kind\"><option>switch</option><option>splitter</option><option>other</option><option>router</option></select>") {
+		t.Errorf("kind order: %s", d)
+	}
+}
+
+func TestAddOLTStatusFollowsRouter(t *testing.T) {
+	a := eqRig(t)
+	one := addDlg(a.adminGet(t, "/admin/equipment?tab=olt"), "add-olt")
+	if !strings.Contains(one, `value="`+a.site+`" selected`) || !strings.Contains(one, `value="installed" selected`) {
+		t.Error("the only router should be chosen, and the OLT installed")
+	}
+	a.adminPost(t, "/admin/routers/create", url.Values{"name": {"Second Court"}})
+	two := addDlg(a.adminGet(t, "/admin/equipment?tab=olt"), "add-olt")
+	if !strings.Contains(two, `value="in_stock" selected`) || !strings.Contains(two, "<noscript>") {
+		t.Error("with no router chosen the OLT should default to in stock, with the no-script line")
+	}
+}
+
+func TestOperatorHasNoAddRouter(t *testing.T) {
+	a := eqRig(t)
+	op := signIn(t, a.ts, a.srv, a.st, seedUser(t, a.srv, a.st, "olga", store.RoleOperator, longPW))
+	for _, p := range []string{"/admin", "/admin/routers", "/admin/equipment?tab=routers", "/admin/equipment?tab=routers&state=offline", "/admin/fleet", "/admin/map", "/admin/routers?add=1"} {
+		_, h := getAs(t, a, op, p)
+		if strings.Contains(h, `id="addrouter"`) || strings.Contains(h, `data-open="addrouter"`) || strings.Contains(h, `data-autoopen="addrouter"`) {
+			t.Errorf("%s: an operator is offered Add router", p)
+		}
+	}
+}
+
+func TestPasteLineDialog(t *testing.T) {
+	m, joined, _ := uiRig(t)
+	join := func(site string) string {
+		return addDlg(body(t, m.admin("POST", "/admin/routers/join", url.Values{"id": {site}})), "d-join")
+	}
+	body(t, m.admin("POST", "/admin/routers/create", url.Values{"name": {"Fresh Court"}}))
+	var fresh string
+	m.st.View(func(d *store.Data) {
+		for id, s := range d.Sites {
+			if s.Name == "Fresh Court" {
+				fresh = id
+			}
+		}
+	})
+	d := join(fresh)
+	if !strings.Contains(d, "data-steps-only") || !strings.Contains(d, "<noscript><p class=\"muted\">Reloading this page makes a new line and cancels this one.") {
+		t.Errorf("never-joined router: %s", d)
+	}
+	if strings.Contains(join(joined), "data-steps-only") {
+		t.Error("a joined router shows the first set-up steps")
 	}
 }
