@@ -117,8 +117,29 @@ func (s *Server) adminAccounts(w http.ResponseWriter, r *http.Request) {
 	if tab == "" {
 		tab = "all"
 	}
-	p.Data["Rows"], p.Data["Tab"], p.Data["Cnt"], p.Data["Q"] = rows, tab, cnt, q
-	p.Data["Total"], p.Data["Online"], p.Data["Expiring"], p.Data["Fresh"], p.Data["AtRisk"] = len(all), online, expiring, fresh, atRisk
+	p.Data["Rows"] = rows
+	p.Data["Figs"] = []listFig{
+		{K: "All subscribers", V: len(all), S: fmt.Sprintf("%d active", cnt["active"])},
+		{K: "Online", V: online, Href: "/admin/performance?tab=live"},
+		{K: "Expiring in 7 days", V: expiring, Href: "/admin/accounts?tab=active", Tone: "warn", AlertAt: 1},
+		{K: "New this week", V: fresh},
+		{K: "At risk", V: atRisk, S: "unseen 7 days", Tone: "bad", AlertAt: 1},
+	}
+	const path = "/admin/accounts"
+	bar := listBar{Action: path, Keep: []listParam{{"tab", tab}}, ChipsLabel: "Filter by status", Q: q,
+		Placeholder: "Search name, house, phone, MAC", Label: "Search subscribers", ClearSearch: listHref(path, listParam{"tab", tab})}
+	for _, c := range [][2]string{{"all", "All"}, {"active", "Active"}, {"expired", "Expired"}, {"suspended", "Suspended"}, {"new", "New"}, {"conflict", "MAC conflict"}} {
+		bar.Chips = append(bar.Chips, listChip{Label: c[1], Href: listHref(path, listParam{"tab", c[0]}, listParam{"q", q}), N: cnt[c[0]], HasN: true, On: c[0] == tab})
+	}
+	p.Data["Bar"] = bar
+	empty := listEmpty{None: "No subscribers yet"}
+	if len(all) > 0 && (q != "" || tab != "all") {
+		empty.Clear = path
+	}
+	if p.CanWrite {
+		empty.Add = &heroAct{Label: "Add customer", Modal: "addcustomer"}
+	}
+	p.Data["Empty"] = empty
 	// Deep links: ?onu=<register id> opens Add customer with that ONU chosen. The older ?mac= is mapped to the
 	// register: the in-stock ONU with that WAN MAC is chosen; a MAC the register does not know opens Add ONU with it.
 	formONU := r.URL.Query().Get("onu")

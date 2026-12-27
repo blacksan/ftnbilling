@@ -93,7 +93,7 @@ func TestEquipmentTabsRenderTheirLists(t *testing.T) {
 		t.Error("OLT tab shows foreign items or the password")
 	}
 	onu := mainOf(a.adminGet(t, "/admin/equipment?tab=onu"))
-	for _, want := range []string{"ZTEGTAB1", tONUMAC, "F601", "Block A OLT", "PON 1", "TR-069 last check-in", "Add ONU", "Import a list (CSV)", `name="router"`, `name="olt"`, `name="status"`, `name="q"`, "in stock", "installed"} {
+	for _, want := range []string{"ZTEGTAB1", tONUMAC, "F601", "Block A OLT", "PON 1", "TR-069 last check-in", "Add ONU", "Import a list (CSV)", `name="router"`, `name="olt"`, `/admin/equipment?tab=onu&amp;status=faulty`, `name="q"`, "in stock", "installed"} {
 		if !strings.Contains(onu, want) {
 			t.Errorf("ONU tab lacks %q", want)
 		}
@@ -216,7 +216,7 @@ func TestEquipmentONUFilters(t *testing.T) {
 	if h := a.adminGet(t, "/admin/equipment?tab=onu&q=ztegtab1"); !strings.Contains(h, "ZTEGTAB1") {
 		t.Error("search by serial")
 	}
-	if h := a.adminGet(t, "/admin/equipment?tab=onu&q=nomatch"); strings.Contains(h, "ZTEGTAB1</b>") || !strings.Contains(h, "No ONU matches") {
+	if h := a.adminGet(t, "/admin/equipment?tab=onu&q=nomatch"); strings.Contains(h, "ZTEGTAB1</b>") || !strings.Contains(h, "Nothing matches") {
 		t.Error("search with no match")
 	}
 	if h := a.adminGet(t, "/admin/equipment?tab=onu&olt="+a.oltID(t)); !strings.Contains(h, "ZTEGTAB1</b>") {
@@ -232,5 +232,30 @@ func TestEquipmentONUFilters(t *testing.T) {
 	loc := a.adminPost(t, "/admin/equipment/save", url.Values{"kind": {"ont"}, "serial": {"ZTEGTAB1"}, "next": {"/admin/equipment?tab=onu"}})
 	if !strings.Contains(loc, "/admin/equipment?tab=onu") || !strings.Contains(loc, "Error") {
 		t.Errorf("duplicate serial: %s", loc)
+	}
+}
+
+// The list layout's filter row: a chip keeps the search and the popover's filters, the search form carries the chip,
+// and the empty state says whether a filter is the reason.
+func TestListFilterRowKeepsFilters(t *testing.T) {
+	a := eqRig(t)
+	olt := a.oltID(t)
+	h := a.adminGet(t, "/admin/equipment?tab=onu&status=faulty&q=zteg&olt="+olt)
+	for _, want := range []string{
+		`href="/admin/equipment?tab=onu&amp;status=in_stock&amp;q=zteg&amp;olt=` + olt + `"`, // a chip
+		`<input type="hidden" name="status" value="faulty">`,                                 // the form keeps the chip
+		`href="/admin/equipment?tab=onu&amp;status=faulty&amp;olt=` + olt + `"`,              // clear search
+		`href="/admin/equipment?tab=onu&amp;status=faulty&amp;q=zteg"`,                       // clear the popover's filters
+		`aria-label="Filters, 1 active"`, "Nothing matches",
+	} {
+		if !strings.Contains(h, want) {
+			t.Errorf("ONU list lacks %q", want)
+		}
+	}
+	h = a.adminGet(t, "/admin/accounts?tab=active&q=zzzz")
+	for _, want := range []string{`href="/admin/accounts?tab=expired&amp;q=zzzz"`, `<input type="hidden" name="tab" value="active">`, `href="/admin/accounts?tab=active"`, "No subscribers yet"} { // nothing exists: the filter is not the reason
+		if !strings.Contains(h, want) {
+			t.Errorf("subscribers list lacks %q", want)
+		}
 	}
 }

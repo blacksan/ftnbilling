@@ -16,6 +16,7 @@ import (
 type heroAct struct {
 	Label, Href, Modal string
 	Ghost              bool
+	Plus               bool // an add button that is a link: draw the plus icon (a dialog button that is not Ghost has it already)
 }
 
 type pageMeta struct {

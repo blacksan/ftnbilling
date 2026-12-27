@@ -1,0 +1,19 @@
+{{/* The shared layout of a list page (listview.go). In page order:
+       1. the lead row   the hero of "ahead": p.Lead on the left, p.Acts on the right (an add button is primary, Plus)
+       2. page tabs      "eq_tabs" / "m_tabs", as they are
+       3. list_figs      {{template "list_figs" .Data.Figs}}     []listFig
+       4. list_bar       {{template "list_bar" .Data.Bar}}       listBar
+       5. the table card <div class="tw"> with the table, or {{template "list_empty" .Data.Empty}}  listEmpty */}}
+{{define "plusic"}}<svg class="di" viewBox="0 0 24 24" aria-hidden="true">{{template "picon" "plus"}}</svg>{{end}}
+
+{{define "list_figs"}}<div class="figs">{{range .}}{{if .Href}}<a class="fig{{with .Toned}} t-{{.}}{{end}}" href="{{.Href}}">{{template "list_fig" .}}</a>{{else}}<div class="fig{{with .Toned}} t-{{.}}{{end}}">{{template "list_fig" .}}</div>{{end}}{{end}}</div>{{end}}
+{{define "list_fig"}}<span class="fig-k">{{.K}}</span><span class="fig-l"><b{{if money .V}} class="money"{{end}}>{{.V}}</b>{{if .S}} <small>{{.S}}</small>{{end}}</span>{{end}}
+
+{{define "list_bar"}}<form class="lbar" method="get" action="{{.Action}}" role="search">{{range .Keep}}{{if .Value}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}{{end}}
+{{if .Chips}}<nav class="chips" aria-label="{{.ChipsLabel}}">{{range .Chips}}<a class="chip" href="{{.Href}}"{{if .On}} aria-current="true"{{end}}>{{.Label}}{{if .HasN}} <span class="n">{{.N}}</span>{{end}}</a>{{end}}</nav>{{end}}
+<div class="lbar-end"><div class="lsearch{{if .Q}} filled{{end}}"><button type="submit" class="ls-go" aria-label="Search" title="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg></button><input type="search" name="q" value="{{.Q}}" placeholder="{{.Placeholder}}" aria-label="{{.Label}}" enterkeyhint="search">{{if .Q}}<a class="ls-x" href="{{.ClearSearch}}" aria-label="Clear search" title="Clear search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></a>{{end}}</div>
+{{if .Selects}}{{$n := .Active}}<button type="button" class="fbtn{{if $n}} on{{end}}" popovertarget="list-filters" aria-haspopup="dialog" aria-label="Filters{{if $n}}, {{$n}} active{{end}}" title="Filters"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16l-6.2 7.2v5.8l-3.6-1.9v-3.9z"/></svg>{{if $n}}<i class="fbadge" aria-hidden="true">{{$n}}</i>{{end}}</button>
+<div class="fpop" id="list-filters" popover role="dialog" aria-label="Filters">{{range .Selects}}{{$v := .Value}}<label>{{.Label}}{{if .Date}}<input type="date" name="{{.Name}}" value="{{.Value}}">{{else}}<select name="{{.Name}}"><option value="">All</option>{{range .Options}}<option value="{{.Value}}"{{if eq .Value $v}} selected{{end}}>{{.Label}}</option>{{end}}</select>{{end}}</label>{{end}}
+<div class="fpop-foot">{{if $n}}<a href="{{.ClearSelects}}">Clear filters</a>{{end}}<button type="submit" class="btn sm">Apply</button></div></div>{{end}}</div></form>{{end}}
+
+{{define "list_empty"}}<div class="lempty">{{if .Clear}}<p>Nothing matches. <a href="{{.Clear}}">Clear filters</a></p>{{else}}<p>{{.None}}</p>{{end}}{{with .Add}}{{if .Modal}}<button type="button" class="btn" data-open="{{.Modal}}">{{template "plusic"}}{{.Label}}</button>{{else}}<a class="btn" href="{{.Href}}">{{template "plusic"}}{{.Label}}</a>{{end}}{{end}}</div>{{end}}

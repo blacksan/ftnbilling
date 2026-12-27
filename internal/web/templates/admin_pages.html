@@ -65,18 +65,9 @@
 <p class="muted u-mt3">Retried automatically.</p></section>{{end}}
 {{template "afoot" .}}{{end}}
 
-{{define "admin_accounts"}}{{template "ahead" .}}{{$d := .}}{{$c := .Data.Cnt}}
-<div class="stats">
-{{template "stat" (dict "K" "All subscribers" "V" .Data.Total "S" (printf "%d active" (index $c "active")) "Icon" "accounts" "Feature" true)}}
-{{template "stat" (dict "K" "Online" "V" .Data.Online "S" "connected right now" "Icon" "online" "Href" "/admin/performance?tab=live")}}
-{{template "stat" (dict "K" "Expiring in 7 days" "V" .Data.Expiring "S" "plans about to end" "Icon" "clock" "Tone" "warn" "Href" "/admin/accounts?tab=active")}}
-{{template "stat" (dict "K" "New this week" "V" .Data.Fresh "S" "accounts added" "Icon" "plus" "Tone" "info")}}
-{{template "stat" (dict "K" "At risk" "V" .Data.AtRisk "S" "active, unseen for 7 days" "Icon" "risk" "Tone" (cond (gt .Data.AtRisk 0) "bad" ""))}}
-</div>
-<nav class="tabs" aria-label="Filter subscribers">
-{{range $t := (seq "all|All" "active|Active" "expired|Expired" "suspended|Suspended" "new|New" "conflict|MAC conflict")}}{{$k := index (split $t "|") 0}}{{$l := index (split $t "|") 1}}<a class="tab" href="/admin/accounts?tab={{$k}}{{if $d.Data.Q}}&amp;q={{$d.Data.Q}}{{end}}"{{if eq $k $d.Data.Tab}} aria-current="page"{{end}}>{{$l}} <span class="n">{{index $c $k}}</span></a>{{end}}
-</nav>
-<form class="filter" method="get" action="/admin/accounts" role="search"><input type="hidden" name="tab" value="{{.Data.Tab}}"><input name="q" type="search" value="{{.Data.Q}}" placeholder="Search name, house, phone, MAC" aria-label="Search subscribers"><button class="ghost" type="submit">Search</button></form>
+{{define "admin_accounts"}}{{template "ahead" .}}{{$d := .}}
+{{template "list_figs" .Data.Figs}}
+{{template "list_bar" .Data.Bar}}
 {{if .Data.Rows}}<div class="tw tall"><table class="rs"><thead><tr><th>Customer</th><th>Contact</th><th>Plan</th><th>Expires</th><th>Last seen</th>{{if .Data.ShowSite}}<th>Router</th>{{end}}<th>On router</th><th>Status</th></tr></thead><tbody>
 {{range .Data.Rows}}<tr><td class="who"><b><a href="/admin/accounts/view?code={{.A.Code}}">{{if .A.Tenant}}{{.A.Tenant}}{{else}}{{house .A.Unit}}{{end}}</a></b><span>{{if .Apartment}}{{.Apartment}} &middot; {{end}}{{if house .A.Unit}}{{house .A.Unit}} &middot; {{end}}<code>{{.A.Code}}</code></span></td>
 <td data-label="Contact">{{if .A.Phone}}{{phone .A.Phone}}{{else}}<span class="muted">none</span>{{end}}</td><td data-label="Plan" class="wrap">{{if .Pkg.Name}}{{.Pkg.Name}}{{else}}<span class="muted">no plan</span>{{end}}</td>
@@ -84,8 +75,7 @@
 <td data-label="Last seen">{{if .Online}}<span class="pill online">Online now</span>{{else if .Seen}}{{.Seen}}{{else}}<span class="muted">never</span>{{end}}</td>
 {{if $d.Data.ShowSite}}<td data-label="Router">{{.Router}}</td>{{end}}
 <td data-label="On router"><span class="pill {{.SyncCls}}">{{label .Sync}}</span></td><td data-label="Status"><span class="pill {{.State}}">{{label .State}}</span>{{if .A.MACConflict}} <span class="pill failed">MAC conflict</span>{{end}}</td></tr>{{end}}</tbody></table></div>
-{{else if .Data.Q}}{{template "empty" (dict "Title" "No match" "Text" "Nobody matches that search in this view." "Acts" (acts "Clear search|/admin/accounts"))}}
-{{else}}{{template "empty" (dict "Title" "No subscribers here yet" "Text" "Add the first customer: the ONU from the register, a name, a plan and a router. The server sets up the rest." "Acts" (acts "Add customer|#modal:addcustomer"))}}{{end}}
+{{else}}<div class="tw">{{template "list_empty" .Data.Empty}}</div>{{end}}
 {{if .Data.FormONU}}<span hidden data-autoopen="addcustomer" data-equipment="{{.Data.FormONU}}" data-flat="{{.Data.FormFlat}}" data-site="{{.Data.FormSite}}"></span>{{end}}
 {{template "afoot" .}}{{end}}
 

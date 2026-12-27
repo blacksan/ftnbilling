@@ -225,7 +225,7 @@ func (s *Server) eqONUs(w http.ResponseWriter, r *http.Request) {
 	p := s.eqPage(r, "equipment", eqTabONU)
 	p.H1a, p.H1b, p.Lead = "Your", "ONUs.", "Every ONU you own and the house it is in."
 	if p.CanWrite {
-		p.Acts = []heroAct{{Label: "Add ONU", Href: "#add"}, {Label: "Import a list", Href: "#import", Ghost: true}, {Label: "TR-069 check-ins", Href: "/admin/onus", Ghost: true}}
+		p.Acts = []heroAct{{Label: "Add ONU", Href: "#add", Plus: true}, {Label: "Import a list", Href: "#import", Ghost: true}, {Label: "TR-069 check-ins", Href: "/admin/onus", Ghost: true}}
 	} else {
 		p.Acts = []heroAct{{Label: "TR-069 check-ins", Href: "/admin/onus", Ghost: true}}
 	}
@@ -309,8 +309,8 @@ func (s *Server) eqONUs(w http.ResponseWriter, r *http.Request) {
 		}
 		return rows[i].E.ID < rows[j].E.ID
 	})
-	p.Data["Rows"], p.Data["Counts"], p.Data["Status"], p.Data["Router"], p.Data["OLT"], p.Data["Q"] = rows, counts, status, rtr, olt, q
-	p.Data["Statuses"], p.Data["Routers"], p.Data["OLTs"] = billing.EquipmentStatuses, sc.Sites, s.oltChoices(sc)
+	p.Data["Rows"] = rows
+	s.onuList(&p, sc, counts, status, rtr, olt, q)
 	p.Data["Flash2"] = qv.Get("skipped")
 	if s.acs != nil {
 		var unk []acs.UnknownONU
@@ -335,6 +335,46 @@ func (s *Server) eqONUs(w http.ResponseWriter, r *http.Request) {
 	// Houses whose ONU is not (rightly) in the register: the owner clears them here or on each subscriber page.
 	p.Data["HouseIssues"] = s.svc.HouseONUIssues(sc.Has)
 	s.render(w, "admin_equipment_onus", p)
+}
+
+// onuList is the ONU tab's figures, filter row and empty state. The status is the chips; router and OLT are the
+// filter popover.
+func (s *Server) onuList(p *adminPage, sc scope, counts map[string]int, status, rtr, olt, q string) {
+	const path = "/admin/equipment"
+	href := func(status, rtr, olt, q string) string {
+		return listHref(path, listParam{"tab", eqTabONU}, listParam{"status", status}, listParam{"q", q}, listParam{"router", rtr}, listParam{"olt", olt})
+	}
+	bar := listBar{Action: path, Keep: []listParam{{"tab", eqTabONU}, {"status", status}}, ChipsLabel: "Filter by status", Q: q,
+		Placeholder: "Search serial, MAC, model, house", Label: "Search ONUs", ClearSearch: href(status, rtr, olt, ""),
+		Chips: []listChip{{Label: "All", Href: href("", rtr, olt, q), On: status == ""}}, ClearSelects: href(status, "", "", q)}
+	var figs []listFig
+	for _, st := range billing.EquipmentStatuses {
+		label := statusLabel(st)
+		f := listFig{K: label, V: counts[st]}
+		if st == store.EqFaulty {
+			f.Tone, f.AlertAt = "bad", 1
+		}
+		figs = append(figs, f)
+		// The chips carry no count here: the figures above them are the same numbers.
+		bar.Chips = append(bar.Chips, listChip{Label: label, Href: href(st, rtr, olt, q), On: st == status})
+	}
+	routers := listSelect{Name: "router", Label: "Router", Value: rtr}
+	for _, x := range sc.Sites {
+		routers.Options = append(routers.Options, listOption{x.ID, x.Name})
+	}
+	olts := listSelect{Name: "olt", Label: "OLT", Value: olt}
+	for _, x := range s.oltChoices(sc) {
+		olts.Options = append(olts.Options, listOption{x.ID, store.OLTLabel(x)})
+	}
+	bar.Selects = []listSelect{routers, olts}
+	empty := listEmpty{None: "No ONUs yet"}
+	if s.eqCounts(sc, 0)[eqTabONU] > 0 && (q != "" || status != "" || rtr != "" || olt != "") {
+		empty.Clear = eqHref(eqTabONU)
+	}
+	if p.CanWrite {
+		empty.Add = &heroAct{Label: "Add ONU", Href: "#add"}
+	}
+	p.Data["Figs"], p.Data["Bar"], p.Data["Empty"] = figs, bar, empty
 }
 
 // ---- Other tab ----------------------------------------------------------------------------------

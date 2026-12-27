@@ -66,7 +66,7 @@
   ],
   "equipment onu tab": [
    "status 200",
-   "GET /admin/equipment [] olt:select options=|\u003cid\u003e, q:search, router:select options=|\u003cid\u003e, status:select options=|in_stock|installed|faulty|returned|retired, tab:hidden value=onu",
+   "GET /admin/equipment [] olt:select options=|\u003cid\u003e, q:search, router:select options=|\u003cid\u003e, tab:hidden value=onu",
    "POST /admin/accounts/create [data-ajax=customer] _csrf:hidden, activate:checkbox value=1, apartment_id:select required= options=|\u003cid\u003e, equipment_id:select required= options=|\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, phone:text, site:select options=|\u003cid\u003e, tenant:text, unit:text required=",
    "POST /admin/equipment/import [] _csrf:hidden, lines:textarea, next:hidden value=/admin/equipment?tab=onu",
    "POST /admin/equipment/save [] _csrf:hidden, gpon_serial:text, kind:hidden value=ont, mac:text, model:text, next:hidden value=/admin/equipment?tab=onu, serial:text, site:hidden value=\u003cid\u003e",
@@ -279,7 +279,7 @@
   ],
   "equipment onu tab": [
    "status 200",
-   "GET /admin/equipment [] olt:select options=|\u003cid\u003e, q:search, router:select options=|\u003cid\u003e, status:select options=|in_stock|installed|faulty|returned|retired, tab:hidden value=onu",
+   "GET /admin/equipment [] olt:select options=|\u003cid\u003e, q:search, router:select options=|\u003cid\u003e, tab:hidden value=onu",
    "POST /admin/accounts/create [data-ajax=customer] _csrf:hidden, activate:checkbox value=1, apartment_id:select required= options=|\u003cid\u003e, equipment_id:select required= options=|\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, phone:text, site:select options=|\u003cid\u003e, tenant:text, unit:text required=",
    "POST /admin/equipment/import [] _csrf:hidden, lines:textarea, next:hidden value=/admin/equipment?tab=onu",
    "POST /admin/equipment/save [] _csrf:hidden, gpon_serial:text, kind:hidden value=ont, mac:text, model:text, next:hidden value=/admin/equipment?tab=onu, serial:text, site:hidden value=\u003cid\u003e",
@@ -493,7 +493,7 @@
   ],
   "equipment onu tab": [
    "status 200",
-   "GET /admin/equipment [] olt:select options=|\u003cid\u003e, q:search, router:select options=|\u003cid\u003e, status:select options=|in_stock|installed|faulty|returned|retired, tab:hidden value=onu"
+   "GET /admin/equipment [] olt:select options=|\u003cid\u003e, q:search, router:select options=|\u003cid\u003e, tab:hidden value=onu"
   ],
   "equipment other tab": [
    "status 200",
