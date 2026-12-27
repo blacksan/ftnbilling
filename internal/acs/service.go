@@ -514,7 +514,7 @@ func (s *Service) inventoryView(d *store.Data, o store.ONU, v *ONUView) {
 	}
 	v.InInventory, v.InventoryID, v.InvStatus, v.InvMAC = true, inv.ID, inv.Status, inv.MAC
 	if m, ok := store.CanonMAC(inv.MAC); ok && len(o.MACs) > 0 && !reportsLabel(d, inv, m, o.MACs) {
-		v.Warnings = append(v.Warnings, "The MACs this ONU reports ("+strings.Join(o.MACs, ", ")+") do not belong to the one in the register ("+m+"): neither that MAC nor the next two. Check the label.")
+		v.Warnings = append(v.Warnings, "The MACs this ONU reports ("+strings.Join(o.MACs, ", ")+") are not the one in the register ("+m+"), nor one of the two after it. Check the label.")
 		if inv.AccountID != "" && verifiedReports(o, s.now()) {
 			v.UseMACs = append(v.UseMACs, o.MACs...)
 		}
