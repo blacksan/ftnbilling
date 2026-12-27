@@ -261,9 +261,24 @@ func (s *Server) adminUptime(w http.ResponseWriter, r *http.Request) {
 	}
 	from := now.Add(-time.Duration(days) * 24 * time.Hour)
 	ts, vs := s.ops.Fleet.RTT(cur.ID, metrics.TD, from, now.Add(time.Minute))
-	chart := chart.LineChart(chart.LineOpts{T: ts, XLayout: "2 Jan", Unit: "ms (daily average tunnel round trip)", Height: 220,
+	rttChart := chart.LineChart(chart.LineOpts{T: ts, XLayout: "2 Jan", Unit: "ms (daily average tunnel round trip)", Height: 220,
 		Series: []chart.LineSeries{{Name: "tunnel RTT", Color: chart.ColViol, Vals: vs}}, Empty: "No probe data yet. It fills as the monitor runs."})
-	p.Data["Avail"] = s.availPanel(cur.ID, availPeriodOf(r.URL.Query().Get("up")), url.Values{"tab": {"uptime"}, "site": {cur.ID}, "days": {fmt.Sprint(days)}}, "/admin/performance")
+	// One period control: the chart covers the page's own 30 or 90 days, so it has no period links of its own here.
+	av := &availView{}
+	var at []time.Time
+	var av100 []float64
+	for _, c := range cells {
+		v := c.Pct
+		if v < 0 {
+			v = math.NaN()
+		}
+		at, av100 = append(at, c.Day), append(av100, v)
+	}
+	av.Chart = chart.UptimeChartWide(at, av100, "2 Jan", "router up", "No probe data in this period yet. It fills as the monitor runs.")
+	if overall >= 0 {
+		av.Pct = fmt.Sprintf("%.2f%%", overall)
+	}
+	p.Data["Avail"] = av
 	outs := s.ops.Fleet.Outages(cur.ID, from)
 	type outRow struct {
 		Start, End, Dur, Cause string
@@ -308,7 +323,7 @@ func (s *Server) adminUptime(w http.ResponseWriter, r *http.Request) {
 	if overall >= 0 {
 		pct = fmt.Sprintf("%.2f%%", overall)
 	}
-	p.Data["Cur"], p.Data["Strip"], p.Data["Pct"], p.Data["Chart"] = cur, strip, pct, chart
+	p.Data["Cur"], p.Data["Strip"], p.Data["Pct"], p.Data["Chart"] = cur, strip, pct, rttChart
 	p.Data["Outages"], p.Data["DownTotal"], p.Data["All"] = rows, ago(downTotal), all
 	p.Data["QS"] = "site=" + url.QueryEscape(cur.ID)
 	p.Data["Days30"], p.Data["Days90"] = strconv.Itoa(30), strconv.Itoa(90)

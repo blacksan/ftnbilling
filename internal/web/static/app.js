@@ -428,23 +428,52 @@
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); cOpen(); }
     else if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey) { e.preventDefault(); cOpen(); }
   });
-  /* the header's search box folds to its icon once the page is scrolled: a marker at the top of the page column is watched, and
-     while it is out of view the header carries .is-scrolled (app.css only changes the box's width, so nothing shifts). The
-     icon opens the same palette as the box and Ctrl/Cmd+K, wherever the page is scrolled to. */
-  var topbar = $("header.top"), topMark = $("[data-top-sentinel]");
-  if (topbar && topMark) {
-    if ("IntersectionObserver" in window) {
-      new IntersectionObserver(function (es) {
-        topbar.classList.toggle("is-scrolled", !es[es.length - 1].isIntersecting);
-      }).observe(topMark);
-    } else {
-      var topTick = false;
-      window.addEventListener("scroll", function () {
-        if (topTick) return;
-        topTick = true;
-        requestAnimationFrame(function () { topTick = false; topbar.classList.toggle("is-scrolled", window.scrollY > 60); });
-      }, { passive: true });
-    }
+  /* Scrolled down, the header becomes a small pill: the page name and the search icon (app.css, .is-mini). It collapses and
+     expands at different heights so it cannot flicker, never collapses on a page too short to scroll, and opens up again
+     when the keyboard lands in it. */
+  var topbar = $("header.top");
+  if (topbar) {
+    var topName = $("[data-to-top]", topbar), topSearch = $(".kbtn", topbar), topTick = false, tabbed = false;
+    /* only focus reached with Tab holds the header open: focus handed back when the search closes must not */
+    doc.addEventListener("keydown", function (e) { if (e.key === "Tab") tabbed = true; }, true);
+    doc.addEventListener("pointerdown", function () { tabbed = false; }, true);
+    var topMini = function (on) {
+      if (on === topbar.classList.contains("is-mini")) return;
+      topbar.classList.toggle("is-mini", on);
+      topbar.classList.add("was-mini");
+      if (!topSearch) return;
+      var n = Number(topSearch.getAttribute("data-alerts")) || 0;
+      topSearch.setAttribute("aria-label", on && n ? "Search, " + n + (n === 1 ? " open alert" : " open alerts") : "Search");
+    };
+    var keyboardInTop = function () {
+      var a = doc.activeElement;
+      return tabbed && !!a && topbar.contains(a);
+    };
+    var topUpdate = function () {
+      topTick = false;
+      var y = window.scrollY, room = doc.documentElement.scrollHeight - window.innerHeight;
+      if (y < 4 || room <= 48) topMini(false);
+      else if (y > 12 && !keyboardInTop()) topMini(true);
+    };
+    var topQueue = function () {
+      if (!topTick) { topTick = true; requestAnimationFrame(topUpdate); }
+    };
+    window.addEventListener("scroll", topQueue, { passive: true });
+    window.addEventListener("resize", topQueue);
+    topbar.addEventListener("focusin", function (e) {
+      if (!tabbed || !topbar.classList.contains("is-mini")) return;
+      topMini(false);
+      if (e.target === topName) {
+        var next = $(".crumbs a", topbar) || topSearch;
+        if (next) next.focus();
+      }
+    });
+    topbar.addEventListener("focusout", function () { setTimeout(topQueue, 0); });
+    if (topName) topName.addEventListener("click", function () {
+      var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: 0, behavior: still ? "auto" : "smooth" });
+    });
+    topQueue();
   }
   var kb = $(".kbtn kbd"); if (kb && /Mac|iPhone|iPad/.test(navigator.platform)) kb.textContent = "⌘K";
 
@@ -802,7 +831,10 @@
       li.appendChild(el("span", "st", it.status in MARK ? MARK[it.status] : "?")); li.lastChild.setAttribute("aria-label", it.status);
       if (it.status === "ok") li.lastChild.appendChild(el("span", "sr-only", "done"));
       var body = el("div"); body.appendChild(el("h4", "", it.title));
-      if (it.detail) body.appendChild(el("p", "", it.detail));
+      if (it.id === "walled.dns" && it.status === "warn" && it.detail) {
+        body.appendChild(el("p", "", "Unpaid houses can still look up website names. Act only if one shows heavy DNS traffic."));
+        var more = el("details"); more.appendChild(el("summary", "muted", "Details")); more.appendChild(el("p", "muted", it.detail)); body.appendChild(more);
+      } else if (it.detail) body.appendChild(el("p", "", it.detail));
       var evid = (it.evidence || []).filter(function (x) { return typeof x === "string" && x.trim() !== ""; });
       if (evid.length) {
         var dt = el("details"); dt.appendChild(el("summary", "muted", "What the router said"));

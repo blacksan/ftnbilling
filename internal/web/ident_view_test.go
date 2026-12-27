@@ -32,7 +32,7 @@ func TestEquipmentONUListLeadsWithSerialIdentity(t *testing.T) {
 	a.seedIdentONU(t)
 	page := mainOf(a.adminGet(t, "/admin/equipment?tab=onu"))
 	for _, want := range []string{`data-primary-serial><b>ZTEGTR069001</b>`, "0019C6 / F670L / ZTEGTR069001", "label serial LABELSN01",
-		"physical / stock-take MAC", "AA:BB:CC:00:10:01", `data-ident-class="linked"`, ">Linked<", "state linked", "bound exact"} {
+		"physical / stock-take MAC", "AA:BB:CC:00:10:01", `data-ident-class="linked"`, ">Linked<", `data-ident-state="linked"`, "since ", "matched by the exact serial"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("ONU list lacks %q", want)
 		}
@@ -50,7 +50,7 @@ func TestEquipmentViewShowsDeviceID(t *testing.T) {
 	a := newONUApp(t)
 	a.seedIdentONU(t)
 	page := mainOf(a.adminGet(t, "/admin/equipment/view?id=eqs1"))
-	for _, want := range []string{"0019C6 / F670L / ZTEGTR069001", "Device ID", "Identity", `data-ident-class="linked"`, "state linked", "Label serial", "MAC (physical / stock-take)"} {
+	for _, want := range []string{"0019C6 / F670L / ZTEGTR069001", "Device ID", "Identity", `data-ident-class="linked"`, "matched by the exact serial", "Label serial", "MAC (physical / stock-take)"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("item page lacks %q", want)
 		}
@@ -62,7 +62,7 @@ func TestONUCheckInsShowIdentity(t *testing.T) {
 	a := newONUApp(t)
 	a.seedIdentONU(t)
 	page := mainOf(a.adminGet(t, "/admin/onus"))
-	for _, want := range []string{"ZTEGTR069001", "0019C6 / F670L / ZTEGTR069001", `data-ident-class="linked"`, "state linked", "bound exact"} {
+	for _, want := range []string{"ZTEGTR069001", "0019C6 / F670L / ZTEGTR069001", `data-ident-class="linked"`, `data-ident-state="linked"`, "since ", "matched by the exact serial"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("check-ins page lacks %q", want)
 		}

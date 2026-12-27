@@ -329,3 +329,16 @@ func TestReadFirstSubscriberPage(t *testing.T) {
 		}
 	}
 }
+
+// Settings General shows the support phone as saved on the Support page, not the one the server started with.
+func TestGeneralShowsSavedSupportPhone(t *testing.T) {
+	r := newSetRig(t)
+	code, msg, _ := r.post("/admin/settings/support", url.Values{"_partial": {"1"}, "support.phone": {"0100155155"}})
+	if code != 303 || strings.HasPrefix(msg, "Error") {
+		t.Fatalf("save: %d %q", code, msg)
+	}
+	page := r.get(t, "/admin/settings/general")
+	if !strings.Contains(page, "0100 155 155") || strings.Contains(page, "0700 111 222") {
+		t.Error("General does not show the saved support phone")
+	}
+}

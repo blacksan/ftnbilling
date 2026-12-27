@@ -41,8 +41,11 @@ func (s *Server) adminMessages(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		who := m.To
+		if m.Channel == notify.ChanWhatsApp {
+			who = displayPhone(m.To)
+		}
 		if m.AccountID != "" {
-			who = flat[m.AccountID] + " " + m.To
+			who = flat[m.AccountID] + " " + who
 		}
 		info := m.LastErr
 		if m.Status == notify.StatusQueued && !m.NextTry.IsZero() && m.NextTry.After(s.svc.Now()) {

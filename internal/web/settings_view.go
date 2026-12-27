@@ -145,6 +145,13 @@ func needsSetup(section string, fields []settings.Field) bool {
 	if len(req) == 0 || len(fields) == 0 {
 		return false
 	}
+	if section == settings.SecMpesa { // once anything is saved, the read-first cards show (like WhatsApp after set-up)
+		for _, f := range fields {
+			if f.Source == "database" {
+				return false
+			}
+		}
+	}
 	byKey := fieldMap(fields)
 	for _, k := range req {
 		if f, ok := byKey[k]; ok && fieldSet(f) {
@@ -460,7 +467,7 @@ func (s *Server) settingsCards(p adminPage) []setCard {
 	if live.SupportWhatsApp != "" {
 		wan = displayPhone(live.SupportWhatsApp)
 	}
-	sp.Rows = append(sp.Rows, [2]string{"Phone", orNot(live.SupportPhone, "hidden")}, [2]string{"WhatsApp", wan}, [2]string{"Email", orNot(live.SupportEmail, "hidden")})
+	sp.Rows = append(sp.Rows, [2]string{"Phone", orNot(displayPhone(live.SupportPhone), "hidden")}, [2]string{"WhatsApp", wan}, [2]string{"Email", orNot(live.SupportEmail, "hidden")})
 	cards = append(cards, sp)
 
 	// Equipment

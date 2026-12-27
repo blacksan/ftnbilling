@@ -32,7 +32,7 @@
 {{/* set_ch: a card header. I icon, T title, E the dialog its edit button opens ("" for none) */}}
 {{define "set_ch"}}<header class="ch">{{template "chic" .I}}<h2 id="{{.ID}}-h">{{.T}}</h2>{{if .E}}<a class="ibtn sm" href="#{{.E}}" data-open="{{.E}}" aria-haspopup="dialog" aria-label="Edit {{.T}}" title="Edit">{{template "si" "pencil"}}</a>{{end}}</header>{{end}}
 
-{{define "set_val"}}{{if .Problem}}<span class="bad">could not be read</span>{{else if .Secret}}{{if .Set}}<span class="dots" aria-hidden="true">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</span> set{{else}}<span class="unset">not set</span>{{end}}{{else if eq .Kind "bool"}}{{if eq .Value "true"}}On{{else}}Off{{end}}{{else if eq .Kind "select"}}{{optTitle .Key .Value}}{{else if .Value}}{{if eq .Kind "area"}}{{listText .Value}}{{else}}{{.Value}}{{end}}{{else}}<span class="muted">{{emptyText .Key}}</span>{{end}}{{end}}
+{{define "set_val"}}{{if .Problem}}<span class="bad">could not be read</span>{{else if .Secret}}{{if .Set}}<span class="dots" aria-hidden="true">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</span> set{{else}}<span class="unset">not set</span>{{end}}{{else if eq .Kind "bool"}}{{if eq .Value "true"}}On{{else}}Off{{end}}{{else if eq .Kind "select"}}{{optTitle .Key .Value}}{{else if .Value}}{{if or (eq .Key "support.phone") (eq .Key "support.whatsapp") (eq .Key "wa.admin_numbers")}}{{phones .Value}}{{else if eq .Kind "area"}}{{listText .Value}}{{else}}{{.Value}}{{end}}{{else}}<span class="muted">{{emptyText .Key}}</span>{{end}}{{end}}
 
 {{define "set_rows"}}{{range .}}<div><dt>{{.Label}}</dt><dd>{{template "set_val" .}}</dd></div>{{end}}{{end}}
 
@@ -64,7 +64,7 @@
 
 {{/* set_radios: a select shown as radio cards, each with its plain-language explanation. It posts the same name and
      value as the select did. */}}
-{{define "set_radios"}}{{$f := .}}<fieldset class="rcards"><legend>{{$f.Label}} <span class="src {{$f.Source}}">{{if eq $f.Source "database"}}saved{{else if eq $f.Source "env"}}env file{{else}}default{{end}}</span></legend>
+{{define "set_radios"}}{{$f := .}}<fieldset class="rcards"><legend>{{$f.Label}}{{if eq $f.Source "database"}} <span class="src database">saved</span>{{else if eq $f.Source "env"}} <span class="src env">env file</span>{{end}}</legend>
 {{range radioOpts $f}}<label class="rcard"><input type="radio" name="{{$f.Key}}" value="{{.Value}}"{{if .Checked}} checked{{end}}><span><b>{{.Title}}</b>{{if .Help}}<small>{{.Help}}</small>{{end}}</span></label>{{end}}
 {{if $f.Problem}}<small class="bad">{{$f.Problem}}</small>{{end}}
 {{if eq $f.Source "database"}}<small><button class="lnk" formaction="/admin/settings/revert" name="key" value="{{$f.Key}}" formnovalidate>{{if $f.EnvSet}}Revert to env file value{{else}}Revert to default{{end}}</button></small>{{end}}</fieldset>{{end}}

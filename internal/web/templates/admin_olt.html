@@ -44,7 +44,7 @@
 {{if .Data.Existing}}
 {{/* read first: the OLT's values as cards. Its form saves every field at once (the PON map too), so every card's
      edit button opens the same side panel, which holds that form unchanged. */}}
-<div class="ptl"><div class="ptl-t"><div class="ptl-h"><p class="ptl-n" aria-hidden="true">{{.Detail}}</p><span class="pill {{$E.Status}}">{{label (eqStat $E.Status)}}</span></div>
+<div class="ptl"><div class="ptl-t"><div class="ptl-h"><p class="ptl-n" aria-hidden="true">{{reg .Detail}}</p><span class="pill {{$E.Status}}">{{label (eqStat $E.Status)}}</span></div>
 <p class="ptl-s"><span><a href="/admin/equipment?tab=olt">All OLTs</a> &middot; <a href="/admin/equipment?tab=tree">tree</a></span><span>&middot; {{.Data.ONUCount}} ONU{{if ne .Data.ONUCount 1}}s{{end}} on this OLT</span>{{if $E.SiteID}}<span>&middot; <a href="/admin/routers/view?id={{$E.SiteID}}&amp;tab=equipment">router: {{.Data.RouterName}}</a></span>{{end}}</p></div>
 <div class="abar"><a class="btn" href="/admin/olts/manage?id={{$E.ID}}">OLT management</a>{{if and .Data.HasPass .IsOwner}}{{template "rf_more" "m-olt"}}<div class="rmenu" id="m-olt" popover role="menu" aria-label="More actions for this OLT">
 <a role="menuitem" href="#d-olt-reveal" data-open="d-olt-reveal" aria-haspopup="dialog">Show OLT password</a></div>{{end}}</div></div>
@@ -55,7 +55,7 @@
 <div><dt>Model</dt><dd>{{if $E.Model}}{{$E.Model}}{{else}}<span class="muted">not recorded</span>{{end}}</dd></div>
 <div><dt>Serial</dt><dd>{{if $E.Serial}}<span class="mono">{{$E.Serial}}</span>{{else}}<span class="muted">not recorded</span>{{end}}</dd></div>
 <div><dt>MAC address</dt><dd class="mono">{{$E.MAC}}</dd></div>
-<div><dt>Firmware</dt><dd>{{if $E.Firmware}}{{$E.Firmware}}{{else}}<span class="muted">not recorded</span>{{end}}</dd></div>
+<div><dt>Firmware</dt><dd>{{if $E.Firmware}}{{$E.Firmware}}{{else if .Data.ReadFirmware}}{{.Data.ReadFirmware}} <span class="muted">read from the OLT</span>{{else}}<span class="muted">not recorded</span>{{end}}</dd></div>
 <div><dt>Status</dt><dd><span class="pill {{$E.Status}}">{{label (eqStat $E.Status)}}</span></dd></div></dl></section>
 <section class="panel rc" aria-labelledby="olt-rt-h">{{template "set_ch" (dict "ID" "olt-rt" "I" "sites" "T" "Router" "E" "d-olt-edit")}}
 <dl class="kv"><div><dt>Router</dt><dd>{{if $E.SiteID}}<a href="/admin/routers/view?id={{$E.SiteID}}&amp;tab=equipment">{{.Data.RouterName}}</a>{{else}}<span class="muted">none (in stock)</span>{{end}}</dd></div>
@@ -67,7 +67,7 @@
 <div><dt>Login password</dt><dd>{{if .Data.HasPass}}<span class="dots" aria-hidden="true">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</span> stored{{else}}<span class="unset">not stored</span>{{end}}</dd></div></dl>
 {{if and .Data.HasPass .IsOwner}}<p class="muted rc-note">An owner can show it from More.</p>{{end}}</section>
 <section class="panel rc" aria-labelledby="olt-pon-h">{{template "set_ch" (dict "ID" "olt-pon" "I" "apartments" "T" "PON ports and apartments" "E" "d-olt-edit")}}
-{{if .Data.HasApts}}<dl class="kv">{{range .Data.PONRows}}<div><dt>PON {{.Port}}</dt><dd>{{$n := 0}}{{range .Apts}}{{if .Serves}}{{if $n}}, {{end}}{{.Name}}{{$n = inc $n}}{{end}}{{end}}{{if not $n}}<span class="muted">serves no apartment</span>{{end}}{{if .ONUs}}<br><span class="muted">{{len .ONUs}} ONU{{if ne (len .ONUs) 1}}s{{end}}{{range .ONUs}} &middot; <a href="/admin/equipment/view?id={{.ID}}">{{.Serial}}</a>{{end}}</span>{{end}}</dd></div>{{end}}</dl>
+{{if .Data.HasApts}}<dl class="kv">{{range .Data.PONRows}}{{if .Show}}<div><dt>PON {{.Port}}</dt><dd>{{$n := 0}}{{range .Apts}}{{if .Serves}}{{if $n}}, {{end}}{{.Name}}{{$n = inc $n}}{{end}}{{end}}{{if not $n}}<span class="muted">serves no apartment</span>{{end}}{{if .ONUs}}<br><span class="muted">{{len .ONUs}} ONU{{if ne (len .ONUs) 1}}s{{end}}{{range .ONUs}} &middot; <a href="/admin/equipment/view?id={{.ID}}">{{.Serial}}</a>{{end}}</span>{{end}}</dd></div>{{end}}{{end}}</dl>
 {{else}}<p class="muted rc-note">{{if $E.SiteID}}This router serves no apartment yet, so PON ports cannot be mapped.{{else}}Choose a router and save to map PON ports to its apartments.{{end}}</p>{{end}}</section>
 <section class="panel rc" aria-labelledby="olt-nt-h">{{template "set_ch" (dict "ID" "olt-nt" "I" "messages" "T" "Notes" "E" "d-olt-edit")}}
 {{if $E.Notes}}<p class="rc-note pre">{{$E.Notes}}</p>{{else}}<p class="muted rc-note">No notes.</p>{{end}}</section>
@@ -75,7 +75,7 @@
 {{/* the history spans the page: its own deck, so it keeps the gap under the cards above */}}<div class="deck">
 <section class="panel rc wide" aria-labelledby="olt-hi-h"><header class="ch">{{template "chic" "clock"}}<h2 id="olt-hi-h">History</h2></header>
 <div class="tw u-flat"><table class="rs"><thead><tr><th>When</th><th>What</th><th>Status</th><th>Note</th></tr></thead><tbody>
-{{range .Data.Hist}}<tr><td data-label="When">{{eat .Ev.Time}}</td><td data-label="What">{{.Ev.Kind}}</td><td data-label="Status">{{if and .Ev.FromStatus (ne .Ev.FromStatus .Ev.ToStatus)}}{{eqStat .Ev.FromStatus}} to {{end}}{{eqStat .Ev.ToStatus}}</td><td class="u-wrap" data-label="Note">{{.Ev.Note}}</td></tr>{{else}}<tr><td colspan="4" class="muted">No history yet.</td></tr>{{end}}</tbody></table></div></section>
+{{range .Data.Hist}}<tr><td data-label="When">{{eat .Ev.Time}}</td><td data-label="What">{{.Ev.Kind}}</td><td data-label="Status">{{if and .Ev.FromStatus (ne .Ev.FromStatus .Ev.ToStatus)}}{{eqStat .Ev.FromStatus}} to {{end}}{{eqStat .Ev.ToStatus}}</td><td class="u-wrap" data-label="Note">{{reg .Ev.Note}}</td></tr>{{else}}<tr><td colspan="4" class="muted">No history yet.</td></tr>{{end}}</tbody></table></div></section>
 </div>
 <dialog class="sheet dlg" id="d-olt-edit" aria-labelledby="d-olt-edit-t"><div class="mcard">
 <header class="dh sh-h"><div><h2 id="d-olt-edit-t">Edit the OLT</h2><p>Saved together: identity, router, management login, PON map and notes.</p></div><a class="btn ghost sm" href="#main" data-close>Close</a></header>

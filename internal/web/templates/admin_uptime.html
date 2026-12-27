@@ -25,5 +25,5 @@
 
 {{/* availpanel: one router's availability over time (availability_view.go), on the router page and the Uptime page. */}}
 {{define "availpanel"}}<section class="panel" id="avail" aria-labelledby="h-avail"><div class="avail-h"><div class="panel-h"><h2 id="h-avail">Availability</h2>{{if .Pct}}<span class="muted">{{.Pct}} up in this period</span>{{end}}</div>
-<nav class="seg" aria-label="Availability period">{{range .Periods}}<a href="{{.Href}}"{{if .On}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav></div>
+{{if .Periods}}<nav class="seg" aria-label="Availability period">{{range .Periods}}<a href="{{.Href}}"{{if .On}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>{{end}}</div>
 <p class="muted">Share of the monitor's checks the router answered, in each step of the chart. Gaps are times it was not checked.</p>{{.Chart}}</section>{{end}}

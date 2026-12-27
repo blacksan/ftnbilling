@@ -43,7 +43,7 @@ func TestOverviewBentoViews(t *testing.T) {
 	for _, want := range []string{`aria-label="Overview views"`, `href="/admin?view=money" data-ov-view="money"`, `data-ov-view="today" aria-current="page"`,
 		`class="bc c-rev"`, `class="bc c-thr"`, `class="bc c-houses half"`, `class="bc c-rt half"`, `class="bc c-today"`, `class="bc c-lat half"`,
 		`class="bc c-next half"`, `class="bc c-mix"`, `id="ov-today" data-ov="today" aria-label="Today">`, `id="ov-money" data-ov="money" aria-label="Money" hidden>`,
-		`data-open="addcustomer"`, `data-open="addrouter"`, "See all"} {
+		`data-open="addcustomer"`, `data-open="addrouter"`, "See payments"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("overview lacks %q", want)
 		}

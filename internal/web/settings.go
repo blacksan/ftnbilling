@@ -77,7 +77,7 @@ func (s *Server) adminSettings(w http.ResponseWriter, r *http.Request) {
 	pol := s.svc.Policy()
 	p.Data = map[string]any{
 		"Policy": pol, "Cfg": s.cfg, "Mpesa": live.MpesaEnabled(),
-		"Support":    s.cfg.SupportPhone,
+		"Support":    live.SupportPhone,
 		"WGEndpoint": s.cfg.WGEndpoint, "WGSubnet": s.cfg.WGSubnet, "JoinTTL": s.cfg.JoinTokenTTL.String(),
 		"Stray": s.mgr.Stray(), "Backup": s.backupStatus(), "DBKind": s.st.Kind(), "DBErr": errString(s.st.Healthy()),
 		"HasKey": len(s.cfg.DataKey) > 0,

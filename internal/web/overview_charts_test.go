@@ -49,7 +49,7 @@ func TestOverviewChartGroupsAndAvailabilityPanels(t *testing.T) {
 		}
 	}
 	up := body(t, r.admin("GET", "/admin/performance?tab=uptime&site="+a.ID, nil))
-	if !strings.Contains(up, `id="avail"`) || !strings.Contains(up, `aria-current="page">7 days<`) {
-		t.Error("uptime page lacks the availability chart")
+	if !strings.Contains(up, `id="avail"`) || !strings.Contains(up, ">% up<") || strings.Contains(up, "up=today") {
+		t.Error("uptime page needs the availability chart and only its own period control")
 	}
 }

@@ -55,7 +55,7 @@ func (s *Server) channels() []chanInfo {
 	if mail == "" {
 		mail = "no address set (Settings > Email)"
 	}
-	wa := strings.Join(cfg.WAAdminNumbers, ", ")
+	wa := phoneList(strings.Join(cfg.WAAdminNumbers, ","))
 	if wa == "" {
 		wa = "no number set (Settings > WhatsApp)"
 	}

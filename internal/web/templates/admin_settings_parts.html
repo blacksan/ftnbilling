@@ -1,4 +1,4 @@
-{{define "set_field"}}{{$f := .F}}<label class="fld"><span>{{$f.Label}} <span class="src {{$f.Source}}">{{if eq $f.Source "database"}}saved{{else if eq $f.Source "env"}}env file{{else}}default{{end}}</span></span>
+{{define "set_field"}}{{$f := .F}}<label class="fld"><span>{{$f.Label}}{{if eq $f.Source "database"}} <span class="src database">saved</span>{{else if eq $f.Source "env"}} <span class="src env">env file</span>{{end}}</span>
 {{if eq $f.Kind "bool"}}<input type="hidden" name="_bool" value="{{$f.Key}}"><input type="checkbox" name="{{$f.Key}}" value="1"{{if eq $f.Value "true"}} checked{{end}}>
 {{else if eq $f.Kind "select"}}<select name="{{$f.Key}}">{{range $f.Options}}<option{{if eq . $f.Value}} selected{{end}}>{{.}}</option>{{end}}</select>
 {{else if eq $f.Kind "area"}}<textarea name="{{$f.Key}}" rows="3" placeholder="{{$f.Placeholder}}">{{$f.Value}}</textarea>

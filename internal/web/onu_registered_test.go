@@ -77,7 +77,7 @@ func TestUnknownONUsAreListedWithAnAddToInventoryShortcut(t *testing.T) {
 	})
 	for _, path := range []string{"/admin/routers/view?id=" + a.site + "&tab=onus", "/admin/equipment?tab=onu"} {
 		page := a.adminGet(t, path)
-		if !strings.Contains(page, "Unknown ONUs tried to check in") || !strings.Contains(page, "Add to inventory") || !strings.Contains(page, "add_serial=V26%3Cb%3EX") {
+		if !strings.Contains(page, "Unknown ONUs tried to check in") || !strings.Contains(page, "Add to the register") || !strings.Contains(page, "add_serial=V26%3Cb%3EX") {
 			t.Fatalf("%s: unknown ONU panel missing", path)
 		}
 		if strings.Contains(page, "V26<b>X") {
@@ -100,7 +100,7 @@ func TestUnknownONUSuggestsTheInventoryItemAndTheOwnerLinksIt(t *testing.T) {
 	})
 	for _, path := range []string{"/admin/routers/view?id=" + a.site + "&tab=onus", "/admin/equipment?tab=onu", "/admin/onus"} {
 		page := a.adminGet(t, path)
-		for _, want := range []string{"Looks like", "VSOL00127E0F", "68:22:9F:12:7E:0F in the serial", "management MAC 68:22:9F:12:7E:11 near WAN MAC 68:22:9F:12:7E:10", "Link to this ONU", "would make a duplicate", "Add to inventory"} {
+		for _, want := range []string{"Looks like", "VSOL00127E0F", "68:22:9F:12:7E:0F in the serial", "management MAC 68:22:9F:12:7E:11 near WAN MAC 68:22:9F:12:7E:10", "Link to this ONU", "would make a duplicate", "Add to the register"} {
 			if !strings.Contains(page, want) {
 				t.Fatalf("%s: %q missing", path, want)
 			}
