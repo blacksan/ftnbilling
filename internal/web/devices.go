@@ -188,8 +188,28 @@ func (s *Server) adminDevices(w http.ResponseWriter, r *http.Request) {
 	}
 	regs := s.svc.PendingRegistrations(sc.Has)
 	p.Data["Regs"], p.Data["RegGroups"], p.Data["AssignChoices"] = regs, regGroups(regs), s.assignChoices(sc)
-	p.Data["Rows"], p.Data["Pkgs"], p.Data["OnlineOnly"], p.Data["Count"] = rows, pkgs, onlineOnly, len(rows)
-	p.Data["OnlineN"], p.Data["Today"], p.Data["Suggested"] = onlineN, today, suggested
+	p.Data["Rows"], p.Data["Pkgs"] = rows, pkgs
+	p.Data["Figs"] = []listFig{
+		{K: "Online now", V: onlineN, S: "unknown devices"},
+		{K: "Seen today", V: today},
+		{K: "Suggested swaps", V: suggested, S: "look like a changed ONU", Tone: "warn", AlertAt: 1},
+	}
+	const path = "/admin/devices"
+	// "All" has its number only while every device is listed: the online view does not count the others.
+	p.Data["Bar"] = listBar{Action: path, NoSearch: true, ChipsLabel: "Which devices", Chips: []listChip{
+		{Label: "Online", Href: path + "?online=1", On: onlineOnly},
+		{Label: "All", Href: path, N: len(rows), HasN: !onlineOnly, On: !onlineOnly},
+	}}
+	empty := listEmpty{None: "Nothing new on the network"}
+	if onlineOnly && len(rows) == 0 {
+		for _, u := range s.svc.Unregistered("", false) {
+			if sc.Has(u.SiteID) {
+				empty.Clear = path
+				break
+			}
+		}
+	}
+	p.Data["Empty"] = empty
 	s.render(w, "admin_devices", p)
 }
 

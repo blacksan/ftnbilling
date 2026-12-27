@@ -150,11 +150,7 @@
 {{template "afoot" .}}{{end}}
 
 {{define "admin_devices"}}{{template "ahead" .}}{{$d := .}}
-<div class="stats">
-{{template "stat" (dict "K" "Online now" "V" .Data.OnlineN "S" "unknown devices connected" "Icon" "devices" "Feature" true)}}
-{{template "stat" (dict "K" "Seen today" "V" .Data.Today "S" "new since midnight" "Icon" "clock" "Tone" "info")}}
-{{template "stat" (dict "K" "Suggested swaps" "V" .Data.Suggested "S" "look like a changed ONU" "Icon" "accounts" "Tone" (cond (gt .Data.Suggested 0) "warn" ""))}}
-</div>
+{{template "list_figs" .Data.Figs}}
 {{if .Data.HostErr}}<div class="banner" role="alert">Could not read the router: {{.Data.HostErr}}</div>{{end}}
 {{if .Data.Regs}}<section class="panel" id="registrations"><h2>Waiting for approval <span class="n">{{len .Data.Regs}}</span></h2>
 <p class="muted">Registered on the payment page. Pick their device, then approve; it stays offline until you do. Closest first seen to the request is listed first.</p>
@@ -175,7 +171,7 @@
 {{if $g.GuessMAC}}<p class="muted u-m0">Likely: the only device first seen within 10 minutes of the request. Check before approving.</p>{{end}}
 </form>{{end}}
 <div class="btns mt-2"><button form="rf-{{$g.ID}}">{{if $g.Unassigned}}Assign{{else}}Approve{{end}}</button><form method="post" action="/admin/registrations/reject" data-confirm="Reject this registration? The details are erased."><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="id" value="{{$g.ID}}"><button class="ghost">Reject</button></form></div>{{else}}<span class="muted">Only an owner or operator can decide.</span>{{end}}</td></tr>{{end}}</tbody></table></div></section>{{end}}
-<nav class="tabs" aria-label="Which devices"><a class="tab" href="/admin/devices?online=1"{{if .Data.OnlineOnly}} aria-current="page"{{end}}>Online</a><a class="tab" href="/admin/devices"{{if not .Data.OnlineOnly}} aria-current="page"{{end}}>All <span class="n">{{.Data.Count}}</span></a></nav>
+{{template "list_bar" .Data.Bar}}
 {{if .Data.Rows}}<div class="tw tall"><table class="rs"><thead><tr><th>MAC</th><th>Vendor and host</th><th>IP</th>{{if .Data.ShowSite}}<th>Router</th>{{end}}<th>Source</th><th>Last seen</th><th>Actions</th></tr></thead><tbody>
 {{range $i, $r := .Data.Rows}}<tr>
 <td class="who">{{if $r.Ident.Known}}<b class="mono" title="TR-069 serial the ONU reported to the ACS">{{$r.Ident.Serial}}</b><span class="muted mono">{{$r.Ident.DeviceID}}</span><span class="muted">physical / stock-take: <span class="mono">{{$r.MAC}}</span>{{range $r.OtherMACs}} <span class="mono">{{.}}</span>{{end}}</span>{{else if $r.Ident.Awaiting}}<b class="mono mono">{{if $r.Ident.LabelMAC}}{{$r.Ident.LabelMAC}}{{else}}{{$r.MAC}}{{end}}</b><span class="klass onu" title="Looks like an ONU, but it has not contacted the ACS yet, so its serial is not known">ONU &mdash; awaiting TR-069 (no serial yet)</span>{{if $r.OtherMACs}}<span class="muted">also <span class="mono">{{$r.MAC}}</span>{{range $r.OtherMACs}} <span class="mono">{{.}}</span>{{end}}</span>{{end}}{{else if $r.Ident.Ambiguous}}<b class="mono mono">{{$r.MAC}}</b><span class="klass onu" title="More than one unknown ONU fits this MAC; not guessed">ONU &mdash; several TR-069 candidates: {{range $i, $c := $r.Ident.Candidates}}{{if $i}}, {{end}}{{$c}}{{end}}</span>{{else}}<b class="mono mono">{{$r.MAC}}</b>{{end}}{{if not $r.Online}}<span><span class="pill offline">Offline</span></span>{{end}}</td>
@@ -205,36 +201,19 @@
 {{else}}<a class="btn sm" href="/admin/equipment?tab=onu&amp;add_mac={{$r.MAC}}&amp;add_site={{$r.SiteID}}{{with $r.Vendor}}&amp;add_vendor={{.}}{{end}}#add">Add to the register</a>{{end}}{{end}}
 <form class="i" method="post" action="/admin/devices/dismiss"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="site" value="{{$r.SiteID}}"><input type="hidden" name="mac" value="{{$r.MAC}}"><button class="ghost sm">Dismiss</button></form></div>{{end}}</td></tr>{{end}}</tbody></table></div>
 <p class="muted">Add a device to the register before giving it to a house. Dismiss hides a device until it opens the portal again.</p>
-{{else}}{{template "empty" (dict "Title" "Nothing new on the network." "Text" "Every device the routers can see already belongs to a house. New ONTs show up here the moment they connect.")}}{{end}}
+{{else}}<div class="tw">{{template "list_empty" .Data.Empty}}</div>{{end}}
 {{template "afoot" .}}{{end}}
 
-{{define "admin_payments"}}{{template "ahead" .}}{{template "m_tabs" .}}{{$F := .Data.F}}{{$c := .Data.PCnt}}{{$d := .}}
-<div class="stats">
-{{template "stat" (dict "K" "Today" "V" (kes .Data.PToday) "S" "money received" "Icon" "cash" "Feature" true)}}
-{{template "stat" (dict "K" "Last 7 days" "V" (kes .Data.PWeek) "S" "money received" "Icon" "cash")}}
-{{template "stat" (dict "K" "This month" "V" (kes .Data.PMonth) "S" "money received" "Icon" "cash" "Tone" "info")}}
-{{template "stat" (dict "K" "M-Pesa share" "V" (printf "%d%%" .Data.PShare) "S" "of this month" "Icon" "payments" "Tone" "ok")}}
-{{template "stat" (dict "K" "Unmatched" "V" (index $c "unmatched") "S" "need a house" "Icon" "unmatched" "Tone" (cond (gt (index $c "unmatched") 0) "warn" "") "Href" "/admin/payments?tab=unmatched")}}
-</div>
-<nav class="tabs sub" aria-label="Payment filter">
-<a class="tab" href="/admin/payments"{{if eq .Data.PTab "all"}} aria-current="page"{{end}}>All <span class="n">{{index $c "all"}}</span></a>
-<a class="tab" href="/admin/payments?method=mpesa"{{if eq .Data.PTab "mpesa"}} aria-current="page"{{end}}>M-Pesa <span class="n">{{index $c "mpesa"}}</span></a>
-<a class="tab" href="/admin/payments?method=cash"{{if eq .Data.PTab "cash"}} aria-current="page"{{end}}>Cash <span class="n">{{index $c "cash"}}</span></a>
-<a class="tab" href="/admin/payments?method=voucher"{{if eq .Data.PTab "voucher"}} aria-current="page"{{end}}>Voucher <span class="n">{{index $c "voucher"}}</span></a>
-<a class="tab" href="/admin/payments?status=refunded"{{if eq .Data.PTab "refunded"}} aria-current="page"{{end}}>Refunded <span class="n">{{index $c "refunded"}}</span></a></nav>
+{{define "admin_payments"}}{{template "ahead" .}}{{template "m_tabs" .}}{{$d := .}}
+{{template "list_figs" .Data.Figs}}
+{{template "list_bar" .Data.Bar}}
 {{if or (eq .Data.PTab "voucher") (eq .Data.F.Method "voucher")}}<p class="muted u-measure">Voucher redemptions. The KES shown is the plan's price and is not counted in "Money in" or revenue.</p>{{end}}
-<details class="panel u-pad"><summary>Filter by date, method or text</summary>
-<form method="get" action="/admin/payments" class="mt-3 f">
-<label class="field half">From<input type="date" name="from" value="{{$F.From}}"></label><label class="field half">To<input type="date" name="to" value="{{$F.To}}"></label>
-<label class="field half">Method<select name="method"><option value="">All</option>{{range .Data.Methods}}<option value="{{.}}"{{if eq . $F.Method}} selected{{end}}>{{method .}}</option>{{end}}</select></label>
-<label class="field half">Status<select name="status"><option value="">All</option>{{range seq "applied" "unmatched" "refunded" "ignored"}}<option{{if eq . $F.Status}} selected{{end}}>{{.}}</option>{{end}}</select></label>
-<label class="field">Search<input name="q" value="{{$F.Q}}" placeholder="code, phone, name, house number"></label><div class="btns"><button>Filter</button><a class="btn ghost" href="/admin/payments">Clear</a></div></form></details>
 <p class="muted">Showing {{.Data.Tot.Count}} payment{{if ne .Data.Tot.Count 1}}s{{end}}{{if gt .Data.Total .Data.Limit}}, the first {{.Data.Limit}} (the CSV has all){{end}}. Money received in this view: <b>{{kes .Data.Tot.Revenue}}</b>. Vouchers and free grants are not money.{{range .Data.Tot.MethodSeq}} {{method .}} {{kes (index $.Data.Tot.ByMethod .)}}.{{end}}</p>
 {{if .Data.Rows}}<div class="tw tall"><table class="rs"><thead><tr><th>Subscriber</th><th>Receipt</th><th>Method</th><th>Status</th><th class="n">Amount</th><th>Paid at</th>{{if .Data.ShowSite}}<th>Router</th>{{end}}<th>Note</th></tr></thead><tbody>
 {{range .Data.Rows}}<tr><td class="who">{{if .A.Code}}<b><a href="/admin/accounts/view?code={{.A.Code}}">{{if .A.Tenant}}{{.A.Tenant}}{{else}}{{house .A.Unit}}{{end}}</a></b><span>{{acctWhere .A}}</span><span>{{phone .P.Phone}} {{.P.Name}}</span>{{else}}<b>{{.P.BillRef}}</b><span>{{phone .P.Phone}} {{.P.Name}}</span>{{end}}</td>
 <td data-label="Receipt" class="mono">{{.P.Key}}</td><td data-label="Method">{{method .P.Method}}</td><td data-label="Status"><span class="pill {{.P.Status}}">{{label .P.Status}}</span></td><td class="n money" data-label="Amount">{{num .P.AmountKES}}</td>
 <td data-label="Paid at">{{eats .P.PaidAt}}</td>{{if $d.Data.ShowSite}}<td data-label="Router">{{index $d.Data.SiteNames .P.SiteID}}</td>{{end}}<td data-label="Note" class="nw">{{.P.Note}}</td></tr>{{end}}</tbody></table></div>
-{{else}}{{template "empty" (dict "Title" "No payments here" "Text" "Nothing matches this view yet. When a tenant pays, the receipt lands here." "Acts" (acts "Record a payment|/admin/payments/record"))}}{{end}}
+{{else}}<div class="tw">{{template "list_empty" .Data.Empty}}</div>{{end}}
 {{template "afoot" .}}{{end}}
 
 {{define "admin_record"}}{{template "ahead" .}}
@@ -251,10 +230,7 @@
 {{template "afoot" .}}{{end}}
 
 {{define "admin_unmatched"}}{{template "ahead" .}}{{template "m_tabs" .}}{{$d := .}}
-<div class="stats">
-{{template "stat" (dict "K" "Waiting" "V" (len .Data.Open) "S" "payments to decide" "Icon" "unmatched" "Tone" (cond (gt (len .Data.Open) 0) "warn" "ok") "Feature" true)}}
-{{template "stat" (dict "K" "Decided" "V" (len .Data.Done) "S" "refunded or ignored" "Icon" "check")}}
-</div>
+{{template "list_figs" .Data.Figs}}
 {{if .Data.Open}}<div class="tw"><table class="rs"><thead><tr>{{if .Data.ShowSite}}<th>Router</th>{{end}}<th>Paid</th><th>Receipt</th><th class="n">KES</th><th>Payer</th><th>Typed account</th><th>Why</th><th>Decide</th></tr></thead><tbody>
 {{range .Data.Open}}<tr>{{if $d.Data.ShowSite}}<td data-label="Router">{{index $d.Data.SiteNames .P.SiteID}}</td>{{end}}<td data-label="Paid">{{eat .P.PaidAt}}</td><td data-label="Receipt" class="mono">{{.P.Key}}</td><td class="n money" data-label="KES">{{num .P.AmountKES}}</td><td data-label="Payer">{{phone .P.Phone}} {{.P.Name}}</td><td data-label="Typed">{{.P.BillRef}}</td><td data-label="Why" class="nw">{{.P.Note}}</td>
 <td data-label="Decide"><a class="btn sm" href="#d-um-{{.P.Key}}" data-open="d-um-{{.P.Key}}" aria-haspopup="dialog">Decide</a></td></tr>{{end}}</tbody></table></div>
@@ -266,7 +242,7 @@
 
 <form class="f dlg-alt" method="post" action="/admin/unmatched/resolve"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="key" value="{{.P.Key}}"><label class="field">Or decide it without a house<input name="note" placeholder="note for your records" aria-label="Note"></label><div class="dfoot">
 <button class="ghost" name="status" value="refunded">Mark refunded</button><button class="ghost" name="status" value="ignored">Ignore</button></div></form></div></dialog>{{end}}
-{{else}}{{template "empty" (dict "Title" "Nothing waiting." "Text" "Every payment found its house. Money that cannot be matched lands here for you to decide.")}}{{end}}
+{{else}}<div class="tw">{{template "list_empty" .Data.Empty}}</div>{{end}}
 {{if .Data.Done}}<h3>Decided</h3><div class="tw"><table class="rs"><thead><tr><th>Paid</th><th>Receipt</th><th class="n">KES</th><th>Payer</th><th>Status</th><th>Note</th></tr></thead><tbody>
 {{range .Data.Done}}<tr><td data-label="Paid">{{eat .P.PaidAt}}</td><td data-label="Receipt" class="mono">{{.P.Key}}</td><td class="n money" data-label="KES">{{num .P.AmountKES}}</td><td data-label="Payer">{{phone .P.Phone}} {{.P.Name}}</td><td data-label="Status"><span class="pill {{.P.Status}}">{{label .P.Status}}</span></td><td data-label="Note">{{.P.Note}}</td></tr>{{end}}</tbody></table></div>{{end}}
 {{template "afoot" .}}{{end}}
@@ -295,25 +271,20 @@
 {{if .Data.Orders}}<div class="tw tall"><table class="rs"><thead><tr>{{if .Data.ShowSite}}<th>Router</th>{{end}}<th>Time</th><th>Order</th><th>House number</th><th>Payer</th><th>Plan</th><th class="n">KES</th><th>Method</th><th>Status</th><th></th></tr></thead><tbody>
 {{range .Data.Orders}}<tr>{{if $d.Data.ShowSite}}<td data-label="Router">{{index $d.Data.SiteNames .SiteID}}</td>{{end}}<td data-label="Time">{{eat .CreatedAt}}</td><td data-label="Order" class="mono">{{.ID}}</td><td data-label="House number" class="wrap">{{acctWhere (acctOf $d.Data.AcctMap .AccountID)}}</td><td data-label="Payer">{{phone .Phone}}</td><td data-label="Plan" class="wrap">{{(pkgOf $d.Data.PkgMap .PackageID).Name}}</td><td class="n money" data-label="KES">{{num .AmountKES}}</td><td data-label="Method">{{method .Method}}</td><td data-label="Status" class="wrap why"><span class="pill {{.Status}}">{{label .Status}}</span>{{if .Reason}}<br><span class="muted">{{.Reason}}</span>{{end}}{{if .Receipt}}<br><span class="muted mono">{{.Receipt}}</span>{{end}}</td>
 <td>{{if ne .Status "paid"}}<form class="i" method="post" action="/admin/orders/markpaid"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button class="ghost sm">Mark paid</button></form>{{end}}</td></tr>{{end}}</tbody></table></div>
-{{else}}{{template "empty" (dict "Title" "No orders yet" "Text" "When a tenant starts a checkout on the portal, it shows here with its status.")}}{{end}}
+{{else}}<div class="tw">{{template "list_empty" .Data.Empty}}</div>{{end}}
 {{template "afoot" .}}{{end}}
 
-{{define "admin_packages"}}{{template "ahead" .}}{{$d := .}}{{$n := index .Data.Cnt "all"}}
-<div class="stats">
-{{template "stat" (dict "K" "Plans" "V" $n "S" "in the catalogue" "Icon" "packages" "Feature" true)}}
-{{template "stat" (dict "K" "Active" "V" .Data.PActive "S" "visible on the payment page" "Icon" "check" "Tone" "ok")}}
-{{template "stat" (dict "K" "Disabled" "V" .Data.PDisabled "S" "hidden from tenants" "Icon" "disabled" "Tone" (cond (gt .Data.PDisabled 0) "warn" ""))}}
-{{template "stat" (dict "K" "Subscribers" "V" .Data.PSubs "S" "on a plan now" "Icon" "accounts" "Tone" "info")}}
-</div>
-<nav class="tabs" aria-label="Plan filter">{{range $t := (seq "all|All" "quick|Quick passes" "monthly|Monthly" "disabled|Disabled")}}{{$k := index (split $t "|") 0}}{{$l := index (split $t "|") 1}}<a class="tab" href="/admin/packages?tab={{$k}}"{{if eq $k $d.Data.Tab}} aria-current="page"{{end}}>{{$l}} <span class="n">{{index $d.Data.Cnt $k}}</span></a>{{end}}</nav>
-<p class="muted u-measure76">Houses already on a disabled plan keep it. A plan can be deleted only when no house has time left and no unused voucher exists.</p>
+{{define "admin_packages"}}{{template "ahead" .}}{{$d := .}}
+{{template "list_figs" .Data.Figs}}
+{{template "list_bar" .Data.Bar}}
 {{/* read first: the catalogue as a table; each plan's form is a dialog opened by its row's edit button, and a new
      plan is the dialog behind the header's New plan (#new) */}}
-<div class="tw"><table class="rs"><thead><tr><th>Name</th><th>Lasts</th><th class="n">Mbps</th><th class="n">Price KES</th><th class="n">Subscribers</th><th>State</th><th></th></tr></thead><tbody>
+{{if .Data.Pkgs}}<div class="tw"><table class="rs"><thead><tr><th>Name</th><th>Lasts</th><th class="n">Mbps</th><th class="n">Price KES</th><th class="n">Subscribers</th><th>State</th><th></th></tr></thead><tbody>
 {{range .Data.Pkgs}}<tr><td class="who"><b>{{.Name}}</b><span class="muted">{{.DurationMin}} minutes</span></td><td data-label="Lasts">{{dur .DurationMin}}</td><td class="n" data-label="Mbps">{{.SpeedMbps}}</td><td class="n money" data-label="Price KES">{{num .PriceKES}}</td>
 <td class="n" data-label="Subscribers">{{index $d.Data.PSubMap .ID}}</td><td data-label="State">{{if .Disabled}}<span class="pill paused">Disabled</span>{{else}}<span class="pill active">Active</span>{{end}}</td>
 <td data-label="Edit"><a class="ibtn sm" href="#d-pkg-{{.ID}}" data-open="d-pkg-{{.ID}}" aria-haspopup="dialog" aria-label="Edit {{.Name}}" title="Edit">{{template "si" "pencil"}}</a></td></tr>
-{{else}}<tr><td colspan="7" class="empty-row">{{template "empty" (dict "Title" "No plans here" "Text" "Add a plan with New plan: a name, how long it lasts, its speed and its price.")}}</td></tr>{{end}}</tbody></table></div>
+{{end}}</tbody></table></div>
+<p class="muted u-measure76">Houses already on a disabled plan keep it. A plan can be deleted only when no house has time left and no unused voucher exists.</p>{{else}}<div class="tw">{{template "list_empty" .Data.Empty}}</div>{{end}}
 {{range .Data.Pkgs}}{{$f := printf "f%s" .ID}}<dialog class="modal dlg" id="d-pkg-{{.ID}}" aria-labelledby="d-pkg-{{.ID}}-t"><div class="mcard">{{template "dlg_head" (dict "ID" (printf "d-pkg-%s" .ID) "T" .Name "S" (printf "%d on this plan now." (index $d.Data.PSubMap .ID)))}}
 <form id="{{$f}}" method="post" action="/admin/packages/save" class="f"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="id" value="{{.ID}}">
 <label class="field">Name<input name="name" value="{{.Name}}" aria-label="Name"></label>
@@ -336,7 +307,7 @@
 <label class="field half">How many<input name="count" type="number" min="1" max="500" value="10"></label>{{template "dlg_foot" (dict "B" "Generate and print")}}</form></div></dialog>
 {{if .Data.Vouchers}}<div class="tw tall"><table class="rs"><thead><tr><th>Code</th><th>Router</th><th>Plan</th><th>Batch</th><th>Status</th></tr></thead><tbody>
 {{range .Data.Vouchers}}<tr><td data-label="Code" class="mono"><b>{{if $d.Data.SeeCodes}}{{.Code}}{{else}}{{maskCode .Code}}{{end}}</b></td><td data-label="Router">{{if .SiteID}}{{index $d.Data.SiteNames .SiteID}}{{else}}any{{end}}</td><td data-label="Plan">{{(pkgOf $d.Data.PkgMap .PackageID).Name}}</td><td data-label="Batch">{{if $d.Data.SeeCodes}}<a href="/admin/vouchers/print?batch={{.Batch}}">{{.Batch}}</a>{{else}}{{.Batch}}{{end}}</td><td data-label="Status">{{if .Used}}<span class="pill expired">Used {{eat .UsedAt}}</span>{{else}}<span class="pill active">Unused</span>{{end}}</td></tr>{{end}}</tbody></table></div>
-{{else}}{{template "empty" (dict "Title" "No vouchers yet" "Text" "Make vouchers: pick a plan and a number. The codes print on a sheet you can cut up." "Acts" (acts "Make vouchers|#d-vouchers"))}}{{end}}
+{{else}}<div class="tw">{{template "list_empty" .Data.Empty}}</div>{{end}}
 {{template "afoot" .}}{{end}}
 
 {{define "admin_settings"}}{{template "ahead" .}}{{template "set_banners" .}}

@@ -25,16 +25,20 @@ func (a *app) seedIdentONU(t *testing.T) {
 	}
 }
 
-// The ONU register leads each row with the TR-069 serial and its DeviceID; the MAC is a muted physical / stock-take line,
-// and the identity state, reconciler class and bind provenance are shown.
+// The ONU register leads each row with the TR-069 serial and one muted MAC line (the DeviceID and the other serials are
+// on the ONU's own page), and the identity state, reconciler class and bind provenance are shown.
 func TestEquipmentONUListLeadsWithSerialIdentity(t *testing.T) {
 	a := newONUApp(t)
 	a.seedIdentONU(t)
 	page := mainOf(a.adminGet(t, "/admin/equipment?tab=onu"))
-	for _, want := range []string{`data-primary-serial><b>ZTEGTR069001</b>`, "0019C6 / F670L / ZTEGTR069001", "label serial LABELSN01",
-		"physical / stock-take MAC", "AA:BB:CC:00:10:01", `data-ident-class="linked"`, ">Linked<", `data-ident-state="linked"`, "since ", "matched by the exact serial"} {
+	for _, want := range []string{`data-primary-serial><b>ZTEGTR069001</b>`, `data-physical-mac>MAC <span class="mono">`, "AA:BB:CC:00:10:01", `data-ident-class="linked"`, ">Linked<", `data-ident-state="linked"`, "since ", "matched by the exact serial"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("ONU list lacks %q", want)
+		}
+	}
+	for _, gone := range []string{"0019C6 / F670L / ZTEGTR069001", "LABELSN01", "stock-take"} {
+		if strings.Contains(page, gone) {
+			t.Errorf("ONU list still shows %q", gone)
 		}
 	}
 	if strings.Contains(page, "<th>WAN MAC</th>") {
@@ -50,7 +54,7 @@ func TestEquipmentViewShowsDeviceID(t *testing.T) {
 	a := newONUApp(t)
 	a.seedIdentONU(t)
 	page := mainOf(a.adminGet(t, "/admin/equipment/view?id=eqs1"))
-	for _, want := range []string{"0019C6 / F670L / ZTEGTR069001", "Device ID", "Identity", `data-ident-class="linked"`, "matched by the exact serial", "Label serial", "MAC (physical / stock-take)"} {
+	for _, want := range []string{"0019C6 / F670L / ZTEGTR069001", "Device ID", "Identity", `data-ident-class="linked"`, "matched by the exact serial", "Label serial", "LABELSN01", "GPON serial", "MAC (physical / stock-take)"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("item page lacks %q", want)
 		}

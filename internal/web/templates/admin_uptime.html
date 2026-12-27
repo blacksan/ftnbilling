@@ -3,10 +3,7 @@
 {{$c := .Data.Cur}}{{$days := .Data.Days}}
 <p><span class="seg"><a href="/admin/performance?tab=uptime&amp;{{.Data.QS}}&amp;days=30"{{if eq $days 30}} class="on"{{end}}>30 days</a><a href="/admin/performance?tab=uptime&amp;{{.Data.QS}}&amp;days=90"{{if eq $days 90}} class="on"{{end}}>90 days</a></span>
 &nbsp;<select data-goto aria-label="Router">{{range .Data.Sites}}<option value="/admin/performance?tab=uptime&amp;days={{$days}}&amp;site={{.ID}}"{{if eq .ID $c.ID}} selected{{end}}>{{.Name}}</option>{{end}}</select></p>
-<div class="tiles">
-<div class="tile">Availability, last {{$days}} days<b>{{.Data.Pct}}</b><small>share of checks the router answered</small></div>
-<div class="tile">Outages<b>{{len .Data.Outages}}</b><small>{{.Data.DownTotal}} down in total</small></div>
-</div>
+{{template "list_figs" .Data.Figs}}
 {{with .Data.Avail}}{{template "availpanel" .}}{{end}}
 <h3>Availability by day</h3>
 <div class="card"><div class="ustrip">{{range .Data.Strip}}<i class="{{.Class}}" title="{{.Title}}"></i>{{end}}</div>

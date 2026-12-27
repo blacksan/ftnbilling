@@ -145,7 +145,7 @@ func (s *Server) eqOLTs(w http.ResponseWriter, r *http.Request) {
 	p := s.eqPage(r, "equipment", eqTabOLT)
 	p.H1a, p.H1b, p.Lead = "Your", "OLTs.", "Each OLT, the router port it hangs off, the apartments its PON ports serve and how many ONUs are online."
 	if p.CanWrite {
-		p.Acts = []heroAct{{Label: "Add OLT", Href: "/admin/olts/new"}}
+		p.Acts = []heroAct{{Label: "Add OLT", Href: "/admin/olts/new", Plus: true}}
 	}
 	sc := s.scopeOf(r)
 	qv := r.URL.Query()
@@ -197,8 +197,14 @@ func (s *Server) eqOLTs(w http.ResponseWriter, r *http.Request) {
 		}
 	})
 	sort.Slice(rows, func(i, j int) bool { return strings.ToLower(rows[i].Label) < strings.ToLower(rows[j].Label) })
-	p.Data["Rows"], p.Data["Counts"], p.Data["Status"], p.Data["Router"], p.Data["Q"] = rows, counts, status, rtr, q
-	p.Data["Statuses"], p.Data["Routers"] = billing.OLTStatuses, sc.Sites
+	p.Data["Rows"] = rows
+	routers := listSelect{Name: "router", Label: "Router", Value: rtr}
+	for _, x := range sc.Sites {
+		routers.Options = append(routers.Options, listOption{x.ID, x.Name})
+	}
+	s.eqList(&p, sc, eqListArgs{Tab: eqTabOLT, Statuses: billing.OLTStatuses, Counts: counts, Status: status, Q: q,
+		Select: routers, Placeholder: "Search name, model, MAC", Label: "Search OLTs", None: "No OLTs yet",
+		Add: heroAct{Label: "Add OLT", Href: "/admin/olts/new"}})
 	s.render(w, "admin_equipment_olts", p)
 }
 
@@ -310,7 +316,17 @@ func (s *Server) eqONUs(w http.ResponseWriter, r *http.Request) {
 		return rows[i].E.ID < rows[j].E.ID
 	})
 	p.Data["Rows"] = rows
-	s.onuList(&p, sc, counts, status, rtr, olt, q)
+	routers := listSelect{Name: "router", Label: "Router", Value: rtr}
+	for _, x := range sc.Sites {
+		routers.Options = append(routers.Options, listOption{x.ID, x.Name})
+	}
+	olts := listSelect{Name: "olt", Label: "OLT", Value: olt}
+	for _, x := range s.oltChoices(sc) {
+		olts.Options = append(olts.Options, listOption{x.ID, store.OLTLabel(x)})
+	}
+	s.eqList(&p, sc, eqListArgs{Tab: eqTabONU, Statuses: billing.EquipmentStatuses, Counts: counts, Status: status, Q: q,
+		Select: routers, Select2: &olts, Placeholder: "Search serial, MAC, model, house", Label: "Search ONUs", None: "No ONUs yet",
+		Add: heroAct{Label: "Add ONU", Href: "#add"}})
 	p.Data["Flash2"] = qv.Get("skipped")
 	if s.acs != nil {
 		var unk []acs.UnknownONU
@@ -337,42 +353,61 @@ func (s *Server) eqONUs(w http.ResponseWriter, r *http.Request) {
 	s.render(w, "admin_equipment_onus", p)
 }
 
-// onuList is the ONU tab's figures, filter row and empty state. The status is the chips; router and OLT are the
-// filter popover.
-func (s *Server) onuList(p *adminPage, sc scope, counts map[string]int, status, rtr, olt, q string) {
+// eqListArgs is what differs between the register's lists (ONU, OLT, Other): the status is the chips, the other
+// selects are the filter popover.
+type eqListArgs struct {
+	Tab                string
+	Statuses           []string
+	Counts             map[string]int
+	Status, Q          string
+	Select             listSelect // router (OLT, ONU) or kind (Other)
+	Select2            *listSelect
+	Placeholder, Label string
+	None               string
+	Add                heroAct
+}
+
+// eqList is a register tab's figures, filter row and empty state.
+func (s *Server) eqList(p *adminPage, sc scope, a eqListArgs) {
 	const path = "/admin/equipment"
-	href := func(status, rtr, olt, q string) string {
-		return listHref(path, listParam{"tab", eqTabONU}, listParam{"status", status}, listParam{"q", q}, listParam{"router", rtr}, listParam{"olt", olt})
+	selects := []listSelect{a.Select}
+	if a.Select2 != nil {
+		selects = append(selects, *a.Select2)
 	}
-	bar := listBar{Action: path, Keep: []listParam{{"tab", eqTabONU}, {"status", status}}, ChipsLabel: "Filter by status", Q: q,
-		Placeholder: "Search serial, MAC, model, house", Label: "Search ONUs", ClearSearch: href(status, rtr, olt, ""),
-		Chips: []listChip{{Label: "All", Href: href("", rtr, olt, q), On: status == ""}}, ClearSelects: href(status, "", "", q)}
+	href := func(status, q string, withSelects bool) string {
+		params := []listParam{{"tab", a.Tab}, {"status", status}, {"q", q}}
+		if withSelects {
+			for _, x := range selects {
+				params = append(params, listParam{x.Name, x.Value})
+			}
+		}
+		return listHref(path, params...)
+	}
+	bar := listBar{Action: path, Keep: []listParam{{"tab", a.Tab}, {"status", a.Status}}, ChipsLabel: "Filter by status", Q: a.Q,
+		Placeholder: a.Placeholder, Label: a.Label, ClearSearch: href(a.Status, "", true), Selects: selects, ClearSelects: href(a.Status, a.Q, false),
+		Chips: []listChip{{Label: "All", Href: href("", a.Q, true), On: a.Status == ""}}}
 	var figs []listFig
-	for _, st := range billing.EquipmentStatuses {
-		label := statusLabel(st)
-		f := listFig{K: label, V: counts[st]}
+	for _, st := range a.Statuses {
+		label := statusLabel(strings.ReplaceAll(st, "_", " "))
+		f := listFig{K: label, V: a.Counts[st]}
 		if st == store.EqFaulty {
 			f.Tone, f.AlertAt = "bad", 1
 		}
 		figs = append(figs, f)
 		// The chips carry no count here: the figures above them are the same numbers.
-		bar.Chips = append(bar.Chips, listChip{Label: label, Href: href(st, rtr, olt, q), On: st == status})
+		bar.Chips = append(bar.Chips, listChip{Label: label, Href: href(st, a.Q, true), On: st == a.Status})
 	}
-	routers := listSelect{Name: "router", Label: "Router", Value: rtr}
-	for _, x := range sc.Sites {
-		routers.Options = append(routers.Options, listOption{x.ID, x.Name})
+	empty := listEmpty{None: a.None}
+	filtered := a.Q != "" || a.Status != ""
+	for _, x := range selects {
+		filtered = filtered || x.Value != ""
 	}
-	olts := listSelect{Name: "olt", Label: "OLT", Value: olt}
-	for _, x := range s.oltChoices(sc) {
-		olts.Options = append(olts.Options, listOption{x.ID, store.OLTLabel(x)})
-	}
-	bar.Selects = []listSelect{routers, olts}
-	empty := listEmpty{None: "No ONUs yet"}
-	if s.eqCounts(sc, 0)[eqTabONU] > 0 && (q != "" || status != "" || rtr != "" || olt != "") {
-		empty.Clear = eqHref(eqTabONU)
+	if filtered && s.eqCounts(sc, 0)[a.Tab] > 0 {
+		empty.Clear = eqHref(a.Tab)
 	}
 	if p.CanWrite {
-		empty.Add = &heroAct{Label: "Add ONU", Href: "#add"}
+		add := a.Add
+		empty.Add = &add
 	}
 	p.Data["Figs"], p.Data["Bar"], p.Data["Empty"] = figs, bar, empty
 }
@@ -383,7 +418,7 @@ func (s *Server) eqOther(w http.ResponseWriter, r *http.Request) {
 	p := s.eqPage(r, "equipment", eqTabOther)
 	p.H1a, p.H1b, p.Lead = "Other", "equipment.", "Switches, access points, splitters, UPS and every other item of the register that is not an OLT or an ONU."
 	if p.CanWrite {
-		p.Acts = []heroAct{{Label: "Add item", Href: "#add"}, {Label: "Import a list", Href: "/admin/equipment?tab=onu#import", Ghost: true}}
+		p.Acts = []heroAct{{Label: "Add item", Href: "#add", Plus: true}, {Label: "Import a list", Href: "/admin/equipment?tab=onu#import", Ghost: true}}
 	}
 	sc := s.scopeOf(r)
 	qv := r.URL.Query()
@@ -424,8 +459,14 @@ func (s *Server) eqOther(w http.ResponseWriter, r *http.Request) {
 			kinds = append(kinds, k)
 		}
 	}
-	p.Data["Rows"], p.Data["Counts"], p.Data["Kind"], p.Data["Status"], p.Data["Q"] = rows, counts, kind, status, q
-	p.Data["Kinds"], p.Data["Statuses"] = kinds, billing.EquipmentStatuses
+	p.Data["Rows"], p.Data["Kinds"] = rows, kinds
+	pick := listSelect{Name: "kind", Label: "Kind", Value: kind}
+	for _, k := range kinds {
+		pick.Options = append(pick.Options, listOption{k, k})
+	}
+	s.eqList(&p, sc, eqListArgs{Tab: eqTabOther, Statuses: billing.EquipmentStatuses, Counts: counts, Status: status, Q: q,
+		Select: pick, Placeholder: "Search serial, MAC, model, house", Label: "Search equipment", None: "No other equipment yet",
+		Add: heroAct{Label: "Add item", Href: "#add"}})
 	p.Data["Flash2"] = qv.Get("skipped")
 	s.render(w, "admin_equipment_other", p)
 }

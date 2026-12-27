@@ -69,18 +69,11 @@
 <form method="post" action="/admin/customers/moveout" class="f"><input type="hidden" name="_csrf" value="{{$d.CSRF}}"><input type="hidden" name="account" value="{{.AccountID}}"><input type="hidden" name="next" value="/admin/customers/view?id={{$C.ID}}"><label class="field">Move-out date<input type="date" name="move_out" aria-label="move-out date"></label>{{template "dlg_foot" (dict "B" "Move out")}}</form></div></dialog>{{end}}{{end}}
 {{template "afoot" .}}{{end}}
 
-{{define "eq_filters"}}<form method="get" action="/admin/equipment" class="filter"><input type="hidden" name="tab" value="{{.Tab}}"><label>Find<input type="search" name="q" value="{{.D.Data.Q}}" placeholder="{{.Hint}}"></label>
-{{if .Kinds}}<label>Kind<select name="kind"><option value="">All</option>{{range .Kinds}}<option value="{{.}}"{{if eq . $.D.Data.Kind}} selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}
-<label>Status<select name="status"><option value="">All</option>{{range .D.Data.Statuses}}<option value="{{.}}"{{if eq . $.D.Data.Status}} selected{{end}}>{{eqStat .}}</option>{{end}}</select></label>
-{{if .Routers}}<label>Router<select name="router"><option value="">All</option>{{range .D.Data.Routers}}<option value="{{.ID}}"{{if eq .ID $.D.Data.Router}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>{{end}}
-{{if .OLTs}}<label>OLT<select name="olt"><option value="">All</option>{{range .D.Data.OLTs}}<option value="{{.ID}}"{{if eq .ID $.D.Data.OLT}} selected{{end}}>{{oltLabel .}}</option>{{end}}</select></label>{{end}}
-<button class="ghost">Filter</button>{{if .Active}}<a class="btn ghost" href="/admin/equipment?tab={{.Tab}}">Clear</a>{{end}}</form>
-<div class="tiles">{{range .D.Data.Statuses}}<div class="tile{{if eq . "faulty"}} bad{{end}}">{{label (eqStat .)}}<b>{{index $.D.Data.Counts .}}</b></div>{{end}}</div>{{end}}
-
 {{define "admin_equipment_tree"}}{{template "ahead" .}}{{template "eq_tabs" .}}{{template "equip_tree" .}}{{template "afoot" .}}{{end}}
 
 {{define "admin_equipment_olts"}}{{template "ahead" .}}{{template "eq_tabs" .}}{{$d := .}}
-{{template "eq_filters" (dict "D" . "Tab" "olt" "Hint" "name, model, MAC" "Routers" true "Active" (or .Data.Q .Data.Status .Data.Router))}}
+{{template "list_figs" .Data.Figs}}
+{{template "list_bar" .Data.Bar}}
 {{if .Data.Rows}}<div class="tw"><table class="rs"><thead><tr><th>OLT</th><th>MAC</th><th>Router and port</th><th>PON ports and apartments served</th><th class="n">ONUs online</th><th>Status</th></tr></thead><tbody>
 {{range .Data.Rows}}<tr><td class="who"><a href="/admin/olts/view?id={{.E.ID}}"><b>{{.Label}}</b></a><span class="muted">{{.E.Model}}</span></td>
 <td class="mono" data-label="MAC">{{.E.MAC}}</td>
@@ -88,18 +81,17 @@
 <td data-label="PON ports">{{.E.PONPorts}} port{{if ne .E.PONPorts 1}}s{{end}}{{if .Apartments}} <span class="muted">serving {{range $i, $a := .Apartments}}{{if $i}}, {{end}}{{$a}}{{end}}</span>{{else}} <span class="muted">no apartment recorded</span>{{end}}</td>
 <td class="n" data-label="ONUs">{{.Online}} / {{.ONUs}}{{if .Warnings}} <span class="pill suspended" title="ONUs with a placement warning">{{label .Warnings}}</span>{{end}}</td>
 <td data-label="Status"><span class="pill {{.E.Status}}">{{label (eqStat .E.Status)}}</span></td></tr>{{end}}</tbody></table></div>
-{{else if .CanWrite}}{{template "empty" (dict "Title" "No OLT matches." "Text" "An OLT is the box the ONUs hang off. Add one, give it its router, its router port and the apartments each PON port serves." "Acts" (acts "Add OLT|/admin/olts/new"))}}
-{{else}}{{template "empty" (dict "Title" "No OLT matches." "Text" "An OLT is the box the ONUs hang off.")}}{{end}}
+{{else}}<div class="tw">{{template "list_empty" .Data.Empty}}</div>{{end}}
 {{template "afoot" .}}{{end}}
 
 {{define "admin_equipment_onus"}}{{template "ahead" .}}{{template "eq_tabs" .}}{{$d := .}}
 {{template "list_figs" .Data.Figs}}
-{{with .Data.HouseIssues}}<div class="todo" role="status" data-house-issues="{{len .}}"><p><b>{{len .}} house{{if ne (len .) 1}}s{{end}} whose ONU is not in the register.</b> They keep working. Open each and add its ONU, or install the one with its MAC: {{range $i, $h := .}}{{if lt $i 6}}{{if $i}}, {{end}}<a href="/admin/accounts/view?code={{$h.Account.Code}}">{{house $h.Account.Unit}} ({{$h.Account.Code}})</a>{{end}}{{end}}{{if gt (len .) 6}} and {{len (slice . 6)}} more{{end}}.</p>{{with index . 0}}<a class="btn sm" href="/admin/accounts/view?code={{.Account.Code}}">Open {{house .Account.Unit}}</a>{{end}}</div>{{end}}
+{{with .Data.HouseIssues}}<div class="todo" role="status" data-house-issues="{{len .}}"><p><b>{{len .}} house{{if ne (len .) 1}}s{{end}} whose ONU is not in the register.</b></p><details class="todo-more"><summary>Details</summary><p>They keep working. Open each and add its ONU, or install the one with its MAC: {{range $i, $h := .}}{{if lt $i 6}}{{if $i}}, {{end}}<a href="/admin/accounts/view?code={{$h.Account.Code}}">{{house $h.Account.Unit}} ({{$h.Account.Code}})</a>{{end}}{{end}}{{if gt (len .) 6}} and {{len (slice . 6)}} more{{end}}.</p></details>{{with index . 0}}<a class="btn sm" href="/admin/accounts/view?code={{.Account.Code}}">Open {{house .Account.Unit}}</a>{{end}}</div>{{end}}
 {{template "onu_unknown" (dict "P" . "Unknown" .Data.Unknown)}}
 {{template "list_bar" .Data.Bar}}
-{{if .Data.Rows}}<div class="tw"><table class="rs"><thead><tr><th>Serial (DeviceID)</th><th>Identity</th><th>Model</th><th>OLT and PON</th><th>House and customer</th><th>Status</th><th>TR-069 last check-in</th></tr></thead><tbody>
-{{range .Data.Rows}}<tr><td class="who"><a href="/admin/equipment/view?id={{.E.ID}}" data-primary-serial><b>{{if .Id.Serial}}{{.Id.Serial}}{{else}}(no serial){{end}}</b></a><span class="muted mono" data-device-id title="DeviceID: OUI / ProductClass / Serial">{{.Id.DeviceID}}</span>{{if and .E.Serial (ne .E.Serial .Id.Serial)}}<span class="muted">label serial {{.E.Serial}}</span>{{end}}{{if and .E.GPONSerial (ne .E.GPONSerial .Id.Serial)}}<span class="muted">GPON {{.E.GPONSerial}}</span>{{end}}{{if .E.MAC}}<span class="muted" data-physical-mac>physical / stock-take MAC <span class="mono">{{.E.MAC}}</span></span>{{end}}</td>
-<td data-label="Identity" class="wrap" data-ident>{{if .Id.ReconClass}}<span class="pill {{if eq .Id.ReconClass "linked"}}active{{else}}suspended{{end}}" data-ident-class="{{.Id.ReconClass}}">{{identTitle .Id.ReconClass .Id.ReconTitle}}</span>{{else}}<span class="muted">not checked</span>{{end}}{{if .Id.IdentState}} <span class="muted" data-ident-state="{{.Id.IdentState}}" title="{{identWord .Id.IdentState}}">{{if ne .Id.ReconClass "linked"}}{{identWord .Id.IdentState}}{{end}}</span>{{end}}{{if .Id.BoundBy}} <span class="muted" data-bound-by="{{.Id.BoundBy}}" >{{boundWord .Id.BoundBy}}{{if not .Id.BoundAt.IsZero}}, since {{eats .Id.BoundAt}}{{end}}</span>{{end}}</td>
+{{if .Data.Rows}}<div class="tw"><table class="rs"><thead><tr><th>Serial</th><th>Identity</th><th>Model</th><th>OLT and PON</th><th>House and customer</th><th>Status</th><th>TR-069 last check-in</th></tr></thead><tbody>
+{{range .Data.Rows}}<tr><td class="who"><a href="/admin/equipment/view?id={{.E.ID}}" data-primary-serial><b>{{if .Id.Serial}}{{.Id.Serial}}{{else}}(no serial){{end}}</b></a>{{if .E.MAC}}<span class="muted" data-physical-mac>MAC <span class="mono">{{.E.MAC}}</span></span>{{end}}</td>
+<td data-label="Identity" class="wrap" data-ident>{{if .Id.ReconClass}}<span class="pill {{if eq .Id.ReconClass "linked"}}active{{else}}suspended{{end}}" data-ident-class="{{.Id.ReconClass}}">{{identTitle .Id.ReconClass .Id.ReconTitle}}</span>{{else}}<span class="muted">not checked</span>{{end}}{{if .Id.IdentState}} <span class="muted" data-ident-state="{{.Id.IdentState}}" title="{{identWord .Id.IdentState}}">{{if ne .Id.ReconClass "linked"}}{{identWord .Id.IdentState}}{{end}}</span>{{end}}{{if .Id.BoundBy}}<span class="muted idline" data-bound-by="{{.Id.BoundBy}}" title="{{boundWord .Id.BoundBy}}{{if not .Id.BoundAt.IsZero}}, since {{eats .Id.BoundAt}}{{end}}">{{boundWord .Id.BoundBy}}{{if not .Id.BoundAt.IsZero}}, since {{eats .Id.BoundAt}}{{end}}</span>{{end}}</td>
 <td data-label="Model" class="wrap">{{.E.Model}}</td>
 <td data-label="OLT">{{if .OLTLabel}}<a href="/admin/olts/view?id={{.OLTID}}">{{.OLTLabel}}</a>{{if .E.PONPort}} <span class="muted">PON {{.E.PONPort}}</span>{{end}}{{if .Router}}<span class="muted"> &middot; {{.Router}}</span>{{end}}{{else if eq .E.Status "installed"}}<span class="muted">PON not known yet</span>{{else}}<span class="muted">not placed</span>{{end}}</td>
 <td data-label="House" class="wrap">{{if .Code}}<a href="/admin/accounts/view?code={{.Code}}">{{if .Apartment}}{{.Apartment}} &middot; {{end}}{{house .House}}</a>{{if .Customer}} <span class="muted">{{.Customer}}</span>{{end}}{{else}}<span class="muted">no house</span>{{end}}</td>
@@ -117,11 +109,12 @@
 {{template "afoot" .}}{{end}}
 
 {{define "admin_equipment_other"}}{{template "ahead" .}}{{template "eq_tabs" .}}{{$d := .}}
-{{template "eq_filters" (dict "D" . "Tab" "other" "Hint" "serial, MAC, model" "Kinds" .Data.Kinds "Active" (or .Data.Q .Data.Status .Data.Kind))}}
+{{template "list_figs" .Data.Figs}}
+{{template "list_bar" .Data.Bar}}
 {{if .Data.Rows}}<div class="tw"><table class="rs"><thead><tr>{{if .Data.ShowSite}}<th>Router</th>{{end}}<th>Kind</th><th>Serial</th><th>MAC</th><th>Model</th><th>Status</th><th>Installed at</th></tr></thead><tbody>
 {{range .Data.Rows}}<tr>{{if $d.Data.ShowSite}}<td data-label="Router">{{.Site}}</td>{{end}}<td data-label="Kind">{{kindName .E.Kind}}</td><td class="who"><a href="/admin/equipment/view?id={{.E.ID}}"><b>{{if .E.Serial}}{{.E.Serial}}{{else}}(no serial){{end}}</b></a></td><td class="mono" data-label="MAC">{{.E.MAC}}</td><td data-label="Model">{{.E.Model}}</td><td data-label="Status"><span class="pill {{.E.Status}}">{{label (eqStat .E.Status)}}</span></td>
 <td data-label="Installed at" class="wrap">{{if .A.Code}}<a href="/admin/accounts/view?code={{.A.Code}}">{{acctWhere .A}}</a>{{else if .Site}}{{.Site}}{{end}}</td></tr>{{end}}</tbody></table></div>
-{{else}}{{template "empty" (dict "Title" "No other equipment matches." "Text" "Switches, access points, splitters, UPS units and anything else that is not an OLT or an ONU are kept here.")}}{{end}}
+{{else}}<div class="tw">{{template "list_empty" .Data.Empty}}</div>{{end}}
 {{if .CanWrite}}{{/* adding is a dialog, opened from the header's Add item (#add); lists are imported on the ONU tab */}}
 <dialog class="modal dlg" id="add" aria-labelledby="add-t"><div class="mcard">{{template "dlg_head" (dict "ID" "add" "T" "Add an item" "S" "A router, switch or splitter added to a router is installed there. OLTs and ONUs have their own tabs.")}}
 <form method="post" action="/admin/equipment/save" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="next" value="/admin/equipment?tab=other">{{template "sitepick" .}}

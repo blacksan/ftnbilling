@@ -98,7 +98,7 @@ func TestPaymentsMpesaTabCountShareAndFilter(t *testing.T) {
 	if strings.Contains(html, "CASH000001") {
 		t.Error("the M-Pesa tab lists a cash payment")
 	}
-	if !strings.Contains(html, `?method=mpesa" aria-current="page">M-Pesa <span class="n">3</span>`) {
+	if !strings.Contains(html, `?method=mpesa" aria-current="true">M-Pesa <span class="n">3</span>`) {
 		i := strings.Index(html, `?method=mpesa"`)
 		t.Errorf("M-Pesa tab count should be 3: %s", html[i:i+200])
 	}
@@ -287,4 +287,16 @@ func TestAssignWarnsAboutAPossibleDuplicateOfMarkPaid(t *testing.T) {
 		t.Fatalf("assigned on purpose: +%v", cur.ExpiresAt.Sub(before.ExpiresAt))
 	}
 	_ = ctx
+}
+
+// Export CSV takes the filters of the view, and a chip keeps the search and the dates.
+func TestPaymentsFilterRowAndExport(t *testing.T) {
+	a := newApp(t, false)
+	h := a.adminGet(t, "/admin/payments?method=cash&from=2026-01-01&q=abc")
+	for _, want := range []string{`href="/admin/payments.csv?method=cash&amp;from=2026-01-01&amp;q=abc"`,
+		`href="/admin/payments?from=2026-01-01&amp;method=voucher&amp;q=abc"`, `href="/admin/payments?from=2026-01-01&amp;q=abc"`, `value="2026-01-01"`} {
+		if !strings.Contains(h, want) {
+			t.Errorf("payments page lacks %q", want)
+		}
+	}
 }

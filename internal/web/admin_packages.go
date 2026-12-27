@@ -55,8 +55,26 @@ func (s *Server) adminPackages(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	})
-	p.Data["Pkgs"], p.Data["Tab"], p.Data["Cnt"] = shown, tab, cnt
-	p.Data["PActive"], p.Data["PDisabled"], p.Data["PSubs"], p.Data["PSubMap"] = active, disabled, subTotal, subs
+	p.Data["Pkgs"], p.Data["PSubMap"] = shown, subs
+	p.Data["Figs"] = []listFig{
+		{K: "Plans", V: cnt["all"]},
+		{K: "Active", V: active, S: "on the payment page"},
+		{K: "Disabled", V: disabled, Tone: "warn", AlertAt: 1},
+		{K: "Subscribers", V: subTotal, S: "on a plan now"},
+	}
+	const path = "/admin/packages"
+	bar := listBar{Action: path, NoSearch: true, ChipsLabel: "Plan filter"}
+	for _, c := range [][2]string{{"all", "All"}, {"quick", "Quick passes"}, {"monthly", "Monthly"}, {"disabled", "Disabled"}} {
+		bar.Chips = append(bar.Chips, listChip{Label: c[1], Href: listHref(path, listParam{"tab", c[0]}), N: cnt[c[0]], HasN: true, On: c[0] == tab})
+	}
+	empty := listEmpty{None: "No plans yet"}
+	if cnt["all"] > 0 && tab != "all" {
+		empty.Clear = path
+	}
+	if p.CanWrite {
+		empty.Add = &heroAct{Label: "New plan", Href: "#new"}
+	}
+	p.Data["Bar"], p.Data["Empty"] = bar, empty
 	s.render(w, "admin_packages", p)
 }
 
@@ -90,6 +108,11 @@ func (s *Server) adminVouchers(w http.ResponseWriter, r *http.Request) {
 		p.Data["Pkgs"] = d.PackageList()
 		p.Data["PkgMap"] = d.Packages
 	})
+	empty := listEmpty{None: "No vouchers yet"}
+	if p.CanWrite {
+		empty.Add = &heroAct{Label: "Make vouchers", Href: "#d-vouchers"}
+	}
+	p.Data["Empty"] = empty
 	s.render(w, "admin_vouchers", p)
 }
 

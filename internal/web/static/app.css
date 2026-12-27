@@ -1241,6 +1241,15 @@ dl.kv .pill{vertical-align:1px}
 .todo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-2) var(--sp-4);margin:0 0 var(--gap-card);padding:var(--sp-3) var(--sp-4);border-radius:var(--r-card);background:var(--gold-soft);color:var(--ink)}
 .todo p{margin:0}
 .todo b{color:var(--gold)}
+/* a notice with its long list behind Details: one line until it is opened */
+.todo>.todo-more+.btn{margin-left:auto}
+.todo:has(.todo-more){justify-content:flex-start}
+td.who [data-physical-mac]{white-space:nowrap}
+td.who [data-physical-mac] span{display:inline}
+.todo-more summary{display:inline-flex;align-items:center;min-height:var(--ctl-sm);cursor:pointer;font-weight:600}
+.todo-more[open]{order:1;flex:1 0 100%}
+.todo-more p{margin:var(--sp-1) 0 0}
+.idline{display:block;max-width:26ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-12)}
 .todo .btn{background:var(--surface);color:var(--ink);border-color:transparent}
 
 /* the More menu: a popover placed under its button by app.js (centred on the screen without script) */

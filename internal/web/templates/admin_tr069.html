@@ -21,12 +21,12 @@
 <td class="wrap" data-label="Register item">{{if .InInventory}}<a href="/admin/equipment/view?id={{.InventoryID}}">{{with index $d.Data.ItemName .InventoryID}}{{.}}{{else}}Open the item{{end}}</a>{{if .InvStatus}} <span class="muted">{{label .InvStatus}}</span>{{end}}{{else}}<span class="muted">not in the register</span>{{end}}</td>
 <td class="wrap" data-label="House">{{if .AccountID}}<a href="/admin/accounts/view?code={{.AccountCode}}">{{.Unit}} ({{.AccountCode}})</a>{{else}}<span class="muted">not at a house</span>{{end}}</td></tr>
 {{end}}</tbody></table></div>
-{{else}}<p class="muted">No ONU has contacted the ACS yet.</p>{{end}}</section>
+{{else}}<div class="tw u-flat">{{template "list_empty" (dict "Clear" "" "None" "No ONU has contacted the ACS yet" "Add" nil)}}</div>{{end}}</section>
 <section class="panel" aria-labelledby="t69-unk"><h2 id="t69-unk">Unknown: informed, not in the register</h2>
 <p class="muted">Cleared after a week without a check-in.</p>
 {{if .Data.Unknown}}<div class="tw u-flat"><table class="rs"><thead><tr><th>Serial</th><th>Device</th><th>Router</th><th>First seen</th><th>Last seen</th><th class="n">Times</th></tr></thead><tbody>
 {{range .Data.Unknown}}<tr><td class="who" data-label="Serial"><code>{{.Serial}}</code></td><td class="wrap" data-label="Device">{{.Manufacturer}} {{.Model}}{{if .OUI}} <span class="muted mono">{{.OUI}}</span>{{end}}</td><td class="wrap" data-label="Router">{{.SiteName}}{{if .IP}} <span class="muted">{{.IP}}</span>{{end}}</td><td class="wrap" data-label="First seen">{{eats .FirstSeen}}</td><td class="wrap" data-label="Last seen">{{eats .LastSeen}}</td><td class="n" data-label="Times">{{.Count}}</td></tr>
 {{end}}</tbody></table></div>
-{{else}}<p class="muted">None. Every box that has informed is in the register.</p>{{end}}</section>
+{{else}}<div class="tw u-flat">{{template "list_empty" (dict "Clear" "" "None" "No unknown ONUs: every box that has informed is in the register" "Add" nil)}}</div>{{end}}</section>
 {{end}}
 {{template "afoot" .}}{{end}}

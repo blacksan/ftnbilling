@@ -182,7 +182,7 @@ func TestMergedPagesHaveTheirTabs(t *testing.T) {
 		t.Errorf("the Payments item lacks the unmatched badge: %s", nav)
 	}
 	// The Payments filter row is no second tab strip: one strip of tabs, the filters are sub-tabs.
-	if !strings.Contains(h, `class="tabs sub" aria-label="Payment filter"`) {
+	if !strings.Contains(h, `class="chips" aria-label="Payment filter"`) {
 		t.Error("the ledger's own filters should be the sub-tab row")
 	}
 	// The alerts page is a Settings area with its own address.

@@ -16,7 +16,8 @@ type listFig struct {
 	S       string
 	Href    string
 	Tone    string
-	AlertAt int // with Tone, the colour applies only from this number up (0: always)
+	AlertAt int    // with Tone, the colour applies only from this number up (0: always)
+	Key     string // data-stat, for a figure a script refreshes
 }
 
 // Toned is the tone to draw: none while the number is under AlertAt.
@@ -59,10 +60,12 @@ type listSelect struct {
 	Name, Label, Value string
 	Options            []listOption
 	Date               bool
+	Chip               bool // the value is what a chosen chip stands for: not counted on the filter button
 }
 
 // listBar is the filter row: status chips, the search box and the popover with the rest of the page's filters.
 type listBar struct {
+	NoSearch           bool        // the page has no q parameter
 	Action             string      // the page's path, the form's action
 	Keep               []listParam // parameters the form carries along (tab, the chosen chip)
 	ChipsLabel         string
@@ -78,7 +81,7 @@ type listBar struct {
 func (b listBar) Active() int {
 	n := 0
 	for _, s := range b.Selects {
-		if s.Value != "" {
+		if s.Value != "" && !s.Chip {
 			n++
 		}
 	}
@@ -86,7 +89,7 @@ func (b listBar) Active() int {
 }
 
 // listEmpty is the empty state inside the table card. Nothing at all: "No X yet". A filter that matches nothing:
-// "Nothing matches" and a link that clears the filters. Add is the page's add button, nil for a read-only role.
+// "Nothing matches" and a "Clear all" link that drops the chip, the search and the popover's filters. Add is the page's add button, nil for a read-only role.
 type listEmpty struct {
 	None  string // "No subscribers yet"
 	Clear string // set when a filter is active: the address without any filter

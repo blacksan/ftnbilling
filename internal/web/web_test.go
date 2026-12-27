@@ -392,7 +392,7 @@ func TestMetricsPageRendersEmptyWithRouterDown(t *testing.T) {
 	a.rt.SetFail(io.ErrUnexpectedEOF)
 	for _, p := range []string{"today", "7d", "30d", "month", "bogus"} {
 		h := a.adminGet(t, "/admin/performance?tab=usage&period="+p)
-		for _, want := range []string{"no data yet", "<svg", "Busy hours", "WAN this month vs fair-use limit"} {
+		for _, want := range []string{"no data yet", "<svg", "Busy hours", "WAN this month"} {
 			if !strings.Contains(h, want) {
 				t.Errorf("%s: empty page lacks %q", p, want)
 			}

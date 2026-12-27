@@ -41,7 +41,7 @@ func TestFutureDatedPaymentCountsNowhere(t *testing.T) {
 	// The tiles (today, 7 days, month). The ledger below still lists the row, and its "money received
 	// in this view" totals the rows it lists.
 	html := r.adminGet(t, "/admin/payments")
-	i := strings.Index(html, `<div class="stats">`)
+	i := strings.Index(html, `<div class="figs">`)
 	j := strings.Index(html[max(i, 0):], "Showing ")
 	if i < 0 || j < 0 {
 		t.Fatal("payments page layout changed: no stats before the ledger")

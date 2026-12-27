@@ -112,6 +112,17 @@ func (s *Server) adminLive(w http.ResponseWriter, r *http.Request) {
 	p := s.page(r, "live")
 	ls := s.liveRows(s.scopeOf(r))
 	p.Data["L"] = ls
+	busiest := ls.Busiest
+	if busiest == "" {
+		busiest = "None"
+	}
+	// the data-stat keys are what app.js refreshes
+	p.Data["Figs"] = []listFig{
+		{K: "Houses online", V: ls.FlatsOnline, Key: "online"},
+		{K: "Download", V: fmtBps(ls.Down), Key: "down", S: "all houses"},
+		{K: "Upload", V: fmtBps(ls.Up), Key: "up", S: "all houses"},
+		{K: "Busiest house", V: busiest, Key: "busiest", S: "right now"},
+	}
 	p.Data["Collecting"] = s.anyCollector(s.scopeOf(r))
 	s.render(w, "admin_live", p)
 }
