@@ -283,6 +283,8 @@
       var f = $("select,input", m); if (f) f.focus();
     });
     window.addEventListener("scroll", function () { if (m.matches(":popover-open")) placeUnder(m, btn); }, { passive: true });
+    /* Tab past its last field closes it; its own button is left to toggle it */
+    doc.addEventListener("focusin", function (e) { if (e.target !== btn && !m.contains(e.target) && m.matches(":popover-open")) m.hidePopover(); });
   });
 
   /* More menus: a native popover under its button. Arrow keys, Home and End move between the items; Escape and a

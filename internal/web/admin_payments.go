@@ -104,17 +104,8 @@ func (s *Server) adminPayments(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			pc["all"]++
-			switch {
-			case pay.Status == store.PayUnmatched:
+			if pay.Status == store.PayUnmatched {
 				pc["unmatched"]++
-			case pay.Status == store.PayRefunded:
-				pc["refunded"]++
-			}
-			switch {
-			case billing.MethodMatches("mpesa", pay.Method):
-				pc["mpesa"]++
-			case pay.Method == "cash" || pay.Method == "voucher":
-				pc[pay.Method]++
 			}
 		}
 	})
@@ -138,7 +129,7 @@ func (s *Server) adminPayments(w http.ResponseWriter, r *http.Request) {
 		{K: "M-Pesa share", V: fmt.Sprintf("%d%%", share), S: "of this month"},
 		{K: "Unmatched", V: pc["unmatched"], S: "need a house", Href: "/admin/payments?tab=unmatched", Tone: "warn", AlertAt: 1},
 	}
-	p.Data["Bar"] = s.paymentBar(form, ptab, pc)
+	p.Data["Bar"] = s.paymentBar(f, form, ptab)
 	empty := listEmpty{None: "No payments yet"}
 	if pc["all"] > 0 && form != (payFilterForm{}) {
 		empty.Clear = "/admin/payments"
@@ -147,11 +138,14 @@ func (s *Server) adminPayments(w http.ResponseWriter, r *http.Request) {
 		empty.Add = &heroAct{Label: "Record payment", Href: "/admin/payments/record"}
 	}
 	p.Data["Empty"], p.Data["PTab"] = empty, ptab
-	// Export CSV takes the filters of the view it is pressed on.
+	// Export CSV takes the filters of the view it is pressed on, and says so when there are any.
 	if r.URL.RawQuery != "" {
 		for i := range p.Acts {
 			if p.Acts[i].Href == "/admin/payments.csv" {
 				p.Acts[i].Href += "?" + r.URL.RawQuery
+				if paymentsFiltered(f) {
+					p.Acts[i].Label = "Export filtered CSV"
+				}
 			}
 		}
 	}
@@ -162,7 +156,7 @@ func (s *Server) adminPayments(w http.ResponseWriter, r *http.Request) {
 
 // paymentBar is the ledger's filter row. The chips are the common methods and "refunded"; the popover has the dates
 // and the full method and status selects, so a chip's value shows there too (and a search keeps it).
-func (s *Server) paymentBar(form payFilterForm, ptab string, count map[string]int) listBar {
+func (s *Server) paymentBar(f billing.PaymentFilter, form payFilterForm, ptab string) listBar {
 	const path = "/admin/payments"
 	href := func(from, to, method, status, q string) string {
 		return listHref(path, listParam{"from", from}, listParam{"to", to}, listParam{"method", method}, listParam{"status", status}, listParam{"q", q})
@@ -188,7 +182,11 @@ func (s *Server) paymentBar(form payFilterForm, ptab string, count map[string]in
 		case "refunded":
 			st = c[0]
 		}
-		bar.Chips = append(bar.Chips, listChip{Label: c[1], Href: href(form.From, form.To, m, st, form.Q), N: count[c[0]], HasN: true, On: c[0] == ptab})
+		// the number is what the click shows: the same filter as the chip's address
+		cf := f
+		cf.Method, cf.Status = m, st
+		rows, _ := s.svc.FilterPayments(cf)
+		bar.Chips = append(bar.Chips, listChip{Label: c[1], Href: href(form.From, form.To, m, st, form.Q), N: len(rows), HasN: true, On: c[0] == ptab})
 	}
 	methods := listSelect{Name: "method", Label: "Method", Value: form.Method, Chip: chipMethod}
 	listed := form.Method == ""
@@ -205,6 +203,11 @@ func (s *Server) paymentBar(form payFilterForm, ptab string, count map[string]in
 	}
 	bar.Selects = []listSelect{{Name: "from", Label: "From", Value: form.From, Date: true}, {Name: "to", Label: "To", Value: form.To, Date: true}, methods, statuses}
 	return bar
+}
+
+// paymentsFiltered is whether the ledger's filter narrows anything (the router switch is not one of its filters).
+func paymentsFiltered(f billing.PaymentFilter) bool {
+	return f.Method != "" || f.Status != "" || f.Q != "" || !f.From.IsZero() || !f.To.IsZero()
 }
 
 // cond is v when c holds, else nothing.
@@ -224,8 +227,12 @@ func csvSafe(v string) string {
 
 func (s *Server) adminPaymentsCSV(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	w.Header().Set("Content-Disposition", `attachment; filename="payments-ledger.csv"`)
 	f, _ := s.payFilter(r)
+	name := "payments-ledger.csv"
+	if paymentsFiltered(f) {
+		name = "payments-ledger-filtered.csv"
+	}
+	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
 	rows, _ := s.svc.FilterPayments(f)
 	names := map[string]string{}
 	for _, st := range s.scopeOf(r).Sites {

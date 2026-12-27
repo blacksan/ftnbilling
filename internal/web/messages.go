@@ -70,9 +70,9 @@ func (s *Server) messageList(p *adminPage, f notify.Filter) {
 	p.Data["Figs"] = []listFig{
 		{K: "Waiting", V: c[notify.StatusQueued], Tone: "warn", AlertAt: 1},
 		{K: "Sent", V: c[notify.StatusSent], S: "kept 60 days"},
-		{K: "Failed", V: c[notify.StatusFailed], Tone: "bad", AlertAt: 1},
+		{K: "Failed", V: c[notify.StatusFailed], S: "failed for good", Tone: "bad", AlertAt: 1},
 		{K: "Skipped / cancelled", V: fmt.Sprintf("%d / %d", c[notify.StatusSkipped], c[notify.StatusCancelled])},
-		{K: "WhatsApp today", V: s.ops.Box.WASentToday(), S: fmt.Sprintf("of %d, tenants only", s.live().WADailyLimit)},
+		{K: "WhatsApp today", V: s.ops.Box.WASentToday(), S: fmt.Sprintf("of %d, admin alerts not counted", s.live().WADailyLimit)},
 	}
 	const path = "/admin/messages"
 	href := func(status string) string {

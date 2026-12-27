@@ -4,6 +4,7 @@ import (
 	"encoding/csv"
 	"fmt"
 	"html/template"
+	"math"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -194,11 +195,12 @@ func usageFigs(r metrics.Report, fupTB float64) []listFig {
 	if r.MonthGB > 0 {
 		wan.V, wan.S = fmt.Sprintf("%.2f TB", r.MonthGB/1000), fmt.Sprintf("of %.0f TB, %.1f%%", fupTB, r.FUPPct)
 	}
-	now := listFig{K: "WAN now, down / up", V: none}
+	now := listFig{K: "WAN now, down / up", V: none, S: fmt.Sprintf("capacity %.0f Mbps", r.WANCapMbps)}
 	if r.WANLive {
-		now.V, now.S = fmt.Sprintf("%.1f / %.1f", r.WANDownMbps, r.WANUpMbps), fmt.Sprintf("of %.0f Mbps", r.WANCapMbps)
+		now.V = fmt.Sprintf("%.1f / %.1f", r.WANDownMbps, r.WANUpMbps)
+		now.S = fmt.Sprintf("of %.0f Mbps, using %.1f%%", r.WANCapMbps, 100*r.WANDownMbps/math.Max(r.WANCapMbps, 1))
 	}
-	peak := listFig{K: "Peak WAN use", V: none}
+	peak := listFig{K: "Peak WAN use", V: none, S: "highest 30 s"}
 	if len(r.WAN.T) > 0 {
 		peak.V = fmt.Sprintf("%.1f%%", r.PeakUtilPct)
 	}
@@ -211,6 +213,8 @@ func usageFigs(r metrics.Report, fupTB float64) []listFig {
 		cpu.V = fmt.Sprintf("%d%%", r.CPU)
 		if r.HasTemp {
 			cpu.S = fmt.Sprintf("%.1f \u00b0C", r.TempC)
+		} else {
+			cpu.S = "no temperature sensor"
 		}
 	}
 	if r.FUPWarn {

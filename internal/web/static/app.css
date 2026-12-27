@@ -1244,12 +1244,12 @@ dl.kv .pill{vertical-align:1px}
 /* a notice with its long list behind Details: one line until it is opened */
 .todo>.todo-more+.btn{margin-left:auto}
 .todo:has(.todo-more){justify-content:flex-start}
-td.who [data-physical-mac]{white-space:nowrap}
-td.who [data-physical-mac] span{display:inline}
+td.who :is([data-physical-mac],[data-found-serial]){white-space:nowrap}
+td.who :is([data-physical-mac],[data-found-serial]) span{display:inline}
 .todo-more summary{display:inline-flex;align-items:center;min-height:var(--ctl-sm);cursor:pointer;font-weight:600}
 .todo-more[open]{order:1;flex:1 0 100%}
 .todo-more p{margin:var(--sp-1) 0 0}
-.idline{display:block;max-width:26ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-12)}
+.idline{display:block;min-width:22ch;font-size:var(--fs-12)}
 .todo .btn{background:var(--surface);color:var(--ink);border-color:transparent}
 
 /* the More menu: a popover placed under its button by app.js (centred on the screen without script) */
@@ -1355,15 +1355,18 @@ main#main:has(>.f,>.card>form.f:only-of-type,>.panel>form.f:only-of-type)>p{marg
 
 /* ---- the shared list layout (templates/admin_list.html) ------------------------------------------ */
 /* figures: one strip of short tiles, the same height on every list page */
-.figs{display:flex;gap:var(--gap-card);margin:0 0 var(--sp-3)}
-.fig{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px;height:64px;padding:0 var(--pad-x);border-radius:var(--r-card);background:var(--surface);color:var(--ink);text-decoration:none}
+.figs{display:flex;flex-wrap:wrap;gap:var(--gap-card);margin:0 0 var(--sp-3)}
+.fig{flex:1 1 12rem;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:64px;padding:var(--sp-2) var(--pad-x);border-radius:var(--r-card);background:var(--surface);color:var(--ink);text-decoration:none}
+/* six figures: one row only where six fit, else three and three */
+.figs:has(>:nth-child(6)){display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+@media(max-width:1500px){.figs:has(>:nth-child(6)){grid-template-columns:repeat(3,minmax(0,1fr))}}
 a.fig:hover{background:var(--surface-2);text-decoration:none}
 a.fig:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.fig-k{font:600 var(--fs-12)/1.3 var(--f-sans);letter-spacing:.09em;text-transform:uppercase;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fig-l{display:flex;align-items:baseline;gap:var(--sp-2);min-width:0;white-space:nowrap}
-.fig b{font:600 22px/1.2 var(--f-sans);font-variant-numeric:tabular-nums}
+.fig-k{font:600 var(--fs-12)/1.3 var(--f-sans);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.fig-l{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:var(--sp-2);min-width:0}
+.fig b{white-space:nowrap;font:600 22px/1.2 var(--f-sans);font-variant-numeric:tabular-nums}
 .fig b.money{color:var(--gold)}
-.fig small{font-size:var(--fs-12);color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+.fig small{font-size:var(--fs-12);color:var(--muted);min-width:0}
 .fig.t-bad b{color:var(--bad)}.fig.t-warn b{color:var(--warn)}
 /* the filter row: chips, then search and the filter button */
 .lbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-4);margin:0 0 var(--sp-3)}
@@ -1411,8 +1414,9 @@ button.fbtn.on{border-color:var(--brand);background:var(--brand-soft);color:var(
 .lempty p{margin:0}
 .lempty a:not(.btn){color:var(--brand-ink)}
 @media(max-width:640px){
-  .figs{flex-wrap:wrap;gap:var(--sp-2)}
-  .fig{flex:1 1 calc(50% - var(--sp-2));padding:0 var(--sp-3)}
+  .figs{gap:var(--sp-2)}
+  .fig{flex:1 1 calc(50% - var(--sp-2));padding:var(--sp-2) var(--sp-3)}
+  .figs:has(>:nth-child(6)){grid-template-columns:repeat(2,minmax(0,1fr))}
   .chips{flex:1 0 100%;max-width:100%}
   .chip{min-height:44px}
   .lbar-end{flex:1 0 100%}

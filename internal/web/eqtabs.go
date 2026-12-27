@@ -225,6 +225,8 @@ type eqONURow struct {
 	Online    bool
 	// Id is the serial-first identity (primary serial, DeviceID, ident state, reconciler class, bind provenance).
 	Id identCell
+	// Found is the label or GPON serial a search matched when the row shows neither it nor the MAC that matched.
+	Found, FoundAs string
 }
 
 func (s *Server) eqONUs(w http.ResponseWriter, r *http.Request) {
@@ -305,6 +307,14 @@ func (s *Server) eqONUs(w http.ResponseWriter, r *http.Request) {
 			counts[e.Status]++
 			if status != "" && e.Status != status {
 				continue
+			}
+			if q != "" && !store.ContainsFold(row.Id.Serial, q) && !store.ContainsFold(e.MAC, q) {
+				switch {
+				case store.ContainsFold(e.Serial, q):
+					row.Found, row.FoundAs = e.Serial, "Label"
+				case store.ContainsFold(e.GPONSerial, q):
+					row.Found, row.FoundAs = e.GPONSerial, "GPON"
+				}
 			}
 			rows = append(rows, row)
 		}

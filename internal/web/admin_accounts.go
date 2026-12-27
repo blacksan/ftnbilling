@@ -80,16 +80,26 @@ func (s *Server) adminAccounts(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	cnt := map[string]int{"all": len(all)}
-	var online, expiring, fresh int
+	matches := func(x acctRow) bool {
+		return q == "" || store.ContainsFold(x.A.Flat, q) || store.ContainsFold(x.A.Tenant, q) || strings.EqualFold(x.A.Code, q) || store.ContainsFold(x.A.MAC, q) || strings.Contains(x.A.Phone, q)
+	}
+	// The figures count every subscriber; a chip counts what clicking it shows, so it follows the search.
+	cnt := map[string]int{}
+	var online, expiring, fresh, active int
 	var rows []acctRow
 	for _, x := range all {
-		cnt[x.State]++
-		if x.A.MACConflict {
-			cnt["conflict"]++
+		found := matches(x)
+		if found {
+			cnt["all"]++
+			cnt[x.State]++
+			if x.A.MACConflict {
+				cnt["conflict"]++
+			}
+		}
+		if x.State == billing.StateActive {
+			active++
 		}
 		if x.New {
-			cnt["new7"]++
 			fresh++
 		}
 		if x.Online {
@@ -107,10 +117,7 @@ func (s *Server) adminAccounts(w http.ResponseWriter, r *http.Request) {
 		case "conflict":
 			ok = x.A.MACConflict
 		}
-		if ok && q != "" {
-			ok = store.ContainsFold(x.A.Flat, q) || store.ContainsFold(x.A.Tenant, q) || strings.EqualFold(x.A.Code, q) || store.ContainsFold(x.A.MAC, q) || strings.Contains(x.A.Phone, q)
-		}
-		if ok {
+		if ok && found {
 			rows = append(rows, x)
 		}
 	}
@@ -119,7 +126,7 @@ func (s *Server) adminAccounts(w http.ResponseWriter, r *http.Request) {
 	}
 	p.Data["Rows"] = rows
 	p.Data["Figs"] = []listFig{
-		{K: "All subscribers", V: len(all), S: fmt.Sprintf("%d active", cnt["active"])},
+		{K: "All subscribers", V: len(all), S: fmt.Sprintf("%d active", active)},
 		{K: "Online", V: online, Href: "/admin/performance?tab=live"},
 		{K: "Expiring in 7 days", V: expiring, Href: "/admin/accounts?tab=active", Tone: "warn", AlertAt: 1},
 		{K: "New this week", V: fresh},
