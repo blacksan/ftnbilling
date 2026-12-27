@@ -123,6 +123,36 @@ func (s *Service) bindIdentity(d *store.Data, cur store.ONU, v verdict, in Infor
 	return o
 }
 
+// matchEmbedded finds the register item of a box at its first contact when it reports another serial than the register has: a
+// V-SOL ONU (GPON SN VSOL00127C87) informs as 1234568229F127C87, its label MAC with a prefix. The caller stamps the reported
+// serial on the item once nothing else holds the box back. It is not taken on the box's own word: the router must have leased
+// the address it calls from to that MAC or one next to it. An item that has a TR-069 serial or a device record already (the
+// owner's link, or the box in service), or that was recorded with another OUI or product class, is not matched: the box is
+// listed as unknown and the owner decides.
+func matchEmbedded(d *store.Data, in Inform, lease leaseResult) (store.Equipment, bool) {
+	mac := macFromSerial(in.OUI, in.Serial)
+	if mac == "" || !lease.ok || !macNear(lease.mac, mac) {
+		return store.Equipment{}, false
+	}
+	e, ok := ontByEmbeddedMAC(d, in.OUI, in.Serial)
+	if !ok || e.TR069Serial != "" || e.DeviceOUI != "" && !strings.EqualFold(e.DeviceOUI, in.OUI) ||
+		e.DeviceClass != "" && !strings.EqualFold(e.DeviceClass, cleanText(in.ProductClass)) {
+		return store.Equipment{}, false
+	}
+	if _, taken := d.ONTBySerial(in.Serial); taken {
+		return store.Equipment{}, false // the register has this serial, under another OUI or class
+	}
+	for _, o := range d.ONUs {
+		if o.EquipmentID == e.ID {
+			return store.Equipment{}, false
+		}
+		if x, ok := d.ONTBySerial(o.Serial); ok && x.ID == e.ID {
+			return store.Equipment{}, false
+		}
+	}
+	return e, true
+}
+
 // ontByEmbeddedMAC finds the one register ONT a V-SOL-style Inform points at when its serial did not match the register
 // directly. The serial embeds the box's label MAC as its trailing OUI + 6 hex: that MAC is matched against the ONT's
 // stock-take MAC (store.ONTByMAC), and, failing that, the trailing 6 hex (the last 3 MAC bytes) against the tail of the

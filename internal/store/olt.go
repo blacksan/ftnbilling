@@ -61,6 +61,9 @@ type OLTSettings struct {
 	Job OLTJobMark `json:"job,omitempty"`
 	// Last is the outcome of the latest background job (job.go).
 	Last OLTLastJob `json:"last_job,omitempty"`
+	// Pending are the GPON serials of ONUs the server authorised whose connections the OLT does not hold in full yet (the ONU
+	// was not online): a later poll sends them. Only for these does it do so by itself when the OLT shows no WAN at all.
+	Pending []string `json:"pending_onus,omitempty"`
 }
 
 // OLTLastJob is the outcome of the latest background job (Secure, Apply, Check) of an OLT, kept until the next one ends:
@@ -79,6 +82,7 @@ type OLTLastJob struct {
 	RefusedOut string    `json:"refused_out,omitempty"` // and what the OLT said to it
 	Failed     []string  `json:"failed,omitempty"`      // steps that failed
 	Skipped    []string  `json:"skipped,omitempty"`     // steps not tried
+	Offline    []string  `json:"offline,omitempty"`     // steps left out because their ONU was not online
 	Backup     string    `json:"backup,omitempty"`
 }
 
@@ -241,6 +245,9 @@ func (x OLTState) norm() OLTState {
 	if len(x.Found) == 0 {
 		x.Found = nil
 	}
+	if len(x.Settings.Pending) == 0 {
+		x.Settings.Pending = nil
+	}
 	if len(x.Backups) == 0 {
 		x.Backups = nil
 	}
@@ -260,9 +267,11 @@ func cloneOLTState(x OLTState) OLTState {
 	x.Settings.Adopt.OtherMACs = append([]string(nil), x.Settings.Adopt.OtherMACs...)
 	x.Found = append([]OLTFound(nil), x.Found...)
 	x.Backups = append([]OLTBackup(nil), x.Backups...)
+	x.Settings.Pending = append([]string(nil), x.Settings.Pending...)
 	x.Status.ONUs = append([]OLTONU(nil), x.Status.ONUs...)
 	x.Settings.Last.Failed = append([]string(nil), x.Settings.Last.Failed...)
 	x.Settings.Last.Skipped = append([]string(nil), x.Settings.Last.Skipped...)
+	x.Settings.Last.Offline = append([]string(nil), x.Settings.Last.Offline...)
 	return x
 }
 

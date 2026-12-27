@@ -209,7 +209,7 @@ func lastMessage(l store.OLTLastJob) string {
 	}
 	switch olt.JobKind(l.Kind) {
 	case olt.JobApply:
-		return applyMsg(olt.Result{Sent: make([]string, l.Sent), Verified: l.Verified, Remaining: make([]string, l.Remaining)}, nil)
+		return applyMsg(olt.Result{Sent: make([]string, l.Sent), Verified: l.Verified, Remaining: make([]string, l.Remaining), Offline: l.Offline}, nil)
 	case olt.JobSecure:
 		return "Secured: the login and enable password were replaced by generated ones, tested with a new session and saved (the adoption checklist has the SNMP and SSH notes)."
 	}

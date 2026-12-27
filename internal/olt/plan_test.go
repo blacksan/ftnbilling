@@ -148,7 +148,10 @@ func TestPlanExistingONUGetsTR069WAN(t *testing.T) {
   onu 1 profile srv name srv_hgu
   onu 1 pri wan_adv add route
   onu 1 pri wan_adv index 1 route mode internet mtu 1500
+  onu 1 pri wan_adv index 1 route ipv4 dhcp nat enable
   onu 1 pri wan_adv index 1 vlan tag wan_vlan 100 0 qos enable
+  onu 1 pri wan_adv index 1 bind lan lan1 lan2 lan3 lan4
+  onu 1 pri wan_adv index 1 bind ssid ssid1
 `)
 	e.enable(t)
 	p, h, err := e.svc.Plan(context.Background(), oltID)
@@ -156,7 +159,7 @@ func TestPlanExistingONUGetsTR069WAN(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := strings.Join(redactAll(p.Commands()), "\n")
-	for _, want := range []string{"interface gpon 0/1", "onu 1 pri wan_adv add route", "onu 1 pri wan_adv index 2 route mode tr069", "onu 1 pri wan_adv index 2 route ipv4 dhcp nat disable",
+	for _, want := range []string{"interface gpon 0/1", "onu 1 pri wan_adv add route", "onu 1 pri wan_adv index 2 route mode tr069", "onu 1 pri wan_adv index 2 route ipv4 dhcp",
 		"onu 1 pri wan_adv index 2 vlan tag wan_vlan 99 0", "onu 1 pri wan_adv commit", "onu 1 pri tr069_mng enable acs_server url http://10.99.0.1:7547/"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("plan lacks %q:\n%s", want, got)
@@ -172,24 +175,23 @@ func TestPlanExistingONUGetsTR069WAN(t *testing.T) {
 		t.Fatalf("not idempotent: %s", Redact(strings.Join(p2.Commands(), "\n")))
 	}
 	e.noSecretsAnywhere(t)
-	// Only the login line is missing when the WAN is there already.
+	// Only the login line is missing when the WANs are there already; the commit goes before it, as nothing shows it was given.
 	e.f.SetRunning(base + `interface gpon 0/1
   onu add 1 profile default sn VSOL00000001
   onu 1 profile line name line_hgu
   onu 1 profile srv name srv_hgu
-  onu 1 pri wan_adv index 2 route mode tr069
-`)
+` + wan1a + wan1b + wan2)
 	p, _, _ = e.svc.Plan(context.Background(), oltID)
 	var c []string
 	for _, st := range p.Steps {
-		if st.Title == "PON 1: ONUs already on the OLT" {
+		if st.Title == "PON 1: connections (ONU 1)" {
 			c = st.Lines
 			if !st.Independent {
 				t.Error("the step of ONUs already on the OLT is not independent")
 			}
 		}
 	}
-	if len(c) != 3 || !strings.HasPrefix(c[1], "onu 1 pri tr069_mng enable") {
+	if len(c) != 4 || c[1] != "onu 1 pri wan_adv commit" || !strings.HasPrefix(c[2], "onu 1 pri tr069_mng enable") {
 		t.Fatalf("%s", Redact(strings.Join(c, "\n")))
 	}
 }
@@ -403,8 +405,8 @@ const onu1 = `interface gpon 0/1
 `
 
 // The Pri profile is a no-op on V-SOL V1.0.5 (its body never sticks), so the plan neither makes it nor binds ONUs to it, and
-// an empty one on the OLT changes nothing: a new ONU gets both WANs per ONU (internet index 1, TR-069 index 2), with no
-// `wan_adv commit`. The ONUs already on the OLT are their own, independent step.
+// an empty one on the OLT changes nothing: a new ONU gets both WANs per ONU (internet index 1, TR-069 index 2), committed, in
+// a step of its own that waits for the ONU. An ONU already on the OLT without any WAN gets the same, independently.
 func TestPlanNewONUGetsPerONUWANs(t *testing.T) {
 	d := VSOL()
 	acs := &ACS{URL: "http://10.99.0.1:7547/", User: testACSUser, Pass: testACSPass, InformSeconds: 300}
@@ -415,42 +417,48 @@ func TestPlanNewONUGetsPerONUWANs(t *testing.T) {
 		"no pri profile":    withoutPri(t, onu1),
 	} {
 		p := d.BuildPlan(want, ParseRunning(text))
-		var have, added *Step
+		var have, added, conn *Step
 		for i := range p.Steps {
 			st := &p.Steps[i]
 			switch st.Title {
-			case "PON 1: ONUs already on the OLT":
+			case "PON 1: connections (ONU 1)":
 				have = st
 			case "PON 1: new ONUs":
 				added = st
+			case "PON 1: connections (ONU 2)":
+				conn = st
 			}
 			if strings.HasPrefix(st.Title, "Pri profile") {
 				t.Fatalf("%s: the plan makes a Pri profile: %v", name, st.Lines)
 			}
 		}
-		if len(p.Warnings) != 0 {
+		if len(p.Warnings) != 1 || !strings.Contains(p.Warnings[0], "ONU 1 on PON 1 (VSOL00000001) has no connection on the OLT") {
 			t.Errorf("%s: warnings: %v", name, p.Warnings)
 		}
-		if have == nil || !have.Independent || !strings.Contains(strings.Join(have.Lines, "\n"), "onu 1 pri tr069_mng enable") {
+		if have == nil || !have.Independent || have.WaitONU != 1 || !strings.Contains(strings.Join(have.Lines, "\n"), "onu 1 pri tr069_mng enable") ||
+			!strings.Contains(strings.Join(have.Lines, "\n"), "onu 1 pri wan_adv index 1 route mode internet") {
 			t.Fatalf("%s: existing ONU step: %+v", name, have)
 		}
-		if added == nil || added.Independent || added.NewONUs != 1 {
+		if added == nil || added.Independent || added.NewONUs != 1 || strings.Contains(strings.Join(added.Lines, "\n"), " pri ") {
 			t.Fatalf("%s: new ONU step: %+v", name, added)
 		}
-		nl := strings.Join(added.Lines, "\n")
+		if conn == nil || conn.Independent || conn.WaitONU != 2 || conn.WaitPON != 1 {
+			t.Fatalf("%s: new ONU's connections: %+v", name, conn)
+		}
+		nl := strings.Join(conn.Lines, "\n")
 		for _, w := range []string{
 			"onu 2 pri wan_adv add route",
 			"onu 2 pri wan_adv index 1 route mode internet mtu 1500", "onu 2 pri wan_adv index 1 route ipv4 dhcp nat enable",
 			"onu 2 pri wan_adv index 1 vlan tag wan_vlan 100 0 qos enable", "onu 2 pri wan_adv index 1 bind lan lan1 lan2 lan3 lan4",
 			"onu 2 pri wan_adv index 1 bind ssid ssid1", "onu 2 pri wan_adv index 2 route mode tr069", "onu 2 pri wan_adv index 2 route ipv4 dhcp",
-			"onu 2 pri wan_adv index 2 vlan tag wan_vlan 99 0", "onu 2 pri tr069_mng enable",
+			"onu 2 pri wan_adv index 2 vlan tag wan_vlan 99 0", "onu 2 pri wan_adv commit", "onu 2 pri tr069_mng enable",
 		} {
 			if !strings.Contains(nl, w) {
 				t.Errorf("%s: new ONU lines lack %q:\n%s", name, w, Redact(nl))
 			}
 		}
-		if strings.Contains(nl, "profile pri") || strings.Contains(nl, "wan_adv commit") {
-			t.Fatalf("%s: new ONU lines have a Pri bind or a commit:\n%s", name, Redact(nl))
+		if strings.Contains(nl, "profile pri") {
+			t.Fatalf("%s: new ONU lines have a Pri bind:\n%s", name, Redact(nl))
 		}
 	}
 }

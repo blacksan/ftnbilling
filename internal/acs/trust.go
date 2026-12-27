@@ -129,8 +129,13 @@ func (s *Service) decide(d *store.Data, in Inform, site store.Site, ip netip.Add
 	}
 	isNew := !found
 	linked := found && cur.AccountID != ""
+	var embedded store.Equipment // the item a first contact matched by the MAC in its serial
 	if isNew && s.cfg.ACSRegisteredOnly {
-		if _, ok := d.ONTByIdentity(in.OUI, in.ProductClass, in.Serial); !ok {
+		_, known := d.ONTByIdentity(in.OUI, in.ProductClass, in.Serial)
+		if !known {
+			embedded, known = matchEmbedded(d, in, lease)
+		}
+		if !known {
 			// Not in the ONU inventory (or its serial is there under another OUI/product class): answered, and nothing else. It is listed for the owner, and no device record is made.
 			var wrote bool
 			v.alert, wrote = s.noteUnknown(d, in, site, ipS, lease, now)
@@ -148,6 +153,10 @@ func (s *Service) decide(d *store.Data, in Inform, site store.Site, ip netip.Add
 		if n >= s.cfg.ACSMaxPerRouter {
 			v.state = stCapped
 			return cur, v
+		}
+		if embedded.ID != "" {
+			embedded.TR069Serial, embedded.UpdatedAt = store.NormSerial(in.Serial), now
+			d.Equipment[embedded.ID] = embedded // from here on the register knows the box by the serial it reports
 		}
 		cur = store.ONU{ID: newONUID(), Serial: in.Serial, OUI: in.OUI, FirstSeen: now}
 		v.state, v.trust = stNew, trustNew

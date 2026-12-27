@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -23,6 +24,9 @@ type Result struct {
 	Failed, Skipped, Done []string
 	// SavedPartly: a step failed, but steps that do not depend on it went through and the configuration was saved.
 	SavedPartly bool
+	// Offline are the steps left out because their ONU was not online in time ("PON 1: connections (ONU 2)"). A later pass
+	// sends them; they are not counted as missing.
+	Offline []string
 }
 
 func (s *Service) mayConfigure(st store.OLTState) error {
@@ -161,10 +165,53 @@ func (s *Service) applyPlan(ctx context.Context, o *opened, p Plan, why, by stri
 	var cerr error
 	okAfterFail := false
 	donePON := map[int]bool{}
+	saved := 0          // steps done at the last save
+	var until time.Time // how long new ONUs are waited for, all together: they boot at the same time
 	for i, st := range p.Steps {
 		if cerr != nil && !st.Independent {
 			res.Skipped = append(res.Skipped, st.Title)
 			continue
+		}
+		if st.WaitONU > 0 {
+			// What was authorised is saved before the wait: an OLT that restarts, or a budget that runs out, must not lose it.
+			if len(res.Done) > saved && until.IsZero() && len(donePON) > 0 {
+				stage("Saving on the OLT")
+				if err := o.sess.Save(wctx); err != nil {
+					if cerr == nil {
+						cerr = err
+					}
+					res.Failed = append(res.Failed, "save: "+errText(err))
+					for _, rest := range p.Steps[i:] {
+						res.Skipped = append(res.Skipped, rest.Title)
+					}
+					break
+				}
+				saved = len(res.Done)
+				until = time.Now().Add(s.o.OnlineWait)
+			}
+			wait := time.Duration(0)
+			if donePON[st.WaitPON] {
+				wait = max(0, time.Until(until)) // never negative: it would eat into the reserve below
+				stage(fmt.Sprintf("Waiting for ONU %d on PON %d to come online", st.WaitONU, st.WaitPON))
+			}
+			// The last save and the read back need their part of the budget: what does not fit is left to a later pass.
+			if end, ok := wctx.Deadline(); ok && time.Until(end) < applySaveReserve+wait {
+				res.Offline = append(res.Offline, st.Title)
+				continue
+			}
+			if !s.waitOnline(wctx, o, st.WaitPON, st.WaitONU, wait) {
+				res.Offline = append(res.Offline, st.Title)
+				continue
+			}
+		}
+		if st.NewONUs > 0 {
+			var on []PlanAdd
+			for _, x := range p.Adds {
+				if x.PON == st.NewONUs {
+					on = append(on, x)
+				}
+			}
+			s.notePending(o.e.ID, on)
 		}
 		n, err := o.sess.ConfigN(wctx, st.Lines)
 		res.Sent = append(res.Sent, redactAll(st.Lines[:n])...)
@@ -190,7 +237,7 @@ func (s *Service) applyPlan(ctx context.Context, o *opened, p Plan, why, by stri
 			donePON[st.NewONUs] = true
 		}
 	}
-	if cerr == nil || okAfterFail {
+	if (cerr == nil || okAfterFail) && (saved == 0 || len(res.Done) > saved) {
 		stage("Saving on the OLT")
 		if serr := o.sess.Save(wctx); serr != nil {
 			if cerr == nil {
@@ -204,6 +251,7 @@ func (s *Service) applyPlan(ctx context.Context, o *opened, p Plan, why, by stri
 	}
 	res.Entries = append([]Entry(nil), o.sess.Transcript[before:]...)
 	if cerr != nil {
+		res.SavedPartly = res.SavedPartly || saved > 0
 		err := stepError(cerr, res)
 		s.auditApply(o.e, by, p, res, "FAILED: "+errText(err))
 		if s.o.Alert != nil {
@@ -221,11 +269,53 @@ func (s *Service) applyPlan(ctx context.Context, o *opened, p Plan, why, by stri
 	text, err := s.readRunning(wctx, o.sess)
 	if err == nil {
 		run := ParseRunning(text)
-		s.o.Store.View(func(d *store.Data) { res.Remaining = redactAll(verify(d, run)) })
+		s.o.Store.View(func(d *store.Data) { res.Remaining = redactAll(verify(d, run, res.Offline)) })
 		res.Verified = len(res.Remaining) == 0
 	}
 	s.auditApply(o.e, by, p, res, "ok")
 	return res, nil
+}
+
+// waitOnline looks at the PON port's state table until the ONU is online, for at most wait (0 = one look). A table that
+// cannot be read says nothing about the ONU: its lines are sent then, and the read back shows whether they stuck.
+func (s *Service) waitOnline(ctx context.Context, o *opened, pon, id int, wait time.Duration) bool {
+	for end := time.Now().Add(wait); ; {
+		outs, err := o.sess.QueryEach(ctx, s.o.Dialect.ONUStateQuery(pon))
+		var rows []store.OLTONU
+		for _, c := range outs {
+			if Norm(c.Cmd) == Norm(s.o.Dialect.CmdState) && c.Err == nil {
+				rows, _ = ParseONUState(pon, c.Out)
+			}
+		}
+		if err != nil || len(rows) == 0 {
+			return true
+		}
+		for _, r := range rows {
+			if r.PON == pon && r.ID == id && r.Online {
+				return true
+			}
+		}
+		if !time.Now().Before(end) {
+			return false
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(s.o.OnlineEvery):
+		}
+	}
+}
+
+// offlineONUs are the ONUs the last poll saw offline: lines sent to them are lost, and trying would write to the OLT (and take
+// a backup) at every poll for as long as a customer's box is switched off.
+func offlineONUs(st store.OLTState) map[string]bool {
+	off := map[string]bool{}
+	for _, r := range st.Status.ONUs {
+		if r.State != "" && !r.Online {
+			off[NormSerial(r.Serial)] = true
+		}
+	}
+	return off
 }
 
 // isRefusal: the OLT answered the line with an error (the session is fine), as opposed to a broken or timed-out session.
@@ -276,23 +366,35 @@ func addsOf(p Plan, done map[int]bool) Plan {
 	return q
 }
 
-// verifier lists what is still missing after an apply, from the re-read configuration.
-type verifier func(d *store.Data, run *Running) []string
+// verifier lists what is still missing after an apply, from the re-read configuration, without the steps (titles) that were
+// left out.
+type verifier func(d *store.Data, run *Running, left []string) []string
+
+// commandsWithout is p.Commands() without the steps of these titles.
+func commandsWithout(p Plan, left []string) []string {
+	var out []string
+	for _, st := range p.Steps {
+		if !slices.Contains(left, st.Title) {
+			out = append(out, st.Lines...)
+		}
+	}
+	return out
+}
 
 // verifyPlan rebuilds the plan from the re-read configuration: an empty result means the OLT is as wanted.
 func (s *Service) verifyPlan(id string, onusOnly bool) verifier {
-	return func(d *store.Data, run *Running) []string {
+	return func(d *store.Data, run *Running, left []string) []string {
 		want, _, err := BuildDesired(d, d.Equipment[id], d.OLTStateOf(id), run, nil, onusOnly, s.o.Dialect, s.acsInfo())
 		if err != nil {
 			return []string{err.Error()}
 		}
-		return s.o.Dialect.BuildPlan(want, run).Commands()
+		return commandsWithout(s.o.Dialect.BuildPlan(want, run), left)
 	}
 }
 
 // verifyRemoved checks that a serial is gone from the configuration.
 func verifyRemoved(serial string) verifier {
-	return func(d *store.Data, run *Running) []string {
+	return func(d *store.Data, run *Running, _ []string) []string {
 		if _, _, ok := run.ONUBySerial(serial); ok {
 			return []string{"ONU " + NormSerial(serial) + " is still authorised"}
 		}
@@ -305,6 +407,9 @@ func (s *Service) auditApply(e store.Equipment, by string, p Plan, res Result, o
 	fmt.Fprintf(&b, "OLT %s configured (plan %s, %d lines): %s. ", store.OLTLabel(e), p.Hash(), len(res.Sent), outcome)
 	if !res.Verified && outcome == "ok" {
 		fmt.Fprintf(&b, "Verify: %d lines still missing. ", len(res.Remaining))
+	}
+	if len(res.Offline) > 0 {
+		fmt.Fprintf(&b, "Not sent, the ONU is offline: %s. ", strings.Join(res.Offline, ", "))
 	}
 	for _, en := range res.Entries {
 		b.WriteString("> " + en.Cmd)
@@ -351,9 +456,11 @@ func (s *Service) afterApply(o *opened, p Plan) {
 // base configuration (VLANs, profiles) must already be there, else the ONUs wait.
 func (s *Service) autoProvision(ctx context.Context, o *opened) {
 	var ready, boot []DesiredONU
+	pending := false
 	s.o.Store.View(func(d *store.Data) {
 		olt, st := d.Equipment[o.e.ID], d.OLTStateOf(o.e.ID)
 		ready = readyAdds(d, olt, st, 30*time.Minute, s.now())
+		pending = len(st.Settings.Pending) > 0
 		if s.bootstrapOn() {
 			boot = bootstrapAdds(d, olt, st, bootstrapRetry, s.now())
 		}
@@ -367,7 +474,7 @@ func (s *Service) autoProvision(ctx context.Context, o *opened) {
 	// With the bootstrap on, ONUs already on the OLT are checked for TR-069 lines every pass, so the running configuration is
 	// read even when no ONU is waiting to be added. With it off nothing changes: no ready ONU, no read.
 	bootOn := s.bootstrapOn()
-	if len(ready) == 0 && len(boot) == 0 && !bootOn {
+	if len(ready) == 0 && len(boot) == 0 && !bootOn && !pending {
 		return
 	}
 	text, err := s.readRunning(ctx, o.sess)
@@ -381,64 +488,90 @@ func (s *Service) autoProvision(ctx context.Context, o *opened) {
 		return
 	}
 	var want Desired
-	var topups, housed []DesiredONU
+	var topups []DesiredONU
 	s.o.Store.View(func(d *store.Data) {
 		olt := d.Equipment[o.e.ID]
 		want, _, _ = BuildDesired(d, olt, d.OLTStateOf(o.e.ID), run, ready, true, s.o.Dialect, s.acsInfo())
 		// The bootstrap needs the ACS (valid) and the router's ONU management VLAN: else an ONU would be authorised with no
 		// TR-069 lines, and nothing is added for it.
+		tried := s.bootTriedSnapshot()
+		topups = dl.pendingTopups(d.OLTStateOf(olt.ID), run, want, tried, bootstrapRetry, s.now())
 		if bootOn && bootstrapPossible(want) {
-			for _, b := range boot {
-				b.Add = true
-				want.ONUs = append(want.ONUs, b)
-			}
-			tried := s.bootTriedSnapshot()
-			topups = bootstrapTopups(d, olt, run, want, tried, bootstrapRetry, s.now())
-			housed = s.o.Dialect.housedTopups(olt.ID, run, want, tried, bootstrapRetry, s.now())
-			want.ONUs = append(want.ONUs, topups...)
+			topups = append(topups, dl.bootstrapTopups(d, olt, run, want, tried, bootstrapRetry, s.now())...)
+			topups = append(topups, dl.housedTopups(d.OLTStateOf(olt.ID), olt.ID, run, want, tried, bootstrapRetry, s.now())...)
 		} else {
 			boot = nil
 		}
 	})
-	p := s.o.Dialect.BuildPlan(want, run)
-	// A new ONU, or an ONU on the OLT that lacks its TR-069 lines, sets a pass going. The profile lines a house's ONU lacks
-	// are sent along with a new ONU (as before), never on their own.
-	topupWork := false
-	if len(topups) > 0 {
-		tw := want
-		tw.ONUs = topups
-		topupWork = !s.o.Dialect.BuildPlan(tw, run).Empty()
+	if want.InternetVLAN > 0 { // (a desired state that could not be built says nothing about them)
+		s.settlePending(o.e.ID, run, want)
 	}
-	if len(p.Adds) == 0 && !topupWork && len(housed) == 0 {
+	// One ONU is topped up once, whichever list it is on.
+	seen := map[string]bool{}
+	topups = slices.DeleteFunc(topups, func(t DesiredONU) bool {
+		k := NormSerial(t.Serial)
+		was := seen[k]
+		seen[k] = true
+		return was
+	})
+	// The pass holds the ONUs it adds and the top-ups, and no other: an ONU in service that somebody set up by hand is never
+	// changed because its neighbour was plugged in.
+	var adds []DesiredONU
+	for _, x := range want.ONUs {
+		if x.Add {
+			adds = append(adds, x)
+		}
+	}
+	adds = append(adds, boot...)
+	for i := range adds {
+		adds[i].Add = true
+	}
+	want.ONUs = adds
+	p := dl.BuildPlan(want, run)
+	// One step per ONU: an ONU the OLT refuses must not keep the others on its PON port from getting theirs.
+	var conns, pre []Step
+	for _, t := range topups {
+		one := want
+		one.ONUs = []DesiredONU{t}
+		conns = append(conns, dl.BuildPlan(one, run).Steps...)
+	}
+	for _, st := range p.Steps {
+		if st.WaitONU == 0 {
+			pre = append(pre, st)
+		} else {
+			conns = append(conns, st)
+		}
+	}
+	p.Steps = append(pre, conns...)
+	if p.Empty() {
 		return
 	}
-	verify := s.verifyAuto(o.e.ID)
-	if len(p.Adds) == 0 {
-		// Nothing but TR-069 lines: the plan and its check hold those only.
+	verify := func(_ *store.Data, now *Running, left []string) []string {
 		tw := want
-		tw.ONUs = append(append([]DesiredONU(nil), topups...), housed...)
-		// One step per ONU: an ONU the OLT refuses must not keep the others on its PON port from getting theirs.
-		p = Plan{}
-		for _, o := range tw.ONUs {
-			one := tw
-			one.ONUs = []DesiredONU{o}
-			for _, st := range dl.BuildPlan(one, run).Steps {
-				st.Title = fmt.Sprintf("%s (ONU %d)", st.Title, o.ID)
-				p.Steps = append(p.Steps, st)
+		tw.ONUs = append([]DesiredONU(nil), topups...)
+		for _, a := range adds {
+			if _, _, on := now.ONUBySerial(a.Serial); on {
+				a.Add = false // on the OLT now: looked at as such, or its connections would not be checked
 			}
+			tw.ONUs = append(tw.ONUs, a)
 		}
-		verify = func(_ *store.Data, now *Running) []string { return dl.BuildPlan(tw, now).Commands() }
+		return commandsWithout(dl.BuildPlan(tw, now), left)
 	}
 	// One try per retry wait, whatever comes of it: an OLT that accepts the line but does not show it is not written to at
 	// every poll.
-	s.markBootTried(o.e.ID, housed)
+	s.markBootTried(o.e.ID, topups)
 	res, err := s.applyPlan(ctx, o, p, "before automatic ONU add", "system", verify, nil)
 	if err != nil {
-		s.markFound(o.e.ID, append(append([]DesiredONU(nil), ready...), boot...), store.OLTFoundFailed, errText(err))
-		s.markBootTried(o.e.ID, topups)
+		var failed []DesiredONU // not the ones that were authorised before a later step failed
+		for _, a := range append(append([]DesiredONU(nil), ready...), boot...) {
+			if !slices.Contains(res.Done, fmt.Sprintf("PON %d: new ONUs", a.PON)) {
+				failed = append(failed, a)
+			}
+		}
+		s.markFound(o.e.ID, failed, store.OLTFoundFailed, errText(err))
 		if isRefusal(err) { // a session or save fault says nothing about an ONU
 			var refused []DesiredONU
-			for _, t := range append(append([]DesiredONU(nil), topups...), housed...) {
+			for _, t := range topups {
 				for _, f := range res.Failed {
 					if strings.HasPrefix(f, fmt.Sprintf("PON %d:", t.PON)) && strings.Contains(f, fmt.Sprintf("(ONU %d): ", t.ID)) {
 						refused = append(refused, t)
@@ -449,9 +582,13 @@ func (s *Service) autoProvision(ctx context.Context, o *opened) {
 		}
 		return
 	}
-	s.clearTopupFails(o.e.ID, append(append([]DesiredONU(nil), topups...), housed...))
+	if len(res.Remaining) > 0 {
+		s.backOffTopups(o.e.ID, topups) // taken but not kept: not again at every poll
+	} else {
+		s.clearTopupFails(o.e.ID, topups)
+	}
 	if !res.Verified && s.o.Alert != nil {
-		s.o.Alert("OLT "+store.OLTLabel(o.e)+": check the ONUs", fmt.Sprintf("%d ONU(s) were authorised or topped up, but the OLT's configuration does not show every line.", len(p.Adds)+len(topups)+len(housed)))
+		s.o.Alert("OLT "+store.OLTLabel(o.e)+": check the ONUs", fmt.Sprintf("%d ONU(s) were authorised or topped up, but the OLT's configuration does not show every line.", len(p.Adds)+len(topups)))
 	}
 	if s.o.Alert != nil && len(p.Adds) > 0 {
 		var l []string

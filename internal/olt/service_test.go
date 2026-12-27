@@ -341,8 +341,8 @@ func TestAutoAddsInventoryOnCorrectPON(t *testing.T) {
 			t.Errorf("missing %q in\n%s", want, joined)
 		}
 	}
-	if strings.Contains(joined, "profile pri") || strings.Contains(joined, "wan_adv commit") {
-		t.Fatalf("a new ONU was bound to the Pri profile or sent a commit:\n%s", joined)
+	if strings.Contains(joined, "profile pri") || !strings.Contains(joined, "onu 3 pri wan_adv commit") {
+		t.Fatalf("a new ONU was bound to the Pri profile or its WANs not committed:\n%s", joined)
 	}
 	ci := lastIndexOf(lines, "configure terminal", len(lines))
 	ri := lastIndexOf(lines, "show running-config", ci)

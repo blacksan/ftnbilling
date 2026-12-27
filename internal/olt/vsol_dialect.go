@@ -246,6 +246,11 @@ func (d *Dialect) PONEnter(pon int) []string {
 }
 func (d *Dialect) PONExit() []string { return []string{"exit"} }
 
+// ONUStateQuery reads the state table of one PON port.
+func (d *Dialect) ONUStateQuery(pon int) Query {
+	return Query{ModeConfig, append(append(d.PONEnter(pon), d.CmdState), d.PONExit()...)}
+}
+
 // PONReadQuery reads everything about one PON port in one visit: the ONU table, states, optics, distances and the
 // auto-find list.
 func (d *Dialect) PONReadQuery(pon int) Query {
@@ -444,15 +449,18 @@ func (d *Dialect) ONUWANLines(id, index, mgmtVLAN int, acs ACS) []string {
 		fmt.Sprintf("%swan_adv index %d route mode tr069", p, index),
 		fmt.Sprintf("%swan_adv index %d route ipv4 dhcp nat disable", p, index),
 		fmt.Sprintf("%swan_adv index %d vlan tag wan_vlan %d 0", p, index, mgmtVLAN),
-		p + "wan_adv commit", // TODO(bench-verify): the grammar has `wan_adv <commit|show>`; the bench config does not show whether a commit is needed
+		p + "wan_adv commit",
 		p + d.tr069MngLine(acs),
 	}
 }
 
 // ONUFullWANLines gives a new ONU both WANs per ONU, exactly as the bench's known-good ONU has them (the Pri profile body
 // does not stick on V-SOL V1.0.5): index 1 is the internet WAN (route, DHCP, NAT, the internet VLAN, all LAN ports, the
-// first SSID) and, when mgmtVLAN > 0 and acs is set, index 2 is the TR-069 WAN with the OMCI TR-069 login. There is no
-// `wan_adv commit`: the bench confirmed the lines persist without one.
+// first SSID) and, when mgmtVLAN > 0 and acs is set, index 2 is the TR-069 WAN with the OMCI TR-069 login.
+//
+// Bench, 27 Dec 2026: the OLT keeps the lines without `wan_adv commit`, but the ONU goes on with its factory WAN (tr069,
+// VLAN 46) until the commit, which replaces its whole WAN list. And lines sent while the ONU is not online are answered as
+// fine and then lost, so these are sent to an online ONU only (Step.WaitONU).
 func (d *Dialect) ONUFullWANLines(id, inetVLAN, mgmtVLAN int, acs *ACS) []string {
 	p := fmt.Sprintf("onu %d pri ", id)
 	l := []string{
@@ -463,15 +471,16 @@ func (d *Dialect) ONUFullWANLines(id, inetVLAN, mgmtVLAN int, acs *ACS) []string
 		p + "wan_adv index 1 bind lan lan1 lan2 lan3 lan4",
 		p + "wan_adv index 1 bind ssid ssid1",
 	}
-	if mgmtVLAN > 0 && acs != nil {
-		l = append(l,
-			p+"wan_adv add route",
-			p+"wan_adv index 2 route mode tr069",
-			p+"wan_adv index 2 route ipv4 dhcp",
-			fmt.Sprintf("%swan_adv index 2 vlan tag wan_vlan %d 0", p, mgmtVLAN),
-			p+d.tr069MngLine(*acs))
+	if mgmtVLAN <= 0 || acs == nil {
+		return append(l, p+"wan_adv commit")
 	}
-	return l
+	return append(l,
+		p+"wan_adv add route",
+		p+"wan_adv index 2 route mode tr069",
+		p+"wan_adv index 2 route ipv4 dhcp",
+		fmt.Sprintf("%swan_adv index 2 vlan tag wan_vlan %d 0", p, mgmtVLAN),
+		p+"wan_adv commit",
+		p+d.tr069MngLine(*acs))
 }
 
 // AutoLearnOffLines stop a PON port from authorising any ONU that plugs in (bench: `onu auto-learn` and
