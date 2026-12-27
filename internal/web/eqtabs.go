@@ -161,7 +161,7 @@ func (s *Server) addEquipment(r *http.Request, p *adminPage, tab string, extra .
 		{eqTabRouters, "sites", "Router", "Builds a MikroTik from one pasted line", "addrouter"},
 		{eqTabOLT, "map", "OLT", "The box that feeds the PON ports", "add-olt"},
 		{eqTabONU, "dashboard", "ONU", "The box in a house. Starts in stock", a.ONUID},
-		{eqTabOther, "devices", "Other", "Switch, access point, splitter, UPS", a.OtherID},
+		{eqTabOther, "devices", "Other", "Switch, splitter or anything else", a.OtherID},
 	}
 	if !p.IsOwner {
 		all = all[1:]

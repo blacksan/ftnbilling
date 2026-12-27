@@ -101,7 +101,7 @@
 {{template "addeq" .}}
 {{if .CanWrite}}{{/* importing is a dialog, opened from the header's Import a list (#import); adding is in "addeq" (#add) */}}
 <dialog class="modal dlg" id="import" aria-labelledby="import-t"><div class="mcard">{{template "add_head" (dict "ID" "import" "T" "Import a list (CSV)" "S" "")}}
-<p class="muted u-my1">One item per line: <code>kind,serial,mac,model[,gpon serial]</code>, with kind onu, switch, ap, splitter, ups ... A serial already in the register is skipped.</p>
+<p class="muted u-my1">One item per line: <code>kind,serial,mac,model[,gpon serial]</code>, with kind onu, switch, splitter or other. A serial already in the register is skipped.</p>
 <form method="post" action="/admin/equipment/import" class="f"><input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="next" value="/admin/equipment?tab=onu"><textarea name="lines" rows="4" placeholder="e.g. onu,ZTEG12345678,AA:BB:CC:DD:EE:01,F601"></textarea>{{template "dlg_foot" (dict "B" "Import")}}</form></div></dialog>
 {{if .Data.AddSerial}}<span hidden data-autoopen="add"></span>{{end}}{{end}}
 {{template "afoot" .}}{{end}}
