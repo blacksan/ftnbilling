@@ -116,6 +116,32 @@ func PlanOLTMgmt(s store.Site, vlan int, serverIP string, targets []OLTTarget) (
 	return p, nil
 }
 
+// oltTargets are the router's OLTs with an address in its OLT management network, and the VLAN they are managed on. One
+// router has one such VLAN: the first OLT's, and an OLT set to another VLAN is left out.
+func oltTargets(d *store.Data, s store.Site) ([]OLTTarget, int) {
+	if s.ONUMgmtN <= 0 || s.ONUMgmtN > 255 {
+		return nil, 0
+	}
+	sub := netip.MustParsePrefix(fmt.Sprintf("10.7.%d.0/29", s.ONUMgmtN))
+	var out []OLTTarget
+	vlan := 0
+	for _, e := range d.OLTsOfSite(s.ID) {
+		a, err := netip.ParseAddr(e.MgmtIP)
+		if err != nil || !sub.Contains(a) {
+			continue
+		}
+		set := d.OLTStateOf(e.ID).Settings
+		if vlan == 0 {
+			vlan = set.MgmtVLANOrDefault()
+		}
+		if set.MgmtVLANOrDefault() != vlan {
+			continue
+		}
+		out = append(out, OLTTarget{IP: a.String(), Proto: set.ProtoOrDefault(), Port: set.PortOrDefault()})
+	}
+	return out, vlan
+}
+
 // Contains reports whether ip is an OLT address of this network (.2 to .6).
 func (p OLTMgmtPlan) Contains(ip string) bool {
 	a, err := netip.ParseAddr(ip)

@@ -357,6 +357,9 @@ func TestPlanSkipsVLAN98WhenManagedThroughTheOLTMgmtPort(t *testing.T) {
 			s := d.Sites[siteID]
 			if via {
 				s.OLTMgmtPort = "ether7"
+				o := d.Equipment[oltID] // a factory OLT: an address in 10.7.<n>.0/29 is managed on VLAN 98 even with the port
+				o.MgmtIP = "192.168.8.200"
+				d.Equipment[oltID] = o
 			} else {
 				s.OLTMgmtPort = ""
 			}

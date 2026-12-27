@@ -56,9 +56,11 @@
 {{else}}<p><span class="pill suspended">Not reachable</span> <span class="muted">{{$st.Status.Error}}</span></p>{{end}}
 </section>
 {{if .IsOwner}}<section class="panel rc" aria-labelledby="om-port-h">{{template "set_ch" (dict "ID" "om-port" "I" "sites" "T" "Management port" "E" "d-om-port")}}
-<dl class="kv"><div><dt>Router port</dt><dd>{{if .Data.MgmtPort}}<span class="mono">{{.Data.MgmtPort}}</span>{{else}}<span class="unset">not set</span>{{end}}</dd></div>
+{{if and .Data.Adopt .Data.Adopt.OneCable}}<dl class="kv"><div><dt>OLT port</dt><dd><span class="mono">GE{{$S.UplinkOrDefault}}</span> traffic and management</dd></div>
+<div><dt>Management VLAN</dt><dd><span class="mono">{{.Data.Adopt.VLAN}}</span></dd></div></dl>
+<p class="muted rc-note">One cable carries everything. No second port is needed{{if .Data.MgmtPort}}: {{.Data.MgmtPort}} on the router can be freed with Remove role in More{{end}}.</p>{{else}}<dl class="kv"><div><dt>Router port</dt><dd>{{if .Data.MgmtPort}}<span class="mono">{{.Data.MgmtPort}}</span>{{else}}<span class="unset">not set</span>{{end}}</dd></div>
 <div><dt>Router address</dt><dd>{{if .Data.MgmtNet}}<span class="mono">{{.Data.MgmtNet}}</span>{{else}}<span class="muted">not set</span>{{end}}</dd></div></dl>
-<p class="muted rc-note">Cable the OLT management port (GE0/2, factory address 192.168.8.200) to a spare router port. Adopted only when its MAC is on that port and its serial matches the inventory.</p></section>
+<p class="muted rc-note">Cable the OLT management port (GE0/2, factory address 192.168.8.200) to a spare router port. Only a new OLT needs this: with an address in the router's OLT network, one cable carries traffic and management. Adopted only when its MAC is on that port and its serial matches the inventory.</p>{{end}}</section>
 {{with .Data.Adopt}}<section class="panel rc" aria-labelledby="om-login-h">{{template "set_ch" (dict "ID" "om-login" "I" "security" "T" "The OLT's login" "E" "d-om-login")}}
 <dl class="kv"><div><dt>Login</dt><dd>{{if .NeedLogin}}<span class="pill suspended">Needed</span> login failed{{else if .HasLogin}}<span class="dots" aria-hidden="true">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</span> stored{{else}}<span class="unset">not stored</span>{{end}}</dd></div></dl>
 <p class="muted rc-note">{{if .NeedLogin}}Enter the OLT's current login. {{end}}An owner can reveal it from More.</p>

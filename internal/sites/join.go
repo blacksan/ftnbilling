@@ -204,6 +204,7 @@ func (m *Manager) consume(token, rosVersion, from string, noCheck bool) (script 
 			ROSVersion: rosVersion, Token: token, CRPorts: m.cfg.ACSCRPorts, Brand: m.cfg.BrandName,
 		}
 		in.ACSPort, in.ACSURL = m.ACSAddress()
+		in.OLTs, in.OLTVLAN = oltTargets(d, site)
 		if w, ok := m.flowWant(""); ok {
 			fmt.Sscanf(w.port, "%d", &in.NetflowPort)
 		}

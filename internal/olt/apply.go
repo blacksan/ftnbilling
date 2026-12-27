@@ -381,7 +381,7 @@ func (s *Service) autoProvision(ctx context.Context, o *opened) {
 		return
 	}
 	var want Desired
-	var topups []DesiredONU
+	var topups, housed []DesiredONU
 	s.o.Store.View(func(d *store.Data) {
 		olt := d.Equipment[o.e.ID]
 		want, _, _ = BuildDesired(d, olt, d.OLTStateOf(o.e.ID), run, ready, true, s.o.Dialect, s.acsInfo())
@@ -392,32 +392,45 @@ func (s *Service) autoProvision(ctx context.Context, o *opened) {
 				b.Add = true
 				want.ONUs = append(want.ONUs, b)
 			}
-			topups = bootstrapTopups(d, olt, run, want, s.bootTriedSnapshot(), bootstrapRetry, s.now())
+			tried := s.bootTriedSnapshot()
+			topups = bootstrapTopups(d, olt, run, want, tried, bootstrapRetry, s.now())
+			housed = s.o.Dialect.housedTopups(olt.ID, run, want, tried, bootstrapRetry, s.now())
 			want.ONUs = append(want.ONUs, topups...)
 		} else {
 			boot = nil
 		}
 	})
 	p := s.o.Dialect.BuildPlan(want, run)
-	// Only a new ONU, or a TR-069 top-up of an ONU the server does not own, sets a pass going: the lines an ONU already on the
-	// OLT lacks are sent along with them (as before), never on their own.
+	// A new ONU, or an ONU on the OLT that lacks its TR-069 lines, sets a pass going. The profile lines a house's ONU lacks
+	// are sent along with a new ONU (as before), never on their own.
 	topupWork := false
 	if len(topups) > 0 {
 		tw := want
 		tw.ONUs = topups
 		topupWork = !s.o.Dialect.BuildPlan(tw, run).Empty()
 	}
-	if len(p.Adds) == 0 && !topupWork {
+	if len(p.Adds) == 0 && !topupWork && len(housed) == 0 {
 		return
 	}
-	res, err := s.applyPlan(ctx, o, p, "before automatic ONU add", "system", s.verifyAuto(o.e.ID), nil)
+	verify := s.verifyAuto(o.e.ID)
+	if len(p.Adds) == 0 {
+		// Nothing but TR-069 lines: the plan and its check hold those only.
+		tw := want
+		tw.ONUs = append(append([]DesiredONU(nil), topups...), housed...)
+		p = dl.BuildPlan(tw, run)
+		verify = func(_ *store.Data, now *Running) []string { return dl.BuildPlan(tw, now).Commands() }
+	}
+	// One try per retry wait, whatever comes of it: an OLT that accepts the line but does not show it is not written to at
+	// every poll.
+	s.markBootTried(o.e.ID, housed)
+	res, err := s.applyPlan(ctx, o, p, "before automatic ONU add", "system", verify, nil)
 	if err != nil {
 		s.markFound(o.e.ID, append(append([]DesiredONU(nil), ready...), boot...), store.OLTFoundFailed, errText(err))
 		s.markBootTried(o.e.ID, topups)
 		return
 	}
 	if !res.Verified && s.o.Alert != nil {
-		s.o.Alert("OLT "+store.OLTLabel(o.e)+": check the ONUs", fmt.Sprintf("%d ONU(s) were authorised or topped up, but the OLT's configuration does not show every line.", len(p.Adds)+len(topups)))
+		s.o.Alert("OLT "+store.OLTLabel(o.e)+": check the ONUs", fmt.Sprintf("%d ONU(s) were authorised or topped up, but the OLT's configuration does not show every line.", len(p.Adds)+len(topups)+len(housed)))
 	}
 	if s.o.Alert != nil && len(p.Adds) > 0 {
 		var l []string
