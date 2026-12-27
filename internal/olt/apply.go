@@ -23,6 +23,8 @@ type Result struct {
 	Failed, Skipped, Done []string
 	// SavedPartly: a step failed, but steps that do not depend on it went through and the configuration was saved.
 	SavedPartly bool
+	// Offline are the steps left out because their ONU was not online ("PON 1: connections (ONU 2)"). A later pass sends them.
+	Offline []string
 }
 
 func (s *Service) mayConfigure(st store.OLTState) error {
@@ -161,10 +163,22 @@ func (s *Service) applyPlan(ctx context.Context, o *opened, p Plan, why, by stri
 	var cerr error
 	okAfterFail := false
 	donePON := map[int]bool{}
+	var addedAt time.Time // when the last new ONU was authorised: from then on they boot
 	for i, st := range p.Steps {
 		if cerr != nil && !st.Independent {
 			res.Skipped = append(res.Skipped, st.Title)
 			continue
+		}
+		if st.WaitONU > 0 {
+			wait := time.Duration(0)
+			if donePON[st.WaitPON] {
+				wait = s.o.OnlineWait - time.Since(addedAt)
+				stage(fmt.Sprintf("Waiting for ONU %d on PON %d to come online", st.WaitONU, st.WaitPON))
+			}
+			if !s.waitOnline(wctx, o, st.WaitPON, st.WaitONU, wait) {
+				res.Offline = append(res.Offline, st.Title)
+				continue
+			}
 		}
 		n, err := o.sess.ConfigN(wctx, st.Lines)
 		res.Sent = append(res.Sent, redactAll(st.Lines[:n])...)
@@ -187,7 +201,7 @@ func (s *Service) applyPlan(ctx context.Context, o *opened, p Plan, why, by stri
 			okAfterFail = true
 		}
 		if st.NewONUs > 0 {
-			donePON[st.NewONUs] = true
+			donePON[st.NewONUs], addedAt = true, time.Now()
 		}
 	}
 	if cerr == nil || okAfterFail {
@@ -226,6 +240,54 @@ func (s *Service) applyPlan(ctx context.Context, o *opened, p Plan, why, by stri
 	}
 	s.auditApply(o.e, by, p, res, "ok")
 	return res, nil
+}
+
+// waitOnline looks at the PON port's state table until the ONU is online, for at most wait (0 = one look). A table that
+// cannot be read says nothing about the ONU: its lines are sent then, and the read back shows whether they stuck.
+func (s *Service) waitOnline(ctx context.Context, o *opened, pon, id int, wait time.Duration) bool {
+	for end := time.Now().Add(wait); ; {
+		outs, err := o.sess.QueryEach(ctx, s.o.Dialect.ONUStateQuery(pon))
+		var rows []store.OLTONU
+		for _, c := range outs {
+			if Norm(c.Cmd) == Norm(s.o.Dialect.CmdState) && c.Err == nil {
+				rows, _ = ParseONUState(pon, c.Out)
+			}
+		}
+		if err != nil || len(rows) == 0 {
+			return true
+		}
+		for _, r := range rows {
+			if r.PON == pon && r.ID == id && r.Online {
+				return true
+			}
+		}
+		if !time.Now().Before(end) {
+			return false
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(s.o.OnlineEvery):
+		}
+	}
+}
+
+// onlineOnly drops the ONUs the last poll saw offline: lines sent to them are lost, and trying would write to the OLT (and
+// take a backup) at every poll for as long as a customer's box is switched off.
+func onlineOnly(st store.OLTState, l []DesiredONU) []DesiredONU {
+	off := map[string]bool{}
+	for _, r := range st.Status.ONUs {
+		if r.State != "" && !r.Online {
+			off[NormSerial(r.Serial)] = true
+		}
+	}
+	var out []DesiredONU
+	for _, o := range l {
+		if !off[NormSerial(o.Serial)] {
+			out = append(out, o)
+		}
+	}
+	return out
 }
 
 // isRefusal: the OLT answered the line with an error (the session is fine), as opposed to a broken or timed-out session.
@@ -305,6 +367,9 @@ func (s *Service) auditApply(e store.Equipment, by string, p Plan, res Result, o
 	fmt.Fprintf(&b, "OLT %s configured (plan %s, %d lines): %s. ", store.OLTLabel(e), p.Hash(), len(res.Sent), outcome)
 	if !res.Verified && outcome == "ok" {
 		fmt.Fprintf(&b, "Verify: %d lines still missing. ", len(res.Remaining))
+	}
+	if len(res.Offline) > 0 {
+		fmt.Fprintf(&b, "Not sent, the ONU is offline: %s. ", strings.Join(res.Offline, ", "))
 	}
 	for _, en := range res.Entries {
 		b.WriteString("> " + en.Cmd)
@@ -393,8 +458,9 @@ func (s *Service) autoProvision(ctx context.Context, o *opened) {
 				want.ONUs = append(want.ONUs, b)
 			}
 			tried := s.bootTriedSnapshot()
-			topups = bootstrapTopups(d, olt, run, want, tried, bootstrapRetry, s.now())
-			housed = s.o.Dialect.housedTopups(olt.ID, run, want, tried, bootstrapRetry, s.now())
+			st := d.OLTStateOf(olt.ID)
+			topups = onlineOnly(st, bootstrapTopups(d, olt, run, want, tried, bootstrapRetry, s.now()))
+			housed = onlineOnly(st, s.o.Dialect.housedTopups(olt.ID, run, want, tried, bootstrapRetry, s.now()))
 			want.ONUs = append(want.ONUs, topups...)
 		} else {
 			boot = nil
@@ -423,7 +489,9 @@ func (s *Service) autoProvision(ctx context.Context, o *opened) {
 			one := tw
 			one.ONUs = []DesiredONU{o}
 			for _, st := range dl.BuildPlan(one, run).Steps {
-				st.Title = fmt.Sprintf("%s (ONU %d)", st.Title, o.ID)
+				if !strings.Contains(st.Title, "(ONU ") {
+					st.Title = fmt.Sprintf("%s (ONU %d)", st.Title, o.ID)
+				}
 				p.Steps = append(p.Steps, st)
 			}
 		}

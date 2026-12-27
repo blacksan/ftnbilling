@@ -40,6 +40,10 @@ type OLT struct {
 	NoPagingCmd bool
 	// NoOptical makes "show onu optical-info" an error.
 	NoOptical bool
+	// Offline are the ONUs (serial, upper case) that are not online; a number > 0 is how many more state tables show them
+	// so before they come online, < 0 is for good. As on the bench, a "pri" line for an ONU that is offline is answered as
+	// fine and not kept.
+	Offline map[string]int
 	// OddState makes "show onu state" print a line no parser knows, with a cursor-forward escape in it.
 	OddState bool
 	// FailOn: a command containing this text answers with a "% Invalid input" line.
@@ -651,7 +655,14 @@ func (o *OLT) cli(rw io.ReadWriter, telnet bool) {
 			n := 0
 			for _, on := range o.onus(pon) {
 				n++
-				fmt.Fprintf(&b, "GPON0/%d:%d\x1b[2Cenable\x1b[2Cenable\x1b[2Cworking\x1b[2C%s\r\n", pon, on.id, on.serial)
+				omcc, phase := "enable", "working"
+				if left := o.Offline[strings.ToUpper(on.serial)]; left != 0 {
+					omcc, phase = "disable", "offline"
+					if left > 0 {
+						o.Offline[strings.ToUpper(on.serial)] = left - 1
+					}
+				}
+				fmt.Fprintf(&b, "GPON0/%d:%d\x1b[2Cenable\x1b[2C%s\x1b[2C%s\x1b[2C%s\r\n", pon, on.id, omcc, phase, on.serial)
 			}
 			fmt.Fprintf(&b, "total: %d working: %d\r\n", n, n)
 			o.mu.Unlock()
@@ -891,6 +902,16 @@ func (o *OLT) ponLine(pon int, line string, f []string, b *block) string {
 			}
 		}
 		b.lines = append(b.lines, l)
+	}
+	if len(f) > 3 && f[0] == "onu" && f[2] == "pri" {
+		for _, on := range o.onus(pon) {
+			if fmt.Sprint(on.id) == f[1] && o.Offline[strings.ToUpper(on.serial)] != 0 {
+				return ""
+			}
+		}
+		if f[3] == "wan_adv" && f[len(f)-1] == "commit" {
+			return "" // an action, not a line of the configuration
+		}
 	}
 	switch {
 	case line == "no onu auto-learn":

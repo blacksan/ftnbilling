@@ -97,7 +97,9 @@ func openSSH(ctx context.Context, d *Dialect, t Target, conn net.Conn) (*Session
 		if errors.Is(err, ErrHostKey) || strings.Contains(err.Error(), ErrHostKey.Error()) {
 			return nil, ErrHostKey
 		}
-		if strings.Contains(err.Error(), "unable to authenticate") {
+		// "unexpected message type 51": the bench OLT answers a wrong password with a plain "failure" (51) where the
+		// keyboard-interactive exchange expects a prompt (60).
+		if strings.Contains(err.Error(), "unable to authenticate") || strings.Contains(err.Error(), "unexpected message type 51") {
 			return nil, ErrLoginFailed
 		}
 		return nil, fmt.Errorf("olt: SSH: %w", err)

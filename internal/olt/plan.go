@@ -58,6 +58,9 @@ type Step struct {
 	Independent bool
 	// NewONUs is the PON of a step that authorises ONUs (0 = none): its adds count only when the step went through.
 	NewONUs int
+	// WaitPON and WaitONU name the ONU the lines are for when they only stick on an ONU that is online (its WANs and
+	// TR-069 login): the step waits for it, and is left out when it stays offline (0 = no wait).
+	WaitPON, WaitONU int
 	// Unverified says which lines of the step the bench grammar does not show (shown with the plan).
 	Unverified string
 }
@@ -304,7 +307,12 @@ func (d *Dialect) buildONUs(want Desired, run *Running, p Plan) Plan {
 	sort.Ints(pons)
 	for _, pon := range pons {
 		hdr := d.PONEnter(pon)[0]
-		var lines, have []string // new ONUs, ONUs already on the OLT
+		var lines, have []string  // new ONUs, ONUs already on the OLT
+		var conn, haveConn []Step // their connections (WANs, TR-069 login), one step per ONU
+		connStep := func(id int, l []string, independent bool) Step {
+			return Step{Title: fmt.Sprintf("PON %d: connections (ONU %d)", pon, id), Lines: append(append(d.PONEnter(pon), l...), d.PONExit()...),
+				Independent: independent, WaitPON: pon, WaitONU: id}
+		}
 		for _, o := range byPON[pon] {
 			id := o.ID
 			if _, ro, ok := run.ONUBySerial(o.Serial); ok && !o.Add {
@@ -334,7 +342,7 @@ func (d *Dialect) buildONUs(want Desired, run *Running, p Plan) Plan {
 					lines = append(lines, d.ONUBindLine(id, "srv", want.SrvProfile))
 				}
 				if want.InternetVLAN > 0 {
-					lines = append(lines, d.ONUFullWANLines(id, want.InternetVLAN, want.TR069VLAN, want.ACS)...)
+					conn = append(conn, connStep(id, d.ONUFullWANLines(id, want.InternetVLAN, want.TR069VLAN, want.ACS), false))
 				}
 				if descWord(o.Label) != "" {
 					lines = append(lines, d.ONUDescLine(id, o.Label))
@@ -355,18 +363,28 @@ func (d *Dialect) buildONUs(want Desired, run *Running, p Plan) Plan {
 					have = append(have, l)
 				}
 			}
-			if want.ACS != nil && want.TR069VLAN > 0 {
-				have = append(have, d.existingONUTR069(id, run, pon, want)...)
+			if _, ro, ok := run.ONUBySerial(o.Serial); ok && want.InternetVLAN > 0 && !o.TR069Only && lacksWANs(ro) {
+				l := d.ONUFullWANLines(id, want.InternetVLAN, want.TR069VLAN, want.ACS)
+				if hasLine(ro, fmt.Sprintf("onu %d pri wan_adv add route", id)) {
+					l = l[1:] // a WAN was added and never configured: it is index 1
+				}
+				haveConn = append(haveConn, connStep(id, l, true))
+			} else if want.ACS != nil && want.TR069VLAN > 0 {
+				if l := d.existingONUTR069(id, run, pon, want); len(l) > 0 {
+					haveConn = append(haveConn, connStep(id, l, true))
+				}
 			}
 		}
 		if len(have) > 0 {
 			p.Steps = append(p.Steps, Step{Title: fmt.Sprintf("PON %d: ONUs already on the OLT", pon),
 				Lines: append(append(d.PONEnter(pon), have...), d.PONExit()...), Independent: true})
 		}
+		p.Steps = append(p.Steps, haveConn...)
 		if len(lines) > 0 {
 			p.Steps = append(p.Steps, Step{Title: fmt.Sprintf("PON %d: new ONUs", pon),
 				Lines: append(append(d.PONEnter(pon), lines...), d.PONExit()...), NewONUs: pon})
 		}
+		p.Steps = append(p.Steps, conn...)
 	}
 	return p
 }
@@ -375,6 +393,29 @@ var (
 	wanIdxRE = regexp.MustCompile(`\bwan_adv index (\d+)\b`)
 	wanTRRE  = regexp.MustCompile(`\bwan_adv index \d+ route mode tr069\b`)
 )
+
+// lacksWANs: the OLT holds no configured WAN of this ONU, and it is not bound to a Pri profile that could have them. It
+// was authorised without its connections, or they were sent while it was offline and lost.
+func lacksWANs(ro RunONU) bool {
+	if hasOwnWAN(ro) {
+		return false
+	}
+	for _, l := range ro.Lines {
+		if strings.HasPrefix(l, fmt.Sprintf("onu %d profile pri ", ro.ID)) || strings.HasPrefix(l, fmt.Sprintf("onu %d pri wan_adv add bridge", ro.ID)) {
+			return false
+		}
+	}
+	return true
+}
+
+func hasLine(ro RunONU, line string) bool {
+	for _, l := range ro.Lines {
+		if Norm(l) == Norm(line) {
+			return true
+		}
+	}
+	return false
+}
 
 // existingONUTR069 is what an ONU that is already on the OLT lacks for TR-069: a TR-069 WAN and the OMCI TR-069 login.
 func (d *Dialect) existingONUTR069(id int, run *Running, pon int, want Desired) []string {

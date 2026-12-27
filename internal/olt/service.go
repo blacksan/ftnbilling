@@ -67,6 +67,9 @@ type Options struct {
 	TR069Bootstrap bool
 	// Timeout is the time one command may take (default 20 s).
 	Timeout time.Duration
+	// OnlineWait is how long an apply waits for the ONUs it has just authorised to come online before it leaves their
+	// connections to a later pass (default 2 minutes); OnlineEvery is the pause between looks (default 5 s).
+	OnlineWait, OnlineEvery time.Duration
 }
 
 // Service manages OLTs: reads, backups, plans, applies and the automatic ONU add.
@@ -110,6 +113,12 @@ func New(o Options) *Service {
 	}
 	if o.Timeout <= 0 {
 		o.Timeout = 20 * time.Second
+	}
+	if o.OnlineWait <= 0 {
+		o.OnlineWait = 2 * time.Minute
+	}
+	if o.OnlineEvery <= 0 {
+		o.OnlineEvery = 5 * time.Second
 	}
 	return &Service{o: o, sem: make(chan struct{}, o.MaxSessions), locks: map[string]chan struct{}{}, jobs: map[string]*job{}, shells: map[string]ShellHolder{}, skipLogged: map[string]time.Time{}, bootTried: map[string]time.Time{}, topupFails: map[string]int{}}
 }
@@ -519,9 +528,15 @@ func (s *Service) record(id string, r pollResult) {
 		now := s.now()
 		st.Status = store.OLTStatus{At: now, OK: true, Version: r.version.Summary(), Model: r.version.Model, DeviceSerial: r.version.Serial,
 			HWVersion: r.version.Hardware, SWVersion: r.version.Software, ONUs: r.onus, Raw: r.raw, RawDebug: r.rawDebug, Findings: r.findings}
+		// An ONU that still waits in the auto-find list is not authorised: the id the state table gives it meanwhile (63, 64 ...)
+		// is the OLT's temporary one and no placement.
+		waiting := map[string]bool{}
+		for _, f := range r.found {
+			waiting[NormSerial(f.Serial)] = true
+		}
 		// ONUs that are on the OLT but not in the inventory: listed for the owner, never touched.
 		for _, o := range r.onus {
-			if o.Serial == "" {
+			if o.Serial == "" || waiting[NormSerial(o.Serial)] {
 				continue
 			}
 			eq, ok := d.ONTBySerial(o.Serial)

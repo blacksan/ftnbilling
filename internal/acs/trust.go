@@ -130,7 +130,7 @@ func (s *Service) decide(d *store.Data, in Inform, site store.Site, ip netip.Add
 	isNew := !found
 	linked := found && cur.AccountID != ""
 	if isNew && s.cfg.ACSRegisteredOnly {
-		if _, ok := d.ONTByIdentity(in.OUI, in.ProductClass, in.Serial); !ok {
+		if _, ok := d.ONTByIdentity(in.OUI, in.ProductClass, in.Serial); !ok && !adoptEmbedded(d, in, lease, now) {
 			// Not in the ONU inventory (or its serial is there under another OUI/product class): answered, and nothing else. It is listed for the owner, and no device record is made.
 			var wrote bool
 			v.alert, wrote = s.noteUnknown(d, in, site, ipS, lease, now)

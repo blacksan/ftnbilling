@@ -104,17 +104,27 @@ func bootstrapTopups(d *store.Data, olt store.Equipment, run *Running, want Desi
 			if t, ok := tried[bootKey(olt.ID, pon, ro.Serial)]; ok && now.Sub(t) < retryAfter {
 				continue
 			}
-			if !hasOwnWAN(ro) {
+			full := authorisedWithoutWANs(ro, want)
+			if !hasOwnWAN(ro) && !full {
 				continue
 			}
 			have[ro.Serial] = true
-			out = append(out, DesiredONU{PON: pon, ID: ro.ID, Serial: ro.Serial, TR069Only: true})
+			out = append(out, DesiredONU{PON: pon, ID: ro.ID, Serial: ro.Serial, TR069Only: !full})
 			if len(out) >= bootstrapMax {
 				return out
 			}
 		}
 	}
 	return out
+}
+
+// authorisedWithoutWANs: the ONU has the server's own line and service profile but no WAN: it went offline (or never came
+// online) before its connections could be sent. It gets the full set. An ONU with no WAN and other profiles was set up by
+// somebody else and is not guessed at.
+func authorisedWithoutWANs(ro RunONU, want Desired) bool {
+	return want.InternetVLAN > 0 && want.LineProfile != "" && want.SrvProfile != "" && lacksWANs(ro) &&
+		hasLine(ro, fmt.Sprintf("onu %d profile line name %s", ro.ID, want.LineProfile)) &&
+		hasLine(ro, fmt.Sprintf("onu %d profile srv name %s", ro.ID, want.SrvProfile))
 }
 
 // hasOwnWAN: the OLT's configuration holds a WAN of this ONU (an ONU with none is not guessed at).
@@ -138,10 +148,12 @@ func (d *Dialect) housedTopups(oltID string, run *Running, want Desired, tried m
 		if t, ok := tried[bootKey(oltID, o.PON, o.Serial)]; ok && now.Sub(t) < retryAfter {
 			continue
 		}
-		if _, ro, ok := run.ONUBySerial(o.Serial); !ok || !hasOwnWAN(ro) {
+		_, ro, ok := run.ONUBySerial(o.Serial)
+		full := ok && authorisedWithoutWANs(ro, want)
+		if !ok || !hasOwnWAN(ro) && !full {
 			continue
 		}
-		o.TR069Only = true
+		o.TR069Only = !full
 		w := want
 		w.ONUs = []DesiredONU{o}
 		if d.BuildPlan(w, run).Empty() {
