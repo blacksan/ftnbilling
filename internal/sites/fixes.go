@@ -85,20 +85,21 @@ type rowWriter interface {
 type fixWriter struct {
 	rt        rowWriter
 	insp      routeros.Inspector
-	ifaces    map[string]bool // the OLT port of this building (fixOLT) and the customer bridge
-	custPorts map[string]bool // ports (and the customer VLAN interface) the server may put in br-customers
-	stale     map[string]bool // ports whose objname.Comment + "customer port" membership of br-customers the server may remove
-	lanPorts  map[string]bool // ports the server may put in br-lan (comment objname.Comment + "LAN port")
-	staleLAN  map[string]bool // ports whose server-made br-lan membership may be removed
-	lanSafe   bool            // a wanted admin LAN port is a member of br-lan: old members may leave
-	uplink    map[string]bool // interfaces that carry the uplink (read from the router): never switched
-	offPorts  map[string]bool // physical ports the server may switch off or on (/interface disabled)
-	wan       string          // the WAN interface: never written
-	oldVLANs  map[string]bool // the server's own old customer VLAN interfaces it may remove once the new one is in place
-	vlanName  string          // the customer VLAN interface the server may add or move
-	oltPort   string          // the interface that VLAN sits on
-	custIface string          // the customer interface, for the DNS accept rules
-	walled    map[string]bool // comments of the walled-garden rules a fix may write (set by fixWalled)
+	ifaces    map[string]bool   // the OLT port of this building (fixOLT) and the customer bridge
+	custPorts map[string]bool   // ports (and the customer VLAN interface) the server may put in br-customers
+	stale     map[string]bool   // ports whose objname.Comment + "customer port" membership of br-customers the server may remove
+	lanPorts  map[string]bool   // ports the server may put in br-lan (comment objname.Comment + "LAN port")
+	staleLAN  map[string]bool   // ports whose server-made br-lan membership may be removed
+	lanSafe   bool              // a wanted admin LAN port is a member of br-lan: old members may leave
+	uplink    map[string]bool   // interfaces that carry the uplink (read from the router): never switched
+	offPorts  map[string]bool   // physical ports the server may switch off or on (/interface disabled)
+	portNames map[string]string // the comment a port may get: the name of the OLT on it, "" = cleared (nameOLTPorts)
+	wan       string            // the WAN interface: never written
+	oldVLANs  map[string]bool   // the server's own old customer VLAN interfaces it may remove once the new one is in place
+	vlanName  string            // the customer VLAN interface the server may add or move
+	oltPort   string            // the interface that VLAN sits on
+	custIface string            // the customer interface, for the DNS accept rules
+	walled    map[string]bool   // comments of the walled-garden rules a fix may write (set by fixWalled)
 	// adminRules: comments of the admin-port rules (adminfw.go) a fix may write; adminList: the admin allow list's entries too
 	adminRules map[string]bool
 	adminList  bool
@@ -158,7 +159,8 @@ func (w *fixWriter) allowedRow(path string, row routeros.Row) error {
 			return forbid("bridge port " + iface + " (bridge " + row["bridge"] + ") is not a customer port of this router")
 		}
 	case "/interface":
-		if !physicalType(row["type"]) || row["name"] == "" || row["name"] == w.wan || w.uplink[row["name"]] || !w.offPorts[row["name"]] {
+		_, named := w.portNames[row["name"]]
+		if !physicalType(row["type"]) || row["name"] == "" || row["name"] == w.wan || (!named && (w.uplink[row["name"]] || !w.offPorts[row["name"]])) {
 			return forbid("an interface that is not a non-WAN physical port the server may switch")
 		}
 	case "/interface/vlan":
@@ -320,7 +322,13 @@ func (w *fixWriter) setRow(ctx context.Context, path string, row routeros.Row, d
 	}
 	switch path {
 	case "/interface":
-		if len(diff) != 1 || (diff["disabled"] != "yes" && diff["disabled"] != "no") {
+		if c, ok := diff["comment"]; ok {
+			if name, named := w.portNames[row["name"]]; !named || len(diff) != 1 || c != name || (row["comment"] != "" && !strings.HasSuffix(row["comment"], oltPortMark)) {
+				return forbid("a port's comment may only become the name of its OLT, and never replaces a comment the server did not write")
+			}
+			break
+		}
+		if !w.offPorts[row["name"]] || w.uplink[row["name"]] || len(diff) != 1 || (diff["disabled"] != "yes" && diff["disabled"] != "no") {
 			return forbid("a port may only be switched on or off")
 		}
 	case "/interface/bridge/port":

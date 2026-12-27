@@ -276,7 +276,7 @@ func (d *Dialect) UplinkLines(port string, tagged []int, untagged int) []string 
 func (d *Dialect) MgmtIfaceLines(vlan int, ip, mask, gateway string) []string {
 	return []string{
 		fmt.Sprintf("interface vlan %d", vlan), fmt.Sprintf("ip address %s/%d", ip, maskBits(mask)), "exit",
-		// TODO(bench): the default-route syntax is not in the captured grammar; `ip route 0.0.0.0/0 GW` is the FRR form.
+		// Bench, 27 Dec 2026 (V1600GS-R, V1.0.5; `ip route 0.0.0.0/0 10.7.1.1`): accepted and saved.
 		fmt.Sprintf("ip route 0.0.0.0/0 %s", gateway),
 	}
 }

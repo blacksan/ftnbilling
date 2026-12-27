@@ -272,6 +272,9 @@ type wantAcct struct {
 	pkg      store.Package
 	entitled bool
 	comment  string
+	// serviceMAC is the MAC the house's ONU presents on the customer network when it is not a.MAC, the label MAC
+	// (resolveServiceMACs); "" = a.MAC.
+	serviceMAC string
 }
 
 // ErrNotSetUp is returned by ReconcileSite when the router is reachable but does
@@ -346,10 +349,12 @@ func (s *Service) reconcileSite(ctx context.Context, site store.Site, ps *provSt
 	}
 	var wants []wantAcct
 	var skipped []string
+	var labels map[string]bool
 	blocked := map[string]string{}       // codes whose router does not serve their apartment, with the words for it
 	flagged := map[string]bool{}         // codes we must not touch
 	flaggedEntitled := map[string]bool{} // of those, the flats that have paid time (their walled rows must go)
 	s.st.View(func(d *store.Data) {
+		labels = labelMACs(d)
 		for _, a := range d.AccountList() {
 			if a.SiteID != siteID {
 				continue
@@ -383,6 +388,7 @@ func (s *Service) reconcileSite(ctx context.Context, site store.Site, ps *provSt
 		return run, fmt.Errorf("reading DHCP leases: %w", err)
 	}
 	s.noteMgmtLeases(siteID, site.MgmtSubnet(), leases)
+	resolveServiceMACs(wants, leases, labels)
 	queues, err := rt.Rows(ctx, pathQueue, nil)
 	if err != nil {
 		return run, fmt.Errorf("reading queues: %w", err)
@@ -424,7 +430,7 @@ func (s *Service) reconcileSite(ctx context.Context, site store.Site, ps *provSt
 	if dhcpRow != nil {
 		ifc = dhcpRow["interface"]
 	}
-	pd := planOps(site, wants, flagged, leases, queues, suspended, snap, now, planExtra{unreg: unreg, arp: arp, ifc: ifc, flaggedEntitled: flaggedEntitled, blocked: blockedSet(blocked)})
+	pd := planOps(site, onRouter(wants), flagged, leases, queues, suspended, snap, now, planExtra{unreg: unreg, arp: arp, ifc: ifc, flaggedEntitled: flaggedEntitled, blocked: blockedSet(blocked)})
 	ps.mu.Lock()
 	ps.foreign = map[string]bool{}
 	for _, ip := range pd.foreignIPs {

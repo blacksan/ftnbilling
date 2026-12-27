@@ -216,6 +216,11 @@ func (m *Manager) consume(token, rosVersion, from string, noCheck bool) (script 
 			ROSVersion: rosVersion, Token: token, CRPorts: m.cfg.ACSCRPorts, Brand: m.cfg.BrandName,
 		}
 		in.ACSPort, in.ACSURL = m.ACSAddress()
+		var oltErr error
+		if in.OLTs, in.OLTVLAN, oltErr = m.scriptOLTs(d, in.Site); oltErr != nil {
+			m.log.Warn("the set-up script is made without the OLT network", "site", site.ID, "err", oltErr)
+			d.AddEvent(store.Event{Time: now, SiteID: site.ID, Kind: "audit", Msg: "the router is built without its OLT network, so the OLT cannot be reached: " + oltErr.Error()})
+		}
 		if w, ok := m.flowWant(""); ok {
 			fmt.Sscanf(w.port, "%d", &in.NetflowPort)
 		}

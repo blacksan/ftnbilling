@@ -77,7 +77,8 @@ type Service struct {
 	locks map[string]chan struct{}
 	// bootTried is when the TR-069 top-up of an ONU that is on the OLT already last failed (olt|pon|serial -> time), guarded
 	// by mu: the retry wait of ONUs that have no found-list entry to keep a TriedAt on.
-	bootTried map[string]time.Time
+	bootTried  map[string]time.Time
+	topupFails map[string]int // failed top-ups in a row, same key
 	// alerted rate-limits the possible-OLT alerts (key -> last sent).
 	alerted map[string]time.Time
 	// jobs are the latest background job of each OLT (job.go), guarded by mu.
@@ -110,7 +111,7 @@ func New(o Options) *Service {
 	if o.Timeout <= 0 {
 		o.Timeout = 20 * time.Second
 	}
-	return &Service{o: o, sem: make(chan struct{}, o.MaxSessions), locks: map[string]chan struct{}{}, jobs: map[string]*job{}, shells: map[string]ShellHolder{}, skipLogged: map[string]time.Time{}, bootTried: map[string]time.Time{}}
+	return &Service{o: o, sem: make(chan struct{}, o.MaxSessions), locks: map[string]chan struct{}{}, jobs: map[string]*job{}, shells: map[string]ShellHolder{}, skipLogged: map[string]time.Time{}, bootTried: map[string]time.Time{}, topupFails: map[string]int{}}
 }
 
 // Dialect is the command dialect in use.
@@ -715,6 +716,23 @@ func (s *Service) SaveSettings(id string, in SettingsInput, by string) error {
 		var err error
 		if sealed, err = s.o.Box.SealAAD(in.EnablePass, enableAAD); err != nil {
 			return errors.New("could not store the enable password")
+		}
+	}
+	if e, cur, ok := s.Load(id); ok && e.SiteID != "" {
+		mgmt := in.MgmtVLAN
+		if mgmt == 0 {
+			mgmt = store.DefaultOLTMgmtVLAN
+		}
+		var clash bool
+		s.o.Store.View(func(d *store.Data) {
+			site := d.Sites[e.SiteID]
+			if in.MgmtVLAN == cur.Settings.MgmtVLAN && !inOLTNet(site, e.MgmtIP) {
+				return // not changed here and not in use: it must not stop another setting from being saved
+			}
+			clash = mgmt == site.VLANID || (site.ONUMgmtN > 0 && mgmt == site.MgmtVLANOrDefault())
+		})
+		if clash {
+			return fmt.Errorf("VLAN %d is already the customer or ONU management VLAN of this router: choose another OLT management VLAN", mgmt)
 		}
 	}
 	return s.upd(id, func(d *store.Data, e store.Equipment, st *store.OLTState) {

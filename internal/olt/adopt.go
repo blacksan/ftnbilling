@@ -47,6 +47,7 @@ type SeenMAC struct{ MAC, IP, Status string }
 var (
 	ErrNoPort        = errors.New("the router has no OLT management port")
 	ErrNotIdentified = errors.New("the server has not identified this OLT yet: it must be seen on the OLT management port and its serial must match the inventory")
+	ErrOneCable      = errors.New("this OLT is managed over its uplink, so there is no management port to check: use Test connection")
 	ErrAdoptOff      = errors.New("adoption through the OLT management port is not set up on this server")
 )
 
@@ -123,7 +124,11 @@ func (s *Service) adoptSite(ctx context.Context, siteID, by, self string) error 
 			return
 		}
 		port = st.OLTMgmtPort
-		olts = d.OLTsOfSite(siteID)
+		for _, o := range d.OLTsOfSite(siteID) {
+			if !inOLTNet(st, o.MgmtIP) { // managed over its uplink (one cable): it is never on the management port
+				olts = append(olts, o)
+			}
+		}
 		allMACs = map[string]string{}
 		for _, o := range d.Equipment {
 			if o.Kind == store.KindOLT && o.Status != store.EqRetired && o.MAC != "" {
@@ -384,7 +389,13 @@ func (s *Service) checkSite(id string) (string, error) {
 		return "", ErrNoRouter
 	}
 	var port string
-	s.o.Store.View(func(d *store.Data) { port = d.Sites[e.SiteID].OLTMgmtPort })
+	var oneCable bool
+	s.o.Store.View(func(d *store.Data) {
+		port, oneCable = d.Sites[e.SiteID].OLTMgmtPort, inOLTNet(d.Sites[e.SiteID], e.MgmtIP)
+	})
+	if oneCable {
+		return "", ErrOneCable
+	}
 	if port == "" {
 		s.markAdopt(id, store.AdoptNoPort, "Give a spare router port the role OLT management, then cable the OLT's management port to it.", "")
 		return "", ErrNoPort
@@ -619,6 +630,8 @@ type AdoptView struct {
 	Stage, Note, Error string
 	Manual             bool
 	Port               string
+	OneCable           bool // managed on its own VLAN over the uplink: traffic and management share one port
+	VLAN               int  // that VLAN
 	Steps              []AdoptStep
 	CheckedAt          time.Time
 	Secured            bool
@@ -663,15 +676,27 @@ func (s *Service) AdoptView(id string) (AdoptView, bool) {
 		}
 		return "todo"
 	}
+	v.OneCable, v.VLAN = inOLTNet(site, e.MgmtIP), st.Settings.MgmtVLANOrDefault()
 	switch {
 	case e.SiteID == "":
 		step("Cable and port", "todo", "The OLT is not on a router yet.")
+	case v.OneCable:
+		step("Cable and port", "ok", fmt.Sprintf("One cable: traffic and management share the OLT's uplink GE%s (management on VLAN %d). No second port is needed.", st.Settings.UplinkOrDefault(), v.VLAN))
 	case site.OLTMgmtPort == "":
 		step("Cable and port", "todo", "The router has no OLT management port. Give a spare port the role OLT management.")
 	default:
 		step("Cable and port", "ok", "Router port "+site.OLTMgmtPort+" ("+st.Settings.Adopt.Port+")")
 	}
-	if site.OLTMgmtPort != "" {
+	if v.OneCable {
+		switch {
+		case st.Status.At.IsZero():
+			step("Reached", "todo", "The server has not read this OLT yet. Use Test connection.")
+		case st.Status.OK:
+			step("Reached", "ok", "The server logs in to the OLT over the uplink.")
+		default:
+			step("Reached", "fail", firstNonEmpty(st.Status.Error, "The OLT does not answer."))
+		}
+	} else if site.OLTMgmtPort != "" {
 		step("OLT seen on the port", yn(a.MACSeen), map[bool]string{true: "The OLT's MAC " + e.MAC + " is on " + site.OLTMgmtPort + ".", false: "The OLT's MAC " + e.MAC + " is not seen on " + site.OLTMgmtPort + "."}[a.MACSeen])
 		sshState := yn(a.SSHOK)
 		if a.Stage == store.AdoptNoSSH {
@@ -687,6 +712,8 @@ func (s *Service) AdoptView(id string) (AdoptView, bool) {
 			serial, detail = "fail", "The device is not this OLT. Nothing was configured."
 		}
 		step("Serial and model", serial, detail)
+	}
+	if v.OneCable || site.OLTMgmtPort != "" {
 		cs := "todo"
 		cd := "No login yet."
 		switch {
@@ -700,6 +727,9 @@ func (s *Service) AdoptView(id string) (AdoptView, bool) {
 		step("Credentials", cs, cd)
 		sec := "todo"
 		secd := "The login and enable password are not replaced yet."
+		if v.OneCable && a.SerialOK == "" { // Secure needs the identity check of an adoption over the management port
+			sec, secd = "off", "The server did not set this login. Change it on the OLT itself, then save it here."
+		}
 		if a.Secured {
 			sec, secd = "ok", "The login and enable password were replaced by generated ones, tested with a new session and saved."
 		}
@@ -729,7 +759,10 @@ func (s *Service) AdoptView(id string) (AdoptView, bool) {
 			v.Note = "Press Check now."
 		}
 	}
-	if a.Manual {
+	if v.OneCable {
+		v.Stage, v.Error = store.AdoptManual, ""
+		v.Note = fmt.Sprintf("One cable: the OLT is managed on VLAN %d over its uplink, and the server does not use a management port.", v.VLAN)
+	} else if a.Manual {
 		v.Stage, v.Note = store.AdoptManual, "Manual: the OLT is set up with the console snippet (VLAN 98) and the server does not use the management port."
 	}
 	return v, true

@@ -20,7 +20,8 @@ import (
 //     house and not placed on an OLT) is authorised with the same full per-ONU config a customer ONU gets (onu add, line and
 //     service profile, both WANs, tr069_mng: the plan's own buildONUs path), so it comes online and informs its serial;
 //  2. an ONU that is already authorised on the OLT with a WAN but without tr069_mng and that is not a placed inventory ONU
-//     gets the TR-069 lines it lacks (existingONUTR069), and nothing else: never a profile bind.
+//     gets the TR-069 lines it lacks (existingONUTR069), and nothing else: never a profile bind. An ONU that is given to a
+//     house and lacks them (authorised by hand, or before the ACS was set up) gets them the same way (housedTopups).
 //
 // It creates no inventory item and no house: the ONU stays unknown to the billing side until it informs and an operator
 // attaches it to a house. Housing it later needs no OLT write (the ONU is already fully configured); the next poll learns
@@ -103,14 +104,7 @@ func bootstrapTopups(d *store.Data, olt store.Equipment, run *Running, want Desi
 			if t, ok := tried[bootKey(olt.ID, pon, ro.Serial)]; ok && now.Sub(t) < retryAfter {
 				continue
 			}
-			hasWAN := false
-			for _, l := range ro.Lines {
-				if strings.HasPrefix(l, fmt.Sprintf("onu %d pri wan_adv index ", ro.ID)) {
-					hasWAN = true
-					break
-				}
-			}
-			if !hasWAN {
+			if !hasOwnWAN(ro) {
 				continue
 			}
 			have[ro.Serial] = true
@@ -118,6 +112,43 @@ func bootstrapTopups(d *store.Data, olt store.Equipment, run *Running, want Desi
 			if len(out) >= bootstrapMax {
 				return out
 			}
+		}
+	}
+	return out
+}
+
+// hasOwnWAN: the OLT's configuration holds a WAN of this ONU (an ONU with none is not guessed at).
+func hasOwnWAN(ro RunONU) bool {
+	for _, l := range ro.Lines {
+		if strings.HasPrefix(l, fmt.Sprintf("onu %d pri wan_adv index ", ro.ID)) {
+			return true
+		}
+	}
+	return false
+}
+
+// housedTopups are the ONUs given to a house (they are in want already) that are on the OLT without their TR-069 lines: an
+// ONU authorised before the ACS was set up, or by hand. They get those lines only, like the ONUs of bootstrapTopups.
+func (d *Dialect) housedTopups(oltID string, run *Running, want Desired, tried map[string]time.Time, retryAfter time.Duration, now time.Time) []DesiredONU {
+	var out []DesiredONU
+	for _, o := range want.ONUs {
+		if o.Add || o.TR069Only || o.ID <= 0 {
+			continue
+		}
+		if t, ok := tried[bootKey(oltID, o.PON, o.Serial)]; ok && now.Sub(t) < retryAfter {
+			continue
+		}
+		if _, ro, ok := run.ONUBySerial(o.Serial); !ok || !hasOwnWAN(ro) {
+			continue
+		}
+		o.TR069Only = true
+		w := want
+		w.ONUs = []DesiredONU{o}
+		if d.BuildPlan(w, run).Empty() {
+			continue
+		}
+		if out = append(out, o); len(out) >= bootstrapMax {
+			break
 		}
 	}
 	return out
@@ -158,6 +189,36 @@ func (s *Service) markBootTried(oltID string, tops []DesiredONU) {
 	defer s.mu.Unlock()
 	for _, t := range tops {
 		s.bootTried[bootKey(oltID, t.PON, t.Serial)] = s.now()
+	}
+}
+
+// topupBackoffMax bounds how long an ONU whose TR-069 lines keep being refused is left alone.
+const topupBackoffMax = 24 * time.Hour
+
+// backOffTopups doubles the wait of ONUs at each failed try in a row (30 min, 1 h, 2 h ... a day): each try writes to the
+// OLT, takes a backup and alerts the owner. "Provision now" tries at once.
+func (s *Service) backOffTopups(oltID string, tops []DesiredONU) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, t := range tops {
+		k := bootKey(oltID, t.PON, t.Serial)
+		s.topupFails[k]++
+		wait := bootstrapRetry
+		for i := 1; i < s.topupFails[k] && wait < topupBackoffMax; i++ {
+			wait *= 2
+		}
+		if wait > topupBackoffMax {
+			wait = topupBackoffMax
+		}
+		s.bootTried[k] = s.now().Add(wait - bootstrapRetry) // the passes wait bootstrapRetry from this time
+	}
+}
+
+func (s *Service) clearTopupFails(oltID string, tops []DesiredONU) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, t := range tops {
+		delete(s.topupFails, bootKey(oltID, t.PON, t.Serial))
 	}
 }
 

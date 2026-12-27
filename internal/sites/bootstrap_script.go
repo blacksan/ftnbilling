@@ -77,6 +77,10 @@ type BootstrapInput struct {
 	ACSPort int
 	ACSURL  string
 	CRPorts []int
+	// OLTs are the router's OLTs that are managed on its OLT network (10.7.<n>.0/29, VLAN OLTVLAN): the script builds that
+	// network again, so a rebuilt router reaches them with no second paste. None = the network is not made.
+	OLTs    []OLTTarget
+	OLTVLAN int
 }
 
 // bootstrapData is the template view of BootstrapInput.
@@ -187,7 +191,7 @@ func (r ipoeRule) line() string {
 // than the customer bridge, because PPPoE sessions are dynamic interfaces; the
 // MSS clamp of the PPPoE path is returned in mangle. The ipoe path is
 // unchanged.
-func bootstrapFirewall(accessMode string, plan SubnetPlan, lan LANPlan, serverIP, mgmt, publicIP string, restPort int, onu *ONUMgmtPlan) (filter, nat, mangle []string) {
+func bootstrapFirewall(accessMode string, plan SubnetPlan, lan LANPlan, serverIP, mgmt, publicIP string, restPort int, onu *ONUMgmtPlan, olt *OLTMgmtPlan) (filter, nat, mangle []string) {
 	pppoe := accessMode == store.AccessPPPoE
 	f := func(args, comment string) { filter = append(filter, ruleLine("filter", args, comment)) }
 	// Forward. The admin port rules come first of all: nothing above them can accept the admin LAN's traffic,
@@ -212,7 +216,14 @@ func bootstrapFirewall(accessMode string, plan SubnetPlan, lan LANPlan, serverIP
 	f("chain=forward action=drop connection-state=invalid", objname.Comment+"forward drop invalid")
 	// The ONU management network (TR-069) crosses the tunnel to the ACS and back: these accepts sit above the
 	// two tunnel drops below, and the management VLAN may go nowhere else.
-	var onuIn []ipoeRule
+	var onuIn, oltIn, oltNAT []ipoeRule
+	if olt != nil {
+		var fwd []ipoeRule
+		fwd, oltIn, oltNAT = olt.Rules()
+		for _, r := range fwd {
+			filter = append(filter, r.line())
+		}
+	}
 	if onu != nil {
 		var fwd []ipoeRule
 		fwd, onuIn = onu.Rules()
@@ -258,7 +269,7 @@ func bootstrapFirewall(accessMode string, plan SubnetPlan, lan LANPlan, serverIP
 		f("chain=input action=accept protocol=udp dst-port=67 in-interface="+CustomerBridge, objname.Comment+"customer dhcp")
 		f("chain=input action=accept protocol=icmp in-interface="+CustomerBridge, objname.Comment+"customer icmp")
 	}
-	for _, r := range onuIn {
+	for _, r := range append(oltIn, onuIn...) {
 		filter = append(filter, r.line())
 	}
 	for _, r := range w.Input {
@@ -279,6 +290,9 @@ func bootstrapFirewall(accessMode string, plan SubnetPlan, lan LANPlan, serverIP
 		for _, r := range w.NAT {
 			nat = append(nat, r.line())
 		}
+	}
+	for _, r := range oltNAT {
+		nat = append(nat, r.line())
 	}
 	return filter, nat, mangle
 }
@@ -413,11 +427,25 @@ func RenderBootstrap(in BootstrapInput) ([]byte, error) {
 		onu = &op
 		d.ONU, d.ONUSetup = onu, onu.SetupLines(ONUMgmtParent(s))
 	}
+	var olt *OLTMgmtPlan
+	if s.ONUMgmtN > 0 && len(in.OLTs) > 0 {
+		op, err := PlanOLTMgmt(s, in.OLTVLAN, serverIP, in.OLTs)
+		if err != nil {
+			return nil, fmt.Errorf("bootstrap script: %w", err)
+		}
+		if len(op.Targets) > 0 {
+			olt = &op
+			d.ONUSetup = append(d.ONUSetup, "  # The OLT's management network: its own VLAN on the same port, reached by the server only.")
+			for _, l := range op.SetupLines(ONUMgmtParent(s)) {
+				d.ONUSetup = append(d.ONUSetup, "  "+l)
+			}
+		}
+	}
 	if accessMode == store.AccessPPPoE {
 		// The PPPoE server binds to the customer bridge (the OLT port / VLAN is a bridge port of it).
 		d.PPPoELines = pppoeCustomerLines(plan, CustomerBridge, serverIP, s.TunnelIP, s.RadiusSecret)
 	}
-	d.Filter, d.NAT, d.Mangle = bootstrapFirewall(accessMode, plan, lan, serverIP, mgmt.String(), in.PublicIP, s.RESTPort, onu)
+	d.Filter, d.NAT, d.Mangle = bootstrapFirewall(accessMode, plan, lan, serverIP, mgmt.String(), in.PublicIP, s.RESTPort, onu, olt)
 	out, err := execScript(bootstrapTmpl, in.ROSVersion, d)
 	if err != nil {
 		return nil, err
@@ -470,7 +498,7 @@ var bootstrapTmpl = parseScript("bootstrap", bootstrapTmplSrc)
 var ResetStubScript = strings.NewReplacer("{T}", objname.Tag, "{SETUP}", SetupFile).Replace(`# {T}: reset stub. It erases the router and runs {SETUP}, which builds it again.
 :if ([:len [/file/find where name="{SETUP}"]] = 0) do={ :error "{T}: {SETUP} is missing, nothing was reset" }
 :if ([/file/get [/file/find where name="{SETUP}"] size] < 1000) do={ :error "{T}: {SETUP} is empty or cut short, nothing was reset" }
-:put "{T}: erasing the router; it restarts and builds itself from {SETUP}"
+:put "{T}: erasing the router; it restarts and builds itself from {SETUP}. If it asks Reset anyway, type y"
 /system/reset-configuration no-defaults=yes skip-backup=yes keep-users=yes run-after-reset={SETUP}
 `)
 

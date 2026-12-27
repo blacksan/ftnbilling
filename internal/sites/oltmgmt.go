@@ -116,6 +116,53 @@ func PlanOLTMgmt(s store.Site, vlan int, serverIP string, targets []OLTTarget) (
 	return p, nil
 }
 
+// scriptOLTs is what a build script makes of the router's OLT network: its OLTs and VLAN, or why it is left out. A wrong OLT
+// setting must never stop a router from being built.
+func (m *Manager) scriptOLTs(d *store.Data, eff store.Site) (targets []OLTTarget, vlan int, problem error) {
+	targets, vlan = oltTargets(d, eff)
+	if len(targets) == 0 {
+		return nil, 0, nil
+	}
+	p, err := PlanOLTMgmt(eff, vlan, ServerTunnelIP(m.pfx), targets)
+	if err != nil {
+		return nil, 0, err
+	}
+	net := netip.MustParsePrefix(p.Subnet)
+	for name, cidr := range map[string]string{"customer network": eff.CustomerSubnet, "admin LAN": eff.LANSubnet, "WAN network": eff.WANAddress,
+		"tunnel network": m.pfx.String(), "remote-WinBox network": m.mgmt.String()} {
+		if np, err := netip.ParsePrefix(strings.TrimSpace(cidr)); err == nil && np.Masked().Overlaps(net) {
+			return nil, 0, fmt.Errorf("the %s %s overlaps the OLT network %s", name, np.Masked(), p.Subnet)
+		}
+	}
+	return targets, vlan, nil
+}
+
+// oltTargets are the router's OLTs with an address in its OLT management network, and the VLAN they are managed on. One
+// router has one such VLAN: the first OLT's, and an OLT set to another VLAN is left out.
+func oltTargets(d *store.Data, s store.Site) ([]OLTTarget, int) {
+	if s.ONUMgmtN <= 0 || s.ONUMgmtN > 255 {
+		return nil, 0
+	}
+	sub := netip.MustParsePrefix(fmt.Sprintf("10.7.%d.0/29", s.ONUMgmtN))
+	var out []OLTTarget
+	vlan := 0
+	for _, e := range d.OLTsOfSite(s.ID) {
+		a, err := netip.ParseAddr(e.MgmtIP)
+		if err != nil || !sub.Contains(a) {
+			continue
+		}
+		set := d.OLTStateOf(e.ID).Settings
+		if vlan == 0 {
+			vlan = set.MgmtVLANOrDefault()
+		}
+		if set.MgmtVLANOrDefault() != vlan {
+			continue
+		}
+		out = append(out, OLTTarget{IP: a.String(), Proto: set.ProtoOrDefault(), Port: set.PortOrDefault()})
+	}
+	return out, vlan
+}
+
 // Contains reports whether ip is an OLT address of this network (.2 to .6).
 func (p OLTMgmtPlan) Contains(ip string) bool {
 	a, err := netip.ParseAddr(ip)
