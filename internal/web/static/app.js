@@ -679,12 +679,23 @@
   /* Make the line by script and put the answer's dialog and card into this page, so the address stays the Setup tab
      and a reload never posts again (a new line would cancel the one already copied). The line stays in the page only. */
   function makeLine(form) {
-    var btn = $("button:not([type=button])", form); if (btn) btn.disabled = true;
+    var btn = $("button:not([type=button])", form), was = $("[data-line-err]", form); if (btn) btn.disabled = true;
+    if (was) was.remove();
+    /* said inside the dialog: a toast would sit behind its backdrop */
+    function refused(msg) {
+      if (btn) btn.disabled = false;
+      var n = el("p", "note bad", msg); n.setAttribute("role", "alert"); n.setAttribute("data-line-err", "");
+      form.insertBefore(n, form.firstChild);
+      var d = form.closest("dialog"); if (d && !d.open) openDlg(d, $('[data-open="d-join"]'));
+    }
     fetch(form.getAttribute("action"), { method: "POST", credentials: "same-origin", body: new URLSearchParams(new FormData(form)) })
       .then(function (r) {
         return r.text().then(function (t) {
           var page = new DOMParser().parseFromString(t, "text/html"), got = page.getElementById("d-join");
-          if (!got || !got.hasAttribute("data-now")) { location.assign(r.url.indexOf("/join") < 0 ? r.url : location.href); return; }
+          if (!got || !got.hasAttribute("data-now")) {
+            if (new URL(r.url).pathname.indexOf("/admin/login") === 0) { location.assign(r.url); return; }
+            refused("The line was not made. Reload the page and try again."); return;
+          }
           var old = $("#d-join"), dlg = doc.importNode(got, true);
           $$("noscript", dlg).forEach(function (n) { n.remove(); }); /* parsed without script, it would show */
           if (old.open) old.close();
@@ -694,7 +705,7 @@
           openDlg(dlg, $('[data-open="d-join"]'));
         });
       })
-      .catch(function () { if (btn) btn.disabled = false; toast("Could not reach the server", true); });
+      .catch(function () { refused("Could not reach the server. No line was shown; try again."); });
   }
   doc.addEventListener("submit", function (e) {
     var f = e.target;

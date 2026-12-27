@@ -246,6 +246,16 @@ func TestOperatorHasNoAddRouter(t *testing.T) {
 			t.Errorf("%s: an operator is offered Add router", p)
 		}
 	}
+	// making a paste line is the owner's too
+	var site string
+	a.st.View(func(d *store.Data) {
+		for id := range d.Sites {
+			site = id
+		}
+	})
+	if c, h := getAs(t, a, op, "/admin/routers/view?id="+site+"&tab=setup"); c != 200 || strings.Contains(h, `id="d-join"`) || strings.Contains(h, `data-open="d-join"`) {
+		t.Errorf("setup tab %q (%d): an operator is offered the paste line", site, c)
+	}
 }
 
 func TestPasteLineDialog(t *testing.T) {
