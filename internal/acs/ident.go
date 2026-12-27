@@ -123,31 +123,34 @@ func (s *Service) bindIdentity(d *store.Data, cur store.ONU, v verdict, in Infor
 	return o
 }
 
-// adoptEmbedded is the first contact of a registered box that reports another serial than the register has: a V-SOL ONU
-// (GPON SN VSOL00127C87) informs as 1234568229F127C87, its label MAC with a prefix. The reported serial is stamped on the one
-// inventory item it points at, so the box is registered from here on, when the evidence is not only the box's own word: the
-// router must have leased the address it calls from to that MAC or one next to it. An item that already has a TR-069 serial
-// (the owner's, or an earlier box's), or that was recorded with another OUI or product class, is left alone.
-func adoptEmbedded(d *store.Data, in Inform, lease leaseResult, now time.Time) bool {
+// matchEmbedded finds the register item of a box at its first contact when it reports another serial than the register has: a
+// V-SOL ONU (GPON SN VSOL00127C87) informs as 1234568229F127C87, its label MAC with a prefix. The caller stamps the reported
+// serial on the item once nothing else holds the box back. It is not taken on the box's own word: the router must have leased
+// the address it calls from to that MAC or one next to it. An item that has a TR-069 serial or a device record already (the
+// owner's link, or the box in service), or that was recorded with another OUI or product class, is not matched: the box is
+// listed as unknown and the owner decides.
+func matchEmbedded(d *store.Data, in Inform, lease leaseResult) (store.Equipment, bool) {
 	mac := macFromSerial(in.OUI, in.Serial)
 	if mac == "" || !lease.ok || !macNear(lease.mac, mac) {
-		return false
+		return store.Equipment{}, false
 	}
 	e, ok := ontByEmbeddedMAC(d, in.OUI, in.Serial)
-	if !ok || e.TR069Serial != "" {
-		return false
+	if !ok || e.TR069Serial != "" || e.DeviceOUI != "" && !strings.EqualFold(e.DeviceOUI, in.OUI) ||
+		e.DeviceClass != "" && !strings.EqualFold(e.DeviceClass, cleanText(in.ProductClass)) {
+		return store.Equipment{}, false
 	}
 	if _, taken := d.ONTBySerial(in.Serial); taken {
-		return false // the register has this serial, under another OUI or class
+		return store.Equipment{}, false // the register has this serial, under another OUI or class
 	}
-	was := e
-	e.TR069Serial, e.UpdatedAt = store.NormSerial(in.Serial), now
-	d.Equipment[e.ID] = e
-	if got, ok := d.ONTByIdentity(in.OUI, in.ProductClass, in.Serial); !ok || got.ID != e.ID {
-		d.Equipment[e.ID] = was
-		return false
+	for _, o := range d.ONUs {
+		if o.EquipmentID == e.ID {
+			return store.Equipment{}, false
+		}
+		if x, ok := d.ONTBySerial(o.Serial); ok && x.ID == e.ID {
+			return store.Equipment{}, false
+		}
 	}
-	return true
+	return e, true
 }
 
 // ontByEmbeddedMAC finds the one register ONT a V-SOL-style Inform points at when its serial did not match the register

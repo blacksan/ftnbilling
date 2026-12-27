@@ -44,6 +44,8 @@ type OLT struct {
 	// so before they come online, < 0 is for good. As on the bench, a "pri" line for an ONU that is offline is answered as
 	// fine and not kept.
 	Offline map[string]int
+	// DropPri answers every "pri" line as fine and keeps none.
+	DropPri bool
 	// OddState makes "show onu state" print a line no parser knows, with a cursor-forward escape in it.
 	OddState bool
 	// FailOn: a command containing this text answers with a "% Invalid input" line.
@@ -904,6 +906,9 @@ func (o *OLT) ponLine(pon int, line string, f []string, b *block) string {
 		b.lines = append(b.lines, l)
 	}
 	if len(f) > 3 && f[0] == "onu" && f[2] == "pri" {
+		if o.DropPri {
+			return ""
+		}
 		for _, on := range o.onus(pon) {
 			if fmt.Sprint(on.id) == f[1] && o.Offline[strings.ToUpper(on.serial)] != 0 {
 				return ""
@@ -911,6 +916,10 @@ func (o *OLT) ponLine(pon int, line string, f []string, b *block) string {
 		}
 		if f[3] == "wan_adv" && f[len(f)-1] == "commit" {
 			return "" // an action, not a line of the configuration
+		}
+		if f[3] == "wan_adv" && f[4] == "add" {
+			b.lines = append(b.lines, line) // printed once per WAN
+			return ""
 		}
 	}
 	switch {

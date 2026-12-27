@@ -79,6 +79,7 @@ type OLTLastJob struct {
 	RefusedOut string    `json:"refused_out,omitempty"` // and what the OLT said to it
 	Failed     []string  `json:"failed,omitempty"`      // steps that failed
 	Skipped    []string  `json:"skipped,omitempty"`     // steps not tried
+	Offline    []string  `json:"offline,omitempty"`     // steps left out because their ONU was not online
 	Backup     string    `json:"backup,omitempty"`
 }
 

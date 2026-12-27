@@ -1,6 +1,7 @@
 package acs
 
 import (
+	"strings"
 	"testing"
 
 	"ispbill/internal/store"
@@ -41,6 +42,12 @@ func TestFirstContactUnderTheEmbeddedMACSerial(t *testing.T) {
 				return nil
 			})
 		},
+		"the item has a box in service": func(f *fixture) {
+			_ = f.st.Update(func(d *store.Data) error {
+				d.ONUs["old"] = store.ONU{ID: "old", Serial: "VSOL00060313", OUI: "02000A", SiteID: "s1"}
+				return nil
+			})
+		},
 		"the item is retired": func(f *fixture) {
 			_ = f.st.Update(func(d *store.Data) error {
 				for id, e := range d.Equipment {
@@ -60,9 +67,27 @@ func TestFirstContactUnderTheEmbeddedMACSerial(t *testing.T) {
 			c := newBox(t, f)
 			set(f)
 			_ = c.session("0 BOOTSTRAP")
-			if f.onuCount() != 0 || len(f.svc.UnknownONUs("")) != 1 || c.setCount() != 0 {
+			n := 0
+			if strings.Contains(name, "in service") {
+				n = 1
+			}
+			if f.onuCount() != n || len(f.svc.UnknownONUs("")) != 1 || c.setCount() != 0 {
 				t.Fatalf("taken as registered: %d devices, unknown %+v", f.onuCount(), f.svc.UnknownONUs(""))
 			}
 		})
 	}
+	t.Run("the router is at its limit", func(t *testing.T) {
+		f := newFixture(t)
+		f.strict(true)
+		f.svc.cfg.ACSMaxPerRouter = 0
+		f.inventory("V2605X", "VSOL00060313", nearMAC20, "a1")
+		_ = newBox(t, f).session("0 BOOTSTRAP")
+		f.st.View(func(d *store.Data) {
+			for _, e := range d.Equipment {
+				if e.TR069Serial != "" {
+					t.Errorf("the item was changed: %+v", e)
+				}
+			}
+		})
+	})
 }

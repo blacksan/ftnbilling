@@ -148,7 +148,10 @@ func TestPlanExistingONUGetsTR069WAN(t *testing.T) {
   onu 1 profile srv name srv_hgu
   onu 1 pri wan_adv add route
   onu 1 pri wan_adv index 1 route mode internet mtu 1500
+  onu 1 pri wan_adv index 1 route ipv4 dhcp nat enable
   onu 1 pri wan_adv index 1 vlan tag wan_vlan 100 0 qos enable
+  onu 1 pri wan_adv index 1 bind lan lan1 lan2 lan3 lan4
+  onu 1 pri wan_adv index 1 bind ssid ssid1
 `)
 	e.enable(t)
 	p, h, err := e.svc.Plan(context.Background(), oltID)
@@ -156,7 +159,7 @@ func TestPlanExistingONUGetsTR069WAN(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := strings.Join(redactAll(p.Commands()), "\n")
-	for _, want := range []string{"interface gpon 0/1", "onu 1 pri wan_adv add route", "onu 1 pri wan_adv index 2 route mode tr069", "onu 1 pri wan_adv index 2 route ipv4 dhcp nat disable",
+	for _, want := range []string{"interface gpon 0/1", "onu 1 pri wan_adv add route", "onu 1 pri wan_adv index 2 route mode tr069", "onu 1 pri wan_adv index 2 route ipv4 dhcp",
 		"onu 1 pri wan_adv index 2 vlan tag wan_vlan 99 0", "onu 1 pri wan_adv commit", "onu 1 pri tr069_mng enable acs_server url http://10.99.0.1:7547/"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("plan lacks %q:\n%s", want, got)
@@ -172,13 +175,12 @@ func TestPlanExistingONUGetsTR069WAN(t *testing.T) {
 		t.Fatalf("not idempotent: %s", Redact(strings.Join(p2.Commands(), "\n")))
 	}
 	e.noSecretsAnywhere(t)
-	// Only the login line is missing when the WAN is there already.
+	// Only the login line is missing when the WANs are there already; the commit goes before it, as nothing shows it was given.
 	e.f.SetRunning(base + `interface gpon 0/1
   onu add 1 profile default sn VSOL00000001
   onu 1 profile line name line_hgu
   onu 1 profile srv name srv_hgu
-  onu 1 pri wan_adv index 2 route mode tr069
-`)
+` + wan1a + wan1b + wan2)
 	p, _, _ = e.svc.Plan(context.Background(), oltID)
 	var c []string
 	for _, st := range p.Steps {
@@ -189,7 +191,7 @@ func TestPlanExistingONUGetsTR069WAN(t *testing.T) {
 			}
 		}
 	}
-	if len(c) != 3 || !strings.HasPrefix(c[1], "onu 1 pri tr069_mng enable") {
+	if len(c) != 4 || c[1] != "onu 1 pri wan_adv commit" || !strings.HasPrefix(c[2], "onu 1 pri tr069_mng enable") {
 		t.Fatalf("%s", Redact(strings.Join(c, "\n")))
 	}
 }

@@ -1,6 +1,7 @@
 package olt
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -95,4 +96,127 @@ func ontRows(serial string, id int) []store.OLTONU {
 func (e *env) ont1() (eq store.Equipment) {
 	e.st.View(func(d *store.Data) { eq = d.Equipment["ont1"] })
 	return eq
+}
+
+const (
+	own1  = "  onu %d profile line name line_hgu\n  onu %d profile srv name srv_hgu\n"
+	wan1a = "  onu 1 pri wan_adv add route\n  onu 1 pri wan_adv index 1 route mode internet mtu 1500\n"
+	wan1b = "  onu 1 pri wan_adv index 1 route ipv4 dhcp nat enable\n  onu 1 pri wan_adv index 1 vlan tag wan_vlan 100 0 qos enable\n" +
+		"  onu 1 pri wan_adv index 1 bind lan lan1 lan2 lan3 lan4\n  onu 1 pri wan_adv index 1 bind ssid ssid1\n"
+	wan2 = "  onu 1 pri wan_adv add route\n  onu 1 pri wan_adv index 2 route mode tr069\n  onu 1 pri wan_adv index 2 route ipv4 dhcp\n  onu 1 pri wan_adv index 2 vlan tag wan_vlan 99 0\n"
+)
+
+func ownONU(id int, serial string) string {
+	return fmt.Sprintf("  onu add %d profile default sn %s\n"+own1, id, serial, id, id)
+}
+
+// A set that was cut short is finished from where it stopped, and always committed.
+func TestAPartlySentSetIsFinished(t *testing.T) {
+	for name, tc := range map[string]struct {
+		have string
+		want []string
+	}{
+		"after the first line of WAN 1": {wan1a, []string{"index 1 vlan tag wan_vlan 100", "index 1 bind lan", "add route", "index 2 route mode tr069", "wan_adv commit", "tr069_mng enable"}},
+		"before the commit":             {wan1a + wan1b + wan2, []string{"wan_adv commit", "tr069_mng enable"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := bootEnv(t, base+"interface gpon 0/1\n"+ownONU(1, "VSOL00000001")+tc.have)
+			e.placeONT1(t)
+			e.poll(t)
+			l := priLines(e.writes())
+			got := strings.Join(l, "\n")
+			for _, w := range tc.want {
+				if !strings.Contains(got, w) {
+					t.Errorf("not sent: %s\n%s", w, Redact(got))
+				}
+			}
+			if strings.Contains(got, "index 1 route mode") || strings.Count(got, "add route") > 1 {
+				t.Errorf("sent again what was there:\n%s", Redact(got))
+			}
+			e.f.Reset()
+			e.poll(t)
+			if w := e.writes(); len(w) != 0 {
+				t.Errorf("wrote again: %s", Redact(strings.Join(w, "\n")))
+			}
+		})
+	}
+}
+
+// WANs that are not the server's are not rewritten, also on an ONU with its profiles.
+func TestOtherWANsAreNotRewritten(t *testing.T) {
+	e := bootEnv(t, base+"interface gpon 0/1\n"+ownONU(1, "VSOL00000001")+
+		"  onu 1 pri wan_adv add route\n  onu 1 pri wan_adv index 1 route mode internet mtu 1492\n  onu 1 pri wan_adv index 1 vlan tag wan_vlan 200 0\n")
+	e.placeONT1(t)
+	e.poll(t)
+	if got := strings.Join(priLines(e.writes()), "\n"); strings.Contains(got, "index 1 ") {
+		t.Fatalf("rewrote WAN 1:\n%s", Redact(got))
+	}
+}
+
+// Plugging in a neighbour changes nothing on an ONU that somebody set up with other profiles.
+func TestAddingAnONULeavesAHandMadeOneAlone(t *testing.T) {
+	e := bootEnv(t, base+"interface gpon 0/1\n  onu add 1 profile default sn VSOL00000001\n")
+	e.placeONT1(t)
+	e.f.AutoFind = [][2]string{{"1", bootSerial}}
+	e.poll(t)
+	joined := strings.Join(e.writes(), "\n")
+	if !strings.Contains(joined, "onu add 2 ") || !strings.Contains(joined, "onu 2 pri wan_adv commit") {
+		t.Fatalf("the new ONU was not set up:\n%s", Redact(joined))
+	}
+	if strings.Contains(joined, "onu 1 ") {
+		t.Fatalf("touched ONU 1:\n%s", Redact(joined))
+	}
+}
+
+// ONUs that are switched off do not use up the limit of a pass.
+func TestOfflineONUsDoNotBlockTheOthers(t *testing.T) {
+	cfg := base + "interface gpon 0/1\n"
+	off := map[string]int{}
+	for i := 1; i <= bootstrapMax+1; i++ {
+		s := fmt.Sprintf("VSOL000000%02d", 50+i)
+		cfg += ownONU(i, s)
+		if i <= bootstrapMax {
+			off[s] = -1
+		}
+	}
+	e := bootEnv(t, cfg)
+	e.f.Offline = off
+	e.poll(t)
+	if got := strings.Join(e.writes(), "\n"); !strings.Contains(got, fmt.Sprintf("onu %d pri wan_adv commit", bootstrapMax+1)) || strings.Contains(got, "onu 1 pri") {
+		t.Fatalf("the online ONU was not served:\n%s", Redact(got))
+	}
+}
+
+// What was authorised is saved before the wait, an ONU left for later is no fault, and all waits share one time limit.
+func TestAuthorisedONUsAreSavedBeforeTheWait(t *testing.T) {
+	e := newONUEnv(t, -1)
+	e.svc.o.OnlineWait = 20 * time.Millisecond
+	e.poll(t)
+	l := e.f.Lines()
+	add, write, look := lastIndexOf(l, "onu 1 desc Maple_Gardens_A1", len(l)), lastIndexOf(l, "write", len(l)), lastIndexOf(l, "show onu state", len(l))
+	if add < 0 || write < add || look < write {
+		t.Fatalf("want add, write, then the wait (%d %d %d)", add, write, look)
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for _, a := range e.alerts {
+		if strings.Contains(a, "does not show every line") {
+			t.Fatalf("a false alert: %s", a)
+		}
+	}
+}
+
+// Lines the OLT takes and does not keep are not sent at every poll.
+func TestTopUpsThatDoNotStickBackOff(t *testing.T) {
+	e := bootEnv(t, base+"interface gpon 0/1\n"+ownONU(1, "VSOL00000099"))
+	e.f.DropPri = true
+	e.poll(t)
+	if len(priLines(e.writes())) == 0 {
+		t.Fatal("nothing was sent the first time")
+	}
+	e.f.Reset()
+	e.poll(t)
+	if w := e.writes(); len(w) != 0 {
+		t.Fatalf("sent again at the next poll: %s", Redact(strings.Join(w, "\n")))
+	}
 }

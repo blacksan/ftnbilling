@@ -79,11 +79,12 @@ func bootKey(oltID string, pon int, serial string) string {
 // bootstrapTopups are the ONUs already authorised on the OLT that the bootstrap checks for TR-069 lines: not placed
 // inventory ONUs (those are in want already), not retired, and with a WAN of their own (an ONU with no WAN at all is not
 // guessed at). Whether they lack anything is decided by BuildPlan (existingONUTR069). tried is the retry wait (nil = none).
-func bootstrapTopups(d *store.Data, olt store.Equipment, run *Running, want Desired, tried map[string]time.Time, retryAfter time.Duration, now time.Time) []DesiredONU {
+func (dl *Dialect) bootstrapTopups(d *store.Data, olt store.Equipment, run *Running, want Desired, tried map[string]time.Time, retryAfter time.Duration, now time.Time) []DesiredONU {
 	have := map[string]bool{}
 	for _, o := range want.ONUs {
 		have[NormSerial(o.Serial)] = true
 	}
+	off := offlineONUs(d.OLTStateOf(olt.ID)) // left out before the limit is counted: they must not use it up
 	retired := map[string]bool{}
 	for _, e := range d.Equipment {
 		if e.Kind == store.KindONT && e.Status == store.EqRetired {
@@ -98,33 +99,30 @@ func bootstrapTopups(d *store.Data, olt store.Equipment, run *Running, want Desi
 	var out []DesiredONU
 	for _, pon := range pons {
 		for _, ro := range run.ONUs[pon] {
-			if ro.Serial == "" || ro.ID <= 0 || have[ro.Serial] || retired[ro.Serial] {
+			if ro.Serial == "" || ro.ID <= 0 || have[ro.Serial] || retired[ro.Serial] || off[NormSerial(ro.Serial)] {
 				continue
 			}
 			if t, ok := tried[bootKey(olt.ID, pon, ro.Serial)]; ok && now.Sub(t) < retryAfter {
 				continue
 			}
-			full := authorisedWithoutWANs(ro, want)
+			full := want.InternetVLAN > 0 && ownProfiles(ro, want)
 			if !hasOwnWAN(ro) && !full {
 				continue
 			}
 			have[ro.Serial] = true
-			out = append(out, DesiredONU{PON: pon, ID: ro.ID, Serial: ro.Serial, TR069Only: !full})
+			o := DesiredONU{PON: pon, ID: ro.ID, Serial: ro.Serial, TR069Only: !full}
+			w := want
+			w.ONUs = []DesiredONU{o}
+			if dl.BuildPlan(w, run).Empty() {
+				continue // complete: it must not use up the limit either
+			}
+			out = append(out, o)
 			if len(out) >= bootstrapMax {
 				return out
 			}
 		}
 	}
 	return out
-}
-
-// authorisedWithoutWANs: the ONU has the server's own line and service profile but no WAN: it went offline (or never came
-// online) before its connections could be sent. It gets the full set. An ONU with no WAN and other profiles was set up by
-// somebody else and is not guessed at.
-func authorisedWithoutWANs(ro RunONU, want Desired) bool {
-	return want.InternetVLAN > 0 && want.LineProfile != "" && want.SrvProfile != "" && lacksWANs(ro) &&
-		hasLine(ro, fmt.Sprintf("onu %d profile line name %s", ro.ID, want.LineProfile)) &&
-		hasLine(ro, fmt.Sprintf("onu %d profile srv name %s", ro.ID, want.SrvProfile))
 }
 
 // hasOwnWAN: the OLT's configuration holds a WAN of this ONU (an ONU with none is not guessed at).
@@ -139,17 +137,18 @@ func hasOwnWAN(ro RunONU) bool {
 
 // housedTopups are the ONUs given to a house (they are in want already) that are on the OLT without their TR-069 lines: an
 // ONU authorised before the ACS was set up, or by hand. They get those lines only, like the ONUs of bootstrapTopups.
-func (d *Dialect) housedTopups(oltID string, run *Running, want Desired, tried map[string]time.Time, retryAfter time.Duration, now time.Time) []DesiredONU {
+func (d *Dialect) housedTopups(st store.OLTState, oltID string, run *Running, want Desired, tried map[string]time.Time, retryAfter time.Duration, now time.Time) []DesiredONU {
 	var out []DesiredONU
+	off := offlineONUs(st)
 	for _, o := range want.ONUs {
-		if o.Add || o.TR069Only || o.ID <= 0 {
+		if o.Add || o.TR069Only || o.ID <= 0 || off[NormSerial(o.Serial)] {
 			continue
 		}
 		if t, ok := tried[bootKey(oltID, o.PON, o.Serial)]; ok && now.Sub(t) < retryAfter {
 			continue
 		}
 		_, ro, ok := run.ONUBySerial(o.Serial)
-		full := ok && authorisedWithoutWANs(ro, want)
+		full := ok && want.InternetVLAN > 0 && ownProfiles(ro, want)
 		if !ok || !hasOwnWAN(ro) && !full {
 			continue
 		}
@@ -169,22 +168,6 @@ func (d *Dialect) housedTopups(oltID string, run *Running, want Desired, tried m
 // bootstrapPossible: the bootstrap has what it needs in this desired state: a usable ACS (BuildDesired drops an invalid one)
 // and the router's ONU management VLAN. Without either an ONU would be authorised with no TR-069 lines at all.
 func bootstrapPossible(want Desired) bool { return want.ACS != nil && want.TR069VLAN > 0 }
-
-// verifyAuto is the verifier of an automatic pass: the plan rebuilt from the re-read configuration (ONUs only), with the
-// bootstrap's top-ups when it is on, must have nothing left to send.
-func (s *Service) verifyAuto(id string) verifier {
-	return func(d *store.Data, run *Running) []string {
-		e := d.Equipment[id]
-		want, _, err := BuildDesired(d, e, d.OLTStateOf(id), run, nil, true, s.o.Dialect, s.acsInfo())
-		if err != nil {
-			return []string{err.Error()}
-		}
-		if s.o.TR069Bootstrap && bootstrapPossible(want) {
-			want.ONUs = append(want.ONUs, bootstrapTopups(d, e, run, want, nil, 0, s.now())...)
-		}
-		return s.o.Dialect.BuildPlan(want, run).Commands()
-	}
-}
 
 func (s *Service) bootTriedSnapshot() map[string]time.Time {
 	s.mu.Lock()

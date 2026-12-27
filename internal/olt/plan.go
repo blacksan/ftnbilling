@@ -305,6 +305,8 @@ func (d *Dialect) buildONUs(want Desired, run *Running, p Plan) Plan {
 		pons = append(pons, k)
 	}
 	sort.Ints(pons)
+	// The connections of the new ONUs come after every PON port's adds: they boot at the same time.
+	var conns []Step
 	for _, pon := range pons {
 		hdr := d.PONEnter(pon)[0]
 		var lines, have []string  // new ONUs, ONUs already on the OLT
@@ -363,29 +365,32 @@ func (d *Dialect) buildONUs(want Desired, run *Running, p Plan) Plan {
 					have = append(have, l)
 				}
 			}
-			if _, ro, ok := run.ONUBySerial(o.Serial); ok && want.InternetVLAN > 0 && !o.TR069Only && lacksWANs(ro) {
-				l := d.ONUFullWANLines(id, want.InternetVLAN, want.TR069VLAN, want.ACS)
-				if hasLine(ro, fmt.Sprintf("onu %d pri wan_adv add route", id)) {
-					l = l[1:] // a WAN was added and never configured: it is index 1
+			_, ro, on := run.ONUBySerial(o.Serial)
+			var l []string
+			if on && !o.TR069Only && (ownProfiles(ro, want) || !hasOwnWAN(ro)) && d.plainWANs(ro, want) {
+				if !ownProfiles(ro, want) {
+					p.Warnings = append(p.Warnings, fmt.Sprintf("ONU %d on PON %d (%s) has no connection on the OLT. The plan gives it the internet and TR-069 connections, which replace any that were set on the box itself.", id, pon, o.Serial))
 				}
-				haveConn = append(haveConn, connStep(id, l, true))
+				l = d.missingWANs(ro, want)
 			} else if want.ACS != nil && want.TR069VLAN > 0 {
-				if l := d.existingONUTR069(id, run, pon, want); len(l) > 0 {
-					haveConn = append(haveConn, connStep(id, l, true))
-				}
+				l = d.existingONUTR069(id, run, pon, want)
+			}
+			if len(l) > 0 {
+				haveConn = append(haveConn, connStep(id, l, true))
 			}
 		}
 		if len(have) > 0 {
 			p.Steps = append(p.Steps, Step{Title: fmt.Sprintf("PON %d: ONUs already on the OLT", pon),
 				Lines: append(append(d.PONEnter(pon), have...), d.PONExit()...), Independent: true})
 		}
-		p.Steps = append(p.Steps, haveConn...)
+		conns = append(conns, haveConn...)
 		if len(lines) > 0 {
 			p.Steps = append(p.Steps, Step{Title: fmt.Sprintf("PON %d: new ONUs", pon),
 				Lines: append(append(d.PONEnter(pon), lines...), d.PONExit()...), NewONUs: pon})
 		}
-		p.Steps = append(p.Steps, conn...)
+		conns = append(conns, conn...)
 	}
+	p.Steps = append(p.Steps, conns...)
 	return p
 }
 
@@ -394,18 +399,92 @@ var (
 	wanTRRE  = regexp.MustCompile(`\bwan_adv index \d+ route mode tr069\b`)
 )
 
-// lacksWANs: the OLT holds no configured WAN of this ONU, and it is not bound to a Pri profile that could have them. It
-// was authorised without its connections, or they were sent while it was offline and lost.
-func lacksWANs(ro RunONU) bool {
-	if hasOwnWAN(ro) {
+// ownProfiles: the ONU has the server's line and service profile, so the server (or somebody following it) set it up.
+func ownProfiles(ro RunONU, want Desired) bool {
+	return want.LineProfile != "" && want.SrvProfile != "" &&
+		hasLine(ro, fmt.Sprintf("onu %d profile line name %s", ro.ID, want.LineProfile)) &&
+		hasLine(ro, fmt.Sprintf("onu %d profile srv name %s", ro.ID, want.SrvProfile))
+}
+
+// fullWANs is ONUFullWANLines for an ONU, without the TR-069 WAN when there is no ACS or management VLAN.
+func (d *Dialect) fullWANs(id int, want Desired) []string {
+	return d.ONUFullWANLines(id, want.InternetVLAN, want.TR069VLAN, want.ACS)
+}
+
+// plainWANs: every WAN line the OLT has for the ONU is one the server would send, so what is there is the whole set, or the
+// part of it that was sent before the ONU, the session or a line failed. An ONU with any other WAN line (another mode or VLAN,
+// a bridge, a Pri profile) was set up on purpose and its WANs are not rewritten.
+func (d *Dialect) plainWANs(ro RunONU, want Desired) bool {
+	if want.InternetVLAN <= 0 {
 		return false
 	}
+	ours := map[string]bool{}
+	for _, l := range d.fullWANs(ro.ID, want) {
+		ours[Norm(l)] = true
+	}
 	for _, l := range ro.Lines {
-		if strings.HasPrefix(l, fmt.Sprintf("onu %d profile pri ", ro.ID)) || strings.HasPrefix(l, fmt.Sprintf("onu %d pri wan_adv add bridge", ro.ID)) {
+		n := Norm(l)
+		if strings.HasPrefix(n, fmt.Sprintf("onu %d profile pri ", ro.ID)) {
+			return false
+		}
+		if strings.HasPrefix(n, fmt.Sprintf("onu %d pri wan_adv ", ro.ID)) && !ours[n] {
 			return false
 		}
 	}
 	return true
+}
+
+// missingWANs is what an ONU with plainWANs lacks. The commit is not a line of the configuration, so nothing shows whether it
+// was given: tr069_mng is always sent after it, and while that is missing the commit is sent (again). With tr069_mng there the
+// set went through to its end, and what still differs is left alone (a line this firmware prints otherwise, or a change made
+// by hand).
+func (d *Dialect) missingWANs(ro RunONU, want Desired) []string {
+	id := ro.ID
+	addRoute, commit, mng := fmt.Sprintf("onu %d pri wan_adv add route", id), fmt.Sprintf("onu %d pri wan_adv commit", id), fmt.Sprintf("onu %d pri tr069_mng enable", id)
+	hasMng, adds, top := false, 0, 0
+	for _, l := range ro.Lines {
+		if Norm(l) == addRoute {
+			adds++
+		}
+		if m := wanIdxRE.FindStringSubmatch(Norm(l)); m != nil {
+			if n, _ := strconv.Atoi(m[1]); n > top {
+				top = n
+			}
+		}
+		if strings.HasPrefix(Norm(l), mng) {
+			hasMng = true
+		}
+	}
+	if hasMng && top > 0 {
+		return nil
+	}
+	if adds < top {
+		adds = top // a WAN with lines is there, whatever shows of its "add"
+	}
+	var out []string
+	var last string
+	for _, l := range d.fullWANs(id, want) {
+		switch {
+		case l == addRoute:
+			if adds--; adds < 0 {
+				out = append(out, l)
+			}
+		case l == commit:
+		case strings.HasPrefix(l, mng):
+			if !hasMng {
+				last = l
+			}
+		case !hasLine(ro, l):
+			out = append(out, l)
+		}
+	}
+	if len(out) == 0 && last == "" {
+		return nil
+	}
+	if out = append(out, commit); last != "" {
+		out = append(out, last)
+	}
+	return out
 }
 
 func hasLine(ro RunONU, line string) bool {

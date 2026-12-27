@@ -26,6 +26,8 @@ const (
 	applyJobTimeout = 15 * time.Minute
 	// applyWriteBudget: the configuration lines, the 120 s save and the read back.
 	applyWriteBudget = 10 * time.Minute
+	// applySaveReserve is the part of it kept for the last save and the read back.
+	applySaveReserve = 3 * time.Minute
 	// checkJobTimeout: a check may end in the secure of a factory OLT.
 	checkJobTimeout = secureJobTimeout
 )
@@ -219,7 +221,7 @@ func (s *Service) launch(id string, j *job, budget time.Duration, work func(ctx 
 func (s *Service) recordLast(id string, j *job, out jobOut, err error) {
 	l := store.OLTLastJob{Kind: string(j.kind), By: j.by, Started: j.started, Finished: s.now(), OK: err == nil,
 		Sent: len(out.app.Sent), Verified: out.app.Verified, Remaining: len(out.app.Remaining), Backup: out.app.Backup,
-		Failed: out.app.Failed, Skipped: out.app.Skipped}
+		Failed: out.app.Failed, Skipped: out.app.Skipped, Offline: out.app.Offline}
 	if err != nil {
 		l.Error = errText(err)
 		if errors.Is(err, context.DeadlineExceeded) {

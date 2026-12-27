@@ -399,10 +399,10 @@ func applyMsg(res olt.Result, err error) string {
 	switch {
 	case err != nil:
 		return "Error: " + oltErrText(err)
+	case len(res.Offline) > 0 && len(res.Remaining) == 0:
+		return fmt.Sprintf("Applied %d lines. Not sent yet, because the ONU is not online: %s. The server sends them when it is online (with provisioning on), or open Plan again then", len(res.Sent), strings.Join(res.Offline, ", "))
 	case len(res.Sent) == 0:
 		return "Nothing to change"
-	case len(res.Offline) > 0:
-		return fmt.Sprintf("Applied %d lines. Not sent yet, because the ONU is not online: %s. The server sends them when it is online (with provisioning on), or open Plan again then", len(res.Sent), strings.Join(res.Offline, ", "))
 	case !res.Verified:
 		return fmt.Sprintf("Applied %d lines, but %d lines are still missing when the OLT is read back: open Plan", len(res.Sent), len(res.Remaining))
 	}
