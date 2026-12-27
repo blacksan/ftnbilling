@@ -333,7 +333,7 @@ func (s *Server) apiOLTAdoptCheck(w http.ResponseWriter, r *http.Request, c *api
 	}
 	id := r.PathValue("id")
 	if err := s.olt.StartCheck(id, c.user.Username); err != nil {
-		if errors.Is(err, olt.ErrNoPort) || errors.Is(err, olt.ErrNoRouter) || errors.Is(err, olt.ErrAdoptOff) {
+		if errors.Is(err, olt.ErrNoPort) || errors.Is(err, olt.ErrOneCable) || errors.Is(err, olt.ErrNoRouter) || errors.Is(err, olt.ErrAdoptOff) {
 			apiErr(w, http.StatusConflict, codeBadState, err.Error(), nil)
 			return
 		}

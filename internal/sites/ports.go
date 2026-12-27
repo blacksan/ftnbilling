@@ -145,7 +145,7 @@ func PortsOffNotice(eff store.Site) string {
 
 // PasteAdminHint tells the operator which port to be plugged into when pasting the line.
 func PasteAdminHint(eff store.Site) string {
-	return "Be plugged into the admin port (" + strings.Join(SplitPorts(eff.LANPorts), " or ") + ") when you paste the line: every other port is switched off while the router builds itself."
+	return "Be plugged into the admin port (" + strings.Join(SplitPorts(eff.LANPorts), " or ") + ") when you paste the line: every other port is switched off while the router builds itself. If the terminal asks \"Dangerous! Reset anyway? [y/N]\", type y: with any other answer nothing is rebuilt, and the router loses its connection to the server because the line has already replaced its key."
 }
 
 func portsManaged(s store.Site) bool { return s.PortsPolicy == PortsPolicyOff }

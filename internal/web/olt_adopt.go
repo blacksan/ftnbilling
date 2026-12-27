@@ -77,7 +77,7 @@ func (s *Server) adminOLTAdoptCheck(w http.ResponseWriter, r *http.Request) {
 		s.back(w, r, to, "Checking started; this page shows the progress.")
 	case errors.Is(err, olt.ErrJobRunning):
 		s.back(w, r, to, runningMsg(err))
-	case errors.Is(err, olt.ErrNoPort), errors.Is(err, olt.ErrNoRouter), errors.Is(err, olt.ErrAdoptOff):
+	case errors.Is(err, olt.ErrNoPort), errors.Is(err, olt.ErrOneCable), errors.Is(err, olt.ErrNoRouter), errors.Is(err, olt.ErrAdoptOff):
 		s.back(w, r, to, "Error: "+err.Error())
 	default:
 		s.back(w, r, to, "Error: "+oltErrText(err))
@@ -296,7 +296,7 @@ func (s *Server) adminOLTCredentials(w http.ResponseWriter, r *http.Request) {
 	switch err := s.olt.StartCheck(id, u.Username); {
 	case err == nil:
 		s.back(w, r, to, "Login saved. Checking started; this page shows the progress.")
-	case errors.Is(err, olt.ErrNoPort), errors.Is(err, olt.ErrNoRouter), errors.Is(err, olt.ErrAdoptOff):
+	case errors.Is(err, olt.ErrNoPort), errors.Is(err, olt.ErrOneCable), errors.Is(err, olt.ErrNoRouter), errors.Is(err, olt.ErrAdoptOff):
 		s.back(w, r, to, "Login saved")
 	case errors.Is(err, olt.ErrJobRunning):
 		s.back(w, r, to, "Login saved. "+runningMsg(err))

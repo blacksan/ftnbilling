@@ -216,9 +216,16 @@ func (s *Service) collectDevicesX(site store.Site, pl netplan.Plan, hasPlan, com
 		}
 	}
 	// Flats that were seen right now.
+	houses := map[string]bool{} // the MACs the houses' own ONUs present: never a new device
 	ps.mu.Lock()
 	for _, w := range wants {
 		o := byMAC[strings.ToUpper(w.a.MAC)]
+		if w.serviceMAC != "" { // the ONU is seen under the MAC it presents, not under its label's
+			houses[w.serviceMAC] = true
+			if so := byMAC[w.serviceMAC]; so != nil {
+				o = so
+			}
+		}
 		if o != nil && o.online {
 			ps.seen[w.a.Code] = now
 		}
@@ -233,19 +240,22 @@ func (s *Service) collectDevicesX(site store.Site, pl netplan.Plan, hasPlan, com
 	ps.mu.Unlock()
 	obs := make([]devObs, 0, len(order))
 	for _, m := range order {
+		if houses[m] {
+			continue
+		}
 		o := *byMAC[m]
 		o.mgmt = mgmt[m]
 		obs = append(obs, o)
 	}
-	s.noteDevices(site.ID, obs, complete)
+	s.noteDevices(site.ID, obs, complete, houses)
 }
 
 // maxDevicesPerSite bounds the unregistered-device table of one building.
 const maxDevicesPerSite = 500
 
 // noteDevices records the observed MACs that have no open account, and marks
-// the building's other known devices offline. It is one store update.
-func (s *Service) noteDevices(siteID string, obs []devObs, complete bool) {
+// the building's other known devices offline. houses are the MACs that houses' own ONUs present. It is one store update.
+func (s *Service) noteDevices(siteID string, obs []devObs, complete bool, houses map[string]bool) {
 	now := s.now()
 	_ = s.st.Update(func(d *store.Data) error {
 		if st, ok := d.Sites[siteID]; !ok || st.Removed {
@@ -253,6 +263,13 @@ func (s *Service) noteDevices(siteID string, obs []devObs, complete bool) {
 		}
 		changed := false
 		seen := map[string]bool{}
+		// A MAC that turned out to be a house's own ONU leaves the list of devices: it was noted before the house was made.
+		for m := range houses {
+			if key := store.DeviceKey(siteID, m); d.Devices[key].MAC != "" {
+				delete(d.Devices, key)
+				changed = true
+			}
+		}
 		for _, o := range obs {
 			if own := d.OpenAccountsByMAC(o.mac); len(own) > 0 && own[0].SiteID == siteID {
 				continue // already somebody's ONT here. On another router it is listed as "belongs to", never provisioned here.
@@ -689,13 +706,16 @@ func (s *Service) refreshDevices(ctx context.Context, site store.Site) error {
 		arp = nil
 	}
 	var wants []wantAcct
+	var labels map[string]bool
 	s.st.View(func(d *store.Data) {
-		for _, a := range d.Accounts {
+		labels = labelMACs(d)
+		for _, a := range d.AccountList() {
 			if a.SiteID == site.ID && a.MAC != "" && !a.MACConflict {
 				wants = append(wants, wantAcct{a: a})
 			}
 		}
 	})
+	resolveServiceMACs(wants, leases, labels)
 	s.collectDevicesX(site, pl, perr == nil, lerr == nil && aerr == nil && facts.hostsOK, wants, leases, arp, facts, s.prov(site.ID))
 	return nil
 }

@@ -46,7 +46,9 @@ func BuildDesired(d *store.Data, olt store.Equipment, st store.OLTState, run *Ru
 	w.Uplink = s.UplinkOrDefault()
 	// An OLT managed through the router's OLT management port (the one-cable path) keeps its factory management
 	// address on that port: the management VLAN, its uplink tagging and its address are only for the manual VLAN path.
-	viaMgmtPort := strings.TrimSpace(site.OLTMgmtPort) != ""
+	// An OLT whose address is in the router's OLT network (10.7.<n>.0/29) is managed on that VLAN over its uplink, one cable
+	// for everything, whatever port the router has set aside for adopting OLTs.
+	viaMgmtPort := strings.TrimSpace(site.OLTMgmtPort) != "" && !inOLTNet(site, olt.MgmtIP)
 	if viaMgmtPort {
 		w.MgmtVLAN = 0
 		notes = append(notes, "The OLT is managed through the router's OLT management port, so the plan has no management VLAN or management address lines.")
@@ -54,7 +56,7 @@ func BuildDesired(d *store.Data, olt store.Equipment, st store.OLTState, run *Ru
 	// The OLT's management address: its register address when it is inside the router's OLT subnet.
 	if !viaMgmtPort && site.ONUMgmtN > 0 && olt.MgmtIP != "" {
 		sub := netip.MustParsePrefix(fmt.Sprintf("10.7.%d.0/29", site.ONUMgmtN))
-		if a, err := netip.ParseAddr(olt.MgmtIP); err == nil && sub.Contains(a) {
+		if inOLTNet(site, olt.MgmtIP) {
 			w.MgmtIP, w.MgmtMask, w.MgmtGateway = olt.MgmtIP, "255.255.255.248", fmt.Sprintf("10.7.%d.1", site.ONUMgmtN)
 		} else {
 			notes = append(notes, fmt.Sprintf("The OLT's address %s is not in the router's OLT network %s, so the plan leaves its management address alone.", olt.MgmtIP, sub))
@@ -85,6 +87,15 @@ func BuildDesired(d *store.Data, olt store.Equipment, st store.OLTState, run *Ru
 		w.ONUs = append(w.ONUs, a)
 	}
 	return w, notes, nil
+}
+
+// inOLTNet: ip is an address of the router's OLT management network, 10.7.<n>.0/29.
+func inOLTNet(site store.Site, ip string) bool {
+	if site.ONUMgmtN <= 0 || site.ONUMgmtN > 255 {
+		return false
+	}
+	a, err := netip.ParseAddr(strings.TrimSpace(ip))
+	return err == nil && netip.MustParsePrefix(fmt.Sprintf("10.7.%d.0/29", site.ONUMgmtN)).Contains(a)
 }
 
 func houseLabel(d *store.Data, e store.Equipment) string {

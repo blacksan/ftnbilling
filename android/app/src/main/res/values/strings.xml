@@ -681,7 +681,7 @@
     <string name="ui_new_router">New router</string>
     <string name="ui_watch_setup_progress">Watch setup progress</string>
     <string name="ui_shown_once_it_is_never_saved">Shown once. It is never saved on this phone.</string>
-    <string name="ui_paste_the_line_below_in_the">Paste the line below in the terminal of a blank router. The router erases itself and the server does the rest.</string>
+    <string name="ui_paste_the_line_below_in_the">Paste the line below in the terminal of a blank router. If it asks \"Reset anyway? [y/N]\", type y. The router erases itself and the server does the rest.</string>
     <string name="ui_router_added">Router added</string>
     <string name="ui_kes">KES</string>
     <string name="ui_revenue">Revenue</string>

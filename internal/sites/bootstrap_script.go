@@ -77,6 +77,10 @@ type BootstrapInput struct {
 	ACSPort int
 	ACSURL  string
 	CRPorts []int
+	// OLTs are the router's OLTs that are managed on its OLT network (10.7.<n>.0/29, VLAN OLTVLAN): the script builds that
+	// network again, so a rebuilt router reaches them with no second paste. None = the network is not made.
+	OLTs    []OLTTarget
+	OLTVLAN int
 }
 
 // bootstrapData is the template view of BootstrapInput.
@@ -177,7 +181,7 @@ func (r ipoeRule) line() string {
 // bootstrapFirewall is the whole firewall of the router, top to bottom. The
 // script owns the tables: nothing is opened on the WAN (the router dials the
 // tunnel itself) and there is no FastTrack, so the flats' queues see traffic.
-func bootstrapFirewall(plan SubnetPlan, lan LANPlan, serverIP, mgmt, publicIP string, restPort int, onu *ONUMgmtPlan) (filter, nat []string) {
+func bootstrapFirewall(plan SubnetPlan, lan LANPlan, serverIP, mgmt, publicIP string, restPort int, onu *ONUMgmtPlan, olt *OLTMgmtPlan) (filter, nat []string) {
 	w := walledRules(plan, publicIP, restPort)
 	f := func(args, comment string) { filter = append(filter, ruleLine("filter", args, comment)) }
 	// Forward. The admin port rules come first of all: nothing above them can accept the admin LAN's traffic,
@@ -192,7 +196,14 @@ func bootstrapFirewall(plan SubnetPlan, lan LANPlan, serverIP, mgmt, publicIP st
 	f("chain=forward action=drop connection-state=invalid", objname.Comment+"forward drop invalid")
 	// The ONU management network (TR-069) crosses the tunnel to the ACS and back: these accepts sit above the
 	// two tunnel drops below, and the management VLAN may go nowhere else.
-	var onuIn []ipoeRule
+	var onuIn, oltIn, oltNAT []ipoeRule
+	if olt != nil {
+		var fwd []ipoeRule
+		fwd, oltIn, oltNAT = olt.Rules()
+		for _, r := range fwd {
+			filter = append(filter, r.line())
+		}
+	}
 	if onu != nil {
 		var fwd []ipoeRule
 		fwd, onuIn = onu.Rules()
@@ -222,7 +233,7 @@ func bootstrapFirewall(plan SubnetPlan, lan LANPlan, serverIP, mgmt, publicIP st
 	f("chain=input action=accept protocol=tcp dst-port=53 in-interface="+CustomerBridge, custDNSComment)
 	f("chain=input action=accept protocol=udp dst-port=67 in-interface="+CustomerBridge, objname.Comment+"customer dhcp")
 	f("chain=input action=accept protocol=icmp in-interface="+CustomerBridge, objname.Comment+"customer icmp")
-	for _, r := range onuIn {
+	for _, r := range append(oltIn, onuIn...) {
 		filter = append(filter, r.line())
 	}
 	for _, r := range w.Input {
@@ -234,7 +245,7 @@ func bootstrapFirewall(plan SubnetPlan, lan LANPlan, serverIP, mgmt, publicIP st
 	n("chain=srcnat action=masquerade out-interface-list=WAN src-address="+plan.Network, objname.Comment+"customer masquerade")
 	// Only what the admin accept lets through (the billing site) ever meets this rule; without it that traffic could not come back.
 	n("chain=srcnat action=masquerade out-interface-list=WAN src-address="+lan.Network, objname.Comment+"lan masquerade")
-	for _, r := range w.NAT {
+	for _, r := range append(append([]ipoeRule(nil), w.NAT...), oltNAT...) {
 		nat = append(nat, r.line())
 	}
 	return filter, nat
@@ -362,7 +373,21 @@ func RenderBootstrap(in BootstrapInput) ([]byte, error) {
 		onu = &op
 		d.ONU, d.ONUSetup = onu, onu.SetupLines(ONUMgmtParent(s))
 	}
-	d.Filter, d.NAT = bootstrapFirewall(plan, lan, serverIP, mgmt.String(), in.PublicIP, s.RESTPort, onu)
+	var olt *OLTMgmtPlan
+	if s.ONUMgmtN > 0 && len(in.OLTs) > 0 {
+		op, err := PlanOLTMgmt(s, in.OLTVLAN, serverIP, in.OLTs)
+		if err != nil {
+			return nil, fmt.Errorf("bootstrap script: %w", err)
+		}
+		if len(op.Targets) > 0 {
+			olt = &op
+			d.ONUSetup = append(d.ONUSetup, "  # The OLT's management network: its own VLAN on the same port, reached by the server only.")
+			for _, l := range op.SetupLines(ONUMgmtParent(s)) {
+				d.ONUSetup = append(d.ONUSetup, "  "+l)
+			}
+		}
+	}
+	d.Filter, d.NAT = bootstrapFirewall(plan, lan, serverIP, mgmt.String(), in.PublicIP, s.RESTPort, onu, olt)
 	out, err := execScript(bootstrapTmpl, in.ROSVersion, d)
 	if err != nil {
 		return nil, err
@@ -415,7 +440,7 @@ var bootstrapTmpl = parseScript("bootstrap", bootstrapTmplSrc)
 var ResetStubScript = strings.NewReplacer("{T}", objname.Tag, "{SETUP}", SetupFile).Replace(`# {T}: reset stub. It erases the router and runs {SETUP}, which builds it again.
 :if ([:len [/file/find where name="{SETUP}"]] = 0) do={ :error "{T}: {SETUP} is missing, nothing was reset" }
 :if ([/file/get [/file/find where name="{SETUP}"] size] < 1000) do={ :error "{T}: {SETUP} is empty or cut short, nothing was reset" }
-:put "{T}: erasing the router; it restarts and builds itself from {SETUP}"
+:put "{T}: erasing the router; it restarts and builds itself from {SETUP}. If it asks Reset anyway, type y"
 /system/reset-configuration no-defaults=yes skip-backup=yes keep-users=yes run-after-reset={SETUP}
 `)
 
