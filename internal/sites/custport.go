@@ -488,6 +488,8 @@ func (m *Manager) cpPass(ctx context.Context, siteID string, eff store.Site) cpR
 		}
 		w.note("switched off %s", r["name"])
 	}
+	// 6. the ports the OLTs are on carry the OLTs' names
+	m.nameOLTPorts(ctx, w, sn, eff)
 	res.applied = append(res.applied, w.applied...)
 	res.oltMsg = plan.oltProblem
 	res.lanMsg = joinProblems(plan.lanProblem)

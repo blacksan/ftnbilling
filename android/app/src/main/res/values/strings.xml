@@ -181,7 +181,7 @@
     <string name="serial">Serial</string>
     <string name="olt_router_hint">The router it connects to</string>
     <string name="router_port">Router port</string>
-    <string name="router_port_hint">For example ether5</string>
+    <string name="router_port_hint">For example ether5. The port gets the OLT\'s name on the router.</string>
     <string name="pon_ports">PON ports</string>
     <string name="pon_port_count">Number of PON ports</string>
     <string name="no_apartment_for_port">This router serves no apartment yet, so a port cannot be given one.</string>
