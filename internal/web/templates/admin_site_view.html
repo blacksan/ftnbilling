@@ -42,7 +42,7 @@
 {{with .Data.SetupView}}<section class="panel rc" aria-labelledby="su-prog-h"><header class="ch">{{template "chic" "pulse"}}<h2 id="su-prog-h">Set-up progress</h2><span class="pill {{if eq .State "ready"}}live{{else}}waiting{{end}}" data-setup-state>{{label (setupState .State)}}</span></header>
 <div class="sprog" data-setup-view aria-live="polite">{{template "setup_steps" .}}</div></section>{{end}}
 <div class="deck">
-<section class="panel rc" aria-labelledby="su-join-h"><header class="ch">{{template "chic" "sites"}}<h2 id="su-join-h">Set up the router</h2>{{if or .Data.Cmd .CanWrite}}<a class="btn ghost sm" href="#d-join" data-open="d-join" aria-haspopup="dialog"{{if .Data.Cmd}} data-autoopen="d-join"{{end}}>{{if .Data.Cmd}}Show the line{{else if .Data.Status.Joined}}Make a new line{{else}}Make the line{{end}}</a>{{end}}</header>
+<section class="panel rc" aria-labelledby="su-join-h"><header class="ch">{{template "chic" "sites"}}<h2 id="su-join-h">Set up the router</h2>{{if or .Data.Cmd (eq .Role "owner")}}<a class="btn ghost sm" href="#d-join" data-open="d-join" aria-haspopup="dialog"{{if .Data.Cmd}} data-autoopen="d-join"{{end}}>{{if .Data.Cmd}}Show the line{{else if .Data.Status.Joined}}Make a new line{{else}}Make the line{{end}}</a>{{end}}</header>
 <p class="muted rc-note">{{if .Data.Cmd}}A one-use line was made. It is shown now, in the box that opened; it expires {{eat .Data.CmdExpires}}.{{else}}A one-use line you paste in the router's terminal. It erases and rebuilds the router.{{end}}</p></section>
 <section class="panel rc" aria-labelledby="su-fix-h"><header class="ch">{{template "chic" "check"}}<h2 id="su-fix-h">Automatic fixes</h2>{{if eq .Role "owner"}}<a class="ibtn sm" href="#d-autofix" data-open="d-autofix" aria-haspopup="dialog" aria-label="Pause or resume automatic fixes" title="Edit">{{template "si" "pencil"}}</a>{{end}}</header>
 <dl class="kv"><div><dt>Automatic fixes</dt><dd><span class="pill {{if .Data.Pause.Paused}}paused{{else}}online{{end}}" data-autofix-state>{{if .Data.Pause.Paused}}Paused{{if .Data.Pause.Until}} until {{eat .Data.Pause.Until}}{{end}}{{else}}On{{end}}</span></dd></div></dl></section>
@@ -55,7 +55,7 @@
 <p class="muted" data-checks-sum aria-live="polite"></p><ul class="checks" data-checks><li class="ph">Reading the router.</li></ul>
 <details class="allchecks" data-checks-all hidden><summary>Show all checks</summary><ul class="checks" data-checks-list></ul></details></section>
 {{if eq .Role "owner"}}<p class="muted rc-note">To start over, use Reset router on the <a href="/admin/routers/view?id={{$s.ID}}&amp;tab=danger">Danger tab</a>.</p>{{end}}
-{{if or .Data.Cmd .CanWrite}}<dialog class="modal dlg" id="d-join" aria-labelledby="d-join-t"{{if .Data.Cmd}} data-now{{end}}><div class="mcard">
+{{if or .Data.Cmd (eq .Role "owner")}}<dialog class="modal dlg" id="d-join" aria-labelledby="d-join-t"{{if .Data.Cmd}} data-now{{end}}><div class="mcard">
 {{if .Data.Cmd}}{{template "dlg_head" (dict "ID" "d-join" "T" "Paste this line on the router" "S" (printf "In WinBox, New Terminal. One use, expires in %v minutes. The router builds itself." .Data.TTL))}}
 <p class="note bad" data-ports-notice><strong>{{.Data.PortsNotice}}</strong></p><p class="muted">{{.Data.PasteHint}}</p>
 {{if not .Data.Status.Joined}}{{with .Data.SetupView}}<div class="sprog" data-setup-view data-steps-only>{{template "setup_row" .}}</div>{{end}}{{end}}

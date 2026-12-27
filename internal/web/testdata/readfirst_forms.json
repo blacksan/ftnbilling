@@ -150,8 +150,7 @@
   ],
   "router setup": [
    "status 200",
-   "POST /admin/accounts/create [data-ajax=customer] _csrf:hidden, activate:checkbox value=1, apartment_id:select required= options=|\u003cid\u003e, equipment_id:select required= options=|\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, phone:text, site:select options=|\u003cid\u003e, tenant:text, unit:text required=",
-   "POST /admin/routers/join [] _csrf:hidden, id:hidden value=\u003cid\u003e"
+   "POST /admin/accounts/create [data-ajax=customer] _csrf:hidden, activate:checkbox value=1, apartment_id:select required= options=|\u003cid\u003e, equipment_id:select required= options=|\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, package:radio value=\u003cid\u003e, phone:text, site:select options=|\u003cid\u003e, tenant:text, unit:text required="
   ],
   "security": [
    "status 200",

@@ -99,8 +99,8 @@ func TestSetupTabRoles(t *testing.T) {
 	if !strings.Contains(m.adminGet(t, path), `use Reset router on the <a href="/admin/routers/view?id=`+site+`&amp;tab=danger">Danger tab</a>`) {
 		t.Error("the owner is not pointed to the Danger tab")
 	}
-	if !strings.Contains(oh, `action="/admin/routers/join"`) {
-		t.Error("an operator cannot make the line")
+	if strings.Contains(oh, `action="/admin/routers/join"`) {
+		t.Error("an operator is offered the line, which the server gives to owners only")
 	}
 	if strings.Contains(oh, `action="/admin/routers/auto-fixes"`) || strings.Contains(oh, `data-open="d-autofix"`) {
 		t.Error("automatic fixes can be paused by a non-owner")
