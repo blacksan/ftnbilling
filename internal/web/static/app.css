@@ -1329,8 +1329,6 @@ dl.kv>div:has(>dd.cbv)>dt{flex:none;min-width:8.5rem}
 /* read-first detail pages (router, OLT, apartment, equipment, customer, plans, alerts, security): a heading with
    its action on one line, the forms of one user stacked in their dialog, and a second, smaller form under a dialog's
    main one (delete a plan, settle a payment without a house) */
-.sechead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-3);margin:var(--sp-4) 0 var(--sp-2)}
-.sechead>.ttl-h{margin:0}
 .ustack{display:grid;gap:var(--sp-4);margin-bottom:var(--sp-4)}
 .dlg-alt{margin:var(--sp-5) auto 0;padding-top:var(--sp-4);border-top:1px solid var(--line);text-align:center}
 .btn.danger-text{color:var(--bad)}

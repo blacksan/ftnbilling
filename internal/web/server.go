@@ -147,7 +147,7 @@ func New(cfg config.Config, st *store.Store, au *authn.Service, svc *billing.Ser
 		// money: the value is an amount in KES (it reads in gold, app.css .money)
 		"money":      func(v any) bool { return strings.HasPrefix(fmt.Sprint(v), "KES ") },
 		"eqStat":     func(v string) string { return strings.ReplaceAll(v, "_", " ") }, // an installed item is "installed" everywhere
-		"macWarn":    func(w string) bool { return strings.HasPrefix(w, "The WAN MAC this ONU reports") },
+		"macWarn":    func(w string) bool { return strings.HasPrefix(w, acs.MACWarnPrefix) },
 		"identWord":  identWord,
 		"identTitle": identTitle,
 		"boundWord":  boundWord,
