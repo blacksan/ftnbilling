@@ -1,6 +1,7 @@
 package olt
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"testing"
@@ -53,7 +54,14 @@ func TestNewONUsConnectionsWaitUntilItIsOnline(t *testing.T) {
 }
 
 func TestAnONUThatStaysOfflineGetsItsConnectionsLater(t *testing.T) {
+	for _, boot := range []bool{true, false} {
+		t.Run(fmt.Sprintf("bootstrap %v", boot), func(t *testing.T) { laterONU(t, boot) })
+	}
+}
+
+func laterONU(t *testing.T, boot bool) {
 	e := newONUEnv(t, -1)
+	e.svc.o.TR069Bootstrap = boot
 	e.svc.o.OnlineWait = 10 * time.Millisecond
 	e.poll(t)
 	joined := strings.Join(e.f.Lines(), "\n")
@@ -73,6 +81,9 @@ func TestAnONUThatStaysOfflineGetsItsConnectionsLater(t *testing.T) {
 	e.poll(t)
 	if run := e.f.Running(); !strings.Contains(run, "onu 1 pri wan_adv index 1 route mode internet") || !strings.Contains(run, "onu 1 pri tr069_mng enable") {
 		t.Fatalf("its connections were not sent once it was online:\n%s", Redact(run))
+	}
+	if p := e.state().Pending; len(p) != 0 {
+		t.Fatalf("still pending: %v", p)
 	}
 }
 
@@ -172,15 +183,18 @@ func TestAddingAnONULeavesAHandMadeOneAlone(t *testing.T) {
 func TestOfflineONUsDoNotBlockTheOthers(t *testing.T) {
 	cfg := base + "interface gpon 0/1\n"
 	off := map[string]int{}
+	var all []string
 	for i := 1; i <= bootstrapMax+1; i++ {
 		s := fmt.Sprintf("VSOL000000%02d", 50+i)
 		cfg += ownONU(i, s)
+		all = append(all, s)
 		if i <= bootstrapMax {
 			off[s] = -1
 		}
 	}
 	e := bootEnv(t, cfg)
 	e.f.Offline = off
+	e.pend(t, all...)
 	e.poll(t)
 	if got := strings.Join(e.writes(), "\n"); !strings.Contains(got, fmt.Sprintf("onu %d pri wan_adv commit", bootstrapMax+1)) || strings.Contains(got, "onu 1 pri") {
 		t.Fatalf("the online ONU was not served:\n%s", Redact(got))
@@ -210,6 +224,7 @@ func TestAuthorisedONUsAreSavedBeforeTheWait(t *testing.T) {
 func TestTopUpsThatDoNotStickBackOff(t *testing.T) {
 	e := bootEnv(t, base+"interface gpon 0/1\n"+ownONU(1, "VSOL00000099"))
 	e.f.DropPri = true
+	e.pend(t, "VSOL00000099")
 	e.poll(t)
 	if len(priLines(e.writes())) == 0 {
 		t.Fatal("nothing was sent the first time")
@@ -218,5 +233,40 @@ func TestTopUpsThatDoNotStickBackOff(t *testing.T) {
 	e.poll(t)
 	if w := e.writes(); len(w) != 0 {
 		t.Fatalf("sent again at the next poll: %s", Redact(strings.Join(w, "\n")))
+	}
+}
+
+func (e *env) pend(t *testing.T, serials ...string) {
+	t.Helper()
+	if err := e.svc.upd(oltID, func(_ *store.Data, _ store.Equipment, st *store.OLTState) { st.Pending = serials }); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// An ONU with the server's profiles and no WAN on the OLT that this server did not leave pending may have its WAN set on the
+// box itself: only a plan the owner reviews gives it the server's.
+func TestAnONUWithoutWANsIsNotCompletedByItself(t *testing.T) {
+	e := bootEnv(t, base+"interface gpon 0/1\n"+ownONU(1, "VSOL00000001"))
+	e.placeONT1(t)
+	e.poll(t)
+	if w := e.writes(); len(w) != 0 {
+		t.Fatalf("wrote: %s", Redact(strings.Join(w, "\n")))
+	}
+	p, _, err := e.svc.Plan(context.Background(), oltID)
+	if err != nil || !strings.Contains(strings.Join(p.Commands(), "\n"), "onu 1 pri wan_adv index 1 route mode internet") {
+		t.Fatalf("the reviewed plan does not offer its connections: %v", err)
+	}
+}
+
+// The TR-069 WAN of an ONU somebody else set up is finished too when it was cut short.
+func TestACutShortTR069WANIsFinished(t *testing.T) {
+	e := bootEnv(t, base+"interface gpon 0/1\n  onu add 1 profile default sn VSOL00000001\n"+
+		"  onu 1 pri wan_adv add route\n  onu 1 pri wan_adv index 1 route mode internet mtu 1492\n"+
+		"  onu 1 pri wan_adv add route\n  onu 1 pri wan_adv index 2 route mode tr069\n")
+	e.placeONT1(t)
+	e.poll(t)
+	l := priLines(e.writes())
+	if len(l) != 4 || l[1] != "onu 1 pri wan_adv index 2 vlan tag wan_vlan 99 0" || l[2] != "onu 1 pri wan_adv commit" || !strings.Contains(l[3], "tr069_mng") {
+		t.Fatalf("got:\n%s", Redact(strings.Join(l, "\n")))
 	}
 }

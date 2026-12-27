@@ -2,6 +2,7 @@ package olt
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -105,10 +106,10 @@ func (dl *Dialect) bootstrapTopups(d *store.Data, olt store.Equipment, run *Runn
 			if t, ok := tried[bootKey(olt.ID, pon, ro.Serial)]; ok && now.Sub(t) < retryAfter {
 				continue
 			}
-			full := want.InternetVLAN > 0 && ownProfiles(ro, want)
-			if !hasOwnWAN(ro) && !full {
-				continue
+			if !hasOwnWAN(ro) {
+				continue // pendingTopups', or somebody else's
 			}
+			full := want.InternetVLAN > 0 && ownProfiles(ro, want)
 			have[ro.Serial] = true
 			o := DesiredONU{PON: pon, ID: ro.ID, Serial: ro.Serial, TR069Only: !full}
 			w := want
@@ -135,6 +136,56 @@ func hasOwnWAN(ro RunONU) bool {
 	return false
 }
 
+// pendingTopups are the ONUs the server authorised itself whose connections were never sent, because the ONU was not online,
+// and that are online now. They get the full set, with the bootstrap on or off. Any other ONU without a WAN on the OLT is not
+// touched: its WAN may be set on the box itself, and the commit would replace it.
+func (d *Dialect) pendingTopups(st store.OLTState, run *Running, want Desired, tried map[string]time.Time, retryAfter time.Duration, now time.Time) []DesiredONU {
+	var out []DesiredONU
+	off := offlineONUs(st)
+	for _, serial := range st.Pending {
+		pon, ro, ok := run.ONUBySerial(serial)
+		if !ok || off[serial] || hasOwnWAN(ro) || !ownProfiles(ro, want) || want.InternetVLAN <= 0 {
+			continue
+		}
+		if t, ok := tried[bootKey(st.ID, pon, serial)]; ok && now.Sub(t) < retryAfter {
+			continue
+		}
+		if out = append(out, DesiredONU{PON: pon, ID: ro.ID, Serial: serial}); len(out) >= bootstrapMax {
+			break
+		}
+	}
+	return out
+}
+
+// notePending keeps the serials of ONUs just authorised until settlePending sees their connections on the OLT.
+func (s *Service) notePending(id string, adds []PlanAdd) {
+	_ = s.upd(id, func(d *store.Data, e store.Equipment, st *store.OLTState) {
+		for _, a := range adds {
+			if n := NormSerial(a.Serial); !slices.Contains(st.Pending, n) {
+				st.Pending = append(st.Pending, n)
+			}
+		}
+	})
+}
+
+// settlePending drops the ONUs that have a WAN on the OLT now, or are no longer on it.
+func (s *Service) settlePending(id string, run *Running) {
+	left := func(st store.OLTState) []string {
+		var l []string
+		for _, serial := range st.Pending {
+			if _, ro, ok := run.ONUBySerial(serial); ok && !hasOwnWAN(ro) {
+				l = append(l, serial)
+			}
+		}
+		return l
+	}
+	var changed bool
+	s.o.Store.View(func(d *store.Data) { st := d.OLTStateOf(id); changed = len(left(st)) != len(st.Pending) })
+	if changed {
+		_ = s.upd(id, func(d *store.Data, e store.Equipment, st *store.OLTState) { st.Pending = left(*st) })
+	}
+}
+
 // housedTopups are the ONUs given to a house (they are in want already) that are on the OLT without their TR-069 lines: an
 // ONU authorised before the ACS was set up, or by hand. They get those lines only, like the ONUs of bootstrapTopups.
 func (d *Dialect) housedTopups(st store.OLTState, oltID string, run *Running, want Desired, tried map[string]time.Time, retryAfter time.Duration, now time.Time) []DesiredONU {
@@ -148,11 +199,10 @@ func (d *Dialect) housedTopups(st store.OLTState, oltID string, run *Running, wa
 			continue
 		}
 		_, ro, ok := run.ONUBySerial(o.Serial)
-		full := ok && want.InternetVLAN > 0 && ownProfiles(ro, want)
-		if !ok || !hasOwnWAN(ro) && !full {
+		if !ok || !hasOwnWAN(ro) {
 			continue
 		}
-		o.TR069Only = !full
+		o.TR069Only = !(want.InternetVLAN > 0 && ownProfiles(ro, want))
 		w := want
 		w.ONUs = []DesiredONU{o}
 		if d.BuildPlan(w, run).Empty() {

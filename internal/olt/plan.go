@@ -368,7 +368,7 @@ func (d *Dialect) buildONUs(want Desired, run *Running, p Plan) Plan {
 			_, ro, on := run.ONUBySerial(o.Serial)
 			var l []string
 			if on && !o.TR069Only && (ownProfiles(ro, want) || !hasOwnWAN(ro)) && d.plainWANs(ro, want) {
-				if !ownProfiles(ro, want) {
+				if !hasOwnWAN(ro) {
 					p.Warnings = append(p.Warnings, fmt.Sprintf("ONU %d on PON %d (%s) has no connection on the OLT. The plan gives it the internet and TR-069 connections, which replace any that were set on the box itself.", id, pon, o.Serial))
 				}
 				l = d.missingWANs(ro, want)
@@ -496,6 +496,16 @@ func hasLine(ro RunONU, line string) bool {
 	return false
 }
 
+// hasVLAN: WAN idx of the ONU has a VLAN line.
+func hasVLAN(lines []string, id, idx int) bool {
+	for _, l := range lines {
+		if strings.HasPrefix(l, fmt.Sprintf("onu %d pri wan_adv index %d vlan ", id, idx)) {
+			return true
+		}
+	}
+	return false
+}
+
 // existingONUTR069 is what an ONU that is already on the OLT lacks for TR-069: a TR-069 WAN and the OMCI TR-069 login.
 func (d *Dialect) existingONUTR069(id int, run *Running, pon int, want Desired) []string {
 	var lines []string
@@ -504,7 +514,7 @@ func (d *Dialect) existingONUTR069(id int, run *Running, pon int, want Desired) 
 			lines = e.Lines
 		}
 	}
-	hasWAN, hasMng, top, adds := false, false, 0, 0
+	hasWAN, hasMng, top, adds, tr := false, false, 0, 0, 0
 	for _, l := range lines {
 		if l == fmt.Sprintf("onu %d pri wan_adv add route", id) || l == fmt.Sprintf("onu %d pri wan_adv add bridge", id) {
 			adds++
@@ -514,6 +524,9 @@ func (d *Dialect) existingONUTR069(id int, run *Running, pon int, want Desired) 
 		}
 		if wanTRRE.MatchString(l) {
 			hasWAN = true
+			if m := wanIdxRE.FindStringSubmatch(l); m != nil {
+				tr, _ = strconv.Atoi(m[1])
+			}
 		}
 		if strings.HasPrefix(l, fmt.Sprintf("onu %d pri tr069_mng enable", id)) {
 			hasMng = true
@@ -528,6 +541,8 @@ func (d *Dialect) existingONUTR069(id int, run *Running, pon int, want Desired) 
 	switch {
 	case hasWAN && hasMng:
 		return nil
+	case hasWAN && !hasVLAN(lines, id, tr): // it was cut short: the VLAN is the WAN's last line
+		return d.ONUWANLines(id, tr, want.TR069VLAN, *want.ACS)[2:]
 	case hasWAN: // the WAN is there, the login is not: the last line
 		return all[len(all)-1:]
 	case adds > top:

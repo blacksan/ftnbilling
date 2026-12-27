@@ -191,7 +191,7 @@ func (s *Service) applyPlan(ctx context.Context, o *opened, p Plan, why, by stri
 			}
 			wait := time.Duration(0)
 			if donePON[st.WaitPON] {
-				wait = time.Until(until)
+				wait = max(0, time.Until(until)) // never negative: it would eat into the reserve below
 				stage(fmt.Sprintf("Waiting for ONU %d on PON %d to come online", st.WaitONU, st.WaitPON))
 			}
 			// The last save and the read back need their part of the budget: what does not fit is left to a later pass.
@@ -226,6 +226,13 @@ func (s *Service) applyPlan(ctx context.Context, o *opened, p Plan, why, by stri
 		}
 		if st.NewONUs > 0 {
 			donePON[st.NewONUs] = true
+			var on []PlanAdd
+			for _, a := range p.Adds {
+				if a.PON == st.NewONUs {
+					on = append(on, a)
+				}
+			}
+			s.notePending(o.e.ID, on)
 		}
 	}
 	if (cerr == nil || okAfterFail) && (saved == 0 || len(res.Done) > saved) {
@@ -260,6 +267,7 @@ func (s *Service) applyPlan(ctx context.Context, o *opened, p Plan, why, by stri
 	text, err := s.readRunning(wctx, o.sess)
 	if err == nil {
 		run := ParseRunning(text)
+		s.settlePending(o.e.ID, run)
 		s.o.Store.View(func(d *store.Data) { res.Remaining = redactAll(verify(d, run, res.Offline)) })
 		res.Verified = len(res.Remaining) == 0
 	}
@@ -447,9 +455,11 @@ func (s *Service) afterApply(o *opened, p Plan) {
 // base configuration (VLANs, profiles) must already be there, else the ONUs wait.
 func (s *Service) autoProvision(ctx context.Context, o *opened) {
 	var ready, boot []DesiredONU
+	pending := false
 	s.o.Store.View(func(d *store.Data) {
 		olt, st := d.Equipment[o.e.ID], d.OLTStateOf(o.e.ID)
 		ready = readyAdds(d, olt, st, 30*time.Minute, s.now())
+		pending = len(st.Pending) > 0
 		if s.bootstrapOn() {
 			boot = bootstrapAdds(d, olt, st, bootstrapRetry, s.now())
 		}
@@ -463,7 +473,7 @@ func (s *Service) autoProvision(ctx context.Context, o *opened) {
 	// With the bootstrap on, ONUs already on the OLT are checked for TR-069 lines every pass, so the running configuration is
 	// read even when no ONU is waiting to be added. With it off nothing changes: no ready ONU, no read.
 	bootOn := s.bootstrapOn()
-	if len(ready) == 0 && len(boot) == 0 && !bootOn {
+	if len(ready) == 0 && len(boot) == 0 && !bootOn && !pending {
 		return
 	}
 	text, err := s.readRunning(ctx, o.sess)
@@ -472,6 +482,7 @@ func (s *Service) autoProvision(ctx context.Context, o *opened) {
 	}
 	run := ParseRunning(text)
 	dl := s.o.Dialect
+	s.settlePending(o.e.ID, run)
 	if len(ready)+len(boot) > 0 && (!run.HasBlock("profile line name "+dl.DefaultLine) || !run.HasBlock("profile srv name "+dl.DefaultSrv)) {
 		s.markFound(o.e.ID, append(append([]DesiredONU(nil), ready...), boot...), store.OLTFoundHeld, "the base configuration (profiles) is not on the OLT yet: open Plan and apply it first")
 		return
@@ -483,9 +494,10 @@ func (s *Service) autoProvision(ctx context.Context, o *opened) {
 		want, _, _ = BuildDesired(d, olt, d.OLTStateOf(o.e.ID), run, ready, true, s.o.Dialect, s.acsInfo())
 		// The bootstrap needs the ACS (valid) and the router's ONU management VLAN: else an ONU would be authorised with no
 		// TR-069 lines, and nothing is added for it.
+		tried := s.bootTriedSnapshot()
+		topups = dl.pendingTopups(d.OLTStateOf(olt.ID), run, want, tried, bootstrapRetry, s.now())
 		if bootOn && bootstrapPossible(want) {
-			tried := s.bootTriedSnapshot()
-			topups = dl.bootstrapTopups(d, olt, run, want, tried, bootstrapRetry, s.now())
+			topups = append(topups, dl.bootstrapTopups(d, olt, run, want, tried, bootstrapRetry, s.now())...)
 			topups = append(topups, dl.housedTopups(d.OLTStateOf(olt.ID), olt.ID, run, want, tried, bootstrapRetry, s.now())...)
 		} else {
 			boot = nil

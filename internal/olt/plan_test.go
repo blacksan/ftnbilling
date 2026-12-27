@@ -432,7 +432,7 @@ func TestPlanNewONUGetsPerONUWANs(t *testing.T) {
 				t.Fatalf("%s: the plan makes a Pri profile: %v", name, st.Lines)
 			}
 		}
-		if len(p.Warnings) != 0 {
+		if len(p.Warnings) != 1 || !strings.Contains(p.Warnings[0], "ONU 1 on PON 1 (VSOL00000001) has no connection on the OLT") {
 			t.Errorf("%s: warnings: %v", name, p.Warnings)
 		}
 		if have == nil || !have.Independent || have.WaitONU != 1 || !strings.Contains(strings.Join(have.Lines, "\n"), "onu 1 pri tr069_mng enable") ||
