@@ -208,7 +208,7 @@ func (s *Server) nameOLTPorts(siteIDs ...string) {
 	for _, id := range siteIDs {
 		if !done[id] {
 			done[id] = true
-			s.mgr.QueueCustomerPort(id)
+			s.mgr.NameOLTPorts(id)
 		}
 	}
 }

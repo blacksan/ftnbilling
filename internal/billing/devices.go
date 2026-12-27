@@ -710,7 +710,7 @@ func (s *Service) refreshDevices(ctx context.Context, site store.Site) error {
 	s.st.View(func(d *store.Data) {
 		labels = labelMACs(d)
 		for _, a := range d.AccountList() {
-			if a.SiteID == site.ID && a.MAC != "" && !a.MACConflict {
+			if a.SiteID == site.ID && a.MAC != "" && a.IP != "" && !a.MACConflict && provisionBlock(d, a) == "" { // the houses a pass writes
 				wants = append(wants, wantAcct{a: a})
 			}
 		}

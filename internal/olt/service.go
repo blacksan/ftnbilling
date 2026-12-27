@@ -718,7 +718,7 @@ func (s *Service) SaveSettings(id string, in SettingsInput, by string) error {
 			return errors.New("could not store the enable password")
 		}
 	}
-	if e, _, ok := s.Load(id); ok && e.SiteID != "" {
+	if e, cur, ok := s.Load(id); ok && e.SiteID != "" {
 		mgmt := in.MgmtVLAN
 		if mgmt == 0 {
 			mgmt = store.DefaultOLTMgmtVLAN
@@ -726,6 +726,9 @@ func (s *Service) SaveSettings(id string, in SettingsInput, by string) error {
 		var clash bool
 		s.o.Store.View(func(d *store.Data) {
 			site := d.Sites[e.SiteID]
+			if in.MgmtVLAN == cur.Settings.MgmtVLAN && !inOLTNet(site, e.MgmtIP) {
+				return // not changed here and not in use: it must not stop another setting from being saved
+			}
 			clash = mgmt == site.VLANID || (site.ONUMgmtN > 0 && mgmt == site.MgmtVLANOrDefault())
 		})
 		if clash {

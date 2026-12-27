@@ -160,7 +160,7 @@ func (w *fixWriter) allowedRow(path string, row routeros.Row) error {
 		}
 	case "/interface":
 		_, named := w.portNames[row["name"]]
-		if !physicalType(row["type"]) || row["name"] == "" || row["name"] == w.wan || w.uplink[row["name"]] || (!named && !w.offPorts[row["name"]]) {
+		if !physicalType(row["type"]) || row["name"] == "" || row["name"] == w.wan || (!named && (w.uplink[row["name"]] || !w.offPorts[row["name"]])) {
 			return forbid("an interface that is not a non-WAN physical port the server may switch")
 		}
 	case "/interface/vlan":
@@ -328,7 +328,7 @@ func (w *fixWriter) setRow(ctx context.Context, path string, row routeros.Row, d
 			}
 			break
 		}
-		if !w.offPorts[row["name"]] || len(diff) != 1 || (diff["disabled"] != "yes" && diff["disabled"] != "no") {
+		if !w.offPorts[row["name"]] || w.uplink[row["name"]] || len(diff) != 1 || (diff["disabled"] != "yes" && diff["disabled"] != "no") {
 			return forbid("a port may only be switched on or off")
 		}
 	case "/interface/bridge/port":
