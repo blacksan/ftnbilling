@@ -210,7 +210,7 @@ fun AccountRow(a: Account, onClick: () -> Unit) {
 @Composable
 private fun CustomersPreviewBody() {
     val rows = listOf(
-        Account(id = "1", tenant = "Brian Kariuki", unit = "607", code = "9JG9YZ", state = "active"),
+        Account(id = "1", tenant = "Sample Customer", unit = "101", code = "AAA111", state = "active"),
         Account(id = "2", tenant = "Amina Hassan", unit = "304", code = "K2P7QX", state = "expired"),
         Account(id = "3", tenant = "Otieno Odhiambo", unit = "102", code = "T8M3RC", state = "active", suspended = true),
         Account(id = "4", tenant = "Njeri Mwangi", unit = "511", code = "W4H6ZB", state = "new"),
