@@ -179,7 +179,7 @@ func TestPaymentFiltersAndFilteredCSV(t *testing.T) {
 
 func TestBuildingProfileAndContacts(t *testing.T) {
 	a := newApp(t, false)
-	if l := a.adminPost(t, "/admin/sites/profile", url.Values{"id": {a.site}, "address": {"Hatheru Road, Lavington"}, "lat": {"-1.2864"}, "lng": {"36.7677"}, "go_live": {"2026-09-01"}}); !strings.Contains(l, "Router profile saved") {
+	if l := a.adminPost(t, "/admin/sites/profile", url.Values{"id": {a.site}, "address": {"1 Example Road, Nairobi"}, "lat": {"-1.2864"}, "lng": {"36.8172"}, "go_live": {"2026-09-01"}}); !strings.Contains(l, "Router profile saved") {
 		t.Fatal(l)
 	}
 	if l := a.adminPost(t, "/admin/sites/profile", url.Values{"id": {a.site}, "lat": {"95"}, "lng": {"36"}}); !strings.Contains(l, "Error") {
@@ -201,7 +201,7 @@ func TestBuildingProfileAndContacts(t *testing.T) {
 	}
 	var st store.Site
 	a.st.View(func(d *store.Data) { st = d.Sites[a.site] })
-	if st.Address != "Hatheru Road, Lavington" || st.Lat != -1.2864 {
+	if st.Address != "1 Example Road, Nairobi" || st.Lat != -1.2864 {
 		t.Errorf("the saved router address or point was lost: %+v", st)
 	}
 }
